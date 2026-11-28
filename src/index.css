@@ -584,3 +584,27 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
     translate 420ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 300ms ease-out 80ms;
 }
+
+/* Botões de ferramenta (Caderno): brilho que passa ao parar o mouse */
+.tool-btn::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--tool) 16%, transparent) 50%, transparent 65%);
+  transform: translateX(-120%); transition: transform .6s ease;
+}
+.tool-btn:hover::after { transform: translateX(120%); }
+.tool-btn:hover { border-color: color-mix(in srgb, var(--tool) 35%, var(--color-line)); box-shadow: 0 10px 20px -12px var(--tool); }
+
+/* Tabelas, código e separador nas notas */
+.prose-note table { width: 100%; border-collapse: separate; border-spacing: 0; margin: .8em 0; font-size: .95em; border: 1px solid var(--color-line); border-radius: 12px; overflow: hidden; table-layout: auto; }
+.prose-note th, .prose-note td { border-bottom: 1px solid var(--color-line); border-right: 1px solid var(--color-line); padding: .45em .75em; text-align: left; vertical-align: top; position: relative; }
+.prose-note tr > :last-child { border-right: 0; }
+.prose-note tr:last-child > * { border-bottom: 0; }
+.prose-note th { background: #f5f7fb; font-weight: 700; }
+.prose-note td p, .prose-note th p { margin: 0; }
+.prose-note .selectedCell::after { content: ''; position: absolute; inset: 0; background: rgba(62, 99, 242, .12); pointer-events: none; }
+.prose-note .tableWrapper { overflow-x: auto; }
+.prose-note code { background: #f1f3f8; border-radius: 6px; padding: .1em .35em; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-size: .88em; color: #b4235a; }
+.prose-note pre { background: #16181d; color: #e6e8ee; border-radius: 12px; padding: .8em 1em; margin: .7em 0; overflow-x: auto; font-size: .9em; line-height: 1.55; }
+.prose-note pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+.prose-note hr { border: 0; border-top: 2px dashed var(--color-line); margin: 1.4em 0; }
+.prose-note blockquote { background: #f7f8fb; border-left-color: #a5b4fc; color: #334155; border-radius: 0 10px 10px 0; padding: .4em 1em; margin: .7em 0; }

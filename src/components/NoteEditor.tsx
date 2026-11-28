@@ -4,10 +4,12 @@ import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
 import { Placeholder } from '@tiptap/extensions'
-import { Bold, Check, Heading1, Heading2, Highlighter, Italic, List, ListOrdered, Loader2, Quote, SpellCheck, Strikethrough, WandSparkles, X } from 'lucide-react'
+import { TableKit } from '@tiptap/extension-table'
+import { Bold, Check, Heading1, Heading2, Highlighter, Italic, List, ListOrdered, Loader2, Quote, ShieldCheck, SpellCheck, Strikethrough, WandSparkles, X } from 'lucide-react'
 import { DOMSerializer } from '@tiptap/pm/model'
-import { NoteIssues, issuesKey, findIssue, checkPrompt, improvePrompt, cleanHtml, type NoteIssue, type IssueKind } from '../lib/noteCheck'
-import { AIError, getAI } from '../lib/ai'
+import { NoteIssues, issuesKey, findIssue, blockWith, checkPrompt, improvePrompt, factPrompt, cleanHtml, type NoteIssue, type IssueKind } from '../lib/noteCheck'
+import { AIError, getAI, noteText } from '../lib/ai'
+import { ToolBtn } from './ToolBtn'
 import { uid } from '../db/db'
 import { createNote, findNoteByTitle, updateNote } from '../db/repo'
 import { db } from '../db/db'
@@ -45,7 +47,8 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ link: false, code: false, codeBlock: false, horizontalRule: false }),
+      StarterKit.configure({ link: false }),
+      TableKit.configure({ table: { resizable: false } }),
       Highlight.configure({ multicolor: true }),
       WikiLink,
       NoteIssues,
@@ -56,7 +59,7 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
       attributes: { class: 'prose-note', spellcheck: 'false' },
       // Terminou um parágrafo (Enter): revisa ele em segundo plano
       handleKeyDown: (view, event) => {
-        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && view.state.selection.$from.parent.type.name !== 'codeBlock') {
           const para = view.state.selection.$from.parent.textContent
           window.setTimeout(() => checkRef.current(para), 30)
         }
@@ -237,6 +240,7 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
       html = div.innerHTML
     }
     if (editor.getText().trim().length < 20) return setAiNote('Escreva um pouco mais antes de pedir pra melhorar.')
+    setPop(null)
     setImprove({ loading: true, part })
     try {
       const ai = await getAI()
@@ -255,7 +259,68 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
     else editor.chain().focus().selectAll().insertContent(improve.html).run()
     editor.view.dispatch(editor.state.tr.setMeta(issuesKey, []))
     setImprove(null)
+    setPop(null)
   }
+  // ---------- Checar informações ----------
+  type Fact = { issue: NoteIssue; level: 'errado' | 'impreciso' }
+  const [facts, setFacts] = useState<{ loading: boolean; summary?: string; items?: Fact[] } | null>(null)
+  const runFacts = async () => {
+    if (!editor) return
+    if (editor.getText().trim().length < 40) return setAiNote('Escreva um pouco mais antes de checar as informações.')
+    setPop(null)
+    setFacts({ loading: true })
+    try {
+      const ai = await getAI()
+      if (!ai) throw new AIError('unavailable', 'Checar informações só funciona com o Claude (abra pelo claude.ai).')
+      const o = await ai.json<{ resumo?: string; problemas?: { tipo?: string; trecho?: string; correcao?: string; motivo?: string }[] }>(
+        factPrompt(subject?.name ?? '', note.title, noteText(editor.getHTML(), 12000)),
+        { tier: 'complex', fresh: true },
+      )
+      const items: Fact[] = (o?.problemas ?? [])
+        .filter((x) => x?.trecho && x.motivo)
+        .slice(0, 10)
+        .map((x) => {
+          const level = x.tipo === 'impreciso' ? 'impreciso' : 'errado'
+          const wrong = String(x.trecho)
+          return {
+            level,
+            issue: {
+              id: uid(),
+              kind: 'conteúdo' as const,
+              wrong,
+              fix: String(x.correcao ?? ''),
+              why: String(x.motivo ?? ''),
+              para: blockWith(editor.state.doc, wrong),
+              label: level === 'errado' ? 'Informação errada' : 'Informação imprecisa',
+            },
+          }
+        })
+      // Os que dá para achar no texto ficam sublinhados
+      const marked = items.filter((f) => f.issue.para && f.issue.fix !== f.issue.wrong).map((f) => f.issue)
+      if (!editor.isDestroyed) {
+        const cur = issuesKey.getState(editor.state)?.issues ?? []
+        editor.view.dispatch(editor.state.tr.setMeta(issuesKey, [...cur.filter((c) => !c.label), ...marked]))
+      }
+      setFacts({ loading: false, summary: String(o?.resumo ?? ''), items })
+    } catch (e) {
+      setFacts(null)
+      setAiNote(e instanceof AIError ? e.message : 'Não consegui checar agora. Tente de novo.')
+    }
+  }
+  const showInText = (it: NoteIssue) => {
+    setFacts(null)
+    window.setTimeout(() => {
+      const el = wrapRef.current?.querySelector<HTMLElement>(`[data-issue="${it.id}"]`)
+      if (!el) return
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      window.setTimeout(() => openIssue(el), 350)
+    }, 50)
+  }
+  const fixFact = (f: Fact) => {
+    applyFix(f.issue)
+    setFacts((cur) => (cur ? { ...cur, items: cur.items?.filter((x) => x.issue.id !== f.issue.id) } : cur))
+  }
+
   useEffect(() => {
     if (!aiNote) return
     const t = window.setTimeout(() => setAiNote(''), 5000)
@@ -328,10 +393,10 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
             {issues.length} {issues.length === 1 ? 'aviso' : 'avisos'}
           </button>
         )}
-        <button onClick={() => void runImprove()} disabled={improve?.loading} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#6233d6] transition hover:bg-[#f3eeff] disabled:opacity-60" title="Deixar a nota (ou o trecho selecionado) organizada">
-          {improve?.loading ? <Loader2 size={15} className="animate-spin" /> : <WandSparkles size={15} />}
-          {improve?.loading ? 'Organizando…' : 'Melhorar texto'}
-        </button>
+        <span className="flex items-center gap-1.5 pl-1">
+          <ToolBtn size="sm" icon={WandSparkles} label="Melhorar texto" busy={improve?.loading} busyLabel="Organizando…" from="#a78bfa" to="#6233d6" onClick={() => void runImprove()} title="Deixar a nota (ou o trecho selecionado) organizada e fácil de reler" />
+          <ToolBtn size="sm" icon={ShieldCheck} label="Checar informações" busy={facts?.loading} busyLabel="Checando…" from="#2fcf9b" to="#0f8a63" onClick={() => void runFacts()} title="O Claude confere se o que está escrito está certo" />
+        </span>
         {/* falar em vez de digitar: o texto entra onde está o cursor */}
         <span className="ml-auto flex items-center gap-2 pr-1">
           <span className="hidden text-xs font-semibold text-muted sm:inline">Falar</span>
@@ -357,7 +422,7 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
         {pop && (
           <div className="capi-pop absolute z-20 w-[320px] max-w-full rounded-2xl border border-line bg-white p-3.5 shadow-[0_18px_40px_-16px_rgba(16,24,40,.45)]" style={{ left: pop.x, top: pop.y }} onClick={(e) => e.stopPropagation()}>
             <div className="mb-1.5 flex items-center gap-2">
-              <span className={`rounded-md px-2 py-0.5 text-[11px] font-extrabold ${pop.issue.kind === 'conteúdo' ? 'bg-[#fff1e0] text-[#b45309]' : 'bg-[#ffecef] text-[#c9273b]'}`}>{KIND_LABEL[pop.issue.kind]}</span>
+              <span className={`rounded-md px-2 py-0.5 text-[11px] font-extrabold ${pop.issue.kind === 'conteúdo' ? 'bg-[#fff1e0] text-[#b45309]' : 'bg-[#ffecef] text-[#c9273b]'}`}>{pop.issue.label ?? KIND_LABEL[pop.issue.kind]}</span>
               <button onClick={() => setPop(null)} className="ml-auto rounded-md p-1 text-muted hover:bg-slate-100" aria-label="Fechar">
                 <X size={14} />
               </button>
@@ -402,6 +467,50 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
               <button onClick={useImproved} className="inline-flex items-center gap-2 rounded-xl bg-[#6233d6] px-4 py-2.5 text-sm font-bold text-white hover:brightness-110">
                 <Check size={15} /> Usar esta versão
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {facts && !facts.loading && (
+        <div className="fixed inset-0 z-[80] grid place-items-center bg-[#121826]/45 p-4 backdrop-blur-[2px]" onClick={() => setFacts(null)}>
+          <div className="capi-pop flex max-h-[86vh] w-full max-w-2xl flex-col overflow-hidden rounded-[22px] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Checagem das informações">
+            <div className="flex items-center gap-3 border-b border-line px-5 py-4">
+              <span className="grid h-10 w-10 place-items-center rounded-xl text-white" style={{ background: 'linear-gradient(145deg, #2fcf9b, #0f8a63)' }}>
+                <ShieldCheck size={20} />
+              </span>
+              <div className="min-w-0">
+                <div className="font-display text-lg font-bold">{facts.items?.length ? `${facts.items.length} ${facts.items.length === 1 ? 'ponto para revisar' : 'pontos para revisar'}` : 'Tudo confere'}</div>
+                {facts.summary && <div className="text-[13px] text-muted">{facts.summary}</div>}
+              </div>
+              <button onClick={() => setFacts(null)} className="ml-auto rounded-lg p-1.5 text-muted hover:bg-slate-100" aria-label="Fechar">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="thin-scroll space-y-3 overflow-y-auto px-5 py-4">
+              {!facts.items?.length && <p className="py-4 text-center text-sm text-muted">Não achei nada errado no que você escreveu.</p>}
+              {facts.items?.map((f) => {
+                const found = !!f.issue.para
+                return (
+                  <div key={f.issue.id} className="rounded-2xl border border-line p-4">
+                    <span className={`rounded-md px-2 py-0.5 text-[11px] font-extrabold ${f.level === 'errado' ? 'bg-[#ffecef] text-[#c9273b]' : 'bg-[#fff1e0] text-[#b45309]'}`}>{f.level === 'errado' ? 'Errado' : 'Impreciso'}</span>
+                    <p className="mt-2 text-[14px] text-slate-400 line-through decoration-slate-300">{f.issue.wrong}</p>
+                    {f.issue.fix && <p className="mt-0.5 text-[14px] font-semibold text-[#0f8a63]">{f.issue.fix}</p>}
+                    <p className="mt-2 text-[13.5px] leading-snug text-slate-700">{f.issue.why}</p>
+                    {found && (
+                      <div className="mt-3 flex gap-2">
+                        {f.issue.fix && f.issue.fix !== f.issue.wrong && (
+                          <button onClick={() => fixFact(f)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#0f8a63] px-3 py-1.5 text-sm font-bold text-white hover:brightness-110">
+                            <Check size={14} /> Corrigir
+                          </button>
+                        )}
+                        <button onClick={() => showInText(f.issue)} className="rounded-xl px-3 py-1.5 text-sm font-semibold text-muted hover:bg-slate-100">
+                          Ver no texto
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </div>
         </div>

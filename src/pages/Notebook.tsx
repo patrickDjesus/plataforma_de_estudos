@@ -8,6 +8,7 @@ import type { Note } from '../db/types'
 import { AREA_COLOR, tint } from '../lib/colors'
 import { linkedTitles, renameLinks } from '../lib/wikilink'
 import { NoteEditor } from '../components/NoteEditor'
+import { ToolBtn } from '../components/ToolBtn'
 import { CardsPanel } from '../components/CardsPanel'
 import { ChallengeModal, ExplainModal } from '../components/ChallengeModal'
 import { SubjectIcon } from '../components/SubjectIcon'
@@ -183,41 +184,39 @@ export function NotebookPage() {
                   </option>
                 ))}
               </select>
-              <select
-                className="rounded-lg border border-line bg-white px-2 py-1 text-xs font-semibold text-slate-600"
-                value={note.topicId ?? ''}
-                onChange={(e) => updateNote(note.id, { topicId: e.target.value || undefined })}
+              <label
+                className="flex items-center gap-1.5 rounded-lg border border-line bg-white py-1 pr-1 pl-2 text-xs"
+                title="Tópico da matéria (os que você cadastrou em Matérias). Agrupa a nota na lista da esquerda e guia o Desafie-me e o Explicar."
               >
-                <option value="">Sem tópico</option>
-                {topics
-                  .filter((t) => t.subjectId === note.subjectId)
-                  .map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-              </select>
-              <span className="ml-auto text-xs text-muted">Salvo automaticamente</span>
-              <button onClick={() => setModal('desafio')} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand hover:bg-brand-soft" title="Teste o que você sabe sobre este tópico">
-                <Swords size={14} /> Desafie-me
-              </button>
-              <button onClick={() => setModal('explicar')} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand hover:bg-brand-soft" title="O Claude explica o tópico para você começar a anotar">
-                <Sparkles size={14} /> Explicar
-              </button>
-              <button onClick={() => navigate(`/mapa?nota=${note.id}`)} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand hover:bg-brand-soft" title="Ver as conexões desta nota no mapa">
-                <Waypoints size={14} /> Ver no mapa
-              </button>
-              <button
-                onClick={async () => {
-                  if (!(await askConfirm(`Excluir a nota "${note.title}"?`))) return
-                  await deleteNote(note.id)
-                  navigate('/caderno')
-                }}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                title="Excluir nota"
-              >
-                <Trash2 size={16} />
-              </button>
+                <span className="font-semibold text-muted">Tópico</span>
+                <select className="max-w-40 bg-transparent font-semibold text-slate-700 outline-none" value={note.topicId ?? ''} onChange={(e) => updateNote(note.id, { topicId: e.target.value || undefined })}>
+                  <option value="">nenhum</option>
+                  {topics
+                    .filter((t) => t.subjectId === note.subjectId)
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <span className="ml-auto flex flex-wrap items-center gap-2">
+                <ToolBtn size="sm" icon={Swords} label="Desafie-me" from="#ff9f5a" to="#e5484d" onClick={() => setModal('desafio')} title="Teste o que você sabe sobre este tópico" />
+                <ToolBtn size="sm" icon={Sparkles} label="Explicar" from="#7c9bff" to="#3e63f2" onClick={() => setModal('explicar')} title="O Claude explica o tópico para você começar a anotar" />
+                <ToolBtn size="sm" icon={Waypoints} label="Ver no mapa" from="#3fd0e0" to="#0e8fa3" onClick={() => navigate(`/mapa?nota=${note.id}`)} title="Ver as conexões desta nota no mapa" />
+                <button
+                  onClick={async () => {
+                    if (!(await askConfirm(`Excluir a nota "${note.title}"?`))) return
+                    await deleteNote(note.id)
+                    navigate('/caderno')
+                  }}
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                  title="Excluir nota"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </span>
+
             </div>
             <input
               key={note.id + note.title}

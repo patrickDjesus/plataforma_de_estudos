@@ -19,6 +19,8 @@ export interface NoteIssue {
   why: string
   /** Texto do parágrafo onde foi achado (para achar o lugar certo quando o trecho se repete). */
   para: string
+  /** Rótulo no balão (ex.: "Informação errada"); sem ele, vale o tipo. */
+  label?: string
 }
 
 export const issuesKey = new PluginKey<{ issues: NoteIssue[]; deco: DecorationSet }>('noteIssues')
@@ -62,6 +64,18 @@ export function findIssue(doc: PMNode, issue: NoteIssue): { from: number; to: nu
     return false
   })
   return best ?? fallback
+}
+
+/** Texto do primeiro bloco que contém o trecho (vazio se não achar). */
+export function blockWith(doc: PMNode, wrong: string) {
+  let found = ''
+  doc.descendants((node) => {
+    if (found) return false
+    if (!node.isTextblock) return true
+    if (node.textContent.includes(wrong)) found = node.textContent
+    return false
+  })
+  return found
 }
 
 function build(doc: PMNode, issues: NoteIssue[]) {
@@ -122,18 +136,46 @@ Responda SOMENTE com JSON: {"problemas":[{"tipo":"ortografia","trecho":"","corre
 export const improvePrompt = (subject: string, title: string, html: string, part: boolean) => `Reorganize ${part ? 'este trecho de uma anotação' : 'esta anotação'} de estudo para ficar clara e bonita de reler depois.
 Matéria: ${subject || 'não informada'}. Título da nota: "${title}".
 Regras:
-- Mantenha TODA a informação e o sentido. Não invente conteúdo novo nem exemplos que não estão lá.
-- Corrija erros de português e de conteúdo evidentes.
-- Organize ${part ? 'o trecho' : 'por assunto, com subtítulos (h2)'}, parágrafos curtos, listas quando houver enumeração ou passos, <strong> nos termos-chave (sem exagero).
+- Mantenha TODA a informação e o sentido. Não invente conteúdo novo nem exemplos que não estão lá. Não faça checagem de fatos: só organize.
+- Corrija erros de português evidentes.
+- Organize ${part ? 'o trecho' : 'por assunto, com subtítulos (h2, e h3 se precisar)'}, parágrafos curtos, <strong> nos termos-chave (sem exagero).
 - Mantenha o tom simples do estudante; frases diretas.
 - Mantenha exatamente os trechos <span class="wikilink" data-target="...">...</span> e <mark ...>...</mark> que existirem.
-- Use só estas tags: h1, h2, p, ul, ol, li, strong, em, s, blockquote, mark, span.
+
+Ferramentas de visualização: use as que deixarem a nota mais fácil de entender e revisar, só quando o conteúdo pedir (não force):
+- <table> com <tr><th>…</th></tr> na primeira linha e <tr><td>…</td></tr> nas outras: para comparar coisas, listar itens com propriedades (ex.: comando | para que serve | exemplo), datas e eventos, prós e contras. Tabela curta e objetiva.
+- <ol>: passos, ordem de execução, etapas de um processo. <ul>: itens soltos.
+- <pre><code>…</code></pre>: código, comandos, consultas SQL, fórmulas longas escritas como texto. <code> para um comando ou nome curto dentro da frase.
+- <blockquote>: uma caixa de destaque para regra importante, definição ou "cuidado com isso". Comece com <strong>Definição:</strong>, <strong>Regra:</strong>, <strong>Atenção:</strong> ou <strong>Dica:</strong>.
+- <mark style="background-color: #fde047">…</mark>: só para a ideia mais importante de cada parte (no máximo uma por parte).
+- <hr>: separar partes bem diferentes.
+- Tags permitidas: h2, h3, p, ul, ol, li, strong, em, s, code, pre, blockquote, mark, span, table, tr, th, td, hr.
 ${part ? '' : '- Não repita o título da nota no começo.'}
 
 ${part ? 'Trecho' : 'Texto atual'} (HTML):
 ${html}
 
 Responda SOMENTE com o HTML novo, sem explicação e sem \`\`\`.`
+
+/** Monta o pedido para checar se as informações da nota estão certas. */
+export const factPrompt = (subject: string, title: string, text: string) => `Você é um professor experiente checando as anotações de estudo de um estudante brasileiro.
+Matéria: ${subject || 'não informada'}. Nota: "${title}".
+
+Anotação:
+"""
+${text}
+"""
+
+Confira se cada informação está correta e tem fundamento. Aponte:
+- "errado": afirmação falsa, conceito trocado, definição errada, data/número/fórmula errados, exemplo que não funciona;
+- "impreciso": meio certo, mas incompleto ou generalizado de um jeito que vai confundir depois (ex.: "sempre" quando nem sempre).
+NÃO aponte português, estilo, gíria, abreviação nem coisa que só falta (a nota não precisa ter tudo). Se a informação estiver certa, não aponte. Não invente erro.
+Para cada problema:
+- "trecho": cópia EXATA de um pedaço da anotação (2 a 14 palavras, dentro de uma frase só);
+- "correcao": como esse trecho fica certo (vai substituir o trecho; mesmo tamanho aproximado);
+- "motivo": por que está errado e qual é o certo, em português simples, até 35 palavras.
+"resumo": uma frase curta dizendo o quanto a nota está confiável.
+Responda SOMENTE com JSON: {"resumo":"","problemas":[{"tipo":"errado","trecho":"","correcao":"","motivo":""}]}`
 
 const ALLOWED: Record<string, string[]> = {
   h1: [],
@@ -150,6 +192,15 @@ const ALLOWED: Record<string, string[]> = {
   s: [],
   blockquote: [],
   br: [],
+  code: [],
+  pre: [],
+  hr: [],
+  table: [],
+  thead: [],
+  tbody: [],
+  tr: [],
+  th: ['colspan', 'rowspan'],
+  td: ['colspan', 'rowspan'],
   mark: ['data-color', 'style'],
   span: ['class', 'data-target'],
 }
