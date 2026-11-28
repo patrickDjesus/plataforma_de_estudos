@@ -13,11 +13,18 @@ import { useSyncStatus } from '../lib/cloud'
 import { useTimer } from '../db/hooks'
 import { MascotHost } from './MascotHost'
 
-/** Nome da aba: com o cronômetro ligado (ou sem espaço) fica só o ícone e o nome abre ao passar o mouse. */
-const labelCls = (compact: boolean) =>
-  `block overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-300 ease-out group-hover:ml-1.5 group-hover:max-w-36 group-hover:opacity-100 group-focus-visible:ml-1.5 group-focus-visible:max-w-36 group-focus-visible:opacity-100 ${
-    compact ? 'ml-0 max-w-0 opacity-0' : 'ml-0 max-w-0 opacity-0 @min-[600px]:ml-1.5 @min-[600px]:max-w-36 @min-[600px]:opacity-100'
-  }`
+/** Nome da aba: com o cronômetro ligado (ou sem espaço) fica só o ícone e o nome abre ao passar o mouse.
+ * A coluna da grade vai de 0fr a 1fr, então a abertura acompanha a largura exata do nome.
+ * essential-motion: anima mesmo com "reduzir animações" ligado no Windows (foi pedido). */
+function NavLabel({ text, compact }: { text: string; compact: boolean }) {
+  const open = 'group-hover:ml-1.5 group-hover:grid-cols-[1fr] group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:ml-1.5 group-focus-visible:grid-cols-[1fr] group-focus-visible:opacity-100 group-focus-visible:translate-x-0'
+  const wide = compact ? '' : '@min-[600px]:ml-1.5 @min-[600px]:grid-cols-[1fr] @min-[600px]:opacity-100 @min-[600px]:translate-x-0'
+  return (
+    <span className={`nav-label essential-motion ml-0 grid -translate-x-1 grid-cols-[0fr] opacity-0 ${open} ${wide}`}>
+      <span className="min-w-0 overflow-hidden whitespace-nowrap">{text}</span>
+    </span>
+  )
+}
 
 const NAV = [
   { to: '/', label: 'Início', icon: House },
@@ -108,7 +115,7 @@ export function Layout() {
                 }
               >
                 <Icon size={18} strokeWidth={2} />
-                <span className={labelCls(timing)}>{label}</span>
+                <NavLabel text={label} compact={timing} />
               </NavLink>
             ))}
             <MoreMenu compact={timing} />
@@ -158,7 +165,7 @@ function MoreMenu({ compact }: { compact: boolean }) {
         }`}
       >
         <LayoutGrid size={18} />
-        <span className={labelCls(compact)}>Mais</span>
+        <NavLabel text="Mais" compact={compact} />
         <ChevronDown size={14} className={`ml-1 transition ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
