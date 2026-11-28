@@ -1,42 +1,45 @@
-import type { LucideIcon } from 'lucide-react'
 import { Loader2 } from 'lucide-react'
+import { ToolIcon, TOOL_COLORS, type ToolName } from './ToolIcon'
 
-/** Botão de ferramenta no estilo do site: ícone em quadradinho com degradê, sobe ao passar o mouse e o ícone mexe. */
+/** Botão de ferramenta: selo desenhado + nome. Sobe ao passar o mouse e o desenho ganha vida. */
 export function ToolBtn({
-  icon: Icon,
+  tool,
   label,
-  from,
-  to,
   onClick,
   busy,
   busyLabel,
   title,
-  size = 'md',
+  variant = 'chip',
 }: {
-  icon: LucideIcon
+  tool: ToolName
   label: string
-  from: string
-  to: string
   onClick: () => void
   busy?: boolean
   busyLabel?: string
   title?: string
-  size?: 'sm' | 'md'
+  /** chip: com borda (topo da nota); dock: sem borda (barra flutuante) */
+  variant?: 'chip' | 'dock'
 }) {
-  const sm = size === 'sm'
+  const to = TOOL_COLORS[tool][1]
   return (
     <button
       onClick={onClick}
       disabled={busy}
       title={title}
-      className={`act-btn tool-btn essential-motion inline-flex items-center rounded-xl border border-line bg-white font-bold text-ink shadow-[0_6px_14px_-10px_rgba(16,24,40,.45)] disabled:cursor-wait ${busy ? 'busy' : ''} ${sm ? 'gap-1.5 py-1 pr-2.5 pl-1 text-[12.5px]' : 'gap-2 py-1 pr-3 pl-1 text-[13px]'}`}
+      className={`tool-btn essential-motion relative inline-flex items-center gap-2 overflow-hidden font-bold text-ink disabled:cursor-wait ${busy ? 'busy' : ''} ${
+        variant === 'chip'
+          ? 'rounded-2xl border border-line bg-white py-1 pr-3.5 pl-1 text-[13px] shadow-[0_6px_14px_-10px_rgba(16,24,40,.45)]'
+          : 'rounded-[14px] py-1 pr-3.5 pl-1 text-[13.5px] hover:bg-white'
+      }`}
       style={{ ['--tool' as string]: to }}
     >
-      <span
-        className={`grid shrink-0 place-items-center rounded-lg text-white shadow-[0_4px_10px_-4px_var(--tool)] ${sm ? 'h-6 w-6' : 'h-7 w-7'}`}
-        style={{ background: `linear-gradient(145deg, ${from}, ${to})` }}
-      >
-        {busy ? <Loader2 size={sm ? 13 : 15} className="animate-spin" /> : <Icon size={sm ? 13 : 15} strokeWidth={2.3} className="act-ic act-wiggle" />}
+      <span className="relative">
+        <ToolIcon name={tool} size={variant === 'chip' ? 30 : 34} />
+        {busy && (
+          <span className="absolute inset-0 grid place-items-center rounded-[10px] bg-black/25 text-white">
+            <Loader2 size={16} className="animate-spin" />
+          </span>
+        )}
       </span>
       {busy && busyLabel ? busyLabel : label}
     </button>

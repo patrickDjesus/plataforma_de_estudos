@@ -5,9 +5,9 @@ import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
 import { Placeholder } from '@tiptap/extensions'
 import { TableKit } from '@tiptap/extension-table'
-import { Bold, Check, Heading1, Heading2, Highlighter, Italic, List, ListOrdered, Loader2, Quote, ShieldCheck, SpellCheck, Strikethrough, WandSparkles, X } from 'lucide-react'
+import { Bold, Check, Heading1, Heading2, Highlighter, Italic, List, ListOrdered, Quote, ShieldCheck, Strikethrough, WandSparkles, X } from 'lucide-react'
 import { DOMSerializer } from '@tiptap/pm/model'
-import { NoteIssues, issuesKey, findIssue, blockWith, checkPrompt, improvePrompt, factPrompt, cleanHtml, type NoteIssue, type IssueKind } from '../lib/noteCheck'
+import { NoteIssues, issuesKey, findIssue, blockWith, improvePrompt, factPrompt, cleanHtml, type NoteIssue, type IssueKind } from '../lib/noteCheck'
 import { AIError, getAI, noteText } from '../lib/ai'
 import { ToolBtn } from './ToolBtn'
 import { uid } from '../db/db'
@@ -20,7 +20,6 @@ import { MicButton } from './Voice'
 import { Fx } from './Fx'
 
 const HIGHLIGHTS = ['#fde047', '#86efac', '#93c5fd', '#f9a8d4', '#fdba74', '#c4b5fd']
-const AUTO_KEY = 'mendonca-note-autocheck'
 const KIND_LABEL: Record<IssueKind, string> = { ortografia: 'Ortografia', gramática: 'Gramática', conteúdo: 'Conteúdo' }
 
 export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note: Note; subject?: Subject; allTitles: Set<string>; reloadToken?: number }) {
@@ -29,21 +28,9 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
   const wrapRef = useRef<HTMLDivElement>(null)
   const areaRef = useRef<HTMLDivElement>(null)
 
-  // ---------- Revisão automática (ao dar Enter) ----------
-  const [autoCheck, setAutoCheck] = useState(() => {
-    try {
-      return localStorage.getItem(AUTO_KEY) !== '0'
-    } catch {
-      return true
-    }
-  })
-  const autoRef = useRef(autoCheck)
-  autoRef.current = autoCheck
-  const [checking, setChecking] = useState(0)
-  const [aiNote, setAiNote] = useState('')
-  const checked = useRef(new Set<string>())
+
   const ignored = useRef(new Set<string>())
-  const checkRef = useRef<(para: string) => void>(() => {})
+  const [aiNote, setAiNote] = useState('')
 
   const editor = useEditor({
     extensions: [
@@ -57,14 +44,6 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
     content: note.content,
     editorProps: {
       attributes: { class: 'prose-note', spellcheck: 'false' },
-      // Terminou um parágrafo (Enter): revisa ele em segundo plano
-      handleKeyDown: (view, event) => {
-        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && view.state.selection.$from.parent.type.name !== 'codeBlock') {
-          const para = view.state.selection.$from.parent.textContent
-          window.setTimeout(() => checkRef.current(para), 30)
-        }
-        return false
-      },
     },
     onUpdate: ({ editor }) => {
       window.clearTimeout(saveTimer.current)
@@ -148,40 +127,6 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
     navigate(`/caderno/${id}`)
   }
 
-  checkRef.current = async (raw: string) => {
-    const para = raw.trim()
-    if (!editor || !autoRef.current || para.length < 20 || checked.current.has(para)) return
-    checked.current.add(para)
-    setChecking((n) => n + 1)
-    try {
-      const ai = await getAI()
-      if (!ai) throw new AIError('unavailable', 'A revisão automática só funciona com o Claude (abra pelo claude.ai).')
-      const all = editor.getText()
-      const at = all.lastIndexOf(para)
-      const context = (at > 0 ? all.slice(0, at) : all.replace(para, '')).slice(-1500).trim()
-      const o = await ai.json<{ problemas?: { tipo?: string; trecho?: string; correcao?: string; motivo?: string }[] }>(checkPrompt(subject?.name ?? '', note.title, context, para))
-      const found: NoteIssue[] = (o?.problemas ?? [])
-        .filter((x) => x?.trecho && para.includes(x.trecho) && x.correcao !== undefined && x.correcao !== x.trecho && !ignored.current.has(`${x.trecho}|${para}`))
-        .slice(0, 4)
-        .map((x) => ({
-          id: uid(),
-          kind: x.tipo === 'conteúdo' || x.tipo === 'conteudo' ? 'conteúdo' : x.tipo === 'gramática' || x.tipo === 'gramatica' ? 'gramática' : 'ortografia',
-          wrong: String(x.trecho),
-          fix: String(x.correcao ?? ''),
-          why: String(x.motivo ?? ''),
-          para,
-        }))
-      if (found.length && !editor.isDestroyed) {
-        const cur = issuesKey.getState(editor.state)?.issues ?? []
-        editor.view.dispatch(editor.state.tr.setMeta(issuesKey, [...cur.filter((c) => c.para !== para), ...found]))
-      }
-    } catch (e) {
-      checked.current.delete(para)
-      if (e instanceof AIError && e.code === 'unavailable') setAiNote(e.message)
-    } finally {
-      setChecking((n) => n - 1)
-    }
-  }
 
   const issues = useEditorState({ editor, selector: ({ editor: e }) => (e ? (issuesKey.getState(e.state)?.issues ?? []) : []) }) ?? []
   const [pop, setPop] = useState<{ issue: NoteIssue; x: number; y: number } | null>(null)
@@ -192,6 +137,21 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
     const r = el.getBoundingClientRect()
     setPop({ issue: it, x: Math.min(Math.max(0, r.left - box.left), box.width - 320), y: r.bottom - box.top + 8 })
   }
+  // Clicar fora do balão (ou Esc) fecha ele
+  useEffect(() => {
+    if (!pop) return
+    const close = (e: MouseEvent) => {
+      const t = e.target as HTMLElement
+      if (!t.closest('.issue-pop') && !t.closest('.note-issue')) setPop(null)
+    }
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPop(null)
+    window.addEventListener('mousedown', close)
+    window.addEventListener('keydown', esc)
+    return () => {
+      window.removeEventListener('mousedown', close)
+      window.removeEventListener('keydown', esc)
+    }
+  }, [pop])
   const dropIssue = (id: string) => {
     if (!editor) return
     const cur = issuesKey.getState(editor.state)?.issues ?? []
@@ -209,22 +169,6 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
     ignored.current.add(`${it.wrong}|${it.para}`)
     dropIssue(it.id)
     setPop(null)
-  }
-  const goToFirstIssue = () => {
-    const el = wrapRef.current?.querySelector<HTMLElement>('.note-issue')
-    if (!el) return
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    window.setTimeout(() => openIssue(el), 350)
-  }
-  const toggleAuto = () => {
-    const v = !autoCheck
-    setAutoCheck(v)
-    try {
-      localStorage.setItem(AUTO_KEY, v ? '1' : '0')
-    } catch {
-      /* sem armazenamento */
-    }
-    if (!v && editor) editor.view.dispatch(editor.state.tr.setMeta(issuesKey, []))
   }
 
   // ---------- Melhorar o texto ----------
@@ -336,7 +280,7 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
 
   return (
     <div ref={wrapRef}>
-      <div className="sticky top-16 z-10 mb-4 flex flex-wrap items-center gap-1 rounded-2xl border border-line bg-white/95 p-1.5 backdrop-blur">
+      <div className="sticky top-[76px] z-10 mb-4 flex flex-wrap items-center gap-1 rounded-2xl border border-line bg-white/95 p-1.5 backdrop-blur">
         <button className={btn(state?.h1)} style={activeStyle(state?.h1)} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} title="Título">
           <Heading1 size={17} />
         </button>
@@ -374,42 +318,18 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
             title="Destacar"
           />
         ))}
-        <button onClick={() => editor.chain().focus().unsetHighlight().run()} className="ml-1 rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-slate-100">
-          Limpar
-        </button>
-        <span className="mx-1 h-6 w-px bg-line" />
-        {/* revisão automática ao dar Enter */}
-        <button
-          onClick={toggleAuto}
-          aria-pressed={autoCheck}
-          title={autoCheck ? 'Revisão ligada: cada parágrafo é revisado quando você dá Enter' : 'Revisão desligada'}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${autoCheck ? 'bg-[#eef2ff] text-[#3e63f2]' : 'text-muted hover:bg-slate-100'}`}
-        >
-          {checking > 0 ? <Loader2 size={15} className="animate-spin" /> : <SpellCheck size={15} />}
-          {checking > 0 ? 'Revisando…' : autoCheck ? 'Revisão ligada' : 'Revisão desligada'}
-        </button>
-        {issues.length > 0 && (
-          <button onClick={goToFirstIssue} className="inline-flex items-center gap-1 rounded-lg bg-[#ffecef] px-2 py-1.5 text-xs font-bold text-[#c9273b] hover:brightness-95" title="Ver o primeiro aviso">
-            {issues.length} {issues.length === 1 ? 'aviso' : 'avisos'}
-          </button>
-        )}
-        <span className="flex items-center gap-1.5 pl-1">
-          <ToolBtn size="sm" icon={WandSparkles} label="Melhorar texto" busy={improve?.loading} busyLabel="Organizando…" from="#a78bfa" to="#6233d6" onClick={() => void runImprove()} title="Deixar a nota (ou o trecho selecionado) organizada e fácil de reler" />
-          <ToolBtn size="sm" icon={ShieldCheck} label="Checar informações" busy={facts?.loading} busyLabel="Checando…" from="#2fcf9b" to="#0f8a63" onClick={() => void runFacts()} title="O Claude confere se o que está escrito está certo" />
-        </span>
         {/* falar em vez de digitar: o texto entra onde está o cursor */}
-        <span className="ml-auto flex items-center gap-2 pr-1">
-          <span className="hidden text-xs font-semibold text-muted sm:inline">Falar</span>
-          <MicButton
-            color={color}
-            onPartial={setPartial}
-            onFinal={(t) => {
-              const before = editor.state.doc.textBetween(Math.max(0, editor.state.selection.from - 1), editor.state.selection.from)
-              const text = (before && !/\s/.test(before) ? ' ' : '') + t.trim().replace(/^./, (c) => (before === '' || /[.!?]\s*$/.test(before) ? c.toUpperCase() : c)) + ' '
-              editor.chain().focus().insertContent(text).run()
-            }}
-          />
-        </span>
+        <MicButton
+          big
+          className="ml-auto"
+          color={color}
+          onPartial={setPartial}
+          onFinal={(t) => {
+            const before = editor.state.doc.textBetween(Math.max(0, editor.state.selection.from - 1), editor.state.selection.from)
+            const text = (before && !/\s/.test(before) ? ' ' : '') + t.trim().replace(/^./, (c) => (before === '' || /[.!?]\s*$/.test(before) ? c.toUpperCase() : c)) + ' '
+            editor.chain().focus().insertContent(text).run()
+          }}
+        />
         {partial && (
           <div className="capi-pop basis-full px-2 pb-1 text-sm text-muted italic">
             <Fx name="mic" /> {partial}…
@@ -420,7 +340,7 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
       <div ref={areaRef} onClick={onClick} className="relative">
         <EditorContent editor={editor} />
         {pop && (
-          <div className="capi-pop absolute z-20 w-[320px] max-w-full rounded-2xl border border-line bg-white p-3.5 shadow-[0_18px_40px_-16px_rgba(16,24,40,.45)]" style={{ left: pop.x, top: pop.y }} onClick={(e) => e.stopPropagation()}>
+          <div className="issue-pop capi-pop absolute z-20 w-[320px] max-w-full rounded-2xl border border-line bg-white p-3.5 shadow-[0_18px_40px_-16px_rgba(16,24,40,.45)]" style={{ left: pop.x, top: pop.y }} onClick={(e) => e.stopPropagation()}>
             <div className="mb-1.5 flex items-center gap-2">
               <span className={`rounded-md px-2 py-0.5 text-[11px] font-extrabold ${pop.issue.kind === 'conteúdo' ? 'bg-[#fff1e0] text-[#b45309]' : 'bg-[#ffecef] text-[#c9273b]'}`}>{pop.issue.label ?? KIND_LABEL[pop.issue.kind]}</span>
               <button onClick={() => setPop(null)} className="ml-auto rounded-md p-1 text-muted hover:bg-slate-100" aria-label="Fechar">
@@ -443,6 +363,15 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
             </div>
           </div>
         )}
+      </div>
+
+      {/* Ferramentas de IA: barra flutuante que acompanha a nota */}
+      <div className="pointer-events-none sticky bottom-5 z-10 mt-6 flex justify-center">
+        <div className="note-dock pointer-events-auto flex items-center gap-1 rounded-[20px] bg-[#f6f7fb]/95 p-1.5 backdrop-blur">
+          <ToolBtn variant="dock" tool="melhorar" label="Melhorar texto" busy={improve?.loading} busyLabel="Organizando…" onClick={() => void runImprove()} title="Organiza a nota (ou o trecho selecionado) para ficar fácil de reler" />
+          <span className="h-7 w-px bg-line" />
+          <ToolBtn variant="dock" tool="checar" label="Checar informações" busy={facts?.loading} busyLabel="Checando…" onClick={() => void runFacts()} title="O Claude confere se o que está escrito está certo" />
+        </div>
       </div>
 
       {improve?.html && (

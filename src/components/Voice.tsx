@@ -15,7 +15,7 @@ export function Spinner({ size = 18, color = 'currentColor' }: { size?: number; 
 }
 
 /** Botão de microfone: o que você fala vira texto (anexado ao campo). */
-export function MicButton({ onFinal, onPartial, color = '#3e63f2', className = '' }: { onFinal: (t: string) => void; onPartial?: (t: string) => void; color?: string; className?: string }) {
+export function MicButton({ onFinal, onPartial, color = '#3e63f2', className = '', big = false }: { onFinal: (t: string) => void; onPartial?: (t: string) => void; color?: string; className?: string; big?: boolean }) {
   const [engine, setEngine] = useState<VoiceEngine | null>(null)
   const [on, setOn] = useState(false)
   const [msg, setMsg] = useState('')
@@ -47,12 +47,12 @@ export function MicButton({ onFinal, onPartial, color = '#3e63f2', className = '
       <button
         type="button"
         onClick={toggle}
-        className={`essential-motion relative grid h-10 w-10 place-items-center rounded-full text-white shadow-md transition hover:scale-105 ${on ? 'mic-live' : ''}`}
+        className={`essential-motion relative grid place-items-center text-white shadow-md transition hover:scale-105 ${big ? 'h-11 w-14 rounded-[14px]' : 'h-10 w-10 rounded-full'} ${on ? 'mic-live' : ''}`}
         style={{ background: on ? '#ef4444' : color }}
         title={on ? 'Parar de ditar' : 'Falar em vez de digitar'}
         aria-label={on ? 'Parar de ditar' : 'Ditar por voz'}
       >
-        {on ? <Square size={14} fill="currentColor" /> : <Mic size={18} />}
+        {on ? <Square size={big ? 16 : 14} fill="currentColor" /> : <Mic size={big ? 22 : 18} />}
       </button>
       {msg && <span className="mt-1 max-w-56 text-right text-[11px] text-rose-600">{msg}</span>}
     </span>

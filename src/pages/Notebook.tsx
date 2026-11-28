@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Sparkles, Swords, Waypoints, ChevronDown, ChevronRight, FilePlus2, FileText, Link2, Search, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, FilePlus2, FileText, Link2, Search, Trash2 } from 'lucide-react'
 import { AREAS, useNote, useNotes, useSubjects, useTopics } from '../db/hooks'
 import { createNote, deleteNote, updateNote } from '../db/repo'
 import { db } from '../db/db'
@@ -169,41 +169,15 @@ export function NotebookPage() {
       {/* Nota aberta */}
       {note ? (
         <div className="min-w-0">
-          <Card className="relative overflow-hidden px-6 py-6 sm:px-10">
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <SubjectIcon subject={subject} size={28} />
-              <select
-                className="rounded-lg border border-line bg-white px-2 py-1 text-xs font-semibold"
-                style={{ color: subject?.color }}
-                value={note.subjectId}
-                onChange={(e) => updateNote(note.id, { subjectId: e.target.value, topicId: undefined })}
-              >
-                {subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-              <label
-                className="flex items-center gap-1.5 rounded-lg border border-line bg-white py-1 pr-1 pl-2 text-xs"
-                title="Tópico da matéria (os que você cadastrou em Matérias). Agrupa a nota na lista da esquerda e guia o Desafie-me e o Explicar."
-              >
-                <span className="font-semibold text-muted">Tópico</span>
-                <select className="max-w-40 bg-transparent font-semibold text-slate-700 outline-none" value={note.topicId ?? ''} onChange={(e) => updateNote(note.id, { topicId: e.target.value || undefined })}>
-                  <option value="">nenhum</option>
-                  {topics
-                    .filter((t) => t.subjectId === note.subjectId)
-                    .map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
+          <Card className="relative overflow-clip px-6 py-6 sm:px-10">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span title={subject?.name}>
+                <SubjectIcon subject={subject} size={34} />
+              </span>
               <span className="ml-auto flex flex-wrap items-center gap-2">
-                <ToolBtn size="sm" icon={Swords} label="Desafie-me" from="#ff9f5a" to="#e5484d" onClick={() => setModal('desafio')} title="Teste o que você sabe sobre este tópico" />
-                <ToolBtn size="sm" icon={Sparkles} label="Explicar" from="#7c9bff" to="#3e63f2" onClick={() => setModal('explicar')} title="O Claude explica o tópico para você começar a anotar" />
-                <ToolBtn size="sm" icon={Waypoints} label="Ver no mapa" from="#3fd0e0" to="#0e8fa3" onClick={() => navigate(`/mapa?nota=${note.id}`)} title="Ver as conexões desta nota no mapa" />
+                <ToolBtn tool="desafio" label="Desafie-me" onClick={() => setModal('desafio')} title="Teste o que você sabe sobre este tópico" />
+                <ToolBtn tool="explicar" label="Explicar" onClick={() => setModal('explicar')} title="O Claude explica o tópico para você começar a anotar" />
+                <ToolBtn tool="mapa" label="Ver no mapa" onClick={() => navigate(`/mapa?nota=${note.id}`)} title="Ver as conexões desta nota no mapa" />
                 <button
                   onClick={async () => {
                     if (!(await askConfirm(`Excluir a nota "${note.title}"?`))) return
