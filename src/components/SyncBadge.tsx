@@ -1,57 +1,30 @@
 import { useState } from 'react'
-import { Cloud, CloudOff, HardDrive, LogIn, Mail } from 'lucide-react'
-import { Spinner } from './Voice'
+import { CloudOff, LogIn, Mail } from 'lucide-react'
 import { Btn, Modal, inputCls } from './ui'
 import { syncError, useSyncStatus } from '../lib/cloud'
 import { sendLoginLink, signOut, supabaseConfigured, useAuthEmail } from '../lib/supabase'
 
-const LABEL = {
-  carregando: 'Conectando…',
-  sincronizado: 'Salvo na nuvem',
-  enviando: 'Salvando…',
-  local: 'Só neste navegador',
-  erro: 'Nuvem com problema',
-  entrar: 'Entrar',
-}
-
-/** Indicador discreto de sincronização ao lado do cronômetro. No site próprio, também é o botão de login. */
-export function SyncBadge({ compact = false }: { compact?: boolean }) {
+/** Aviso da nuvem ao lado do cronômetro: só aparece quando precisa de você (erro ou entrar). */
+export function SyncBadge() {
   const s = useSyncStatus()
   const [open, setOpen] = useState(false)
-  const icon =
-    s === 'sincronizado' ? <Cloud size={16} /> : s === 'local' ? <HardDrive size={16} /> : s === 'erro' ? <CloudOff size={16} /> : s === 'entrar' ? <LogIn size={16} /> : <Spinner size={16} />
-  const color =
-    s === 'sincronizado'
-      ? 'text-emerald-600 bg-emerald-50'
-      : s === 'erro'
-        ? 'text-rose-600 bg-rose-50'
-        : s === 'local'
-          ? 'text-slate-500 bg-[#f1f2f5]'
-          : s === 'entrar'
-            ? 'text-white bg-brand'
-            : 'text-brand bg-brand-soft'
-  const title =
-    s === 'local'
-      ? 'Os dados ficam salvos só neste navegador. Abra pelo claude.ai, logado, para sincronizar entre dispositivos.'
-      : s === 'entrar'
-        ? 'Entre com seu e-mail para salvar na nuvem e usar a IA.'
-        : s === 'erro'
-          ? syncError()
-          : LABEL[s]
-  const cls = `items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold ${color} ${s === 'entrar' ? 'flex' : 'hidden md:flex'}`
-
-  if (!supabaseConfigured)
+  if (s === 'erro')
     return (
-      <span className={cls} title={title}>
-        {icon}
-        <span className={compact ? 'sr-only' : 'hidden xl:inline'}>{LABEL[s]}</span>
+      <span className="hidden items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-600 md:flex" title={syncError()}>
+        <CloudOff size={16} />
+        <span className="hidden xl:inline">Nuvem com problema</span>
       </span>
     )
+  if (s !== 'entrar' || !supabaseConfigured) return null
   return (
     <>
-      <button onClick={() => setOpen(true)} className={`${cls} transition hover:brightness-95`} title={title}>
-        {icon}
-        <span className={s === 'entrar' ? '' : compact ? 'sr-only' : 'hidden xl:inline'}>{LABEL[s]}</span>
+      <button
+        onClick={() => setOpen(true)}
+        className="flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1.5 text-xs font-semibold text-white transition hover:brightness-95"
+        title="Entre com seu e-mail para salvar na nuvem e usar a IA."
+      >
+        <LogIn size={16} />
+        Entrar
       </button>
       <LoginModal open={open} onClose={() => setOpen(false)} />
     </>

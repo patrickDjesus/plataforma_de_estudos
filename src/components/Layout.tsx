@@ -13,6 +13,12 @@ import { useSyncStatus } from '../lib/cloud'
 import { useTimer } from '../db/hooks'
 import { MascotHost } from './MascotHost'
 
+/** Nome da aba: com o cronômetro ligado (ou sem espaço) fica só o ícone e o nome abre ao passar o mouse. */
+const labelCls = (compact: boolean) =>
+  `block overflow-hidden whitespace-nowrap transition-[max-width,opacity,margin] duration-300 ease-out group-hover:ml-1.5 group-hover:max-w-36 group-hover:opacity-100 group-focus-visible:ml-1.5 group-focus-visible:max-w-36 group-focus-visible:opacity-100 ${
+    compact ? 'ml-0 max-w-0 opacity-0' : 'ml-0 max-w-0 opacity-0 @min-[600px]:ml-1.5 @min-[600px]:max-w-36 @min-[600px]:opacity-100'
+  }`
+
 const NAV = [
   { to: '/', label: 'Início', icon: House },
   { to: '/calendario', label: 'Semana', icon: CalendarRange },
@@ -87,29 +93,28 @@ export function Layout() {
           <NavLink to="/" className="flex shrink-0 items-center" aria-label="Mendonça, início">
             <Logo />
           </NavLink>
-          {/* Os nomes das abas somem quando não cabem (ex.: cronômetro ligado), ficam só os ícones */}
+          {/* Com o cronômetro ligado as abas viram só ícones; o nome abre ao passar o mouse */}
           <nav className="@container flex min-w-0 flex-1 items-stretch justify-center gap-0.5">
             {NAV.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={to === '/'}
-                title={label}
                 aria-label={label}
                 className={({ isActive }) =>
-                  `relative flex items-center gap-1.5 px-2 text-[13.5px] font-semibold whitespace-nowrap transition after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t-full ${
+                  `group relative flex items-center px-2 text-[13.5px] font-semibold whitespace-nowrap transition after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t-full ${
                     isActive ? 'text-brand after:bg-brand' : 'text-slate-700 after:bg-transparent hover:text-ink'
                   }`
                 }
               >
                 <Icon size={18} strokeWidth={2} />
-                <span className="hidden @min-[600px]:inline">{label}</span>
+                <span className={labelCls(timing)}>{label}</span>
               </NavLink>
             ))}
-            <MoreMenu />
+            <MoreMenu compact={timing} />
           </nav>
           <div className="flex shrink-0 items-center gap-2">
-            <SyncBadge compact={timing} />
+            <SyncBadge />
             <TimerPill />
           </div>
         </div>
@@ -123,7 +128,7 @@ export function Layout() {
   )
 }
 
-function MoreMenu() {
+function MoreMenu({ compact }: { compact: boolean }) {
   const location = useLocation()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -145,16 +150,16 @@ function MoreMenu() {
     <div ref={ref} className="relative flex items-stretch">
       <button
         onClick={() => setOpen(!open)}
-        title="Mais páginas"
+        aria-label="Mais páginas"
         aria-expanded={open}
         aria-haspopup="menu"
-        className={`relative flex items-center gap-1.5 px-2 text-[13.5px] font-semibold whitespace-nowrap transition after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t-full ${
+        className={`group relative flex items-center px-2 text-[13.5px] font-semibold whitespace-nowrap transition after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t-full ${
           active ? 'text-brand after:bg-brand' : 'text-slate-700 after:bg-transparent hover:text-ink'
         }`}
       >
         <LayoutGrid size={18} />
-        <span className="hidden @min-[600px]:inline">Mais</span>
-        <ChevronDown size={14} className={`transition ${open ? 'rotate-180' : ''}`} />
+        <span className={labelCls(compact)}>Mais</span>
+        <ChevronDown size={14} className={`ml-1 transition ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <div role="menu" className="capi-pop absolute top-[calc(100%+6px)] right-0 z-50 w-64 rounded-2xl border border-line bg-white p-1.5 shadow-[0_20px_40px_-16px_rgba(16,24,40,0.35)]">
