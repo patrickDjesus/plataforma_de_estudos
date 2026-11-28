@@ -10,6 +10,7 @@ import { TimerPill } from './TimerPill'
 import { Logo } from './Logo'
 import { SyncBadge } from './SyncBadge'
 import { useSyncStatus } from '../lib/cloud'
+import { useTimer } from '../db/hooks'
 import { MascotHost } from './MascotHost'
 
 const NAV = [
@@ -37,6 +38,7 @@ export function Layout() {
   const status = useLiveQuery(async () => ({ week: (await db.weeks.get(weekId)) ?? (await db.weeks.get(addDays(weekId, 7))) }), [weekId])
   const sync = useSyncStatus()
   const phone = useIsPhone()
+  const timing = !!useTimer()
 
   // Celular: só Início e Semana; qualquer outra tela volta para o Início
   useEffect(() => {
@@ -85,7 +87,8 @@ export function Layout() {
           <NavLink to="/" className="flex shrink-0 items-center" aria-label="Mendonça, início">
             <Logo />
           </NavLink>
-          <nav className="flex min-w-0 flex-1 items-stretch justify-center gap-0.5 lg:gap-1">
+          {/* Os nomes das abas somem quando não cabem (ex.: cronômetro ligado), ficam só os ícones */}
+          <nav className="@container flex min-w-0 flex-1 items-stretch justify-center gap-0.5">
             {NAV.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
@@ -94,19 +97,19 @@ export function Layout() {
                 title={label}
                 aria-label={label}
                 className={({ isActive }) =>
-                  `relative flex items-center gap-1.5 px-2 text-[13.5px] font-semibold lg:px-2.5 whitespace-nowrap transition after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t-full ${
+                  `relative flex items-center gap-1.5 px-2 text-[13.5px] font-semibold whitespace-nowrap transition after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t-full ${
                     isActive ? 'text-brand after:bg-brand' : 'text-slate-700 after:bg-transparent hover:text-ink'
                   }`
                 }
               >
                 <Icon size={18} strokeWidth={2} />
-                <span className="hidden lg:inline">{label}</span>
+                <span className="hidden @min-[600px]:inline">{label}</span>
               </NavLink>
             ))}
             <MoreMenu />
           </nav>
-          <div className="flex items-center gap-2">
-            <SyncBadge />
+          <div className="flex shrink-0 items-center gap-2">
+            <SyncBadge compact={timing} />
             <TimerPill />
           </div>
         </div>
@@ -145,12 +148,12 @@ function MoreMenu() {
         title="Mais páginas"
         aria-expanded={open}
         aria-haspopup="menu"
-        className={`relative flex items-center gap-1.5 px-2 text-[13.5px] font-semibold whitespace-nowrap transition after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t-full lg:px-2.5 ${
+        className={`relative flex items-center gap-1.5 px-2 text-[13.5px] font-semibold whitespace-nowrap transition after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:rounded-t-full ${
           active ? 'text-brand after:bg-brand' : 'text-slate-700 after:bg-transparent hover:text-ink'
         }`}
       >
         <LayoutGrid size={18} />
-        <span className="hidden lg:inline">Mais</span>
+        <span className="hidden @min-[600px]:inline">Mais</span>
         <ChevronDown size={14} className={`transition ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (

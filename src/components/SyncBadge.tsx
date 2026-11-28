@@ -15,7 +15,7 @@ const LABEL = {
 }
 
 /** Indicador discreto de sincronização ao lado do cronômetro. No site próprio, também é o botão de login. */
-export function SyncBadge() {
+export function SyncBadge({ compact = false }: { compact?: boolean }) {
   const s = useSyncStatus()
   const [open, setOpen] = useState(false)
   const icon =
@@ -44,14 +44,14 @@ export function SyncBadge() {
     return (
       <span className={cls} title={title}>
         {icon}
-        <span className="hidden xl:inline">{LABEL[s]}</span>
+        <span className={compact ? 'sr-only' : 'hidden xl:inline'}>{LABEL[s]}</span>
       </span>
     )
   return (
     <>
       <button onClick={() => setOpen(true)} className={`${cls} transition hover:brightness-95`} title={title}>
         {icon}
-        <span className={s === 'entrar' ? '' : 'hidden xl:inline'}>{LABEL[s]}</span>
+        <span className={s === 'entrar' ? '' : compact ? 'sr-only' : 'hidden xl:inline'}>{LABEL[s]}</span>
       </button>
       <LoginModal open={open} onClose={() => setOpen(false)} />
     </>
