@@ -568,3 +568,10 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 @keyframes of-steam { 0% { transform: translateY(6px) scaleX(.8); opacity: 0 } 40% { opacity: .85 } 100% { transform: translateY(-20px) scaleX(1.2); opacity: 0 } }
 @keyframes of-postit { 0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)) } 50% { transform: translateY(-3px) rotate(var(--r, 0deg)) } }
 @media (prefers-reduced-motion: reduce) { .of-steam, .of-postit { animation: none !important; } }
+
+/* Caderno: avisos da revisão automática */
+.note-issue { text-decoration-line: underline; text-decoration-style: wavy; text-decoration-thickness: 1.5px; text-underline-offset: 4px; text-decoration-skip-ink: none; cursor: pointer; border-radius: 3px; transition: background-color .15s; }
+.note-issue-lingua { text-decoration-color: #e5484d; background: rgba(229, 72, 77, .07); }
+.note-issue-conteudo { text-decoration-color: #f59e0b; background: rgba(245, 158, 11, .1); }
+.note-issue:hover { background: rgba(229, 72, 77, .16); }
+.note-issue-conteudo:hover { background: rgba(245, 158, 11, .2); }
