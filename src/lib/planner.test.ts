@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Subject, Topic } from '../db/types'
-import { applyCarryOver, buildSlots, orderTopics, planWeek, subtract, type PlanInput } from './planner'
+import { applyCarryOver, buildSlots, orderTopics, planWeek, rotateForWeek, subtract, type PlanInput } from './planner'
 
 const sub = (id: string, areaId: Subject['areaId'], extra: Partial<Subject> = {}): Subject => ({
   id,
@@ -86,6 +86,19 @@ describe('planWeek', () => {
     const calc = planWeek(base({ topics })).filter((b) => b.subjectId === 'calc')
     expect(calc[0].topicId).toBe('t1')
     expect(calc[1].topicId).toBe('t2')
+  })
+
+  it('replanejar não repete o mesmo tópico na semana (perdido vai para o fim da fila)', () => {
+    const topics: Topic[] = [0, 1, 2, 3].map((i) => ({ id: `p${i}`, subjectId: 'hist', name: `P${i}`, order: i, done: false, studiedSeconds: 0 }))
+    // Segunda: "P0" perdido; terça: "P1" estudado. Replanejando na quarta:
+    const busy = [
+      { date: '2026-11-09', start: 1140, end: 1190, kind: 'study' as const, topicId: 'p0', missed: true, done: false },
+      { date: '2026-11-10', start: 1140, end: 1190, kind: 'study' as const, topicId: 'p1', done: true },
+    ]
+    const hist = planWeek(base({ topics, busy, now: new Date(2026, 10, 11, 8, 0) })).filter((b) => b.subjectId === 'hist')
+    expect(hist.map((b) => b.topicId)).toEqual(['p2', 'p3'])
+    // sem tópicos novos sobrando, o perdido volta antes do já estudado
+    expect(rotateForWeek(topics.slice(0, 2), busy).map((t) => t.id)).toEqual(['p0', 'p1'])
   })
 
   it('encaixa revisões a partir do vencimento, até 20% da semana', () => {

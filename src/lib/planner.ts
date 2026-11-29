@@ -23,7 +23,7 @@ export interface PlanInput {
   subjects: Subject[] // já sem as pausadas
   topics: Topic[]
   /** Blocos que permanecem (manuais, concluídos, eventos): ocupam horário. */
-  busy: (Pick<Block, 'date' | 'start' | 'end'> & Partial<Pick<Block, 'kind' | 'done' | 'missed'>>)[]
+  busy: (Pick<Block, 'date' | 'start' | 'end'> & Partial<Pick<Block, 'kind' | 'done' | 'missed' | 'topicId' | 'studiedSeconds'>>)[]
   settings: PlannerSettings
   /** Planeja só a partir deste momento (para check-in no meio da semana). */
   now: Date
@@ -60,6 +60,26 @@ export function orderTopics(topics: Topic[], mastery: Record<string, number> = {
   const weak = candidates.filter((t) => has(t) && mastery[t.id] < 50).sort((a, b) => mastery[a.id] - mastery[b.id])
   const rest = candidates.filter((t) => !weak.includes(t)).sort((a, b) => a.order - b.order)
   return [...weak, ...rest]
+}
+
+/**
+ * Rodízio da semana: o replanejamento roda várias vezes (a cada bloco perdido, a cada visita),
+ * e sem isso o primeiro tópico pendente voltava toda vez. Na fila ficam primeiro os tópicos
+ * que ainda não apareceram nesta semana, depois os que foram marcados e perdidos, e por
+ * último os já estudados ou ainda agendados nesta semana.
+ */
+export function rotateForWeek(ordered: Topic[], busy: PlanInput['busy']): Topic[] {
+  const covered = new Set<string>()
+  const missed = new Set<string>()
+  for (const b of busy) {
+    if (!b.topicId || (b.kind && b.kind !== 'study')) continue
+    if (b.done || (b.studiedSeconds ?? 0) > 0 || !b.missed) covered.add(b.topicId)
+    else missed.add(b.topicId)
+  }
+  const fresh = ordered.filter((t) => !covered.has(t.id) && !missed.has(t.id))
+  const retry = ordered.filter((t) => missed.has(t.id) && !covered.has(t.id))
+  const seen = ordered.filter((t) => covered.has(t.id))
+  return [...fresh, ...retry, ...seen]
 }
 
 export interface Slot {
@@ -239,9 +259,12 @@ export function planWeek(input: PlanInput): PlannedBlock[] {
   for (const s of input.subjects) {
     topicsBySubject.set(
       s.id,
-      orderTopics(
-        input.topics.filter((t) => t.subjectId === s.id),
-        input.mastery,
+      rotateForWeek(
+        orderTopics(
+          input.topics.filter((t) => t.subjectId === s.id),
+          input.mastery,
+        ),
+        input.busy,
       ),
     )
   }
