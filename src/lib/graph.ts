@@ -15,8 +15,8 @@ export interface GNode {
   done?: boolean
   /** Domínio 0–100 (tópicos com dados). */
   mastery?: number
-  /** Pintar o tópico pela cor do domínio. */
-  byMastery?: boolean
+  /** Memória 0–1 (tópicos com algum contato). */
+  memory?: number
   focus?: boolean
 }
 
@@ -41,7 +41,7 @@ export interface GraphInput {
   subjectIds?: string[] // filtro (vazio = todas)
   focusNoteId?: string // visão local
   mastery?: Map<string, number>
-  colorByMastery?: boolean
+  memory?: Map<string, number>
   /** Esconde notas ainda vazias e sem ligações (padrão: sim). */
   hideEmptyNotes?: boolean
 }
@@ -50,53 +50,139 @@ export const sid = (id: string) => `s:${id}`
 export const tid = (id: string) => `t:${id}`
 export const nid = (id: string) => `n:${id}`
 
-/** Anéis ovais (mais largos que altos, pois os nomes são compridos), com mais vagas nos de fora. */
-const RING_R = (k: number) => 210 + k * 115
-const RING_CAP = (k: number) => Math.floor((2 * Math.PI * RING_R(k)) / 92)
-const OVAL = 1.9
-function ringSlots(n: number) {
-  const slots: { ring: number; idx: number; size: number }[] = []
-  let k = 0
-  while (slots.length < n) {
-    const size = Math.min(RING_CAP(k), n - slots.length)
-    for (let i = 0; i < size; i++) slots.push({ ring: k, idx: i, size })
-    k++
-  }
-  return { slots, rings: Math.max(1, k) }
+/** Largura aproximada de um tópico na tela (pílula com bolinha + nome). */
+export const topicWidth = (label: string) => Math.min(220, 44 + label.length * 7.3)
+const NOTE_GAP = 26
+
+/** Raio da ilha a partir do quanto os itens se afastam do centro (usado no layout e no desenho). */
+export const islandRadii = (maxX: number, maxY: number) => ({ rx: (maxX + 34) * 1.16, ry: (maxY + 34) * 1.2 })
+
+export interface Island {
+  subjectId: string
+  x: number
+  y: number
+  rx: number
+  ry: number
 }
 
-/** Posição radial padrão: matérias num círculo; tópicos e notas soltas em anéis ao redor; notas perto do tópico. */
-function radialLayout(subjects: Subject[], topics: Topic[], notes: Note[]) {
+/**
+ * Ilhas: cada matéria no centro da sua ilha, tópicos em volta em elipses bem juntas,
+ * notas como pontinhos colados no tópico. As ilhas são encaixadas em fileiras, lado a lado.
+ */
+export function islandLayout(subjects: Subject[], topics: Topic[], notes: Note[]) {
   const pos = new Map<string, { x: number; y: number }>()
-  const ringsOf = subjects.map((s) => ringSlots(topics.filter((t) => t.subjectId === s.id).length + notes.filter((x) => x.subjectId === s.id && !x.topicId).length).rings)
-  const outer = RING_R(Math.max(1, ...ringsOf) - 1) * OVAL + 160
-  const R = subjects.length <= 1 ? 0 : Math.max(320, (2 * outer + 120) / (2 * Math.sin(Math.PI / subjects.length)))
-  subjects.forEach((s, i) => {
-    const a = (2 * Math.PI * i) / Math.max(1, subjects.length) - Math.PI / 2
-    const sx = Math.cos(a) * R
-    const sy = Math.sin(a) * R
-    pos.set(sid(s.id), { x: sx, y: sy })
-    const ts = topics.filter((t) => t.subjectId === s.id).sort((x, y) => x.order - y.order)
-    const loose = notes.filter((n) => n.subjectId === s.id && !n.topicId)
-    const ring = [...ts.map((t) => tid(t.id)), ...loose.map((n) => nid(n.id))]
-    const { slots } = ringSlots(ring.length)
-    ring.forEach((id, k) => {
-      const { ring: r, idx, size } = slots[k]
-      const b = -Math.PI / 2 + (2 * Math.PI * idx) / size + (r % 2) * (Math.PI / size)
-      const rad = RING_R(r)
-      pos.set(id, { x: sx + Math.cos(b) * rad * OVAL, y: sy + Math.sin(b) * rad })
+  const boxes: { s: Subject; local: Map<string, { x: number; y: number }>; rx: number; ry: number }[] = []
+  for (const s of subjects) {
+    const local = new Map<string, { x: number; y: number }>()
+    local.set(sid(s.id), { x: 0, y: 0 })
+    const ts = topics.filter((t) => t.subjectId === s.id).sort((a, b) => a.order - b.order)
+    const loose = notes.filter((n) => n.subjectId === s.id && (!n.topicId || !ts.some((t) => t.id === n.topicId)))
+    loose.forEach((n, i) => {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / Math.max(1, loose.length) + 0.4
+      local.set(nid(n.id), { x: Math.cos(a) * 92, y: Math.sin(a) * 44 })
     })
-    ts.forEach((t) => {
-      const tp = pos.get(tid(t.id))!
-      const tn = notes.filter((n) => n.topicId === t.id)
-      const base = Math.atan2(tp.y - sy, tp.x - sx)
-      tn.forEach((n, k) => {
-        const b = base + (tn.length === 1 ? 0 : -0.7 + (1.4 * k) / (tn.length - 1))
-        pos.set(nid(n.id), { x: tp.x + Math.cos(b) * 120, y: tp.y + Math.sin(b) * 120 })
+    let maxX = 120
+    let maxY = 60
+    // Elipses concêntricas: cada tópico ocupa um arco do tamanho da sua largura
+    const placed: { t: Topic; x: number; y: number; w: number }[] = []
+    let k = 0
+    let i = 0
+    while (i < ts.length) {
+      const ry = 96 + k * 64
+      const rx = ry * 1.75 + 30
+      const perim = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)))
+      const ring: Topic[] = []
+      let used = 0
+      while (i < ts.length) {
+        const need = topicWidth(ts[i].name) * 0.66 + 36
+        if (ring.length && used + need > perim) break
+        ring.push(ts[i])
+        used += need
+        i++
+      }
+      const offset = k % 2 ? Math.PI / Math.max(2, ring.length) : 0
+      ring.forEach((t, j) => {
+        const a = -Math.PI / 2 + offset + (2 * Math.PI * j) / ring.length
+        placed.push({ t, x: Math.cos(a) * rx, y: Math.sin(a) * ry, w: topicWidth(t.name) })
       })
-    })
-  })
-  return pos
+      k++
+    }
+    // Desfaz encostos: empurra pares de tópicos que se sobrepõem (e o miolo da matéria, que não se mexe)
+    const H = 30
+    const hub = { x: 0, y: 4, w: 110, h: 104 }
+    const push = (A: { x: number; y: number; w: number }, B: { x: number; y: number; w: number }, bh: number, fixed: boolean) => {
+      const ox = (A.w + B.w) / 2 + 8 - Math.abs(A.x - B.x)
+      const oy = (H + bh) / 2 + 6 - Math.abs(A.y - B.y)
+      if (ox <= 0 || oy <= 0) return false
+      const share = fixed ? 1 : 0.5
+      if (oy < ox) {
+        const sy = Math.sign(A.y - B.y || (A.y >= 0 ? 1 : -1))
+        A.y += sy * oy * share
+        if (!fixed) B.y -= sy * oy * share
+      } else {
+        const sx = Math.sign(A.x - B.x || 1)
+        A.x += sx * ox * share
+        if (!fixed) B.x -= sx * ox * share
+      }
+      return true
+    }
+    for (let it = 0; it < 60; it++) {
+      let moved = false
+      for (let p = 0; p < placed.length; p++) {
+        if (push(placed[p], hub, hub.h, true)) moved = true
+        for (let q = p + 1; q < placed.length; q++) if (push(placed[p], placed[q], H, false)) moved = true
+      }
+      if (!moved) break
+    }
+    for (const { t, x, y, w } of placed) {
+      const p = { x, y }
+      local.set(tid(t.id), p)
+      maxX = Math.max(maxX, Math.abs(p.x) + w / 2)
+      maxY = Math.max(maxY, Math.abs(p.y) + 18)
+      // Notas do tópico: pontinhos em leque para fora
+      const tn = notes.filter((n) => n.topicId === t.id)
+      const out = Math.atan2(p.y / 1, p.x / 1.75)
+      tn.forEach((n, q) => {
+        const b = out + (tn.length === 1 ? 0 : (q - (tn.length - 1) / 2) * 0.42)
+        const edge = Math.abs(Math.cos(b)) * (w / 2) + Math.abs(Math.sin(b)) * 16
+        const np = { x: p.x + Math.cos(b) * (edge + NOTE_GAP), y: p.y + Math.sin(b) * (edge * 0.5 + NOTE_GAP) }
+        local.set(nid(n.id), np)
+        maxX = Math.max(maxX, Math.abs(np.x) + 10)
+        maxY = Math.max(maxY, Math.abs(np.y) + 10)
+      })
+    }
+    boxes.push({ s, local, ...islandRadii(maxX, maxY) })
+  }
+  // Encaixe em fileiras de largura parecida com a de um quadrado
+  const area = boxes.reduce((a, b) => a + 4 * b.rx * b.ry, 0)
+  const rowMax = Math.max(Math.sqrt(area) * 1.5, ...boxes.map((b) => 2 * b.rx))
+  const GAP = 28
+  const rows: (typeof boxes)[] = [[]]
+  let w = 0
+  for (const b of boxes) {
+    if (rows.at(-1)!.length && w + 2 * b.rx > rowMax) {
+      rows.push([])
+      w = 0
+    }
+    rows.at(-1)!.push(b)
+    w += 2 * b.rx + GAP
+  }
+  const islands: Island[] = []
+  let y = 0
+  for (const row of rows) {
+    const rowW = row.reduce((a, b) => a + 2 * b.rx, 0) + GAP * (row.length - 1)
+    const rowH = Math.max(0, ...row.map((b) => 2 * b.ry))
+    let x = -rowW / 2
+    for (const b of row) {
+      const cx = x + b.rx
+      const cy = y + rowH / 2
+      for (const [id, p] of b.local) pos.set(id, { x: cx + p.x, y: cy + p.y })
+      islands.push({ subjectId: b.s.id, x: cx, y: cy, rx: b.rx, ry: b.ry })
+      x += 2 * b.rx + GAP
+    }
+    y += rowH + GAP
+  }
+  return { pos, islands }
 }
 
 export function buildGraph(input: GraphInput): { nodes: GNode[]; edges: GEdge[] } {
@@ -141,13 +227,13 @@ export function buildGraph(input: GraphInput): { nodes: GNode[]; edges: GEdge[] 
     subjects = input.subjects.filter((s) => allowed.has(s.id))
   }
 
-  const layout = radialLayout(subjects, topics, notes)
+  const layout = islandLayout(subjects, topics, notes).pos
   const at = (id: string) => input.positions.get(id) ?? layout.get(id) ?? { x: 0, y: 0 }
   const color = new Map(input.subjects.map((s) => [s.id, s.color]))
 
   const nodes: GNode[] = [
     ...subjects.map((s) => ({ id: sid(s.id), kind: 'subject' as const, refId: s.id, label: s.name, color: s.color, subjectId: s.id, ...at(sid(s.id)) })),
-    ...topics.map((t) => ({ id: tid(t.id), kind: 'topic' as const, refId: t.id, label: t.name, color: color.get(t.subjectId) ?? '#3e63f2', subjectId: t.subjectId, done: t.done, mastery: input.mastery?.get(t.id), byMastery: input.colorByMastery, ...at(tid(t.id)) })),
+    ...topics.map((t) => ({ id: tid(t.id), kind: 'topic' as const, refId: t.id, label: t.name, color: color.get(t.subjectId) ?? '#3e63f2', subjectId: t.subjectId, done: t.done, mastery: input.mastery?.get(t.id), memory: input.memory?.get(t.id), ...at(tid(t.id)) })),
     ...notes.map((n) => ({
       id: nid(n.id),
       kind: 'note' as const,

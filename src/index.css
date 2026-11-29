@@ -651,3 +651,12 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 .prose-note pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
 .prose-note hr { border: 0; border-top: 2px dashed var(--color-line); margin: 1.4em 0; }
 .prose-note blockquote { background: #f7f8fb; border-left-color: #a5b4fc; color: #334155; border-radius: 0 10px 10px 0; padding: .4em 1em; margin: .7em 0; }
+
+/* Mapa mental */
+.map-node { transition: opacity .25s ease, filter .25s ease; }
+.map-dim { opacity: .18; filter: grayscale(.6); }
+@keyframes map-late { 0% { box-shadow: 0 0 0 0 var(--late) } 100% { box-shadow: 0 0 0 7px transparent } }
+.map-late { animation: map-late 1.8s ease-out infinite; }
+@keyframes map-panel { from { opacity: 0; transform: translateX(14px) scale(.98) } to { opacity: 1; transform: none } }
+.map-panel { animation: map-panel .28s cubic-bezier(.2, .8, .2, 1) both; }
+.react-flow__node-island { pointer-events: none !important; }

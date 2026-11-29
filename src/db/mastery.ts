@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import { computeMastery, type Mastery } from '../lib/mastery'
+import { computeMemory, type Memory } from '../lib/memory'
 
 export interface MasteryMap {
   topics: Map<string, Mastery>
@@ -60,4 +61,44 @@ export async function loadMastery(now = Date.now()): Promise<MasteryMap> {
 
 export function useMastery(): MasteryMap {
   return useLiveQuery(() => loadMastery(), [], { topics: new Map(), subjects: new Map() })
+}
+
+/** Últimos contatos com cada tópico: conclusão, estudo, revisão, nota, questões, desafios e flashcards. */
+export async function loadMemory(now = Date.now()): Promise<Map<string, Memory>> {
+  const [topics, notes, sessions, reviews, challenges, cards, blocks, practice] = await Promise.all([
+    db.topics.toArray(),
+    db.notes.toArray(),
+    db.sessions.toArray(),
+    db.reviews.toArray(),
+    db.challenges.toArray(),
+    db.cards.toArray(),
+    db.blocks.filter((b) => !!b.topicId && b.done).toArray(),
+    db.practice.filter((p) => !!p.topicId && p.done > 0).toArray(),
+  ])
+  const touches = new Map<string, number[]>()
+  const add = (id: string | undefined, at: number | undefined) => {
+    if (!id || !at) return
+    const list = touches.get(id)
+    if (list) list.push(at)
+    else touches.set(id, [at])
+  }
+  const noon = (iso: string) => new Date(iso + 'T12:00:00').getTime()
+  for (const t of topics) add(t.id, t.doneAt)
+  for (const n of notes) if (n.content.replace(/<[^>]+>/g, '').trim()) add(n.topicId, n.updatedAt)
+  for (const s of sessions) if (s.seconds >= 60) add(s.topicId, s.startedAt + s.seconds * 1000)
+  for (const r of reviews) for (const h of r.history) add(r.topicId, noon(h.date))
+  for (const c of challenges) add(c.topicId, c.createdAt)
+  for (const c of cards) for (const h of c.history) add(c.topicId, noon(h.date))
+  for (const b of blocks) add(b.topicId, new Date(b.date + 'T00:00:00').getTime() + b.end * 60000)
+  for (const p of practice) add(p.topicId, noon(p.date))
+  const out = new Map<string, Memory>()
+  for (const [id, list] of touches) {
+    const m = computeMemory(list, now)
+    if (m) out.set(id, m)
+  }
+  return out
+}
+
+export function useMemory(): Map<string, Memory> {
+  return useLiveQuery(() => loadMemory(), [], new Map())
 }

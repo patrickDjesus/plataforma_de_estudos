@@ -35,7 +35,7 @@ const NAV = [
 ]
 /** Itens secundários: ficam no menu "Mais" para o topo nunca precisar de rolagem. */
 const MORE = [
-  { to: '/mapa', label: 'Mapa mental', hint: 'Suas notas conectadas', icon: Waypoints },
+  { to: '/mapa', label: 'Mapa mental', hint: 'O que está fresco e o que revisar', icon: Waypoints },
   { to: '/materias', label: 'Matérias', hint: 'Áreas, matérias e tópicos', icon: Layers },
   { to: '/config', label: 'Ajustes', hint: 'Perfil, planejador e backup', icon: Settings },
 ]
