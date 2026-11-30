@@ -5,9 +5,10 @@ import { ArrowLeft, FileQuestion } from 'lucide-react'
 import { db } from '../db/db'
 import { useSubjectMap, useTopics } from '../db/hooks'
 import type { Challenge } from '../db/types'
-import { ChallengeBuilderPage } from './ChallengeBuilder'
 import { ResultView } from '../components/ChallengeRunner'
 import { CodeLab } from '../components/CodeLab'
+import { SqlLab } from '../components/SqlLab'
+import { DailyDuty } from '../components/DailyDuty'
 import { SubjectIcon } from '../components/SubjectIcon'
 import { Capybara } from '../components/Capybara'
 import { Card, PageHeader } from '../components/ui'
@@ -16,8 +17,8 @@ import { RushPage } from './rush/RushPage'
 import { ExtraQuestions } from './ExtraQuestions'
 import { Simulado } from './Simulado'
 
-type Tab = 'rush' | 'simulado' | 'gerar' | 'codigo' | 'registrar' | 'historico'
-const TABS: Tab[] = ['rush', 'simulado', 'gerar', 'codigo', 'registrar', 'historico']
+type Tab = 'rush' | 'simulado' | 'banco' | 'codigo' | 'registrar' | 'historico'
+const TABS: Tab[] = ['rush', 'simulado', 'banco', 'codigo', 'registrar', 'historico']
 
 export function QuestionsPage() {
   const [params] = useSearchParams()
@@ -37,6 +38,9 @@ export function QuestionsPage() {
         <>
           <PageHeader icon={<FileQuestion size={24} />} title="Questões" subtitle="Escolha um modo." />
           <div key="menu" className="page-in">
+            <div className="mb-5">
+              <DailyDuty compact />
+            </div>
             <QuestionModes onPick={setTab} onExtra={setTab} />
           </div>
         </>
@@ -55,7 +59,7 @@ export function QuestionsPage() {
           <div key={tab} className="page-in">
             {tab === 'rush' && <RushPage />}
             {tab === 'simulado' && <Simulado />}
-            {tab === 'gerar' && <ChallengeBuilderPage mode="questoes" />}
+            {tab === 'banco' && <SqlLab />}
             {tab === 'registrar' && <ExtraQuestions />}
             {tab === 'codigo' && <CodeLab />}
             {tab === 'historico' && <QuestionHistory />}

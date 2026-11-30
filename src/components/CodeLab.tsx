@@ -496,7 +496,7 @@ function Challenges({ lang }: { lang: Lang }) {
     setLoading('')
     persist({ code })
     if (r.results.length && r.results.every((x) => x.ok) && !cur.solved) {
-      persist({ code, solved: true })
+      persist({ code, solved: true, solvedAt: Date.now() })
       celebrate()
     }
   }
@@ -518,7 +518,7 @@ function Challenges({ lang }: { lang: Lang }) {
       const rv = { correto: !!o?.correto, resumo: String(o?.resumo ?? ''), pontos: Array.isArray(o?.pontos) ? o.pontos.map(String).slice(0, 3) : [], proximoPasso: String(o?.proximoPasso ?? '') }
       setReview(rv)
       const wasSolved = cur.solved
-      persist({ code, attempts: cur.attempts + 1, solved: cur.solved || rv.correto, feedback: rv.resumo })
+      persist({ code, attempts: cur.attempts + 1, solved: cur.solved || rv.correto, feedback: rv.resumo, ...(rv.correto && !cur.solved ? { solvedAt: Date.now() } : {}) })
       if (rv.correto && !wasSolved) celebrate()
       else if (!rv.correto) playSfx('bad')
     } catch (e) {

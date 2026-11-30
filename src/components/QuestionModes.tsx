@@ -3,7 +3,7 @@ import { ClipboardPlus, History } from 'lucide-react'
 import { Capybara, type CapiPose } from './Capybara'
 import { playSfx } from '../lib/sfx'
 
-export type ModeId = 'rush' | 'simulado' | 'gerar' | 'codigo'
+export type ModeId = 'rush' | 'simulado' | 'banco' | 'codigo'
 
 type Mode = { id: ModeId; title: string; tag: string; about: string; sky: [string, string]; from: string; to: string; ink: string; pose: CapiPose; back: ReactNode; front?: ReactNode }
 
@@ -153,73 +153,6 @@ const simFront = (
   </>
 )
 
-/* ---------- Gerar lista: noite mágica ---------- */
-const STARS: [number, number, number][] = [
-  [30, 120, 0],
-  [84, 170, 0.6],
-  [150, 112, 1.1],
-  [232, 250, 0.3],
-  [24, 260, 1.4],
-  [120, 230, 0.9],
-  [210, 120, 1.7],
-  [60, 320, 0.4],
-  [196, 10, 0.2],
-  [40, 40, 1.2],
-  [228, 60, 0.7],
-  [110, 70, 1.6],
-]
-const magicBack = (
-  <>
-    <defs>
-      <linearGradient id="qm-g-sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor="#5a35c9" />
-        <stop offset=".6" stopColor="#8a64f2" />
-        <stop offset="1" stopColor="#b796ff" />
-      </linearGradient>
-      <radialGradient id="qm-g-glow">
-        <stop offset="0" stopColor="#ffe14d" stopOpacity=".55" />
-        <stop offset="1" stopColor="#ffe14d" stopOpacity="0" />
-      </radialGradient>
-    </defs>
-    <rect y={TOP} width={W} height={H - TOP} fill="url(#qm-g-sky)" />
-    {STARS.map(([x, y, d]) => (
-      <circle key={`${x}${y}`} className="qm-blink" style={{ animationDelay: `${d}s` }} cx={x} cy={y} r="2" fill="#fff" />
-    ))}
-    {/* lua */}
-    <circle cx="206" cy="180" r="26" fill="#fff3c4" />
-    <circle cx="218" cy="170" r="22" fill="#7c58e8" />
-    {/* morros */}
-    <path d="M0 360 Q80 318 150 346 T260 334 V400 H0 Z" fill="#7a54de" />
-    <rect y="384" width={W} height="136" fill="#6542cf" />
-    <path d="M0 384 Q130 368 260 384" fill="#6542cf" />
-    {/* círculo mágico no chão */}
-    <ellipse cx="130" cy="440" rx="96" ry="26" fill="url(#qm-g-glow)" />
-    <ellipse className="qm-dash" cx="130" cy="440" rx="80" ry="17" fill="none" stroke="#ffe14d" strokeWidth="2.5" strokeDasharray="8 9" />
-    <ellipse cx="130" cy="440" rx="60" ry="11" fill="none" stroke="#fff" strokeOpacity=".5" strokeWidth="1.5" />
-  </>
-)
-const magicFront = (
-  <>
-    {/* folhas de questão saindo da varinha */}
-    {[0, 0.6, 1.2].map((d, i) => (
-      <g key={d} className="qm-paper" style={{ animationDelay: `${d}s` }}>
-        <g transform={`translate(${190 + i * 4} 280) rotate(${-14 + i * 12})`}>
-          <rect x="-13" y="-17" width="26" height="34" rx="4" fill="#fff" />
-          <path d="M-7 -8 h14 M-7 -1 h10 M-7 6 h14" stroke="#7c58e8" strokeWidth="2.2" strokeLinecap="round" />
-        </g>
-      </g>
-    ))}
-    <g className="qm-wand" style={{ transformOrigin: '186px 360px' }}>
-      <rect x="183" y="300" width="7" height="64" rx="3.5" fill="#2a1d55" transform="rotate(18 186 332)" />
-      <rect x="183" y="300" width="7" height="12" rx="3" fill="#fff" transform="rotate(18 186 332)" />
-    </g>
-    {sparkle(178, 290, 9, 0)}
-    {sparkle(222, 312, 6, 0.6)}
-    {sparkle(40, 380, 7, 1.1, '#fff')}
-    {sparkle(224, 410, 5, 1.5)}
-  </>
-)
-
 /* ---------- Escrita: cantinho de estudo ---------- */
 const BOOKS: [number, number, string][] = [
   [26, 36, '#ff6b7a'],
@@ -293,15 +226,100 @@ const writeFront = (
   </g>
 )
 
+/* ---------- Banco de dados: sala de servidores à noite ---------- */
+/** Cilindro de banco de dados (3 discos). */
+const cyl = (x: number, y: number, w: number, h: number, top: string, side: string, ring: string) => (
+  <g>
+    <path d={`M${x} ${y} v${h} a${w / 2} ${w / 6} 0 0 0 ${w} 0 v${-h}`} fill={side} />
+    {[1, 2].map((k) => (
+      <path key={k} d={`M${x} ${y + (h * k) / 3} a${w / 2} ${w / 6} 0 0 0 ${w} 0`} fill="none" stroke={ring} strokeWidth="2.5" />
+    ))}
+    <ellipse cx={x + w / 2} cy={y} rx={w / 2} ry={w / 6} fill={top} />
+  </g>
+)
+const LEDS: [number, number, string, number][] = [
+  [26, 214, '#7ef0b5', 0],
+  [38, 214, '#38bdf8', 0.4],
+  [26, 246, '#38bdf8', 0.9],
+  [38, 246, '#ffd34d', 0.2],
+  [26, 278, '#7ef0b5', 1.3],
+  [38, 278, '#7ef0b5', 0.6],
+  [26, 310, '#ff8fa3', 1.7],
+  [38, 310, '#38bdf8', 1.1],
+]
+const dbBack = (
+  <>
+    <defs>
+      <linearGradient id="qm-d-sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#0b5cad" />
+        <stop offset=".65" stopColor="#1f86d6" />
+        <stop offset="1" stopColor="#53b6f2" />
+      </linearGradient>
+      <radialGradient id="qm-d-glow">
+        <stop offset="0" stopColor="#7cf3ff" stopOpacity=".55" />
+        <stop offset="1" stopColor="#7cf3ff" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <rect y={TOP} width={W} height={H - TOP} fill="url(#qm-d-sky)" />
+    {/* grade de dados ao fundo */}
+    {[150, 190, 230, 270].map((y) => (
+      <path key={y} d={`M0 ${y} H${W}`} stroke="#fff" strokeOpacity=".07" strokeWidth="1.5" />
+    ))}
+    {[40, 90, 140, 190, 240].map((x) => (
+      <path key={x} d={`M${x} 110 V372`} stroke="#fff" strokeOpacity=".07" strokeWidth="1.5" />
+    ))}
+    {/* linhas de dados correndo */}
+    {[
+      [128, 0],
+      [176, 0.9],
+      [250, 1.7],
+    ].map(([y, d]) => (
+      <path key={y} className="qm-dash" style={{ animationDelay: `${d}s` }} d={`M10 ${y} H250`} stroke="#7cf3ff" strokeOpacity=".55" strokeWidth="2" strokeDasharray="4 18" />
+    ))}
+    {/* rack de servidor */}
+    <rect x="14" y="196" width="40" height="176" rx="6" fill="#0d2a4d" />
+    {[200, 232, 264, 296, 328].map((y) => (
+      <rect key={y} x="18" y={y} width="32" height="26" rx="3" fill="#123a66" />
+    ))}
+    {LEDS.map(([x, y, c, d]) => (
+      <circle key={`${x}${y}`} className="qm-blink" style={{ animationDelay: `${d}s` }} cx={x} cy={y} r="2.6" fill={c} />
+    ))}
+    {/* pilha de bancos brilhando */}
+    <ellipse cx="214" cy="360" rx="52" ry="16" fill="url(#qm-d-glow)" />
+    <g className="qm-float" style={{ animationDelay: '-.8s' }}>
+      {cyl(186, 300, 56, 50, '#9fe3ff', '#38bdf8', '#0b5cad')}
+      {cyl(192, 254, 44, 38, '#c6f0ff', '#5fcbff', '#1f86d6')}
+    </g>
+    {/* chão */}
+    <rect y="372" width={W} height="148" fill="#0b4d91" />
+    <rect y="372" width={W} height="7" fill="#0a437f" />
+    <ellipse className="qm-dash" cx="130" cy="440" rx="82" ry="16" fill="none" stroke="#7cf3ff" strokeOpacity=".7" strokeWidth="2" strokeDasharray="6 9" />
+  </>
+)
+const dbFront = (
+  <>
+    <g className="qm-float">
+      <rect x="146" y="190" width="98" height="40" rx="12" fill="#121826" />
+      <path d="M170 230 l-4 10 l12 -10 Z" fill="#121826" />
+      <text x="156" y="215" fill="#38bdf8" fontFamily="ui-monospace, monospace" fontWeight="800" fontSize="13">
+        SELECT<tspan fill="#ffd34d"> *</tspan>
+      </text>
+      <rect className="qm-blink" x="231" y="204" width="3" height="13" fill="#fff" />
+    </g>
+    {sparkle(30, 160, 6, 0.3, '#7cf3ff')}
+    {sparkle(236, 196, 7, 1.1, '#fff')}
+  </>
+)
+
 const MODES: Mode[] = [
   { id: 'rush', title: 'Rush', tag: 'Questões sem parar. Até errar.', about: 'Errou? Eu explico na hora e a mesma ideia volta umas questões depois, até você dominar.', sky: ['#e2551b', '#ffb36b'], from: '#ff9a3d', to: '#e2401b', ink: '#e2401b', pose: 'focado', back: rushBack, front: rushFront },
   { id: 'simulado', title: 'Simulado', tag: 'Prova com tempo, nota no final.', about: 'Como prova de verdade: só múltipla escolha, tempo marcado e nada de dica.', sky: ['#3e63f2', '#8aa4ff'], from: '#5b7cff', to: '#2a3fb8', ink: '#2a3fb8', pose: 'pensando', back: simBack, front: simFront },
-  { id: 'gerar', title: 'Gerar lista', tag: 'Questões sob medida.', about: 'Escolha a matéria, o tópico e o nível. A lista sai do jeito que você precisa.', sky: ['#4a28b8', '#8a64f2'], from: '#a77bff', to: '#6233d6', ink: '#6233d6', pose: 'acenando', back: magicBack, front: magicFront },
+  { id: 'banco', title: 'Banco de dados', tag: 'SQL de verdade, num terminal.', about: 'A Mendi monta um banco com dados e te pede consultas. Você escreve o SQL, roda e confere na hora.', sky: ['#0b5cad', '#53b6f2'], from: '#38bdf8', to: '#0b5cad', ink: '#0b5cad', pose: 'focado', back: dbBack, front: dbFront },
   { id: 'codigo', title: 'Código', tag: 'Lógica, desafios e dúvidas.', about: 'Desafios de lógica, seu código revisado linha por linha e dúvidas de programação.', sky: ['#0f8a63', '#5fdcb0'], from: '#2fcf9b', to: '#0f8a63', ink: '#0f8a63', pose: 'focado', back: writeBack, front: writeFront },
 ]
 
 /** Cor do topo do céu de cada cenário: preenche a área do título, acima da ilustração. */
-const CARD_SKY: Record<ModeId, string> = { rush: '#ff9f5a', simulado: '#6f8dff', gerar: '#5a35c9', codigo: '#3fcf9e' }
+const CARD_SKY: Record<ModeId, string> = { rush: '#ff9f5a', simulado: '#6f8dff', banco: '#0b5cad', codigo: '#3fcf9e' }
 
 export function modeInfo(id: string) {
   return MODES.find((m) => m.id === id)
@@ -413,28 +431,32 @@ const BANNER_SCENE: Record<ModeId, ReactNode> = {
       <rect x="462" y="158" width="32" height="4" rx="2" fill="#ffc83d" transform="rotate(-8 478 160)" />
     </>
   ),
-  gerar: (
+  banco: (
     <>
-      {[[190, 30, 0, 2.4], [240, 80, 0.5, 2], [330, 22, 1, 2.6], [220, 140, 1.5, 2], [540, 120, 0.8, 2.2], [380, 60, 1.9, 1.8], [300, 130, 1.2, 1.8]].map(([x, y, d, r]) => (
-        <circle key={`${x}${y}`} className="mb-tw" style={{ animationDelay: `${d}s` }} cx={x} cy={y} r={r} fill="#fff" />
+      {[[200, 40, 0], [250, 110, 0.6], [330, 30, 1.2], [540, 120, 0.4], [300, 150, 1.6]].map(([x, y, d]) => (
+        <circle key={`${x}${y}`} className="mb-tw" style={{ animationDelay: `${d}s` }} cx={x} cy={y} r="2.2" fill="#7cf3ff" />
       ))}
-      <circle cx="290" cy="64" r="26" fill="#fff3c4" />
-      <circle cx="302" cy="54" r="22" fill="#7656e6" />
-      <path d="M0 184 Q200 160 560 176 V210 H0Z" fill="#000" opacity=".12" />
-      <ellipse className="mb-glow" cx="446" cy="198" rx="96" ry="14" fill="#ffe14d" opacity=".5" />
-      <ellipse className="mb-ring" cx="446" cy="198" rx="84" ry="11" fill="none" stroke="#ffe14d" strokeWidth="2.5" strokeDasharray="8 9" />
-      {[0, 0.8, 1.6].map((d, i) => (
-        <g key={d} className="mb-paper" style={{ animationDelay: `${d}s` }}>
-          <g transform={`translate(${500 + i * 4} 70) rotate(${-14 + i * 12})`}>
-            <rect x="-13" y="-17" width="26" height="34" rx="4" fill="#fff" />
-            <path d="M-7 -8h14M-7 -1h10M-7 6h14" stroke="#7c58e8" strokeWidth="2.2" strokeLinecap="round" />
+      <g transform="translate(176 40)">
+        <rect width="44" height="150" rx="6" fill="#0d2a4d" />
+        {[4, 34, 64, 94, 124].map((y, i) => (
+          <g key={y}>
+            <rect x="4" y={y} width="36" height="24" rx="3" fill="#123a66" />
+            <circle className="mb-tw" style={{ animationDelay: `${i * 0.35}s` }} cx="12" cy={y + 12} r="2.6" fill={i % 2 ? '#38bdf8' : '#7ef0b5'} />
+            <circle className="mb-tw" style={{ animationDelay: `${i * 0.35 + 0.6}s` }} cx="22" cy={y + 12} r="2.6" fill="#ffd34d" />
           </g>
-        </g>
-      ))}
-      {OWL('acenando', 372, 34)}
-      <g className="mb-wand" style={{ transformOrigin: '500px 120px' }}>
-        <rect x="497" y="64" width="7" height="58" rx="3.5" fill="#2a1d55" transform="rotate(18 500 93)" />
-        <path d="M505 52 l2.6 6 6 2.6 -6 2.6 -2.6 6 -2.6 -6 -6 -2.6 6 -2.6z" fill="#ffe14d" />
+        ))}
+      </g>
+      <g transform="translate(240 78)">
+        <path d="M0 0 v70 a34 11 0 0 0 68 0 v-70" fill="#38bdf8" />
+        <path d="M0 23 a34 11 0 0 0 68 0 M0 46 a34 11 0 0 0 68 0" fill="none" stroke="#0b5cad" strokeWidth="3" />
+        <ellipse cx="34" cy="0" rx="34" ry="11" fill="#c6f0ff" />
+      </g>
+      <path className="mb-lane" d="M310 120 H372" stroke="#7cf3ff" strokeWidth="3" strokeDasharray="5 9" />
+      {OWL('focado', 372, 36)}
+      <g className="mb-bub">
+        <rect x="478" y="20" width="76" height="32" rx="11" fill="#121826" />
+        <path d="M494 52 l-4 9 10 -9Z" fill="#121826" />
+        <text x="516" y="41" textAnchor="middle" fontFamily="ui-monospace, monospace" fontSize="12.5" fontWeight="800" fill="#38bdf8">SELECT</text>
       </g>
     </>
   ),

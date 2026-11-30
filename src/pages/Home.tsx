@@ -29,6 +29,7 @@ import { Card, Ring, Tabs } from '../components/ui'
 import { StreakIcon, StudyDaysIcon } from '../components/StatIcons'
 import { LevelCard } from '../components/LevelCard'
 import { FxText, Fx } from '../components/Fx'
+import { DailyDuty } from '../components/DailyDuty'
 
 type Section = 'geral' | 'resultados' | 'metas' | 'conquistas' | 'rank'
 type Scope = 'hoje' | 'semana'
@@ -195,6 +196,9 @@ export function HomePage() {
                     { id: 'semana', label: 'Semana', icon: <CalendarCheck2 size={15} /> },
                   ]}
                 />
+              </div>
+              <div className="mb-5">
+                <DailyDuty />
               </div>
               <PendingBlocks blocks={blocks} />
               {!phone && (

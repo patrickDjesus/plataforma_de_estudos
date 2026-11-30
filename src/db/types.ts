@@ -314,6 +314,31 @@ export interface CodeChallenge {
   solved: boolean
   attempts: number
   feedback?: string
+  /** Quando foi resolvido (conta para o obrigatório do dia). */
+  solvedAt?: number
+}
+
+/** Desafio do modo Banco de dados: um banco pronto (SQLite no navegador) e uma tarefa em SQL. */
+export interface SqlChallenge {
+  id: string
+  createdAt: number
+  level: string
+  topic: string
+  title: string
+  statement: string
+  /** consulta = o resultado do último SELECT vale; alteracao = confere o banco depois (INSERT, UPDATE, CREATE...). */
+  kind: 'consulta' | 'alteracao'
+  /** SQL que cria e preenche o banco. */
+  setup: string
+  solution: string
+  /** Para "alteracao": SELECT que mostra se o banco ficou certo. */
+  check?: string
+  hint?: string
+  code: string
+  solved: boolean
+  solvedAt?: number
+  attempts: number
+  feedback?: string
 }
 
 /** Tarefa do modo Empresarial: uma ordem do gerente dentro do projeto. */

@@ -7,11 +7,12 @@ import { HighlightStyle, bracketMatching, indentOnInput, indentUnit, syntaxHighl
 import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, completionStatus, ifNotIn } from '@codemirror/autocomplete'
 import { python, localCompletionSource as pyLocal } from '@codemirror/lang-python'
 import { javascript, localCompletionSource as jsLocal } from '@codemirror/lang-javascript'
+import { sql, SQLite } from '@codemirror/lang-sql'
 import { tags as t } from '@lezer/highlight'
 import { codeCompletions } from '../lib/codeHints'
 
-type Lang = 'python' | 'javascript'
-const LANG_NAME: Record<Lang, string> = { python: 'Python', javascript: 'JavaScript' }
+type Lang = 'python' | 'javascript' | 'sql'
+const LANG_NAME: Record<Lang, string> = { python: 'Python', javascript: 'JavaScript', sql: 'SQL' }
 
 /* ---------------- Tela cheia da janela do editor ---------------- */
 
@@ -258,7 +259,9 @@ function setZoomAll(n: number) {
 
 /* ---------------- Editor ---------------- */
 
-const langExt = (lang: Lang): Extension => {
+const langExt = (lang: Lang, schema?: Record<string, string[]>): Extension => {
+  // SQL: o próprio pacote completa palavras-chave e os nomes das tabelas e colunas do banco
+  if (lang === 'sql') return [sql({ dialect: SQLite, schema, upperCaseKeywords: true }), indentUnit.of('  '), autocompletion({ icons: true, activateOnTypingDelay: 60 })]
   const strings = ['String', 'FormatString', 'TemplateString', 'Comment', 'LineComment', 'BlockComment']
   return [
     lang === 'python' ? python() : javascript(),
@@ -287,6 +290,8 @@ export function CodeEditor({
   onMarker,
   readOnly = false,
   fill = false,
+  onRun,
+  schema,
 }: {
   value: string
   onChange: (v: string) => void
@@ -298,11 +303,17 @@ export function CodeEditor({
   onMarker?: (step: number) => void
   readOnly?: boolean
   fill?: boolean
+  /** Ctrl+Enter roda (terminal SQL). */
+  onRun?: () => void
+  /** Tabelas e colunas, para o SQL sugerir ao digitar. */
+  schema?: Record<string, string[]>
 }) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
   const onChangeRef = useRef(onChange)
   const onMarkerRef = useRef(onMarker)
+  const onRunRef = useRef(onRun)
+  onRunRef.current = onRun
   onChangeRef.current = onChange
   onMarkerRef.current = onMarker
   const langComp = useRef(new Compartment())
@@ -360,11 +371,12 @@ export function CodeEditor({
           focusLine,
           steps,
           EditorState.tabSize.of(4),
-          langComp.current.of(langExt(lang)),
+          langComp.current.of(langExt(lang, schema)),
           roComp.current.of(EditorState.readOnly.of(readOnly)),
           keymap.of([
             { key: 'Tab', run: (vw) => (completionStatus(vw.state) === 'active' ? acceptCompletion(vw) : indentMore(vw)), shift: indentLess },
             { key: 'Mod-/', run: toggleComment },
+            { key: 'Mod-Enter', run: () => (onRunRef.current ? (onRunRef.current(), true) : false) },
             { key: 'Mod-=', run: () => (zoomRef.current(1), true) },
             { key: 'Mod-+', run: () => (zoomRef.current(1), true) },
             { key: 'Mod--', run: () => (zoomRef.current(-1), true) },
@@ -408,8 +420,8 @@ export function CodeEditor({
   }, [value])
 
   useEffect(() => {
-    view.current?.dispatch({ effects: langComp.current.reconfigure(langExt(lang)) })
-  }, [lang])
+    view.current?.dispatch({ effects: langComp.current.reconfigure(langExt(lang, schema)) })
+  }, [lang, schema])
   useEffect(() => {
     view.current?.dispatch({ effects: roComp.current.reconfigure(EditorState.readOnly.of(readOnly)) })
   }, [readOnly])
@@ -438,7 +450,7 @@ export function CodeEditor({
           Ln {pos.line}, Col {pos.col}
         </span>
         <span className="hidden sm:inline">{LANG_NAME[lang]}</span>
-        {!readOnly && <span className="hidden min-w-0 truncate text-[#596071] md:inline">Tab completa · Ctrl+/ comenta · Ctrl+Espaço sugere</span>}
+        {!readOnly && <span className="hidden min-w-0 truncate text-[#596071] md:inline">{lang === 'sql' ? 'Ctrl+Enter roda · Tab completa · Ctrl+Espaço sugere' : 'Tab completa · Ctrl+/ comenta · Ctrl+Espaço sugere'}</span>}
         <span className="ml-auto flex items-center gap-1">
           <button type="button" onClick={() => zoom(-1)} className="grid h-5 w-5 place-items-center rounded hover:bg-white/10 hover:text-white" title="Diminuir (Ctrl -)">
             <Minus size={12} />

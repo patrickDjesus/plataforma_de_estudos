@@ -9,6 +9,8 @@ import { capiQuestion, capiWelcome, type CapiContext } from '../lib/capiTalk'
 import { onCapiMood, onMascot, showMascot, type MascotMessage } from '../lib/mascotBus'
 import { useLocation } from 'react-router-dom'
 import { DEFAULT_DAILY_GOAL } from '../lib/dailyGoal'
+import { DUTY_QUESTIONS } from '../lib/dailyDuty'
+import { loadDuty } from '../db/daily'
 import { loadQuestionStats } from './QuestionStats'
 import { levelInfo, xpFrom } from '../lib/xp'
 import { achievements, computeStats } from '../lib/achievements'
@@ -175,6 +177,30 @@ export function MascotHost() {
         }
         window.setTimeout(() => showMascot({ pose: 'comemorando', title: `Meta do dia batida! 🎯 ${done}/${goal}`, text: 'Questões feitas, sequência garantida. Agora é lucro: quer continuar ou descansar?', autoHideMs: 9000 }), 1200)
       }
+    })
+    return () => {
+      alive = false
+    }
+  }, [data])
+
+  // À noite, se o obrigatório do dia não fechou, a Mendi lembra (uma vez por dia)
+  useEffect(() => {
+    if (!data) return
+    const now = new Date()
+    if (now.getHours() < 19) return
+    let alive = true
+    void loadDuty(now).then((d) => {
+      if (!alive || d.done) return
+      const key = 'mendonca-duty-nudge'
+      try {
+        if (localStorage.getItem(key) === data.todayIso) return
+        localStorage.setItem(key, data.todayIso)
+      } catch {
+        return
+      }
+      const falta = [!d.code && 'a missão de código', !d.sql && 'o desafio de banco', d.questions < DUTY_QUESTIONS && `${DUTY_QUESTIONS - d.questions} questões`].filter(Boolean) as string[]
+      const list = falta.length > 1 ? `${falta.slice(0, -1).join(', ')} e ${falta.at(-1)}` : falta[0]
+      window.setTimeout(() => showMascot({ pose: 'pensando', title: 'Falta pouco pra fechar o dia', text: `Ainda falta ${list}. Bora?`, autoHideMs: 9000 }), 4000)
     })
     return () => {
       alive = false

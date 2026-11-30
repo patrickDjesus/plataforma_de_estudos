@@ -5,6 +5,8 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
+  // O SQLite (sql.js) vem como .wasm embutido no código
+  assetsInclude: ['**/*.wasm'],
   // A integração Supabase da Vercel cria as variáveis com o prefixo NEXT_PUBLIC_
   envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   resolve: {

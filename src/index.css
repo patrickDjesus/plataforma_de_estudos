@@ -660,3 +660,7 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 @keyframes map-panel { from { opacity: 0; transform: translateX(14px) scale(.98) } to { opacity: 1; transform: none } }
 .map-panel { animation: map-panel .28s cubic-bezier(.2, .8, .2, 1) both; }
 .react-flow__node-island { pointer-events: none !important; }
+
+/* Obrigatório do dia */
+@keyframes duty-check { 0% { transform: scale(0) rotate(-30deg) } 70% { transform: scale(1.25) } 100% { transform: scale(1) } }
+.duty-check { animation: duty-check .45s cubic-bezier(.2, .8, .2, 1) both; }

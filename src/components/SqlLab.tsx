@@ -1,0 +1,710 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { CheckCircle2, ChevronDown, Database as DbIcon, Eye, KeyRound, Lightbulb, Loader2, MessageCircleQuestion, Play, RotateCcw, ShieldCheck, Sparkles, Table2, Terminal, Trash2, XCircle } from 'lucide-react'
+import type { Database } from 'sql.js'
+import { db, uid } from '../db/db'
+import type { SqlChallenge } from '../db/types'
+import { AIError, getAI } from '../lib/ai'
+import { centerOf, confetti, playSfx } from '../lib/sfx'
+import { showMascot } from '../lib/mascotBus'
+import { checkSql, freshDb, loadSql, runScript, schemaOf, type Cell, type StepOut, type Verdict } from '../lib/sqlEngine'
+import { askConfirm } from './confirm'
+import { Capybara } from './Capybara'
+import { CodeEditor, IdeWindow } from './CodeEditor'
+import { Fx } from './Fx'
+import { RichText } from './CodeLab'
+
+const LEVELS = ['Bem fácil', 'Fácil', 'Médio', 'Difícil']
+const LEVEL_INFO: Record<string, { bars: number; hint: string }> = {
+  'Bem fácil': { bars: 1, hint: 'Uma tabela, um filtro.' },
+  Fácil: { bars: 2, hint: 'Filtros, ordem e contas.' },
+  Médio: { bars: 3, hint: 'Grupos e JOIN.' },
+  Difícil: { bars: 4, hint: 'Várias tabelas, subconsultas.' },
+}
+const TOPICS = ['Qualquer', 'SELECT e WHERE', 'ORDER BY e LIMIT', 'COUNT, SUM e AVG', 'GROUP BY e HAVING', 'JOIN', 'Subconsultas', 'INSERT, UPDATE e DELETE', 'CREATE TABLE e chaves']
+const BRAND = { from: '#38bdf8', to: '#0b5cad', ink: '#0b5cad', soft: '#e8f4ff', line: '#a9d6ff' }
+const ideBtn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-40'
+const SANDBOX_KEY = 'mendonca-sql-livre'
+const SANDBOX_CODE_KEY = 'mendonca-sql-livre-codigo'
+
+/* ---------------- Prompts ---------------- */
+
+const challengePrompt = (level: string, topic: string, avoid: string[]) => `Você cria desafios de BANCO DE DADOS (SQL) para um estudante de Engenharia de Dados que está aprendendo.
+O banco é SQLite (use só SQL que o SQLite aceita: sem SHOW, sem AUTO_INCREMENT, sem funções do MySQL/Postgres como NOW(); datas como texto 'AAAA-MM-DD').
+Nível: ${level}. Tema: ${topic === 'Qualquer' ? 'qualquer um adequado ao nível' : topic}.
+${avoid.length ? `Não repita estes desafios: ${avoid.slice(0, 15).join('; ')}.` : ''}
+Regras:
+- Um cenário realista e simples (loja, escola, clínica, streaming, delivery, biblioteca, time de futebol...), com 1 a 4 tabelas bem nomeadas em português, sem acento, snake_case.
+- "montagem": CREATE TABLE com chaves primárias (e estrangeiras quando houver relação) e INSERT com 6 a 15 linhas por tabela, com dados variados que deixem o desafio interessante (inclua casos que pegam quem erra: NULL, empate, valor no limite).
+- "tipo": "consulta" quando a resposta é um SELECT; "alteracao" quando ele precisa mudar o banco (INSERT, UPDATE, DELETE, CREATE TABLE, ALTER TABLE).
+- "solucao": o SQL certo. Para "consulta", termina com o SELECT da resposta. Se a ordem importa, peça a ordem no enunciado e use ORDER BY.
+- "conferencia": só para "alteracao": um SELECT que mostra se o banco ficou certo (com ORDER BY). Para "consulta", deixe "".
+- "enunciado": 2 a 4 frases dizendo exatamente o que trazer (quais colunas, em que ordem) ou o que mudar. Fale como um colega de trabalho pedindo algo.
+- "dica": uma pista que não entrega a resposta.
+- "codigoInicial": só um comentário SQL curto (-- ...) para ele começar.
+Responda SOMENTE com JSON:
+{"titulo":"curto","enunciado":"","tipo":"consulta","montagem":"","solucao":"","conferencia":"","dica":"","codigoInicial":"-- "}`
+
+const explainPrompt = (c: SqlChallenge, code: string, v: Verdict) => `Você é a Mendi, tutora de banco de dados, paciente e direta. O aluno está aprendendo SQL (SQLite).
+Desafio: "${c.title}". ${c.statement}
+Banco:
+${c.setup.slice(0, 2500)}
+Resposta certa (NÃO mostre ao aluno): ${c.solution}
+O que o aluno escreveu:
+${code}
+Resultado da conferência: ${v.ok ? 'certo' : v.reason}
+${v.ok ? 'Elogie em 1 frase e dê 1 dica para escrever a consulta de um jeito ainda melhor.' : 'Explique em até 4 frases curtas onde está o erro e o que ele precisa pensar para corrigir. Não escreva a consulta pronta. Pode citar UMA palavra-chave ou cláusula que ele precisa usar.'}
+Responda em texto simples, sem títulos. Use \`crase\` para nomes de tabela, coluna e comandos.`
+
+/* ---------------- Peças ---------------- */
+
+const fmtCell = (v: Cell) => (v === null ? 'NULL' : v instanceof Uint8Array ? `<${v.length} bytes>` : String(v))
+
+/** Tabela de resultado no estilo terminal. */
+function ResultGrid({ columns, rows, max = 100 }: { columns: string[]; rows: Cell[][]; max?: number }) {
+  return (
+    <div className="thin-scroll max-h-[260px] overflow-auto rounded-lg border border-white/10">
+      <table className="w-full border-collapse text-left font-mono text-[12px]">
+        <thead className="sticky top-0 bg-[#232733]">
+          <tr>
+            {columns.map((c, i) => (
+              <th key={i} className="border-b border-white/10 px-2.5 py-1.5 font-bold whitespace-nowrap text-[#7cc4ff]">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, max).map((r, i) => (
+            <tr key={i} className="odd:bg-white/[.02] hover:bg-white/5">
+              {r.map((v, j) => (
+                <td key={j} className={`border-b border-white/5 px-2.5 py-1 whitespace-nowrap ${v === null ? 'text-[#596071] italic' : typeof v === 'number' ? 'text-[#ffd34d]' : 'text-[#e6e9f2]'}`}>
+                  {fmtCell(v)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rows.length > max && <div className="px-2.5 py-1 font-mono text-[11px] text-[#8a93a8]">… mais {rows.length - max} linhas</div>}
+    </div>
+  )
+}
+
+type LogEntry = { id: number; out: StepOut[] }
+
+/** Saída do terminal: cada execução empilha o que cada comando devolveu. */
+function TerminalLog({ log, onClear }: { log: LogEntry[]; onClear: () => void }) {
+  const end = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'nearest' })
+  }, [log])
+  return (
+    <div className="border-t border-white/5 bg-[#121419]">
+      <div className="flex items-center gap-2 px-4 pt-2.5 pb-1">
+        <Terminal size={13} className="text-[#596071]" />
+        <span className="text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">Terminal</span>
+        {log.length > 0 && (
+          <button onClick={onClear} className="ml-auto text-[11px] font-bold text-[#596071] hover:text-white">
+            Limpar
+          </button>
+        )}
+      </div>
+      <div className="thin-scroll max-h-[380px] min-h-[110px] space-y-3 overflow-y-auto px-4 pb-4 font-mono text-[12.5px]">
+        {log.length === 0 && <p className="pt-1 text-[#596071]">Escreva um comando e aperte Ctrl+Enter (ou Rodar).</p>}
+        {log.map((e) =>
+          e.out.map((o, i) => (
+            <div key={`${e.id}-${i}`} className="space-y-1.5">
+              {o.sql && (
+                <div className="flex gap-2 text-[#8a93a8]">
+                  <span className="shrink-0 text-[#38bdf8]">sqlite&gt;</span>
+                  <span className="line-clamp-3 break-all whitespace-pre-wrap">{o.sql}</span>
+                </div>
+              )}
+              {o.kind === 'rows' ? (
+                o.rows.length ? (
+                  <>
+                    <ResultGrid columns={o.columns} rows={o.rows} />
+                    <div className="text-[11px] text-[#596071]">
+                      {o.rows.length} linha{o.rows.length === 1 ? '' : 's'}
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-[#8a93a8]">(nenhuma linha)</div>
+                )
+              ) : o.kind === 'ok' ? (
+                <div className="text-[#7ef0b5]">✓ ok{o.changes ? ` · ${o.changes} linha${o.changes === 1 ? '' : 's'} alterada${o.changes === 1 ? '' : 's'}` : ''}</div>
+              ) : (
+                <div className="flex gap-2 rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-rose-300">
+                  <XCircle size={14} className="mt-0.5 shrink-0" />
+                  {o.message}
+                </div>
+              )}
+            </div>
+          )),
+        )}
+        <div ref={end} />
+      </div>
+    </div>
+  )
+}
+
+type Schema = ReturnType<typeof schemaOf>
+
+/** Lista das tabelas do banco: colunas, chave e um botão para espiar os dados. */
+function SchemaPanel({ schema, onPeek }: { schema: Schema; onPeek: (table: string) => void }) {
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  if (!schema.length) return <p className="text-[12.5px] text-[#8a93a8]">Banco vazio. Crie uma tabela com CREATE TABLE.</p>
+  return (
+    <div className="space-y-1.5">
+      {schema.map((t) => {
+        const on = !open.has(t.name)
+        return (
+          <div key={t.name} className="overflow-hidden rounded-xl border border-white/10 bg-white/[.03]">
+            <div className="flex items-center gap-2 px-2.5 py-1.5">
+              <button onClick={() => setOpen((s) => (s.has(t.name) ? new Set([...s].filter((x) => x !== t.name)) : new Set([...s, t.name])))} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
+                <ChevronDown size={13} className={`shrink-0 text-[#596071] transition ${on ? '' : '-rotate-90'}`} />
+                <Table2 size={13} className="shrink-0 text-[#38bdf8]" />
+                <span className="truncate font-mono text-[12.5px] font-bold text-white">{t.name}</span>
+                <span className="text-[10.5px] text-[#596071]">{t.count}</span>
+              </button>
+              <button onClick={() => onPeek(t.name)} className="rounded-md px-1.5 py-0.5 text-[10.5px] font-bold text-[#7cc4ff] hover:bg-white/10" title={`SELECT * FROM ${t.name}`}>
+                ver
+              </button>
+            </div>
+            {on && (
+              <div className="border-t border-white/5 px-2.5 py-1.5">
+                {t.columns.map((c) => (
+                  <div key={c.name} className="flex items-center gap-1.5 py-0.5 font-mono text-[11.5px]">
+                    {c.pk ? <KeyRound size={11} className="shrink-0 text-[#ffd34d]" /> : <span className="w-[11px] shrink-0" />}
+                    <span className="text-[#e6e9f2]">{c.name}</span>
+                    <span className="ml-auto text-[10.5px] text-[#596071] uppercase">{c.type}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Banco aberto em memória + terminal (usado no desafio e no terminal livre). */
+function useLiveDb(makeDb: () => Promise<Database>, key: string) {
+  const ref = useRef<Database | null>(null)
+  const [schema, setSchema] = useState<Schema>([])
+  const [log, setLog] = useState<LogEntry[]>([])
+  const [ready, setReady] = useState(false)
+  const [err, setErr] = useState('')
+  const make = useRef(makeDb)
+  make.current = makeDb
+
+  const reset = useCallback(async () => {
+    setReady(false)
+    try {
+      ref.current?.close()
+      ref.current = await make.current()
+      setSchema(schemaOf(ref.current))
+      setErr('')
+    } catch (e) {
+      setErr(`Não consegui montar o banco: ${String((e as Error)?.message ?? e)}`)
+    }
+    setReady(true)
+  }, [])
+
+  useEffect(() => {
+    void reset()
+    return () => {
+      ref.current?.close()
+      ref.current = null
+    }
+  }, [key, reset])
+
+  const run = (sql: string) => {
+    if (!ref.current || !sql.trim()) return null
+    const out = runScript(ref.current, sql)
+    setLog((l) => [...l, { id: Date.now() + Math.random(), out }].slice(-30))
+    setSchema(schemaOf(ref.current))
+    return out
+  }
+  return { db: ref, schema, log, setLog, run, reset, ready, err }
+}
+
+/* ---------------- Tela principal ---------------- */
+
+export function SqlLab() {
+  const [view, setView] = useState<'desafios' | 'livre'>('desafios')
+  return (
+    <div className="space-y-5">
+      <div className="flex rounded-2xl bg-[#f1f3f8] p-1" role="tablist" style={{ width: 'fit-content' }}>
+        {(
+          [
+            ['desafios', 'Desafios', <Sparkles key="s" size={15} />],
+            ['livre', 'Terminal livre', <Terminal key="t" size={15} />],
+          ] as const
+        ).map(([id, label, icon]) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={view === id}
+            onClick={() => setView(id)}
+            className={`flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-sm font-bold transition ${view === id ? 'bg-white shadow-[0_4px_10px_-6px_rgba(16,24,40,.4)]' : 'text-muted hover:text-ink'}`}
+            style={view === id ? { color: BRAND.ink } : undefined}
+          >
+            {icon}
+            {label}
+          </button>
+        ))}
+      </div>
+      <div key={view} className="home-panel">
+        {view === 'desafios' ? <Challenges /> : <Sandbox />}
+      </div>
+    </div>
+  )
+}
+
+/* ---------------- Desafios ---------------- */
+
+function Challenges() {
+  const history = useLiveQuery(() => db.sql.orderBy('createdAt').reverse().toArray(), [], [])
+  const [level, setLevel] = useState(LEVELS[0])
+  const [topic, setTopic] = useState(TOPICS[0])
+  const [cur, setCur] = useState<SqlChallenge | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const solved = history.filter((h) => h.solved).length
+
+  const create = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const ai = await getAI()
+      if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
+      await loadSql()
+      // A IA às vezes erra o SQL de montagem: confere rodando de verdade e tenta de novo uma vez
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const o = await ai.json<{ titulo?: string; enunciado?: string; tipo?: string; montagem?: string; solucao?: string; conferencia?: string; dica?: string; codigoInicial?: string }>(
+          challengePrompt(level, topic, history.map((h) => h.title)),
+          { tier: attempt ? 'complex' : 'quick', fresh: true },
+        )
+        if (!o?.titulo || !o.enunciado || !o.montagem || !o.solucao) continue
+        const c: SqlChallenge = {
+          id: uid(),
+          createdAt: Date.now(),
+          level,
+          topic,
+          title: String(o.titulo),
+          statement: String(o.enunciado),
+          kind: o.tipo === 'alteracao' ? 'alteracao' : 'consulta',
+          setup: String(o.montagem),
+          solution: String(o.solucao),
+          check: o.conferencia ? String(o.conferencia) : undefined,
+          hint: o.dica ? String(o.dica) : undefined,
+          code: String(o.codigoInicial || '-- Escreva seu SQL aqui\n'),
+          solved: false,
+          attempts: 0,
+        }
+        // A própria solução tem que passar na conferência
+        const v = await checkSql(c, c.solution).catch(() => ({ ok: false }) as Verdict)
+        if (!v.ok) continue
+        await db.sql.add(c)
+        setCur(c)
+        playSfx('pop')
+        return
+      }
+      throw new Error()
+    } catch (e) {
+      setError(e instanceof AIError ? e.message : 'Não consegui montar um desafio que funcione agora. Tente de novo.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  if (cur) return <ChallengeView key={cur.id} initial={cur} onBack={() => setCur(null)} />
+
+  return (
+    <div className="grid items-start gap-5 xl:grid-cols-[1fr_300px]">
+      <div className="rounded-[22px] border border-line bg-white p-5">
+        <div className="mb-4 flex items-center gap-3">
+          <Capybara pose="focado" size={64} />
+          <div>
+            <h2 className="text-xl font-bold">Novo desafio de banco</h2>
+            <p className="text-sm text-muted">A Mendi monta um banco de verdade e te pede uma consulta. Você resolve no terminal.</p>
+          </div>
+        </div>
+
+        <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Nível</div>
+        <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {LEVELS.map((l) => {
+            const on = level === l
+            const info = LEVEL_INFO[l]
+            return (
+              <button key={l} onClick={() => setLevel(l)} className="rounded-2xl border-2 p-3.5 text-left transition" style={{ borderColor: on ? BRAND.ink : '#e6e8ee', background: on ? BRAND.soft : '#fff' }}>
+                <span className="flex gap-1">
+                  {[1, 2, 3, 4].map((k) => (
+                    <span key={k} className="h-2 w-4 rounded-full" style={{ background: k <= info.bars ? (on ? BRAND.ink : BRAND.from) : '#e6e8ee' }} />
+                  ))}
+                </span>
+                <span className="mt-2 block font-bold">{l}</span>
+                <span className="block text-xs text-muted">{info.hint}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Tema</div>
+        <div className="mb-6 flex flex-wrap gap-2">
+          {TOPICS.map((t) => {
+            const on = topic === t
+            return (
+              <button key={t} onClick={() => setTopic(t)} className="rounded-xl border-2 px-3 py-1.5 font-mono text-[12.5px] font-bold transition" style={{ borderColor: on ? BRAND.ink : '#e6e8ee', background: on ? BRAND.soft : '#fff', color: on ? BRAND.ink : '#475569' }}>
+                {t}
+              </button>
+            )
+          })}
+        </div>
+
+        {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
+        <button
+          onClick={create}
+          disabled={loading}
+          className="act-btn inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold text-white disabled:opacity-70"
+          style={{ background: `linear-gradient(145deg, ${BRAND.from}, ${BRAND.to})`, boxShadow: `0 12px 22px -12px ${BRAND.to}` }}
+        >
+          {loading ? <Loader2 size={18} className="animate-spin" /> : <DbIcon size={18} />}
+          {loading ? 'Montando o banco…' : 'Gerar desafio'}
+        </button>
+      </div>
+
+      <div className="overflow-hidden rounded-[20px] bg-[#16181d] text-[#e6e9f2]">
+        <div className="flex items-center justify-between border-b border-white/5 bg-[#1d2027] px-4 py-3">
+          <span className="text-xs font-bold tracking-wider text-[#8a93a8] uppercase">Seus desafios</span>
+          {history.length > 0 && (
+            <span className="rounded-full bg-[#38bdf8]/15 px-2 py-0.5 text-[11px] font-bold text-[#7cc4ff]">
+              {solved}/{history.length}
+            </span>
+          )}
+        </div>
+        {history.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-[#8a93a8]">Nenhum ainda.</p>
+        ) : (
+          <div className="thin-scroll max-h-[440px] overflow-y-auto py-1.5">
+            {history.map((h) => (
+              <div key={h.id} className="group flex items-center gap-2.5 px-3 py-1.5 hover:bg-white/5">
+                {h.solved ? <CheckCircle2 size={15} className="shrink-0 text-[#38bdf8]" /> : <span className="h-[15px] w-[15px] shrink-0 rounded-full border-2 border-[#596071]" />}
+                <button onClick={() => setCur(h)} className="min-w-0 flex-1 text-left">
+                  <div className="truncate text-[12.5px] font-semibold">{h.title}</div>
+                  <div className="text-[10.5px] text-[#8a93a8]">
+                    {h.level} · {h.topic}
+                  </div>
+                </button>
+                <button onClick={async () => (await askConfirm('Apagar este desafio?')) && db.sql.delete(h.id)} className="rounded p-1 text-[#596071] opacity-0 transition group-hover:opacity-100 hover:text-rose-400" title="Apagar">
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ChallengeView({ initial, onBack }: { initial: SqlChallenge; onBack: () => void }) {
+  const [cur, setCur] = useState(initial)
+  const [code, setCode] = useState(initial.code)
+  const live = useLiveDb(() => freshDb(cur.setup), cur.id)
+  const [verdict, setVerdict] = useState<Verdict | null>(null)
+  const [busy, setBusy] = useState<'' | 'conferir' | 'explicar'>('')
+  const [talk, setTalk] = useState('')
+  const [showHint, setShowHint] = useState(false)
+  const [showSolution, setShowSolution] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const codeRef = useRef(code)
+  codeRef.current = code
+
+  const persist = (patch: Partial<SqlChallenge>) => {
+    setCur((c) => ({ ...c, ...patch }))
+    void db.sql.update(cur.id, patch)
+  }
+  // Salva o que ele escreveu (sem pressa)
+  useEffect(() => {
+    const t = window.setTimeout(() => void db.sql.update(cur.id, { code }), 600)
+    return () => window.clearTimeout(t)
+  }, [code, cur.id])
+
+  const runNow = () => live.run(codeRef.current)
+
+  const conferir = async () => {
+    setBusy('conferir')
+    setTalk('')
+    try {
+      const v = await checkSql(cur, codeRef.current)
+      setVerdict(v)
+      persist({ attempts: cur.attempts + 1, ...(v.ok && !cur.solved ? { solved: true, solvedAt: Date.now() } : {}) })
+      if (v.ok) {
+        playSfx('ok')
+        const [x, y] = centerOf(box.current)
+        confetti(x, y, 70, ['#38bdf8', '#ffd34d', '#ffffff', '#0b5cad'])
+        if (!cur.solved) showMascot({ pose: 'comemorando', title: 'Consulta certinha!', text: 'O banco respondeu exatamente o que foi pedido.', autoHideMs: 5000 })
+      } else playSfx('bad')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const explicar = async () => {
+    if (!verdict) return
+    setBusy('explicar')
+    try {
+      const ai = await getAI()
+      if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui.')
+      const t = await ai.text(explainPrompt(cur, codeRef.current, verdict), { fresh: true })
+      setTalk(t.trim())
+      persist({ feedback: t.trim() })
+    } catch (e) {
+      setTalk(e instanceof AIError ? e.message : 'Não consegui falar com a Mendi agora.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const sqlSchema = useMemo(() => Object.fromEntries(live.schema.map((t) => [t.name, t.columns.map((c) => c.name)])), [live.schema])
+
+  return (
+    <div ref={box} className="space-y-4">
+      <button onClick={onBack} className="text-xs font-bold text-muted hover:text-ink">
+        ← Desafios
+      </button>
+      <IdeWindow
+        file={`${cur.title.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 32) || 'desafio'}.sql`}
+        goal={
+          <>
+            <div className="mb-1 font-bold text-white">{cur.title}</div>
+            <p className="whitespace-pre-wrap">{cur.statement}</p>
+          </>
+        }
+        actions={
+          <>
+            {cur.hint && (
+              <button onClick={() => setShowHint((v) => !v)} className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`}>
+                <Lightbulb size={13} /> Dica
+              </button>
+            )}
+            <button
+              onClick={async () => {
+                if (showSolution) return setShowSolution(false)
+                if (await askConfirm('Ver a solução? Vale tentar mais um pouquinho antes!', false, { title: 'Ver solução', yes: 'Ver mesmo assim', no: 'Vou tentar' })) setShowSolution(true)
+              }}
+              className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}
+            >
+              <Eye size={13} /> Solução
+            </button>
+            <button
+              onClick={async () => {
+                if (await askConfirm('Voltar o banco para como ele começou? O que você alterou nele some (seu código fica).', false)) {
+                  await live.reset()
+                  live.setLog([])
+                }
+              }}
+              className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}
+              title="Recriar o banco do zero"
+            >
+              <RotateCcw size={13} /> Resetar banco
+            </button>
+            <button onClick={runNow} disabled={!live.ready} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`} title="Ctrl+Enter">
+              <Play size={13} fill="currentColor" /> Rodar
+            </button>
+            <button onClick={conferir} disabled={!!busy || !code.trim()} className={`${ideBtn} bg-[#38bdf8] text-[#06233a] hover:brightness-110`}>
+              {busy === 'conferir' ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />} Conferir
+            </button>
+          </>
+        }
+      >
+        <div className="grid lg:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]">
+          <div className="thin-scroll max-h-[520px] space-y-4 overflow-y-auto border-b border-white/5 p-5 text-[#c9cede] lg:border-r lg:border-b-0">
+            <div>
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-[#8a93a8]">{cur.level}</span>
+                <span className="rounded-md bg-white/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#8a93a8]">{cur.kind === 'consulta' ? 'consulta' : 'alterar o banco'}</span>
+                {cur.solved && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[#38bdf8]/15 px-2 py-0.5 text-[11px] font-bold text-[#7cc4ff]">
+                    <CheckCircle2 size={11} /> resolvido
+                  </span>
+                )}
+              </div>
+              <h2 className="font-display text-xl font-bold text-white">{cur.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{cur.statement}</p>
+              {cur.kind === 'consulta' && <p className="mt-2 text-[12px] text-[#8a93a8]">A resposta é o último SELECT do seu código.</p>}
+            </div>
+            {showHint && cur.hint && (
+              <div className="capi-pop rounded-xl border border-[#ffd34d]/30 bg-[#ffd34d]/10 px-3.5 py-2.5 text-sm text-[#ffe08a]">
+                <Fx name="bulb" /> {cur.hint}
+              </div>
+            )}
+            {showSolution && <pre className="capi-pop thin-scroll overflow-x-auto rounded-xl bg-black/30 px-3.5 py-3 font-mono text-[12.5px] leading-[1.55] whitespace-pre-wrap text-[#e6e9f2]">{cur.solution}</pre>}
+            <div>
+              <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">
+                <DbIcon size={12} /> Tabelas
+              </div>
+              {live.err ? <p className="text-sm text-rose-300">{live.err}</p> : <SchemaPanel schema={live.schema} onPeek={(t) => live.run(`SELECT * FROM ${t} LIMIT 50;`)} />}
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={runNow} schema={sqlSchema} />
+          </div>
+        </div>
+        <TerminalLog log={live.log} onClear={() => live.setLog([])} />
+      </IdeWindow>
+
+      {verdict && (
+        <div className={`capi-pop flex items-start gap-4 rounded-[20px] border-2 bg-white p-5 ${verdict.ok ? 'border-[#a9d6ff]' : 'border-[#ffe08a]'}`}>
+          <Capybara pose={verdict.ok ? 'comemorando' : 'pensando'} size={78} />
+          <div className="min-w-0 flex-1">
+            <div className={`font-display text-lg font-bold ${verdict.ok ? 'text-[#0b5cad]' : 'text-[#b7791f]'}`}>{verdict.ok ? 'Certo!' : 'Ainda não'}</div>
+            {!verdict.ok && <p className="mt-0.5 text-sm text-slate-700">{verdict.reason}</p>}
+            {!verdict.ok && verdict.expected && (
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                {(
+                  [
+                    ['O seu', verdict.got],
+                    ['O esperado', verdict.expected],
+                  ] as const
+                ).map(([label, r]) => (
+                  <div key={label} className="min-w-0 rounded-xl bg-[#16181d] p-2.5">
+                    <div className="mb-1.5 text-[10.5px] font-bold tracking-wider text-[#8a93a8] uppercase">
+                      {label}
+                      {r ? ` · ${r.rows.length} linha${r.rows.length === 1 ? '' : 's'}` : ''}
+                    </div>
+                    {r ? <ResultGrid columns={r.columns} rows={r.rows} max={12} /> : <p className="font-mono text-[12px] text-[#596071]">(nada)</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+            {talk && (
+              <div className="capi-pop mt-3 rounded-xl bg-[#f6f8fb] px-3.5 py-2.5 text-sm text-slate-700">
+                <RichText text={talk} />
+              </div>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {!talk && (
+                <button onClick={explicar} disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+                  {busy === 'explicar' ? <Loader2 size={15} className="animate-spin" /> : <MessageCircleQuestion size={15} />}
+                  {verdict.ok ? 'Dá pra melhorar?' : 'Me explica o erro'}
+                </button>
+              )}
+              {verdict.ok && (
+                <button onClick={onBack} className="rounded-xl px-4 py-2 text-sm font-bold text-white hover:brightness-110" style={{ background: BRAND.ink }}>
+                  Próximo desafio
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ---------------- Terminal livre ---------------- */
+
+const readSandbox = (): Uint8Array | null => {
+  try {
+    const b64 = localStorage.getItem(SANDBOX_KEY)
+    if (!b64) return null
+    const bin = atob(b64)
+    const out = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+    return out
+  } catch {
+    return null
+  }
+}
+const writeSandbox = (bytes: Uint8Array | null) => {
+  try {
+    if (!bytes) return localStorage.removeItem(SANDBOX_KEY)
+    let s = ''
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+    localStorage.setItem(SANDBOX_KEY, btoa(s))
+  } catch {
+    /* sem espaço ou bloqueado: o banco fica só nesta sessão */
+  }
+}
+const SANDBOX_START = `-- Seu banco, do seu jeito. Ctrl+Enter roda.
+CREATE TABLE IF NOT EXISTS clientes (
+  id INTEGER PRIMARY KEY,
+  nome TEXT NOT NULL,
+  cidade TEXT
+);
+
+INSERT INTO clientes (nome, cidade) VALUES ('Ana', 'Curitiba'), ('Bruno', 'Recife');
+
+SELECT * FROM clientes;
+`
+
+function Sandbox() {
+  const [code, setCode] = useState(() => {
+    try {
+      return localStorage.getItem(SANDBOX_CODE_KEY) ?? SANDBOX_START
+    } catch {
+      return SANDBOX_START
+    }
+  })
+  const live = useLiveDb(async () => {
+    const SQL = await loadSql()
+    const saved = readSandbox()
+    return saved ? new SQL.Database(saved) : new SQL.Database()
+  }, 'livre')
+  const codeRef = useRef(code)
+  codeRef.current = code
+  useEffect(() => {
+    try {
+      localStorage.setItem(SANDBOX_CODE_KEY, code)
+    } catch {
+      /* ignora */
+    }
+  }, [code])
+
+  const run = (sql: string) => {
+    live.run(sql)
+    if (live.db.current) writeSandbox(live.db.current.export())
+  }
+  const sqlSchema = useMemo(() => Object.fromEntries(live.schema.map((t) => [t.name, t.columns.map((c) => c.name)])), [live.schema])
+
+  return (
+    <IdeWindow
+      file="meu_banco.db"
+      actions={
+        <>
+          <button
+            onClick={async () => {
+              if (!(await askConfirm('Apagar o banco inteiro do terminal livre? Todas as tabelas somem.'))) return
+              writeSandbox(null)
+              await live.reset()
+              live.setLog([])
+            }}
+            className={`${ideBtn} bg-white/10 text-white hover:bg-rose-500/30`}
+          >
+            <Trash2 size={13} /> Apagar banco
+          </button>
+          <button onClick={() => run(codeRef.current)} disabled={!live.ready} className={`${ideBtn} bg-[#38bdf8] text-[#06233a] hover:brightness-110`} title="Ctrl+Enter">
+            <Play size={13} fill="currentColor" /> Rodar
+          </button>
+        </>
+      }
+    >
+      <div className="grid lg:grid-cols-[260px_minmax(0,1fr)]">
+        <div className="thin-scroll max-h-[520px] overflow-y-auto border-b border-white/5 p-4 lg:border-r lg:border-b-0">
+          <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">
+            <DbIcon size={12} /> Tabelas
+          </div>
+          <SchemaPanel schema={live.schema} onPeek={(t) => run(`SELECT * FROM ${t} LIMIT 50;`)} />
+          <p className="mt-4 text-[11.5px] leading-relaxed text-[#596071]">O banco fica salvo neste navegador. Tudo o que o SQLite aceita funciona aqui.</p>
+        </div>
+        <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={() => run(codeRef.current)} schema={sqlSchema} />
+      </div>
+      <TerminalLog log={live.log} onClear={() => live.setLog([])} />
+    </IdeWindow>
+  )
+}
