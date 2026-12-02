@@ -4,15 +4,26 @@ import { Btn, Modal, inputCls } from './ui'
 import { syncError, useSyncStatus } from '../lib/cloud'
 import { sendLoginLink, signOut, supabaseConfigured, useAuthEmail } from '../lib/supabase'
 
-/** Aviso da nuvem ao lado do cronômetro: só aparece quando precisa de você (erro ou entrar). */
+/** Aviso da nuvem ao lado do cronômetro: só aparece quando precisa de você (erro, sem nuvem ou entrar). */
 export function SyncBadge() {
   const s = useSyncStatus()
   const [open, setOpen] = useState(false)
   if (s === 'erro')
     return (
-      <span className="hidden items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-600 md:flex" title={syncError()}>
+      <span className="flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-600" title={syncError()}>
         <CloudOff size={16} />
         <span className="hidden xl:inline">Nuvem com problema</span>
+      </span>
+    )
+  // Aberto fora do claude.ai (ou sem a nuvem liberada): nada do que for feito aqui chega nos outros aparelhos
+  if (s === 'local' && !supabaseConfigured)
+    return (
+      <span
+        className="flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-700 ring-1 ring-amber-200"
+        title="Este navegador não está ligado à nuvem: o que você fizer aqui fica só neste aparelho e não aparece nos outros. Abra o Mendonça pelo link do claude.ai, entrando na sua conta."
+      >
+        <CloudOff size={16} />
+        Só neste aparelho
       </span>
     )
   if (s !== 'entrar' || !supabaseConfigured) return null

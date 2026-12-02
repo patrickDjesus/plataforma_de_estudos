@@ -9,7 +9,7 @@ import { isPhoneRoute, useIsPhone } from '../lib/phone'
 import { TimerPill } from './TimerPill'
 import { Logo } from './Logo'
 import { SyncBadge } from './SyncBadge'
-import { useSyncStatus } from '../lib/cloud'
+import { cloudLoaded, useSyncStatus } from '../lib/cloud'
 import { useTimer } from '../db/hooks'
 import { MascotHost } from './MascotHost'
 
@@ -59,8 +59,9 @@ export function Layout() {
   }, [phone, location.pathname, navigate])
 
   useEffect(() => {
-    // Espera a nuvem responder: em outro dispositivo a semana pode já existir lá
-    if (sync === 'carregando') return
+    // Espera a nuvem responder: em outro dispositivo a semana pode já existir lá.
+    // Se ela ainda não respondeu (erro, rede lenta), não pede check-in: a semana pode estar lá.
+    if (sync === 'carregando' || (sync === 'erro' && !cloudLoaded())) return
     if (status && !status.week && !FREE_ROUTES.includes(location.pathname)) navigate('/checkin', { replace: true })
   }, [status, sync, location.pathname, navigate])
 

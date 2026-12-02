@@ -49,6 +49,9 @@ export function useSyncStatus() {
   )
 }
 export const syncError = () => lastError
+/** A nuvem já respondeu pelo menos uma vez nesta visita (os dados de lá já estão aqui). */
+let loaded = false
+export const cloudLoaded = () => loaded
 
 // ---- Uso da nuvem do claude.ai (limite de 25.000 registros por site) ----
 export const CLOUD_DOC_LIMIT = 25000
@@ -176,7 +179,17 @@ async function flush() {
       const rec = await db.table(table).get(id)
       const u = stamps[key] ?? Date.now()
       const body = rec ? { t: table, id, u, v: JSON.parse(JSON.stringify(rec)) } : { t: table, id, u, del: true }
-      await cloudCol.set(key, body)
+      try {
+        await cloudCol.set(key, body)
+      } catch (e) {
+        // Registro que a nuvem recusa (grande demais, formato inválido): sai da fila para não travar o resto
+        if ((e as { code?: string })?.code === 'invalid_argument') {
+          outbox.delete(key)
+          saveMeta()
+          continue
+        }
+        throw e
+      }
       if ((stamps[key] ?? u) === u) outbox.delete(key)
       saveMeta()
     }
@@ -185,7 +198,7 @@ async function flush() {
   } catch (e) {
     const code = (e as { code?: string })?.code ?? 'unavailable'
     setStatus('erro', code === 'quota_exceeded' ? 'A nuvem está cheia. Exporte um backup e apague dados antigos.' : 'Não consegui enviar agora. Vou tentar de novo.')
-    if (code !== 'invalid_argument' && code !== 'quota_exceeded') {
+    if (code !== 'quota_exceeded') {
       backoff = Math.min(backoff * 2, 60000)
       scheduleFlush(backoff)
     }
@@ -268,36 +281,46 @@ export async function startCloudSync() {
   if (!cdb || !uid) return setStatus('local')
   const col = cdb.collection(`data/users/${uid}`)
 
-  let first = true
-  const timeout = window.setTimeout(() => {
-    if (first) setStatus('erro', 'A nuvem ainda não respondeu. Seus dados continuam salvos neste navegador.')
-  }, 10000)
-  col.onSnapshot(
-    async (snap) => {
-      if (first) {
-        if (snap.metadata.fromCache) {
+  // Se a conexão cair (PC dormiu, rede do trabalho, aba em segundo plano), reconecta sozinho
+  let retry = 3000
+  const subscribe = () => {
+    let first = true
+    const timeout = window.setTimeout(() => {
+      if (first) setStatus('erro', 'A nuvem ainda não respondeu. Seus dados continuam salvos neste navegador e sobem quando ela voltar.')
+    }, 10000)
+    col.onSnapshot(
+      async (snap) => {
+        if (first) {
+          if (snap.metadata.fromCache) {
+            await applyRemote(snap.docs.map((d) => d.data() as Body))
+            return
+          }
+          first = false
+          retry = 3000
+          window.clearTimeout(timeout)
+          setDocCount(snap.docs.length)
           await applyRemote(snap.docs.map((d) => d.data() as Body))
+          await seedOutbox()
+          cloudCol = { set: (key, body) => col.doc(key).set(body) }
+          loaded = true
+          setStatus(outbox.size ? 'enviando' : 'sincronizado')
+          scheduleFlush(200)
+          window.setTimeout(() => void purgeTombstones(col, snap.docs), 15000)
           return
         }
-        first = false
-        window.clearTimeout(timeout)
         setDocCount(snap.docs.length)
-        await applyRemote(snap.docs.map((d) => d.data() as Body))
-        await seedOutbox()
-        cloudCol = { set: (key, body) => col.doc(key).set(body) }
-        setStatus(outbox.size ? 'enviando' : 'sincronizado')
-        scheduleFlush(200)
-        window.setTimeout(() => void purgeTombstones(col, snap.docs), 15000)
-        return
-      }
-      setDocCount(snap.docs.length)
-      await applyRemote(snap.docChanges().filter((c) => c.type !== 'removed').map((c) => c.doc.data() as Body))
-    },
-    (e) => {
-      window.clearTimeout(timeout)
-      setStatus('erro', e.code === 'revoked' ? 'O acesso à nuvem foi encerrado nesta página.' : 'Perdi a conexão com a nuvem. Seus dados continuam salvos neste navegador.')
-    },
-  )
+        await applyRemote(snap.docChanges().filter((c) => c.type !== 'removed').map((c) => c.doc.data() as Body))
+      },
+      (e) => {
+        window.clearTimeout(timeout)
+        if (e.code === 'revoked') return setStatus('erro', 'O acesso à nuvem foi encerrado nesta página. Recarregue a página.')
+        setStatus('erro', 'Perdi a conexão com a nuvem. Seus dados continuam salvos neste navegador e sobem quando ela voltar.')
+        window.setTimeout(subscribe, retry)
+        retry = Math.min(retry * 2, 60000)
+      },
+    )
+  }
+  subscribe()
 }
 
 // ---- Supabase (site próprio na Vercel) ----
@@ -344,6 +367,7 @@ async function startSupabaseSync() {
           if (error) throw { code: error.code === '23514' || error.code === '54000' ? 'invalid_argument' : 'unavailable' }
         },
       }
+      loaded = true
       setStatus(outbox.size ? 'enviando' : 'sincronizado')
       scheduleFlush(200)
     } catch {
