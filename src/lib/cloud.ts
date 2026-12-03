@@ -130,6 +130,19 @@ const saveMeta = () => {
 }
 
 const keyOf = (table: string, id: string) => `${table}~${id}`
+
+/**
+ * Nome do documento na nuvem: só letras, números e _ - . ~ : @ (a nuvem recusa "/" e outros).
+ * Os outros caracteres viram +XXXX (código hex), então chaves comuns (UUIDs, datas) ficam iguais.
+ * O registro de verdade vai dentro do corpo (t, id), então o nome do documento é só um endereço.
+ */
+export function docIdOf(key: string) {
+  const safe = key.replace(/[^A-Za-z0-9_\-.~:@]/g, (c) => '+' + c.charCodeAt(0).toString(16).padStart(4, '0'))
+  if (safe.length <= 180) return safe
+  let h = 0
+  for (let i = 0; i < key.length; i++) h = (Math.imul(31, h) + key.charCodeAt(i)) | 0
+  return `${safe.slice(0, 160)}+h${(h >>> 0).toString(36)}`
+}
 const parseKey = (key: string) => {
   const i = key.indexOf('~')
   return { table: key.slice(0, i) as TableName, id: key.slice(i + 1) }
@@ -196,7 +209,8 @@ async function flush() {
         await cloudCol.set(key, body)
       } catch (e) {
         // Registro que a nuvem recusa (grande demais, formato inválido): sai da fila para não travar o resto
-        if ((e as { code?: string })?.code === 'invalid_argument') {
+        const msg = String((e as { message?: string })?.message ?? '')
+        if ((e as { code?: string })?.code === 'invalid_argument' || /document id|segment|too large|invalid/i.test(msg)) {
           outbox.delete(key)
           saveMeta()
           continue
@@ -330,7 +344,7 @@ export async function startCloudSync() {
           setDocCount(snap.docs.length)
           await applyRemote(snap.docs.map((d) => d.data() as Body))
           await seedOutbox()
-          cloudCol = { set: (key, body) => col.doc(key).set(body) }
+          cloudCol = { set: (key, body) => col.doc(docIdOf(key)).set(body) }
           loaded = true
           setStatus(outbox.size ? 'enviando' : 'sincronizado')
           scheduleFlush(200)

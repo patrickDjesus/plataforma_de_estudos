@@ -19,3 +19,16 @@ describe('sincronização com a nuvem do claude.ai', () => {
     await vi.waitFor(async () => expect((await db.notes.get('n1'))?.title).toBe('SGBD'))
   })
 })
+
+describe('nome do documento na nuvem', () => {
+  it('mantém chaves comuns e troca o que a nuvem recusa', async () => {
+    const { docIdOf } = await import('./cloud')
+    expect(docIdOf('weeks~2026-11-30')).toBe('weeks~2026-11-30')
+    expect(docIdOf('blocks~0bb1100d-456c-4f09-888e-1c86743ba22a')).toBe('blocks~0bb1100d-456c-4f09-888e-1c86743ba22a')
+    const id = docIdOf('concepts~python:str.strip / str.lower')
+    expect(id).not.toMatch(/[/ ]/)
+    expect(id).toMatch(/^[A-Za-z0-9_\-.~:@+]+$/)
+    expect(docIdOf('concepts~a/b')).not.toBe(docIdOf('concepts~a+002fb'.replace('+', '-')))
+    expect(docIdOf('x~' + 'a'.repeat(400)).length).toBeLessThanOrEqual(190)
+  })
+})
