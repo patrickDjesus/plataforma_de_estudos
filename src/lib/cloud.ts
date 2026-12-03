@@ -49,6 +49,19 @@ export function useSyncStatus() {
   )
 }
 export const syncError = () => lastError
+/** Detalhes para o diagnóstico (código e mensagem crus do último erro, quando a nuvem respondeu pela última vez). */
+let lastErrorRaw = ''
+let lastOkAt = 0
+let attempts = 0
+let resubscribe: (() => void) | null = null
+export function syncDiagnostics() {
+  return { status, message: lastError, raw: lastErrorRaw, lastOkAt, attempts, pending: outbox.size, hasClaude: !!window.claude?.use }
+}
+/** Tenta conectar de novo agora (botão do aviso). */
+export function retrySync() {
+  if (resubscribe) resubscribe()
+  else scheduleFlush(0)
+}
 /** A nuvem já respondeu pelo menos uma vez nesta visita (os dados de lá já estão aqui). */
 let loaded = false
 export const cloudLoaded = () => loaded
@@ -194,9 +207,11 @@ async function flush() {
       saveMeta()
     }
     backoff = 2000
+    lastOkAt = Date.now()
     setStatus('sincronizado')
   } catch (e) {
     const code = (e as { code?: string })?.code ?? 'unavailable'
+    lastErrorRaw = `envio: ${code} ${String((e as { message?: string })?.message ?? '')}`.trim()
     setStatus('erro', code === 'quota_exceeded' ? 'A nuvem está cheia. Exporte um backup e apague dados antigos.' : 'Não consegui enviar agora. Vou tentar de novo.')
     if (code !== 'quota_exceeded') {
       backoff = Math.min(backoff * 2, 60000)
@@ -276,20 +291,34 @@ export async function startCloudSync() {
   if (supabaseConfigured) return startSupabaseSync()
   const claude = window.claude
   if (!claude?.use) return setStatus('local')
-  const [cdb, user] = await Promise.all([claude.use('db').catch(() => null), claude.use('user').catch(() => null)])
+  const [cdb, user] = await Promise.all([
+    claude.use('db').catch((e) => ((lastErrorRaw = `db: ${String(e?.message ?? e)}`), null)),
+    claude.use('user').catch((e) => ((lastErrorRaw = `user: ${String(e?.message ?? e)}`), null)),
+  ])
   const uid = user ? await user.id().catch(() => null) : null
-  if (!cdb || !uid) return setStatus('local')
+  if (!cdb || !uid) {
+    lastErrorRaw ||= !cdb ? 'db indisponível' : 'usuário sem id'
+    return setStatus('local')
+  }
   const col = cdb.collection(`data/users/${uid}`)
 
   // Se a conexão cair (PC dormiu, rede do trabalho, aba em segundo plano), reconecta sozinho
   let retry = 3000
+  let stopCurrent: (() => void) | null = null
   const subscribe = () => {
+    attempts++
+    try {
+      stopCurrent?.()
+    } catch {
+      /* ok */
+    }
     let first = true
     const timeout = window.setTimeout(() => {
       if (first) setStatus('erro', 'A nuvem ainda não respondeu. Seus dados continuam salvos neste navegador e sobem quando ela voltar.')
     }, 10000)
-    col.onSnapshot(
+    stopCurrent = col.onSnapshot(
       async (snap) => {
+        lastOkAt = Date.now()
         if (first) {
           if (snap.metadata.fromCache) {
             await applyRemote(snap.docs.map((d) => d.data() as Body))
@@ -313,12 +342,17 @@ export async function startCloudSync() {
       },
       (e) => {
         window.clearTimeout(timeout)
+        lastErrorRaw = `conexão: ${e?.code ?? '?'} ${String((e as { message?: string })?.message ?? '')}`.trim()
         if (e.code === 'revoked') return setStatus('erro', 'O acesso à nuvem foi encerrado nesta página. Recarregue a página.')
         setStatus('erro', 'Perdi a conexão com a nuvem. Seus dados continuam salvos neste navegador e sobem quando ela voltar.')
         window.setTimeout(subscribe, retry)
         retry = Math.min(retry * 2, 60000)
       },
     )
+  }
+  resubscribe = () => {
+    retry = 3000
+    subscribe()
   }
   subscribe()
 }
