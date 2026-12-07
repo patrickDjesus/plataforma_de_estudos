@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { CodeConcept } from '../lib/concepts'
-import type { OfficeProject, Block, Challenge, ErrorEntry, Writing, Flashcard, MapLink, MapPosition, Note, Review, Session, Settings, Subject, TimerState, Topic, UnlockedAchievement, Week, Practice, CodeChallenge, CodeReview, SqlChallenge } from './types'
+import type { OfficeProject, Block, Challenge, ErrorEntry, Writing, Flashcard, MapLink, MapPosition, Note, Review, Session, Settings, Subject, TimerState, Topic, UnlockedAchievement, Week, Practice, CodeChallenge, CodeReview, SqlChallenge, SqlProject } from './types'
 
 /**
  * Banco local (IndexedDB). Toda leitura/escrita passa por `src/db/*`,
@@ -29,6 +29,7 @@ export class MendoncaDB extends Dexie {
   projects!: EntityTable<OfficeProject, 'id'>
   concepts!: EntityTable<CodeConcept, 'id'>
   sql!: EntityTable<SqlChallenge, 'id'>
+  sqlProjects!: EntityTable<SqlProject, 'id'>
 
   constructor() {
     super('mendonca')
@@ -62,6 +63,8 @@ export class MendoncaDB extends Dexie {
     this.version(11).stores({ concepts: 'id, lang, due' })
     // Treino de banco de dados (SQL)
     this.version(12).stores({ sql: 'id, createdAt' })
+    // Modo Empresarial de banco de dados
+    this.version(13).stores({ sqlProjects: 'id, createdAt' })
   }
 }
 

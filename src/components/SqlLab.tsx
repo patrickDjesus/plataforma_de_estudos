@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CheckCircle2, ChevronDown, Database as DbIcon, Eye, KeyRound, Lightbulb, Loader2, MessageCircleQuestion, Play, RotateCcw, ShieldCheck, Sparkles, Table2, Terminal, Trash2, XCircle } from 'lucide-react'
+import { Briefcase, CheckCircle2, ChevronDown, Database as DbIcon, Eye, KeyRound, Lightbulb, Loader2, MessageCircleQuestion, Play, RotateCcw, ShieldCheck, Sparkles, Table2, Terminal, Trash2, XCircle } from 'lucide-react'
 import type { Database } from 'sql.js'
 import { db, uid } from '../db/db'
 import type { SqlChallenge } from '../db/types'
@@ -13,6 +13,7 @@ import { Capybara } from './Capybara'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 import { Fx } from './Fx'
 import { RichText } from './CodeLab'
+import { SqlOffice } from './SqlOffice'
 
 const LEVELS = ['Bem fácil', 'Fácil', 'Médio', 'Difícil']
 const LEVEL_INFO: Record<string, { bars: number; hint: string }> = {
@@ -23,7 +24,7 @@ const LEVEL_INFO: Record<string, { bars: number; hint: string }> = {
 }
 const TOPICS = ['Qualquer', 'SELECT e WHERE', 'ORDER BY e LIMIT', 'COUNT, SUM e AVG', 'GROUP BY e HAVING', 'JOIN', 'Subconsultas', 'INSERT, UPDATE e DELETE', 'CREATE TABLE e chaves']
 const BRAND = { from: '#38bdf8', to: '#0b5cad', ink: '#0b5cad', soft: '#e8f4ff', line: '#a9d6ff' }
-const ideBtn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-40'
+export const ideBtn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-40'
 const SANDBOX_KEY = 'mendonca-sql-livre'
 const SANDBOX_CODE_KEY = 'mendonca-sql-livre-codigo'
 
@@ -61,7 +62,7 @@ Responda em texto simples, sem títulos. Use \`crase\` para nomes de tabela, col
 const fmtCell = (v: Cell) => (v === null ? 'NULL' : v instanceof Uint8Array ? `<${v.length} bytes>` : String(v))
 
 /** Tabela de resultado no estilo terminal. */
-function ResultGrid({ columns, rows, max = 100 }: { columns: string[]; rows: Cell[][]; max?: number }) {
+export function ResultGrid({ columns, rows, max = 100 }: { columns: string[]; rows: Cell[][]; max?: number }) {
   return (
     <div className="thin-scroll max-h-[260px] overflow-auto rounded-lg border border-white/10">
       <table className="w-full border-collapse text-left font-mono text-[12px]">
@@ -94,7 +95,7 @@ function ResultGrid({ columns, rows, max = 100 }: { columns: string[]; rows: Cel
 type LogEntry = { id: number; out: StepOut[] }
 
 /** Saída do terminal: cada execução empilha o que cada comando devolveu. */
-function TerminalLog({ log, onClear }: { log: LogEntry[]; onClear: () => void }) {
+export function TerminalLog({ log, onClear }: { log: LogEntry[]; onClear: () => void }) {
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' })
@@ -152,7 +153,7 @@ function TerminalLog({ log, onClear }: { log: LogEntry[]; onClear: () => void })
 type Schema = ReturnType<typeof schemaOf>
 
 /** Lista das tabelas do banco: colunas, chave e um botão para espiar os dados. */
-function SchemaPanel({ schema, onPeek }: { schema: Schema; onPeek: (table: string) => void }) {
+export function SchemaPanel({ schema, onPeek }: { schema: Schema; onPeek: (table: string) => void }) {
   const [open, setOpen] = useState<Set<string>>(new Set())
   if (!schema.length) return <p className="text-[12.5px] text-[#8a93a8]">Banco vazio. Crie uma tabela com CREATE TABLE.</p>
   return (
@@ -191,7 +192,7 @@ function SchemaPanel({ schema, onPeek }: { schema: Schema; onPeek: (table: strin
 }
 
 /** Banco aberto em memória + terminal (usado no desafio e no terminal livre). */
-function useLiveDb(makeDb: () => Promise<Database>, key: string) {
+export function useLiveDb(makeDb: () => Promise<Database>, key: string) {
   const ref = useRef<Database | null>(null)
   const [schema, setSchema] = useState<Schema>([])
   const [log, setLog] = useState<LogEntry[]>([])
@@ -234,13 +235,29 @@ function useLiveDb(makeDb: () => Promise<Database>, key: string) {
 /* ---------------- Tela principal ---------------- */
 
 export function SqlLab() {
-  const [view, setView] = useState<'desafios' | 'livre'>('desafios')
+  const [view, setViewState] = useState<'desafios' | 'empresa' | 'livre'>(() => {
+    try {
+      const v = localStorage.getItem('mendonca-sql-aba')
+      return v === 'empresa' || v === 'livre' ? v : 'desafios'
+    } catch {
+      return 'desafios'
+    }
+  })
+  const setView = (v: typeof view) => {
+    setViewState(v)
+    try {
+      localStorage.setItem('mendonca-sql-aba', v)
+    } catch {
+      /* ok */
+    }
+  }
   return (
     <div className="space-y-5">
       <div className="flex rounded-2xl bg-[#f1f3f8] p-1" role="tablist" style={{ width: 'fit-content' }}>
         {(
           [
             ['desafios', 'Desafios', <Sparkles key="s" size={15} />],
+            ['empresa', 'Empresarial', <Briefcase key="e" size={15} />],
             ['livre', 'Terminal livre', <Terminal key="t" size={15} />],
           ] as const
         ).map(([id, label, icon]) => (
@@ -258,7 +275,7 @@ export function SqlLab() {
         ))}
       </div>
       <div key={view} className="home-panel">
-        {view === 'desafios' ? <Challenges /> : <Sandbox />}
+        {view === 'desafios' ? <Challenges /> : view === 'empresa' ? <SqlOffice /> : <Sandbox />}
       </div>
     </div>
   )

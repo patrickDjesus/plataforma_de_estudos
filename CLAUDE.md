@@ -29,6 +29,13 @@ React 19, TypeScript, Vite 8, Tailwind v4, react-router 7 (MemoryRouter no Artif
 - Bloco não marcado fica **pendente** por 24h depois do fim (no modo horas: depois do fim do dia) antes de virar perdido (`GRACE_MS` em `src/db/repo.ts`).
 - Nuvem do claude.ai: limite de 25.000 registros; faxina remove marcas de apagado com mais de 30 dias; contador em Ajustes.
 - Rank e emblemas em `src/lib/rank.ts`, `src/components/RankArt.tsx`.
+- Progresso único: **Rank** (sem XP/nível) + **Obrigatório do dia** (1 desafio de código, 1 de banco, 10 questões; `src/lib/dailyDuty.ts`). Sequência = dias seguidos fechando o obrigatório (domingo é folga). Meta de 20 questões foi removida.
+- Blocos de estudo são **só da matéria** (sem tópico imposto). Ao começar, sugestões de tópico (vermelhos do mapa / não estudados); ao terminar, "o que estudou" opcional (vem marcado se editou nota do tópico).
+- Replanejar **reaproveita** blocos (`reuseBlocks` em `src/db/repo.ts`) para não encher a nuvem de marcas de apagado.
+- Notas nascem quando você clica no tópico no Caderno (as 360 notas vazias padrão foram removidas).
+- Recuperação: abas Hoje (revisões + "Esquecendo") / Erros / Cartões. "Mapa e matérias" é uma página só (`/mapa` e `/materias`).
+- Banco de dados (Questões): Desafios, **Empresarial** (`SqlOffice`, banco que muda a cada pedido, `src/lib/sqlOffice.ts`) e Terminal livre. SQLite via sql.js com o .wasm embutido.
+- Nuvem: nome do documento passa por `docIdOf` (a nuvem recusa "/").
 
 ## Testes
 `npx vitest run` (unitários). Testes de ponta a ponta eram scripts Playwright temporários fora do repositório; recriar se precisar (a página falsa de `window.claude` simula `sample`, `db` e `user`).

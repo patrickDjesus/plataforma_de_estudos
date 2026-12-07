@@ -341,6 +341,43 @@ export interface SqlChallenge {
   feedback?: string
 }
 
+/** Pedido do gerente no modo Empresarial de banco de dados. */
+export interface SqlTask {
+  id: string
+  title: string
+  /** relatorio = consulta; correcao = consertar dados; estrutura = mudar tabelas. */
+  kind: 'relatorio' | 'correcao' | 'estrutura'
+  message: string
+  answer: 'consulta' | 'alteracao'
+  /** SQL que muda a empresa antes deste pedido (ex.: chegou uma tabela nova). */
+  patch?: string
+  solution: string
+  check?: string
+  hint?: string
+  code: string
+  done: boolean
+  doneAt?: number
+  attempts: number
+  /** Conversa com o gerente: entregas e respostas. */
+  log: { at: number; who: 'gerente' | 'voce'; text: string; ok?: boolean }[]
+}
+
+/** Projeto do modo Empresarial de banco: uma empresa inventada com um banco que muda a cada pedido. */
+export interface SqlProject {
+  id: string
+  createdAt: number
+  level: string
+  company: string
+  sector: string
+  pitch: string
+  manager: { name: string; role: string; gender?: 'm' | 'f' }
+  /** Banco inicial da empresa. */
+  setup: string
+  tasks: SqlTask[]
+  current: number
+  finishedAt?: number
+}
+
 /** Tarefa do modo Empresarial: uma ordem do gerente dentro do projeto. */
 export interface OfficeTask {
   id: string
