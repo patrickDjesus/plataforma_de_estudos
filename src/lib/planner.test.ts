@@ -207,3 +207,25 @@ describe('modo flexível (horas por dia)', () => {
     expect(Math.round(targets.get('b')!)).toBe(67)
   })
 })
+
+describe('reuseBlocks (replanejar sem apagar tudo)', () => {
+  it('reaproveita blocos iguais e parecidos, só apaga o que sobra', async () => {
+    const { reuseBlocks } = await import('../db/repo')
+    const base = { weekId: 'w', kind: 'study' as const, done: false, studiedSeconds: 0, auto: true }
+    const old = [
+      { ...base, id: 'a', date: '2026-12-08', start: 600, end: 650, subjectId: 'bio' },
+      { ...base, id: 'b', date: '2026-12-08', start: 660, end: 710, subjectId: 'ing' },
+      { ...base, id: 'c', date: '2026-12-09', start: 600, end: 650, subjectId: 'bio' },
+    ]
+    const planned = [
+      { ...base, date: '2026-12-08', start: 600, end: 650, subjectId: 'bio' }, // igual a "a"
+      { ...base, date: '2026-12-08', start: 700, end: 750, subjectId: 'ing' }, // "b" em outro horário
+      { ...base, date: '2026-12-10', start: 600, end: 650, subjectId: 'his' }, // novo
+    ]
+    const r = reuseBlocks(old, planned)
+    expect(r.keep).toEqual(['a'])
+    expect(r.update.map((u) => [u.id, u.start])).toEqual([['b', 700]])
+    expect(r.add).toHaveLength(1)
+    expect(r.remove).toEqual(['c'])
+  })
+})

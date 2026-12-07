@@ -16,7 +16,7 @@ import { FxText, Fx } from '../components/Fx'
 const SOURCE_LABEL = { desafio: 'Desafio', questoes: 'Questões', flashcard: 'Flashcard', escrita: 'Escrita', rush: 'Rush', simulado: 'Simulado' }
 
 /** Caderno de erros: revise cada erro até acertar 2 vezes seguidas. */
-export function ErrorsPage() {
+export function ErrorsPage({ embedded = false }: { embedded?: boolean }) {
   const navigate = useNavigate()
   const today = toISODate(new Date())
   const all = useLiveQuery(() => db.errors.orderBy('createdAt').reverse().toArray(), [], [])
@@ -33,10 +33,14 @@ export function ErrorsPage() {
 
   return (
     <>
-      <button onClick={() => navigate('/recuperacao')} className="mb-3 flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-sm font-semibold text-slate-600 hover:bg-white">
-        <ArrowLeft size={16} /> Recuperação
-      </button>
-      <PageHeader icon={<BookX size={24} />} title="Caderno de erros" subtitle="Cada erro volta até você acertar 2 vezes seguidas. É aqui que o estudo vira resultado." />
+      {!embedded && (
+        <>
+          <button onClick={() => navigate('/recuperacao')} className="mb-3 flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-sm font-semibold text-slate-600 hover:bg-white">
+            <ArrowLeft size={16} /> Recuperação
+          </button>
+          <PageHeader icon={<BookX size={24} />} title="Caderno de erros" subtitle="Cada erro volta até você acertar 2 vezes seguidas. É aqui que o estudo vira resultado." />
+        </>
+      )}
       <div className="mb-5 grid gap-3 sm:grid-cols-4">
         <Stat label="Para revisar hoje" value={due.length} color="#ef4444" />
         <Stat label="Em aberto" value={open.length} color="#f59e0b" />

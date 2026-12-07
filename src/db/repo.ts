@@ -303,10 +303,50 @@ async function regeneratePlanNow(weekId: string, now: Date) {
     ...(week.dailyMinutes ? { dailyMinutes: week.dailyMinutes, settings: { ...settings, breakMinutes: 0 } } : { settings }),
     now,
   })
+  const next = planned.map((p) => ({ ...p, ...(week.dailyMinutes ? { flex: true } : {}) }))
+  const { update, add, remove } = reuseBlocks(toRemove, next)
   await db.transaction('rw', db.blocks, async () => {
-    await db.blocks.bulkDelete(toRemove.map((b) => b.id))
-    await db.blocks.bulkAdd(planned.map((p) => ({ ...p, id: uid(), ...(week.dailyMinutes ? { flex: true } : {}) })))
+    if (remove.length) await db.blocks.bulkDelete(remove)
+    for (const u of update) await db.blocks.put(u)
+    if (add.length) await db.blocks.bulkAdd(add.map((p) => ({ ...p, id: uid() })))
   })
+}
+
+const BLOCK_FIELDS = ['weekId', 'date', 'start', 'end', 'kind', 'subjectId', 'topicId', 'title', 'done', 'studiedSeconds', 'auto', 'missed', 'flex'] as const
+const sameBlock = (a: Partial<Block>, b: Partial<Block>) => BLOCK_FIELDS.every((k) => (a[k] ?? null) === (b[k] ?? null))
+
+/**
+ * Replanejar sem jogar fora: cada bloco novo reaproveita um antigo (mesmo dia, tipo e matéria; de
+ * preferência no mesmo horário). Bloco igual fica intocado; parecido é atualizado. Só sobra para apagar
+ * o que não tem par. Assim a nuvem não acumula milhares de marcas de "apagado" a cada replanejamento.
+ */
+export function reuseBlocks(old: Block[], planned: Omit<Block, 'id'>[]) {
+  const free = new Map(old.map((b) => [b.id, b]))
+  const keep: string[] = []
+  const update: Block[] = []
+  const add: Omit<Block, 'id'>[] = []
+  const take = (match: (b: Block) => boolean) => {
+    for (const b of free.values())
+      if (match(b)) {
+        free.delete(b.id)
+        return b
+      }
+    return undefined
+  }
+  const pending: Omit<Block, 'id'>[] = []
+  // 1ª passada: idênticos
+  for (const p of planned) {
+    const b = take((x) => sameBlock(x, p))
+    if (b) keep.push(b.id)
+    else pending.push(p)
+  }
+  // 2ª: mesmo dia, tipo e matéria (o horário ou o tópico mudou)
+  for (const p of pending) {
+    const b = take((x) => x.date === p.date && x.kind === p.kind && x.subjectId === p.subjectId)
+    if (b) update.push({ ...p, id: b.id } as Block)
+    else add.push(p)
+  }
+  return { keep, update, add, remove: [...free.keys()] }
 }
 
 export const currentWeekId = () => weekIdOf(new Date())
@@ -590,8 +630,8 @@ export async function resetAllData() {
 // ---------- Conteúdos padrão ----------
 
 /**
- * Cria as matérias padrão (Ensino Médio e Inglês) com seus tópicos e um documento
- * vazio por tópico. Usa ids fixos: rodar de novo, ou em dois dispositivos, nunca duplica.
+ * Cria as matérias padrão (Ensino Médio e Inglês) com seus tópicos. As notas nascem
+ * quando você abre o tópico no caderno. Usa ids fixos: rodar de novo, ou em dois dispositivos, nunca duplica.
  * Só adiciona o que estiver faltando; não mexe no que você já editou.
  */
 export async function applySeed(): Promise<number> {
@@ -599,27 +639,19 @@ export async function applySeed(): Promise<number> {
   const pad = (n: number) => String(n + 1).padStart(3, '0')
   const subjects: Subject[] = []
   const topics: Topic[] = []
-  const notes: Note[] = []
-  const usedTitles = new Set((await db.notes.toArray()).map((n) => n.title.trim().toLowerCase()))
   SEED_SUBJECTS.forEach((s, i) => {
     const sid = `seed-${s.slug}`
     subjects.push({ id: sid, areaId: s.areaId, name: s.name, color: s.color, icon: s.icon, weight: 3, mandatory: false, createdAt: base + i })
     s.topics.forEach((name, k) => {
       const tid = `${sid}-t${pad(k)}`
       topics.push({ id: tid, subjectId: sid, name, order: k, done: false, studiedSeconds: 0 })
-      // Títulos únicos para as ligações [[…]] do caderno
-      let title = name
-      if (usedTitles.has(title.toLowerCase())) title = `${name} (${s.name})`
-      usedTitles.add(title.toLowerCase())
-      notes.push({ id: `${sid}-n${pad(k)}`, subjectId: sid, topicId: tid, title, content: '', updatedAt: base })
     })
   })
   let added = 0
-  await db.transaction('rw', [db.subjects, db.topics, db.notes], async () => {
+  await db.transaction('rw', [db.subjects, db.topics], async () => {
     for (const [table, list] of [
       [db.subjects, subjects],
       [db.topics, topics],
-      [db.notes, notes],
     ] as const) {
       const existing = await (table as typeof db.subjects).bulkGet(list.map((x) => x.id))
       const missing = list.filter((_, i) => !existing[i])
@@ -684,4 +716,11 @@ export async function clearPlannedTopics(now = new Date()) {
   await db.transaction('rw', db.blocks, async () => {
     for (const b of list) await db.blocks.update(b.id, { topicId: undefined })
   })
+}
+
+/** Notas prontas e vazias (uma por tópico, de versões antigas) saem: a nota nasce quando você abre o tópico. */
+export async function removeEmptySeedNotes() {
+  const empty = await db.notes.filter((n) => n.id.startsWith('seed-') && !n.content.replace(/<[^>]+>/g, '').trim()).primaryKeys()
+  if (empty.length) await db.notes.bulkDelete(empty)
+  return empty.length
 }

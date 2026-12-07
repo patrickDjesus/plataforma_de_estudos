@@ -14,3 +14,13 @@ describe('computeDuty', () => {
     expect(computeDuty({ codeAt: [today], sqlAt: [today], questionsToday: 10 }, now).done).toBe(true)
   })
 })
+
+describe('dutyStreak', () => {
+  it('conta dias seguidos fechados, domingo não quebra', async () => {
+    const { dutyStreak } = await import('./dailyDuty')
+    // 2026-12-07 é segunda; 06 é domingo
+    expect(dutyStreak(new Set(['2026-12-04', '2026-12-05', '2026-12-07']), '2026-12-07')).toBe(3)
+    expect(dutyStreak(new Set(['2026-12-04', '2026-12-05']), '2026-12-07')).toBe(2)
+    expect(dutyStreak(new Set(['2026-12-03', '2026-12-05']), '2026-12-07')).toBe(1)
+  })
+})

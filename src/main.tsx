@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter, Route, Routes, Navigate } from 'react-router-dom'
 import { ConfirmHost } from './components/confirm'
 import { SeedRunner } from './components/SeedRunner'
 import { QuestionsPromptHost } from './components/QuestionsPrompt'
@@ -13,14 +13,11 @@ import { HomePage } from './pages/Home'
 import { CheckInPage } from './pages/CheckIn'
 import { CalendarPage } from './pages/Calendar'
 import { NotebookPage } from './pages/Notebook'
-import { SubjectsPage } from './pages/Subjects'
 import { SettingsPage } from './pages/Settings'
 import { MindMapPage } from './pages/MindMap'
 import { FocusPage } from './pages/Focus'
 import { RecoveryPage } from './pages/Recovery'
-import { ChallengeBuilderPage } from './pages/ChallengeBuilder'
 import { QuestionsPage } from './pages/Questions'
-import { ErrorsPage } from './pages/Errors'
 import { ReviewTodayPage } from './pages/ReviewToday'
 
 startCloudSync()
@@ -46,12 +43,11 @@ createRoot(document.getElementById('root')!).render(
           <Route path="caderno" element={<NotebookPage />} />
           <Route path="caderno/:noteId" element={<NotebookPage />} />
           <Route path="mapa" element={<MindMapPage />} />
+          <Route path="materias" element={<MindMapPage tab="materias" />} />
           <Route path="recuperacao" element={<RecoveryPage />} />
-          <Route path="desafio" element={<ChallengeBuilderPage />} />
           <Route path="questoes" element={<QuestionsPage />} />
-          <Route path="erros" element={<ErrorsPage />} />
+          <Route path="erros" element={<Navigate to="/recuperacao?aba=erros" replace />} />
           <Route path="revisar" element={<ReviewTodayPage />} />
-          <Route path="materias" element={<SubjectsPage />} />
           <Route path="config" element={<SettingsPage />} />
         </Route>
       </Routes>

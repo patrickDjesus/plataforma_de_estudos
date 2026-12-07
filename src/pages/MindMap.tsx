@@ -20,7 +20,7 @@ import {
   type NodeProps,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { FilePlus2, FileText, LocateFixed, Minus, Network, Play, Plus, RotateCcw, Search, Waypoints, X } from 'lucide-react'
+import { FilePlus2, FileText, Layers, Settings2, LocateFixed, Minus, Network, Play, Plus, RotateCcw, Search, Waypoints, X } from 'lucide-react'
 import { db, uid } from '../db/db'
 import { AREAS, useNotes, useSubjects, useTopics } from '../db/hooks'
 import type { AreaId } from '../db/types'
@@ -34,6 +34,7 @@ import { askConfirm } from '../components/confirm'
 import { Capybara } from '../components/Capybara'
 import { SubjectIcon } from '../components/SubjectIcon'
 import { Btn, Card, PageHeader, Tabs, inputCls } from '../components/ui'
+import { SubjectsPage } from './Subjects'
 
 type NodeData = GNode & Record<string, unknown>
 type IslandData = { color: string; rx: number; ry: number; label: string } & Record<string, unknown>
@@ -176,11 +177,34 @@ function NoteNode({ data }: NodeProps<Node<NodeData>>) {
 
 const nodeTypes = { subject: SubjectNode, topic: TopicNode, note: NoteNode, island: IslandNode }
 
-export function MindMapPage() {
+/** Mapa e matérias: a casa das matérias. O mapa mostra a memória; a aba Matérias edita tópicos, pesos e prazos. */
+export function MindMapPage({ tab = 'mapa' }: { tab?: 'mapa' | 'materias' }) {
+  const navigate = useNavigate()
   return (
-    <ReactFlowProvider>
-      <MindMap />
-    </ReactFlowProvider>
+    <>
+      <PageHeader
+        icon={tab === 'mapa' ? <Waypoints size={24} /> : <Layers size={24} />}
+        title="Mapa e matérias"
+        subtitle={tab === 'mapa' ? 'Cada matéria é uma ilha. A cor do tópico mostra se ele ainda está fresco ou se já está na hora de revisar.' : 'Áreas, matérias e tópicos. O planejador usa peso, obrigatoriedade e prazo.'}
+        actions={
+          <Tabs
+            value={tab}
+            onChange={(v) => navigate(v === 'mapa' ? '/mapa' : '/materias')}
+            items={[
+              { id: 'mapa', label: 'Mapa', icon: <Waypoints size={15} /> },
+              { id: 'materias', label: 'Matérias', icon: <Layers size={15} /> },
+            ]}
+          />
+        }
+      />
+      {tab === 'mapa' ? (
+        <ReactFlowProvider>
+          <MindMap />
+        </ReactFlowProvider>
+      ) : (
+        <SubjectsPage embedded />
+      )}
+    </>
   )
 }
 
@@ -395,16 +419,6 @@ function MindMap() {
 
   return (
     <MapCtx.Provider value={{ mode, selected, filter, related }}>
-      <PageHeader
-        icon={<Waypoints size={24} />}
-        title="Mapa mental"
-        subtitle="Cada matéria é uma ilha. A cor do tópico mostra se ele ainda está fresco ou se já está na hora de revisar."
-        actions={
-          <Btn onClick={resetLayout}>
-            <RotateCcw size={16} /> Reorganizar
-          </Btn>
-        }
-      />
       <Card className="overflow-hidden p-0">
         <div className="flex flex-wrap items-center gap-2.5 border-b border-line px-4 py-3">
           <Tabs
@@ -472,6 +486,9 @@ function MindMap() {
               </button>
             ))}
           </div>
+          <button onClick={resetLayout} className="order-last ml-auto inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50" title="Voltar tudo para a organização automática">
+            <RotateCcw size={14} /> Reorganizar
+          </button>
           <span className="mx-0.5 hidden h-6 w-px bg-line lg:block" />
           <div className="flex flex-wrap items-center gap-1.5">
             {AREAS.map((a) => {
@@ -718,6 +735,9 @@ function SidePanel({
             </p>
           </div>
         </div>
+        <Btn className="mt-3 w-full !py-2 !text-xs" onClick={() => navigate(`/materias?m=${data.refId}`)}>
+          <Settings2 size={14} /> Tópicos e ajustes
+        </Btn>
         <p className="mt-4 mb-1.5 text-[11px] font-bold tracking-wide text-muted uppercase">{studied.length ? 'Revisar primeiro' : 'Tópicos'}</p>
         <div className="max-h-56 space-y-0.5 overflow-y-auto">
           {(studied.length ? studied.slice(0, 8) : ts.slice(0, 8)).map((t) => (

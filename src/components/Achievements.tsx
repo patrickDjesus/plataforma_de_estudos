@@ -2,10 +2,8 @@ import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Brain, CalendarCheck2, Flame, Footprints, GraduationCap, Languages, Link2, Lock, Moon, Mountain, PenLine, Sunrise, Timer, Trophy, type LucideIcon } from 'lucide-react'
 import { db } from '../db/db'
-import { AREAS } from '../db/hooks'
-import { achievements, areaLevels, computeStats, type AchievementIcon } from '../lib/achievements'
-import { AREA_COLOR, tint } from '../lib/colors'
-import { levelInfo, xpFrom } from '../lib/xp'
+import { achievements, computeStats, type AchievementIcon } from '../lib/achievements'
+import { tint } from '../lib/colors'
 import { fmtDuration } from '../lib/dates'
 
 export const ACHIEVEMENT_ICONS: Record<AchievementIcon, LucideIcon> = {
@@ -45,75 +43,23 @@ export function AchievementsSection() {
   const list = useMemo(() => (data ? achievements(data.stats) : []), [data])
   if (!data) return null
   const { stats } = data
-  const total = levelInfo(xpFrom(stats.totalSeconds, stats.doneBlocks, stats.reviewsDone, stats.cardsDone))
-  const levels = areaLevels(stats)
   const got = list.filter((a) => a.unlocked).length
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-5 lg:grid-cols-[1fr_1.6fr]">
-        {/* Nível geral */}
-        <div className="relative overflow-hidden rounded-[18px] bg-gradient-to-br from-[#3e63f2] to-[#6b4cff] p-6 text-white">
-          <span className="absolute -top-10 -right-10 h-40 w-40 rounded-full bg-white/10" />
-          <span className="absolute -bottom-14 -left-6 h-36 w-36 rounded-full bg-white/5" />
-          <div className="relative">
-            <div className="text-xs font-semibold tracking-wider text-white/70 uppercase">Nível geral</div>
-            <div className="mt-2 flex items-end gap-3">
-              <span className="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-[#ffb648] to-[#ff7a2f] font-display text-3xl font-extrabold shadow-lg">{total.level}</span>
-              <div className="pb-1">
-                <div className="font-display text-2xl font-bold tabular-nums">{total.xp} XP</div>
-                <div className="text-sm text-white/75">
-                  faltam {total.needed - total.inLevel} XP para o nível {total.level + 1}
-                </div>
-              </div>
-            </div>
-            <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/20">
-              <div className="h-full rounded-full bg-white" style={{ width: `${total.progress * 100}%` }} />
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
-              <div className="rounded-xl bg-white/10 py-2">
-                <div className="font-display text-lg font-bold">{fmtDuration(stats.totalSeconds)}</div>estudadas
-              </div>
-              <div className="rounded-xl bg-white/10 py-2">
-                <div className="font-display text-lg font-bold">{stats.reviewsDone}</div>revisões
-              </div>
-              <div className="rounded-xl bg-white/10 py-2">
-                <div className="font-display text-lg font-bold">{stats.longestStreak}</div>maior sequência
-              </div>
-            </div>
+      {/* Seu histórico (sem nível nem XP: o progresso agora é só o rank) */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          [fmtDuration(stats.totalSeconds), 'estudadas'],
+          [String(stats.doneBlocks), 'blocos feitos'],
+          [String(stats.reviewsDone), 'revisões'],
+          [`${stats.longestStreak} dias`, 'maior sequência'],
+        ].map(([v, l]) => (
+          <div key={l} className="rounded-[18px] border border-line p-4">
+            <div className="font-display text-2xl font-extrabold tabular-nums">{v}</div>
+            <div className="text-xs text-muted">{l}</div>
           </div>
-        </div>
-
-        {/* Nível por área */}
-        <div className="rounded-[18px] border border-line p-5">
-          <h3 className="mb-4 flex items-center gap-2 font-sans text-sm font-semibold">
-            <GraduationCap size={18} /> Nível por área
-          </h3>
-          <div className="space-y-4">
-            {levels.map((l) => {
-              const area = AREAS.find((a) => a.id === l.id)!
-              const c = AREA_COLOR[l.id]
-              return (
-                <div key={l.id} className="flex items-center gap-4">
-                  <span className="subject-icon h-12 w-12 shrink-0 rounded-[14px] font-display text-lg font-extrabold" style={{ background: `linear-gradient(145deg, ${c}, color-mix(in srgb, ${c} 72%, #000))` }}>
-                    <span className="relative z-10">{l.level}</span>
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="mb-1.5 flex justify-between text-sm">
-                      <span className="font-semibold">{area.name}</span>
-                      <span className="text-muted tabular-nums">
-                        {l.inLevel} / {l.needed} XP
-                      </span>
-                    </div>
-                    <div className="h-2.5 overflow-hidden rounded-full" style={{ background: tint(c, 0.12) }}>
-                      <div className="h-full rounded-full transition-all" style={{ width: `${l.progress * 100}%`, background: c }} />
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
+        ))}
       </div>
 
       {/* Conquistas */}

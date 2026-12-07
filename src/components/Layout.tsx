@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, Brain, ChevronDown, FileQuestion, CalendarRange, House, Layers, LayoutGrid, Settings, Waypoints } from 'lucide-react'
+import { BookOpen, Brain, ChevronDown, FileQuestion, CalendarRange, House, LayoutGrid, Settings, Waypoints } from 'lucide-react'
 import { db } from '../db/db'
-import { clearPlannedTopics, currentWeekId } from '../db/repo'
+import { clearPlannedTopics, currentWeekId, removeEmptySeedNotes } from '../db/repo'
 import { addDays } from '../lib/dates'
 import { isPhoneRoute, useIsPhone } from '../lib/phone'
 import { TimerPill } from './TimerPill'
@@ -35,8 +35,7 @@ const NAV = [
 ]
 /** Itens secundários: ficam no menu "Mais" para o topo nunca precisar de rolagem. */
 const MORE = [
-  { to: '/mapa', label: 'Mapa mental', hint: 'O que está fresco e o que revisar', icon: Waypoints },
-  { to: '/materias', label: 'Matérias', hint: 'Áreas, matérias e tópicos', icon: Layers },
+  { to: '/mapa', label: 'Mapa e matérias', hint: 'Memória de cada tópico, matérias e ajustes', icon: Waypoints },
   { to: '/config', label: 'Ajustes', hint: 'Perfil, planejador e backup', icon: Settings },
 ]
 
@@ -64,6 +63,7 @@ export function Layout() {
     if (cleaned.current || (sync !== 'sincronizado' && sync !== 'local')) return
     cleaned.current = true
     void clearPlannedTopics()
+    void removeEmptySeedNotes()
   }, [sync])
 
   useEffect(() => {
@@ -149,7 +149,7 @@ function MoreMenu({ compact }: { compact: boolean }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  const active = MORE.some((m) => location.pathname.startsWith(m.to))
+  const active = MORE.some((m) => location.pathname.startsWith(m.to)) || location.pathname.startsWith('/materias')
   useEffect(() => setOpen(false), [location.pathname])
   useEffect(() => {
     if (!open) return

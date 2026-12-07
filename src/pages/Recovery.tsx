@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { History as HistoryIcon, Layers3, RotateCcw, Sparkles, Swords } from 'lucide-react'
+import { BookX, Layers3, RotateCcw, Sparkles, Swords } from 'lucide-react'
 import { db } from '../db/db'
 import { useSubjectMap, useTopics } from '../db/hooks'
 import { rateCard, rateReview } from '../db/repo'
@@ -14,11 +14,16 @@ import { tint } from '../lib/colors'
 import { daysUntil, toISODate } from '../lib/dates'
 import { Capybara } from '../components/Capybara'
 import { SubjectIcon } from '../components/SubjectIcon'
-import { Btn, Card } from '../components/ui'
+import { Btn, Card, Tabs } from '../components/ui'
+import { ErrorsPage } from './Errors'
+import { useMemory } from '../db/mastery'
+import { agoLabel, memoryColor } from '../lib/memory'
 import { SceneBanner, recoveryScene } from '../components/Scenes'
 import { FxText, Fx } from '../components/Fx'
 
-/** Recuperação: tudo que pede para você lembrar hoje. Nesta etapa, os flashcards. */
+type RecTab = 'hoje' | 'erros' | 'cartoes'
+
+/** Recuperação: revisões de hoje, o que está esquecendo, caderno de erros e cartões. */
 export function RecoveryPage() {
   const navigate = useNavigate()
   const today = toISODate(new Date())
@@ -26,6 +31,9 @@ export function RecoveryPage() {
   const subjects = useSubjectMap()
   const [filter, setFilter] = useState<string | null>(null)
   const [session, setSession] = useState<Flashcard[] | null>(null)
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<RecTab>(() => (params.get('aba') === 'erros' ? 'erros' : params.get('aba') === 'cartoes' ? 'cartoes' : 'hoje'))
+  const errorsDue = useLiveQuery(() => db.errors.filter((e) => !e.resolved && e.due <= today).count(), [today], 0)
   const [modal, setModal] = useState<{ subjectId: string; topicId?: string; origin: 'revisao' | 'demanda' } | null>(null)
 
   const due = useMemo(() => cards.filter((c) => c.due <= today).sort((a, b) => a.due.localeCompare(b.due) || a.createdAt - b.createdAt), [cards, today])
@@ -38,14 +46,8 @@ export function RecoveryPage() {
 
   if (session) return <StudySession cards={session} onExit={() => setSession(null)} />
 
-  return (
-    <>
-      <SceneBanner title="Recuperação" subtitle="Lembrar sem olhar é o que fixa. Aqui fica tudo que pede revisão hoje." from="#3e63f2" to="#7d97ff" pose="pensando" scene={recoveryScene} />
-      <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
-        <div className="space-y-5">
-        <ReviewTodayButton />
-        <ReviewsToday onChallenge={(subjectId, topicId) => setModal({ subjectId, topicId, origin: 'revisao' })} />
-        <Card className="p-6">
+  const flash = (
+    <Card className="p-6">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-lg font-bold">
               <Layers3 size={20} /> Flashcards de hoje
@@ -55,7 +57,7 @@ export function RecoveryPage() {
           {cards.length === 0 ? (
             <div className="flex flex-col items-center py-6 text-center">
               <Capybara pose="estudando" size={120} />
-              <p className="mt-2 max-w-sm text-sm text-muted">Você ainda não tem flashcards. Abra uma nota no Caderno e crie cartões à mão ou peça sugestões ao Claude.</p>
+              <p className="mt-2 max-w-sm text-sm text-muted">Você ainda não tem flashcards. Abra uma nota no Caderno e peça para a Mendi criar os cartões a partir dela.</p>
               <Btn variant="primary" className="mt-4" onClick={() => navigate('/caderno')}>
                 <Sparkles size={16} /> Ir para o Caderno
               </Btn>
@@ -90,42 +92,49 @@ export function RecoveryPage() {
               {filtered.length > 30 && <p className="mt-2 text-center text-xs text-muted">Sessões de até 30 cartões. Os outros ficam para a próxima rodada.</p>}
             </>
           )}
-        </Card>
-        </div>
+    </Card>
+  )
 
-        <div className="space-y-5">
-        <FreeChallenge />
-        <ErrorsCard />
-        <History />
-        <Card className="p-6">
-          <h2 className="mb-3 text-lg font-bold">Seus cartões por matéria</h2>
-          {cards.length === 0 && <p className="text-sm text-muted">Nada por aqui ainda.</p>}
-          <div className="space-y-2">
-            {[...new Set(cards.map((c) => c.subjectId))].map((id) => {
-              const s = subjects.get(id)
-              const all = cards.filter((c) => c.subjectId === id)
-              const learned = all.filter((c) => c.intervalDays >= 7).length
-              return (
-                <div key={id} className="flex items-center gap-3 rounded-xl px-2 py-1.5">
-                  <SubjectIcon subject={s} size={34} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex justify-between text-sm">
-                      <span className="truncate font-semibold">{s?.name ?? 'Matéria'}</span>
-                      <span className="text-muted tabular-nums">
-                        {learned}/{all.length} firmes
-                      </span>
-                    </div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full" style={{ background: tint(s?.color ?? '#999', 0.12) }}>
-                      <div className="h-full rounded-full" style={{ width: `${(learned / all.length) * 100}%`, background: s?.color }} />
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
+  return (
+    <>
+      <SceneBanner title="Recuperação" subtitle="Lembrar sem olhar é o que fixa. Aqui fica tudo que pede revisão." from="#3e63f2" to="#7d97ff" pose="pensando" scene={recoveryScene} />
+      <div className="mb-5">
+        <Tabs<RecTab>
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: 'hoje', label: 'Hoje', icon: <RotateCcw size={15} /> },
+            { id: 'erros', label: errorsDue ? `Erros · ${errorsDue}` : 'Erros', icon: <BookX size={15} /> },
+            { id: 'cartoes', label: due.length ? `Cartões · ${due.length}` : 'Cartões', icon: <Layers3 size={15} /> },
+          ]}
+        />
+      </div>
+      <div key={tab} className="page-in">
+        {tab === 'hoje' && (
+          <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
+            <div className="space-y-5">
+              <ReviewTodayButton />
+              <ReviewsToday onChallenge={(subjectId, topicId) => setModal({ subjectId, topicId, origin: 'revisao' })} />
+            </div>
+            <div className="space-y-5">
+              <Forgetting onChallenge={(subjectId, topicId) => setModal({ subjectId, topicId, origin: 'demanda' })} />
+              <ErrorsCard onOpen={() => setTab('erros')} />
+              {due.length > 0 && (
+                <button onClick={() => setTab('cartoes')} className="flex w-full items-center gap-3 rounded-[22px] border border-line bg-white p-5 text-left transition hover:-translate-y-0.5">
+                  <Layers3 size={22} className="text-brand" />
+                  <span className="flex-1 font-bold">{due.length} flashcards para hoje</span>
+                </button>
+              )}
+            </div>
           </div>
-          {cards.length > 0 && <p className="mt-3 text-xs text-muted">"Firme" = cartão com intervalo de 7 dias ou mais.</p>}
-        </Card>
-        </div>
+        )}
+        {tab === 'erros' && <ErrorsPage embedded />}
+        {tab === 'cartoes' && (
+          <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
+            {flash}
+            <CardsBySubject cards={cards} />
+          </div>
+        )}
       </div>
       {modal && (
         <ChallengeModal
@@ -278,71 +287,12 @@ function ReviewsToday({ onChallenge }: { onChallenge: (subjectId: string, topicI
   )
 }
 
-/** Desafio sob demanda: leva ao montador de desafio. */
-function FreeChallenge() {
-  const navigate = useNavigate()
-  return (
-    <button onClick={() => navigate('/desafio')} className="group relative w-full overflow-hidden rounded-[22px] bg-gradient-to-br from-[#3e63f2] to-[#7b5cff] p-6 text-left text-white shadow-[0_18px_40px_-20px_rgba(62,99,242,0.9)] transition hover:-translate-y-0.5">
-      <span className="absolute -top-10 -right-8 h-36 w-36 rounded-full bg-white/10" />
-      <div className="relative flex items-center gap-4">
-        <div className="flex-1">
-          <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-white/75 uppercase">
-            <Swords size={14} /> Desafio livre
-          </div>
-          <div className="mt-1 font-display text-2xl font-bold">Monte seu desafio</div>
-          <p className="mt-1 text-sm text-white/80">Escolha matéria, tópico, quantidade, dificuldade e tipos de questão.</p>
-          <span className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-sm font-bold text-[#3e63f2] transition group-hover:translate-x-0.5">
-            <Sparkles size={15} /> Começar
-          </span>
-        </div>
-        <Capybara pose="focado" size={110} />
-      </div>
-    </button>
-  )
-}
-
-const ORIGIN_LABEL = { bloco: 'fim de bloco', revisao: 'revisão', demanda: 'desafio livre', questoes: 'lista de questões' }
-
-function History() {
-  const list = useLiveQuery(() => db.challenges.orderBy('createdAt').reverse().limit(8).toArray(), [], [])
-  const subjects = useSubjectMap()
-  const topics = useTopics()
-  return (
-    <Card className="p-6">
-      <h2 className="mb-3 flex items-center gap-2 text-lg font-bold">
-        <HistoryIcon size={20} /> Últimos desafios
-      </h2>
-      {list.length === 0 && <p className="text-sm text-muted">Seus desafios aparecem aqui.</p>}
-      <div className="space-y-1.5">
-        {list.map((c) => {
-          const s = subjects.get(c.subjectId)
-          const t = topics.find((x) => x.id === c.topicId)
-          const pct = Math.round(c.score * 100)
-          return (
-            <div key={c.id} className="flex items-center gap-3 rounded-xl px-1 py-1.5">
-              <SubjectIcon subject={s} size={30} />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold">{t?.name ?? s?.name}</div>
-                <div className="text-[11px] text-muted">
-                  {ORIGIN_LABEL[c.origin]} · {new Date(c.createdAt).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
-                </div>
-              </div>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${pct >= 85 ? 'bg-emerald-50 text-emerald-700' : pct >= 50 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>{pct}%</span>
-            </div>
-          )
-        })}
-      </div>
-    </Card>
-  )
-}
-
-function ErrorsCard() {
-  const navigate = useNavigate()
+function ErrorsCard({ onOpen }: { onOpen: () => void }) {
   const today = toISODate(new Date())
   const due = useLiveQuery(() => db.errors.filter((e) => !e.resolved && e.due <= today).count(), [today], 0)
   const open = useLiveQuery(() => db.errors.filter((e) => !e.resolved).count(), [], 0)
   return (
-    <button onClick={() => navigate('/erros')} className="flex w-full items-center gap-4 rounded-[22px] border border-line bg-white p-5 text-left shadow-[0_8px_24px_-12px_rgba(16,24,40,0.08)] transition hover:-translate-y-0.5">
+    <button onClick={onOpen} className="flex w-full items-center gap-4 rounded-[22px] border border-line bg-white p-5 text-left shadow-[0_8px_24px_-12px_rgba(16,24,40,0.08)] transition hover:-translate-y-0.5">
       <span className="subject-icon h-12 w-12 shrink-0 rounded-[14px] text-xl" style={{ background: 'linear-gradient(145deg,#ef4444,#b91c1c)' }}>
         <span className="relative z-10"><Fx name="book" size={26} /></span>
       </span>
@@ -352,5 +302,83 @@ function ErrorsCard() {
       </div>
       {due > 0 && <span className="rounded-full bg-rose-500 px-2.5 py-1 text-xs font-bold text-white">{due} hoje</span>}
     </button>
+  )
+}
+
+/** Cartões por matéria: quantos já estão firmes. */
+function CardsBySubject({ cards }: { cards: Flashcard[] }) {
+  const subjects = useSubjectMap()
+  return (
+    <Card className="p-6">
+      <h2 className="mb-3 text-lg font-bold">Seus cartões por matéria</h2>
+      {cards.length === 0 && <p className="text-sm text-muted">Nada por aqui ainda.</p>}
+      <div className="space-y-2">
+        {[...new Set(cards.map((c) => c.subjectId))].map((id) => {
+          const s = subjects.get(id)
+          const all = cards.filter((c) => c.subjectId === id)
+          const learned = all.filter((c) => c.intervalDays >= 7).length
+          return (
+            <div key={id} className="flex items-center gap-3 rounded-xl px-2 py-1.5">
+              <SubjectIcon subject={s} size={34} />
+              <div className="min-w-0 flex-1">
+                <div className="flex justify-between text-sm">
+                  <span className="truncate font-semibold">{s?.name ?? 'Matéria'}</span>
+                  <span className="text-muted tabular-nums">
+                    {learned}/{all.length} firmes
+                  </span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full" style={{ background: tint(s?.color ?? '#999', 0.12) }}>
+                  <div className="h-full rounded-full" style={{ width: `${(learned / all.length) * 100}%`, background: s?.color }} />
+                </div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      {cards.length > 0 && <p className="mt-3 text-xs text-muted">"Firme" = cartão com intervalo de 7 dias ou mais.</p>}
+    </Card>
+  )
+}
+
+/** O que está esquecendo: tópicos estudados que ficaram vermelhos no mapa (memória baixa). */
+function Forgetting({ onChallenge }: { onChallenge: (subjectId: string, topicId: string) => void }) {
+  const memory = useMemory()
+  const topics = useTopics()
+  const subjects = useSubjectMap()
+  const list = topics
+    .map((t) => ({ t, m: memory.get(t.id) }))
+    .filter((x): x is { t: (typeof topics)[number]; m: NonNullable<typeof x.m> } => !!x.m && x.m.value < 0.4)
+    .sort((a, b) => a.m.value - b.m.value)
+    .slice(0, 6)
+  return (
+    <Card className="p-6">
+      <h2 className="mb-1 flex items-center gap-2 text-lg font-bold">
+        <span className="h-3 w-3 rounded-full" style={{ background: memoryColor(0.1) }} /> Esquecendo
+      </h2>
+      <p className="mb-3 text-xs text-muted">Tópicos que você estudou e estão ficando vermelhos no mapa.</p>
+      {list.length === 0 ? (
+        <p className="rounded-2xl bg-[#f6f7f9] px-4 py-3 text-sm text-muted">Nada esquecendo por enquanto.</p>
+      ) : (
+        <div className="divide-y divide-line">
+          {list.map(({ t, m }) => {
+            const s = subjects.get(t.subjectId)
+            return (
+              <div key={t.id} className="flex items-center gap-3 py-2">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: memoryColor(m.value) }} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-bold">{t.name}</div>
+                  <div className="text-xs text-muted">
+                    {s?.name} · {agoLabel(m.last)}
+                  </div>
+                </div>
+                <button onClick={() => onChallenge(t.subjectId, t.id)} className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-white" style={{ background: s?.color ?? '#3e63f2' }}>
+                  <Swords size={13} /> Revisar
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </Card>
   )
 }

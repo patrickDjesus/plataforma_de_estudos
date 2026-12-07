@@ -22,3 +22,21 @@ export function computeDuty(input: { codeAt: number[]; sqlAt: number[]; question
   const count = Number(code) + Number(sql) + Number(q)
   return { code, sql, questions: input.questionsToday, done: count === 3, count }
 }
+
+/** Dias seguidos fechando o obrigatório, até hoje (ou ontem, se hoje ainda não fechou). Domingo é folga. */
+export function dutyStreak(days: Set<string>, today: string): number {
+  const prev = (iso: string) => {
+    const d = new Date(iso + 'T12:00:00')
+    d.setDate(d.getDate() - 1)
+    return toISODate(d)
+  }
+  const sunday = (iso: string) => new Date(iso + 'T12:00:00').getDay() === 0
+  let d = days.has(today) ? today : prev(today)
+  let n = 0
+  for (let guard = 0; guard < 400; guard++) {
+    if (days.has(d)) n++
+    else if (!sunday(d)) break
+    d = prev(d)
+  }
+  return n
+}

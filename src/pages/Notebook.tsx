@@ -132,6 +132,13 @@ export function NotebookPage() {
                               const tNotes = notes.filter((n) => n.topicId === t.id)
                               // Tópico com um único documento de mesmo nome: mostra só o documento
                               if (tNotes.length === 1 && tNotes[0].title.startsWith(t.name)) return <NoteItem key={t.id} n={tNotes[0]} />
+                              // Tópico sem nota: clicar cria a nota com o nome do tópico
+                              if (tNotes.length === 0)
+                                return (
+                                  <button key={t.id} onClick={async () => navigate(`/caderno/${await createNote(s.id, t.id, t.name)}`)} className="block w-full truncate rounded-lg px-2 py-1 text-left text-[13px] text-slate-400 transition hover:bg-slate-50 hover:text-slate-700" title="Começar a nota deste tópico">
+                                    {t.name}
+                                  </button>
+                                )
                               return (
                                 <div key={t.id}>
                                   <div className="group flex items-center justify-between px-2 py-0.5 text-xs font-semibold text-slate-500">

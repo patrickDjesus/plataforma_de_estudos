@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowRight, ListChecks } from 'lucide-react'
 import { db } from '../db/db'
-import { useSettings, useSubjectMap } from '../db/hooks'
-import { DEFAULT_DAILY_GOAL, goalStreak } from '../lib/dailyGoal'
+import { useSubjectMap } from '../db/hooks'
+import { goalStreak } from '../lib/dailyGoal'
+import { DUTY_QUESTIONS } from '../lib/dailyDuty'
 import { addDays, fromISODate, toISODate, weekIdOf } from '../lib/dates'
 import { tint } from '../lib/colors'
 import { SubjectIcon } from './SubjectIcon'
@@ -241,8 +242,7 @@ function Big({ value, label, color }: { value: number | string; label: string; c
 
 /** Meta do dia: anel de progresso + sequência. */
 function DailyGoalMini({ s }: { s: QuestionStats }) {
-  const settings = useSettings()
-  const goal = settings.dailyGoal ?? DEFAULT_DAILY_GOAL
+  const goal = DUTY_QUESTIONS
   const today = toISODate(new Date())
   const done = s.byDay.get(today) ?? 0
   const streak = goalStreak(s.byDay, goal, today)

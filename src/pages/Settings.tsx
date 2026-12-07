@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { ClipboardPaste, Cloud, Copy, Download, Focus, Minus, Plus, Repeat, RotateCcw, Smile, Target, Timer, Trash2, Upload, UserRound, Wrench } from 'lucide-react'
+import { ClipboardPaste, Cloud, Copy, Download, Focus, Minus, Plus, Repeat, RotateCcw, Smile, Timer, Trash2, Upload, UserRound, Wrench } from 'lucide-react'
 import { useSettings } from '../db/hooks'
 import { CLOUD_DOC_LIMIT, useCloudDocCount } from '../lib/cloud'
 import { applySeed, ensureSeed, exportBackup, importBackup, resetAllData, updateSettings } from '../db/repo'
@@ -72,13 +72,7 @@ const GROUPS: { title: string; icon: ReactNode; from: string; to: string; fields
       { key: 'focusPauseMinutes', label: 'Pausa', min: 1, max: 30, step: 1, unit: 'min', def: 5 },
     ],
   },
-  {
-    title: 'Meta diária',
-    icon: <Target size={18} />,
-    from: '#2fcf9b',
-    to: '#0f8a63',
-    fields: [{ key: 'dailyGoal', label: 'Questões por dia', min: 1, max: 300, step: 5, unit: '' , def: 20 }],
-  },
+
 ]
 
 /** Quadradinho de ícone com degradê (mesmo estilo dos ícones de matéria). */
@@ -208,7 +202,7 @@ export function SettingsPage() {
         {/* Mendi */}
         <Section title="Mendi" icon={<Smile size={18} />} from="#ffc24d" to="#e08a00">
           <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[#f6f7f9] px-4 py-3">
-            <span className="text-sm font-semibold">Boas-vindas ao abrir</span>
+            <span className="text-sm font-semibold">Boas-vindas (1x por dia)</span>
             <Switch on={settings.mascotWelcome !== false} onChange={(v) => updateSettings({ mascotWelcome: v })} label="Boas-vindas ao abrir o site" />
           </div>
           <div className="thin-scroll -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">

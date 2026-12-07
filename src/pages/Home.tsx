@@ -1,22 +1,21 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Crown, Layers, Settings, ArrowRight, BarChart3, BookOpen, RotateCcw, CalendarCheck2, Check, ChevronRight, Clock3, Flame, Globe2, Medal, Play, Target, Trophy, Zap } from 'lucide-react'
+import { Crown, Layers, Settings, ArrowRight, BarChart3, BookOpen, RotateCcw, CalendarCheck2, Check, ChevronRight, Clock3, Flame, Globe2, Play, Target, Trophy, Zap } from 'lucide-react'
 import { db } from '../db/db'
 import { noteText } from '../lib/ai'
 import { AREAS, useSessions, useSettings, useSubjectMap, useTimer, useTopics, useWeekBlocks } from '../db/hooks'
 import { blockWhen } from '../lib/blockTime'
 import { GRACE_MS, blockEndMs, currentWeekId, isPending, markBlockMissed, rateReview, setBlockDone } from '../db/repo'
 import { RATING_LABEL } from '../lib/review'
-import type { ReviewRating } from '../db/types'
+import type { ReviewRating, Subject } from '../db/types'
 import type { Block } from '../db/types'
 import { AREA_COLOR, tint } from '../lib/colors'
 import { DAY_SHORT, addDays, daysUntil, fmtDuration, fmtTime, minutesNow, toISODate, weekDates } from '../lib/dates'
-import { XP_PER_BLOCK, levelInfo, xpFrom } from '../lib/xp'
 import { SubjectIcon } from '../components/SubjectIcon'
 import { Capybara } from '../components/Capybara'
 import { AchievementsSection } from '../components/Achievements'
-import { QuestionsStrip, QuestionsSummary } from '../components/QuestionStats'
+import { QuestionsSummary } from '../components/QuestionStats'
 import { ReviewTodayButton } from './ReviewToday'
 import { useIsPhone } from '../lib/phone'
 import { RankEmblem, RankFrame, RankLine, RankSection, setRankPreview, useRankPreview, useRankWatcher, withPreview } from '../components/Rank'
@@ -25,11 +24,12 @@ import { ChallengeModal } from '../components/ChallengeModal'
 import { useMastery } from '../db/mastery'
 import { masteryColor, masteryLabel } from '../lib/mastery'
 import { ratingFromScore } from '../lib/challenge'
-import { Card, Ring, Tabs } from '../components/ui'
+import { Card, Tabs } from '../components/ui'
 import { StreakIcon, StudyDaysIcon } from '../components/StatIcons'
-import { LevelCard } from '../components/LevelCard'
 import { FxText, Fx } from '../components/Fx'
 import { DailyDuty } from '../components/DailyDuty'
+import { useDutyDays } from '../db/daily'
+import { dutyStreak } from '../lib/dailyDuty'
 
 type Section = 'geral' | 'resultados' | 'metas' | 'conquistas' | 'rank'
 type Scope = 'hoje' | 'semana'
@@ -64,19 +64,7 @@ export function HomePage() {
   const scopeSessions = sessions.filter((s) => s.startedAt >= scopeStart)
   const scopeSeconds = scopeSessions.reduce((a, s) => a + s.seconds, 0)
 
-  // XP
-  const cardsDone = useLiveQuery(async () => (await db.cards.toArray()).reduce((a, c) => a + c.history.length, 0), [], 0)
-  const totalXp = xpFrom(
-    sessions.reduce((a, s) => a + s.seconds, 0),
-    doneBlocksAll.length,
-    reviews.reduce((a, r) => a + r.history.length, 0),
-    cardsDone,
-  )
-  const lvl = levelInfo(totalXp)
-  const scopeXp = xpFrom(scopeSeconds, scoped.filter((b) => b.done).length)
-  const scopeGoal = scoped.reduce((a, b) => a + (b.end - b.start) + XP_PER_BLOCK, 0)
-
-  // Dias estudados e sequência
+  // Dias estudados e sequência (dias seguidos fechando o obrigatório; domingo é folga)
   const studyDays = useMemo(
     () =>
       new Set(
@@ -84,15 +72,8 @@ export function HomePage() {
       ),
     [sessions, doneBlocksAll, reviews, todayIso],
   )
-  const streak = useMemo(() => {
-    let d = studyDays.has(todayIso) ? todayIso : addDays(todayIso, -1)
-    let n = 0
-    while (studyDays.has(d)) {
-      n++
-      d = addDays(d, -1)
-    }
-    return n
-  }, [studyDays, todayIso])
+  const dutyDays = useDutyDays()
+  const streak = dutyStreak(dutyDays, todayIso)
 
   const nextBlock = study
     .filter((b) => !b.done && (b.date > todayIso || (b.date === todayIso && b.end > minutesNow())))
@@ -121,11 +102,8 @@ export function HomePage() {
           </div>
         </div>
 
-        {/* Nível e XP */}
-        <LevelCard level={lvl.level} inLevel={lvl.inLevel} needed={lvl.needed} progress={lvl.progress} totalXp={totalXp} />
-
         <Stat tile={<StudyDaysIcon count={studyDays.size} />} value={`${studyDays.size}`} accent="#3e63f2" label={studyDays.size === 1 ? 'dia estudado' : 'dias estudados'} />
-        <Stat tile={<StreakIcon streak={streak} />} value={`${streak}`} accent="#ff8a1f" label={streak === 1 ? 'dia seguido' : 'dias seguidos'} />
+        <Stat tile={<StreakIcon streak={streak} />} value={`${streak}`} accent="#ff8a1f" label={streak === 1 ? 'dia fechado' : 'dias fechados'} caption="obrigatório em sequência" />
         <button onClick={() => startBlock(nextBlock)} className="group hidden items-center gap-3 text-left sm:flex">
           <TileIcon color="#ef2b3f">
             <span className="h-5 w-5 rounded-full bg-gradient-to-b from-white/90 to-white/40 shadow transition group-hover:scale-110" />
@@ -206,35 +184,8 @@ export function HomePage() {
                   <ReviewTodayButton />
                 </div>
               )}
-              <QuestionsStrip onMore={() => setSection('resultados')} onRegister={phone ? undefined : () => navigate('/questoes?aba=registrar')} />
-              <div className="grid gap-5 lg:grid-cols-3">
-                {/* XP */}
-                <Panel title={scope === 'hoje' ? 'XP do dia' : 'XP da semana'} icon={<Medal size={18} />}>
-                  <div className="flex flex-col items-center pt-1">
-                    <Ring value={scopeGoal ? scopeXp / scopeGoal : 0} size={168} stroke={13}>
-                      <span className="mb-1 rounded-full bg-brand px-2.5 py-0.5 text-xs font-bold text-white">{scopeGoal ? Math.round((scopeXp / scopeGoal) * 100) : 0}%</span>
-                      <span className="font-display text-3xl font-extrabold tabular-nums">
-                        {scopeXp}
-                        <span className="text-sm font-semibold text-muted">/{scopeGoal}</span>
-                      </span>
-                      <span className="text-xs text-muted">{scope === 'hoje' ? 'Sua XP hoje' : 'Sua XP na semana'}</span>
-                    </Ring>
-                    <h3 className="mt-5 text-xl font-bold">{scopeXp === 0 ? 'Hora de começar!' : scopeXp >= scopeGoal && scopeGoal > 0 ? <>Meta batida! <Fx name="trophy" /></> : 'Continue assim!'}</h3>
-                    <p className="mt-1 text-sm text-muted">
-                      {scopeGoal > scopeXp ? (
-                        <>
-                          Faltam <b className="text-brand">{scopeGoal - scopeXp} XP</b>
-                        </>
-                      ) : scopeGoal === 0 ? (
-                        'Nada planejado aqui.'
-                      ) : (
-                        'Você completou o planejado.'
-                      )}
-                    </p>
-                  </div>
-                  {!phone && <ActionBox label="Continuar de onde parei" onClick={() => startBlock(nextBlock)} />}
-                </Panel>
-
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+                <NextBlockCard block={nextBlock} running={!!timer} subjects={subjects} onStart={() => startBlock(nextBlock)} done={scoped.filter((b) => b.done).length} total={scoped.length} seconds={scopeSeconds} scope={scope} />
                 {/* Tarefas */}
                 <Panel title={scope === 'hoje' ? 'Tarefas do dia' : 'Tarefas da semana'} icon={<CalendarCheck2 size={18} />}>
                   <div className="thin-scroll -mx-1 max-h-[300px] flex-1 divide-y divide-line overflow-y-auto px-1">
@@ -279,20 +230,6 @@ export function HomePage() {
                   <ActionBox label="Ir para a semana" onClick={() => navigate('/calendario')} />
                 </Panel>
 
-                {/* Metas */}
-                <Panel title="Metas" icon={<Target size={18} />}>
-                  <div className="flex-1 space-y-6 pt-1">
-                    <Goal icon={<Check size={16} />} color="#3e63f2" value={scoped.filter((b) => b.done).length} total={scoped.length} label="Blocos concluídos" />
-                    <Goal
-                      icon={<Clock3 size={16} />}
-                      color="#ec4899"
-                      value={Math.round(scopeSeconds / 60)}
-                      total={scoped.reduce((a, b) => a + b.end - b.start, 0)}
-                      label="Minutos estudados"
-                    />
-                    <Goal icon={<Zap size={16} />} color="#14b8a6" value={scopeSessions.length} total={Math.max(scoped.length, scopeSessions.length)} label="Sessões de foco" />
-                  </div>
-                </Panel>
               </div>
             </>
           )}
@@ -347,6 +284,49 @@ function SideItem({ active, onClick, icon, label }: { active: boolean; onClick: 
   )
 }
 
+/** O que fazer agora: o próximo bloco com um botão grande, e o resumo do dia logo abaixo. */
+function NextBlockCard({ block, running, subjects, onStart, done, total, seconds, scope }: { block?: Block; running: boolean; subjects: Map<string, Subject>; onStart: () => void; done: number; total: number; seconds: number; scope: Scope }) {
+  const s = block?.subjectId ? subjects.get(block.subjectId) : undefined
+  const color = s?.color ?? '#3e63f2'
+  return (
+    <div className="relative flex flex-col overflow-hidden rounded-[18px] p-5 text-white sm:min-h-[300px]" style={{ background: `linear-gradient(145deg, ${color}, color-mix(in srgb, ${color} 62%, #000))` }}>
+      <span className="pointer-events-none absolute -top-12 -right-12 h-44 w-44 rounded-full bg-white/10" />
+      <span className="pointer-events-none absolute -bottom-16 -left-10 h-40 w-40 rounded-full bg-white/5" />
+      <div className="relative text-xs font-bold tracking-wider text-white/75 uppercase">{running ? 'Estudando agora' : 'Próximo bloco'}</div>
+      {block && s ? (
+        <div className="relative mt-3 flex items-center gap-3">
+          <SubjectIcon subject={s} size={56} />
+          <div className="min-w-0">
+            <div className="truncate font-display text-2xl font-extrabold">{s.name}</div>
+            <div className="text-sm text-white/80">
+              {block.kind === 'revisao' ? 'Revisão · ' : ''}
+              {block.flex ? fmtDuration((block.end - block.start) * 60) : `${fmtTime(block.start)} · ${fmtDuration((block.end - block.start) * 60)}`}
+              {block.date !== toISODate(new Date()) ? ` · ${new Date(block.date + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' })}` : ''}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="relative mt-3 font-display text-xl font-bold">Nada planejado pela frente.</div>
+      )}
+      <button onClick={onStart} className="relative mt-5 inline-flex w-fit items-center gap-2 rounded-2xl bg-white px-5 py-3 font-display text-base font-extrabold shadow-[0_10px_20px_-10px_rgba(0,0,0,.5)] transition hover:-translate-y-0.5" style={{ color }}>
+        <Play size={18} fill="currentColor" /> {block ? 'Começar agora' : 'Ir para a semana'}
+      </button>
+      <div className="relative mt-auto grid grid-cols-2 gap-2 pt-6 text-center text-xs">
+        <div className="rounded-xl bg-white/12 py-2" style={{ background: 'rgba(255,255,255,.12)' }}>
+          <div className="font-display text-lg font-bold tabular-nums">
+            {done}/{total}
+          </div>
+          blocos {scope === 'hoje' ? 'hoje' : 'na semana'}
+        </div>
+        <div className="rounded-xl py-2" style={{ background: 'rgba(255,255,255,.12)' }}>
+          <div className="font-display text-lg font-bold tabular-nums">{fmtDuration(seconds)}</div>
+          estudados
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Panel({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return (
     <div className="flex flex-col rounded-[18px] border border-line p-5 sm:min-h-[440px]">
@@ -369,21 +349,6 @@ function ActionBox({ label, onClick }: { label: string; onClick: () => void }) {
   )
 }
 
-function Goal({ icon, color, value, total, label }: { icon: ReactNode; color: string; value: number; total: number; label: string }) {
-  return (
-    <div>
-      <div className="flex items-baseline gap-1.5" style={{ color }}>
-        {icon}
-        <span className="font-display text-2xl font-extrabold tabular-nums">{value}</span>
-        <span className="text-sm font-semibold text-muted">/ {total}</span>
-      </div>
-      <div className="mt-0.5 text-sm font-medium">{label}</div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full" style={{ background: tint(color, 0.12) }}>
-        <div className="h-full rounded-full" style={{ width: `${total ? Math.min(100, (value / total) * 100) : 0}%`, background: color }} />
-      </div>
-    </div>
-  )
-}
 
 /** Tempo estudado por matéria na semana. */
 function Results({ weekId }: { weekId: string }) {

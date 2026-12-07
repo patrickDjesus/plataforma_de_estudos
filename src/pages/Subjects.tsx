@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 import { GripVertical, Layers, Plus, Trash2 } from 'lucide-react'
 import { AREAS, useSubjects, useTopics } from '../db/hooks'
@@ -11,14 +12,15 @@ import { masteryColor, masteryLabel } from '../lib/mastery'
 import { SUBJECT_ICONS, SubjectIcon, guessIcon } from '../components/SubjectIcon'
 import { Btn, Card, Field, Modal, PageHeader, inputCls } from '../components/ui'
 
-export function SubjectsPage() {
+export function SubjectsPage({ embedded = false }: { embedded?: boolean }) {
   const subjects = useSubjects()
   const topics = useTopics()
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [params] = useSearchParams()
+  const [openId, setOpenId] = useState<string | null>(() => params.get('m'))
   const open = subjects.find((s) => s.id === openId)
   return (
     <>
-      <PageHeader icon={<Layers size={24} />} title="Matérias" subtitle="Organize suas áreas, matérias e tópicos. O planejador usa peso, obrigatoriedade e prazo." />
+      {!embedded && <PageHeader icon={<Layers size={24} />} title="Matérias" subtitle="Organize suas áreas, matérias e tópicos. O planejador usa peso, obrigatoriedade e prazo." />}
       <div className="space-y-6">
         {AREAS.map((area) => (
           <AreaSection

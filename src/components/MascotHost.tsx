@@ -8,11 +8,8 @@ import { addDays, minutesNow, toISODate } from '../lib/dates'
 import { capiQuestion, capiWelcome, type CapiContext } from '../lib/capiTalk'
 import { onCapiMood, onMascot, showMascot, type MascotMessage } from '../lib/mascotBus'
 import { useLocation } from 'react-router-dom'
-import { DEFAULT_DAILY_GOAL } from '../lib/dailyGoal'
 import { DUTY_QUESTIONS } from '../lib/dailyDuty'
 import { loadDuty } from '../db/daily'
-import { loadQuestionStats } from './QuestionStats'
-import { levelInfo, xpFrom } from '../lib/xp'
 import { achievements, computeStats } from '../lib/achievements'
 import { Capybara } from './Capybara'
 import { useSyncStatus } from '../lib/cloud'
@@ -43,7 +40,6 @@ export function MascotHost() {
   const [key, setKey] = useState(0)
   const asked = useRef(0)
   const welcomed = useRef(false)
-  const lastLevel = useRef<number | null>(null)
   const hideTimer = useRef<number | undefined>(undefined)
 
   const sync = useSyncStatus()
@@ -147,41 +143,16 @@ export function MascotHost() {
     if (!ctx || !data || welcomed.current || sync === 'carregando') return
     welcomed.current = true
     if (data.settings?.mascotWelcome === false) return
-    // Sem limpar o timeout: os dados mudam logo após abrir e cancelariam as boas-vindas
-    window.setTimeout(() => say(capiWelcome(ctx)), 700)
-  }, [ctx, data, say, sync])
-
-  // Meta do dia batida: a Mendi dança (uma vez por dia)
-  const goalDay = useRef<string | null>(null)
-  useEffect(() => {
-    if (!data) return
-    let alive = true
-    loadQuestionStats().then((st) => {
-      if (!alive) return
-      const today = data.todayIso
-      const goal = data.settings?.dailyGoal ?? DEFAULT_DAILY_GOAL
-      const done = st.byDay.get(today) ?? 0
-      let seen: string | null = null
-      try {
-        seen = localStorage.getItem('mendonca-goal-day')
-      } catch {
-        /* ok */
-      }
-      if (goalDay.current === null) goalDay.current = seen
-      if (done >= goal && goalDay.current !== today) {
-        goalDay.current = today
-        try {
-          localStorage.setItem('mendonca-goal-day', today)
-        } catch {
-          /* ok */
-        }
-        window.setTimeout(() => showMascot({ pose: 'comemorando', title: `Meta do dia batida! 🎯 ${done}/${goal}`, text: 'Questões feitas, sequência garantida. Agora é lucro: quer continuar ou descansar?', autoHideMs: 9000 }), 1200)
-      }
-    })
-    return () => {
-      alive = false
+    // Uma vez por dia só, e some sozinha: a Mendi não fica no meio do caminho
+    try {
+      if (localStorage.getItem('mendonca-welcome-day') === data.todayIso) return
+      localStorage.setItem('mendonca-welcome-day', data.todayIso)
+    } catch {
+      /* sem armazenamento: mostra mesmo assim */
     }
-  }, [data])
+    // Sem limpar o timeout: os dados mudam logo após abrir e cancelariam as boas-vindas
+    window.setTimeout(() => say({ autoHideMs: 12000, ...capiWelcome(ctx) }), 700)
+  }, [ctx, data, say, sync])
 
   // À noite, se o obrigatório do dia não fechou, a Mendi lembra (uma vez por dia)
   useEffect(() => {
@@ -205,19 +176,6 @@ export function MascotHost() {
     return () => {
       alive = false
     }
-  }, [data])
-
-  // Subiu de nível
-  useEffect(() => {
-    if (!data) return
-    const lvl = levelInfo(xpFrom(data.sessions.reduce((a, s) => a + s.seconds, 0), data.doneBlocks.length, data.reviews.reduce((a, r) => a + r.history.length, 0), data.cards.reduce((a, c) => a + c.history.length, 0))).level
-    if (lastLevel.current !== null && lvl > lastLevel.current) {
-      window.setTimeout(
-        () => showMascot({ pose: 'formado', title: `Nível ${lvl}! 🎓`, text: 'Você subiu de nível. Cada minuto estudado está valendo a pena!', autoHideMs: 8000 }),
-        6500,
-      )
-    }
-    lastLevel.current = lvl
   }, [data])
 
   // Conquistas novas: a Mendi comemora (na primeira vez, registra sem alarde)
