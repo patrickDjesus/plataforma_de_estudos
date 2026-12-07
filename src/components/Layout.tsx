@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, Brain, ChevronDown, FileQuestion, CalendarRange, House, LayoutGrid, Settings, Waypoints } from 'lucide-react'
+import { BookOpen, Briefcase, Brain, ChevronDown, FileQuestion, CalendarRange, House, LayoutGrid, Settings, Waypoints } from 'lucide-react'
 import { db } from '../db/db'
 import { clearPlannedTopics, currentWeekId, removeEmptySeedNotes } from '../db/repo'
 import { addDays } from '../lib/dates'
@@ -36,6 +36,7 @@ const NAV = [
 /** Itens secundários: ficam no menu "Mais" para o topo nunca precisar de rolagem. */
 const MORE = [
   { to: '/mapa', label: 'Mapa e matérias', hint: 'Memória de cada tópico, matérias e ajustes', icon: Waypoints },
+  { to: '/portfolio', label: 'Portfólio', hint: 'Os projetos que você entregou', icon: Briefcase },
   { to: '/config', label: 'Ajustes', hint: 'Perfil, planejador e backup', icon: Settings },
 ]
 

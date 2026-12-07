@@ -36,6 +36,7 @@ React 19, TypeScript, Vite 8, Tailwind v4, react-router 7 (MemoryRouter no Artif
 - Recuperação: abas Hoje (revisões + "Esquecendo") / Erros / Cartões. "Mapa e matérias" é uma página só (`/mapa` e `/materias`).
 - Banco de dados (Questões): Desafios, **Empresarial** (`SqlOffice`, banco que muda a cada pedido, `src/lib/sqlOffice.ts`) e Terminal livre. SQLite via sql.js com o .wasm embutido.
 - Nuvem: nome do documento passa por `docIdOf` (a nuvem recusa "/").
+- **Portfólio** (`/portfolio`, Mais): projetos do modo Empresarial (código e banco) viram cases com README em Markdown (`src/lib/portfolio.ts`). Das ideias de "auge dos estudos" ele só quis essa; as outras (importar ementa, botão único, 3 perguntas no fim do bloco, nota vira revisão, reta final de prova) foram recusadas.
 
 ## Testes
 `npx vitest run` (unitários). Testes de ponta a ponta eram scripts Playwright temporários fora do repositório; recriar se precisar (a página falsa de `window.claude` simula `sample`, `db` e `user`).
