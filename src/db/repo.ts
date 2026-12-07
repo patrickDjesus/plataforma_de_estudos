@@ -672,3 +672,16 @@ export async function convertWeekToHours(weekId: string) {
     await updateSettings({ scheduleMode: 'horas' })
   })
 }
+
+/**
+ * Blocos de estudo passaram a ser só da matéria. Os que já estavam planejados com um tópico
+ * (e ainda não aconteceram) perdem o tópico; os feitos guardam o que foi estudado.
+ */
+export async function clearPlannedTopics(now = new Date()) {
+  const today = toISODate(now)
+  const list = await db.blocks.filter((b) => b.kind === 'study' && b.auto && !b.done && !b.missed && !!b.topicId && b.date >= today && (b.studiedSeconds ?? 0) === 0).toArray()
+  if (!list.length) return
+  await db.transaction('rw', db.blocks, async () => {
+    for (const b of list) await db.blocks.update(b.id, { topicId: undefined })
+  })
+}

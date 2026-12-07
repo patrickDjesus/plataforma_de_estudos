@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Minus, Plus, X } from 'lucide-react'
 import { db } from '../db/db'
 import { setBlockQuestions } from '../db/repo'
-import type { Subject } from '../db/types'
+import type { Subject, Topic } from '../db/types'
 import { onAskBlockQuestions } from '../lib/mascotBus'
 import { Capybara } from './Capybara'
 import { SubjectIcon } from './SubjectIcon'
@@ -11,6 +11,9 @@ interface Pending {
   blockId: string
   label: string
   subject?: Subject
+  /** Bloco sem conteúdo marcado: dá para dizer o que estudou (opcional). */
+  topics: Topic[]
+  topicId?: string
 }
 
 /** Ao concluir um bloco, a Mendi pergunta se você fez questões e quantas. */
@@ -23,8 +26,12 @@ export function QuestionsPromptHost() {
       onAskBlockQuestions(async (blockId) => {
         const b = await db.blocks.get(blockId)
         if (!b) return
-        const [topic, subject] = await Promise.all([b.topicId ? db.topics.get(b.topicId) : undefined, b.subjectId ? db.subjects.get(b.subjectId) : undefined])
-        setQueue((q) => (q.some((x) => x.blockId === blockId) ? q : [...q, { blockId, label: topic?.name ?? subject?.name ?? 'este bloco', subject }]))
+        const [topic, subject, topics] = await Promise.all([
+          b.topicId ? db.topics.get(b.topicId) : undefined,
+          b.subjectId ? db.subjects.get(b.subjectId) : undefined,
+          b.subjectId && !b.topicId ? db.topics.where('subjectId').equals(b.subjectId).sortBy('order') : Promise.resolve([] as Topic[]),
+        ])
+        setQueue((q) => (q.some((x) => x.blockId === blockId) ? q : [...q, { blockId, label: topic?.name ?? subject?.name ?? 'este bloco', subject, topics, topicId: b.topicId }]))
       }),
     [],
   )
@@ -63,6 +70,7 @@ function Prompt({ p, onDone }: { p: Pending; onDone: () => void }) {
   const [withCorrect, setWithCorrect] = useState(false)
   const [correct, setCorrect] = useState(0)
   const [saving, setSaving] = useState(false)
+  const [studied, setStudied] = useState('')
   const color = p.subject?.color ?? '#3e63f2'
 
   useEffect(() => {
@@ -73,6 +81,11 @@ function Prompt({ p, onDone }: { p: Pending; onDone: () => void }) {
 
   const save = async (n: number) => {
     setSaving(true)
+    // O que estudou entra no bloco e nas sessões dele: conta na memória e no domínio desse conteúdo
+    if (studied) {
+      await db.blocks.update(p.blockId, { topicId: studied })
+      await db.sessions.filter((x) => x.blockId === p.blockId && !x.topicId).modify({ topicId: studied })
+    }
     await setBlockQuestions(p.blockId, n, n > 0 && withCorrect ? correct : undefined)
     onDone()
   }
@@ -95,6 +108,21 @@ function Prompt({ p, onDone }: { p: Pending; onDone: () => void }) {
         </div>
 
         <div className="space-y-5 px-6 pb-6">
+          {p.topics.length > 0 && (
+            <div>
+              <div className="mb-2 text-sm font-bold">
+                O que você estudou? <span className="font-medium text-muted">(opcional)</span>
+              </div>
+              <select value={studied} onChange={(e) => setStudied(e.target.value)} className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-brand">
+                <option value="">Não quero dizer</option>
+                {p.topics.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
             <div className="mb-2 text-sm font-bold">Quantas você fez?</div>
             <Stepper value={count} onChange={(n) => (setCount(n), setCorrect((c) => Math.min(c, n)))} label="questões feitas" />

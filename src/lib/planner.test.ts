@@ -83,7 +83,7 @@ describe('planWeek', () => {
       { id: 't1', subjectId: 'calc', name: 'Limites', order: 1, done: false, studiedSeconds: 0 },
       { id: 't0', subjectId: 'calc', name: 'Funções', order: 0, done: true, studiedSeconds: 0 },
     ]
-    const calc = planWeek(base({ topics })).filter((b) => b.subjectId === 'calc')
+    const calc = planWeek(base({ topics, topicsInBlocks: true })).filter((b) => b.subjectId === 'calc')
     expect(calc[0].topicId).toBe('t1')
     expect(calc[1].topicId).toBe('t2')
   })
@@ -95,10 +95,17 @@ describe('planWeek', () => {
       { date: '2026-11-09', start: 1140, end: 1190, kind: 'study' as const, topicId: 'p0', missed: true, done: false },
       { date: '2026-11-10', start: 1140, end: 1190, kind: 'study' as const, topicId: 'p1', done: true },
     ]
-    const hist = planWeek(base({ topics, busy, now: new Date(2026, 10, 11, 8, 0) })).filter((b) => b.subjectId === 'hist')
+    const hist = planWeek(base({ topics, busy, topicsInBlocks: true, now: new Date(2026, 10, 11, 8, 0) })).filter((b) => b.subjectId === 'hist')
     expect(hist.map((b) => b.topicId)).toEqual(['p2', 'p3'])
     // sem tópicos novos sobrando, o perdido volta antes do já estudado
     expect(rotateForWeek(topics.slice(0, 2), busy).map((t) => t.id)).toEqual(['p0', 'p1'])
+  })
+
+  it('por padrão o bloco de estudo é só da matéria (sem tópico marcado)', () => {
+    const topics: Topic[] = [{ id: 't1', subjectId: 'calc', name: 'Limites', order: 1, done: false, studiedSeconds: 0 }]
+    const calc = planWeek(base({ topics })).filter((b) => b.subjectId === 'calc')
+    expect(calc.length).toBeGreaterThan(0)
+    expect(calc.every((b) => b.topicId === undefined)).toBe(true)
   })
 
   it('encaixa revisões a partir do vencimento, até 20% da semana', () => {

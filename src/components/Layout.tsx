@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { BookOpen, Brain, ChevronDown, FileQuestion, CalendarRange, House, Layers, LayoutGrid, Settings, Waypoints } from 'lucide-react'
 import { db } from '../db/db'
-import { currentWeekId } from '../db/repo'
+import { clearPlannedTopics, currentWeekId } from '../db/repo'
 import { addDays } from '../lib/dates'
 import { isPhoneRoute, useIsPhone } from '../lib/phone'
 import { TimerPill } from './TimerPill'
@@ -57,6 +57,14 @@ export function Layout() {
   useEffect(() => {
     if (phone && !isPhoneRoute(location.pathname)) navigate('/', { replace: true })
   }, [phone, location.pathname, navigate])
+
+  // Blocos já planejados com um conteúdo: viram só da matéria (uma vez, depois que a nuvem carregou)
+  const cleaned = useRef(false)
+  useEffect(() => {
+    if (cleaned.current || (sync !== 'sincronizado' && sync !== 'local')) return
+    cleaned.current = true
+    void clearPlannedTopics()
+  }, [sync])
 
   useEffect(() => {
     // Espera a nuvem responder: em outro dispositivo a semana pode já existir lá.

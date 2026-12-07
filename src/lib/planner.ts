@@ -33,6 +33,8 @@ export interface PlanInput {
   carryOver?: Record<string, number>
   /** Domínio (0–100) por tópico; tópicos sem dados ficam de fora. */
   mastery?: Record<string, number>
+  /** Marcar um tópico em cada bloco de estudo. Padrão: não (o bloco é só da matéria; você escolhe o conteúdo). */
+  topicsInBlocks?: boolean
   /** Domínio médio por matéria. */
   subjectMastery?: Record<string, number>
   /**
@@ -302,7 +304,7 @@ export function planWeek(input: PlanInput): PlannedBlock[] {
       end: slot.end,
       kind: 'study',
       subjectId: subject.id,
-      topicId: topics.length ? topics[c % topics.length].id : undefined,
+      topicId: input.topicsInBlocks && topics.length ? topics[c % topics.length].id : undefined,
       done: false,
       studiedSeconds: 0,
       auto: true,
