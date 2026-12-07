@@ -1,5 +1,6 @@
 import { db } from './db'
-import { loadMastery } from './mastery'
+import { loadMastery, loadMemory } from './mastery'
+import { loadDutyDays } from './daily'
 import { getSettings } from './repo'
 import type { AreaId, ErrorReason, RetroTag, WritingCategory } from './types'
 import { addDays, fromISODate } from '../lib/dates'
@@ -17,6 +18,9 @@ export async function loadWeekStats(weekId: string): Promise<WeekStats> {
     db.errors.where('createdAt').between(from, to, true, false).toArray(),
     loadMastery(),
   ])
+  const [dutyDays, memory] = await Promise.all([loadDutyDays(), loadMemory()])
+  const bySubject = new Map<string, number>()
+  for (const s of sessions) if (s.subjectId) bySubject.set(s.subjectId, (bySubject.get(s.subjectId) ?? 0) + Math.round(s.seconds / 60))
   const subj = new Map(subjects.map((s) => [s.id, s]))
   const minutesByArea: Record<AreaId, number> = { faculdade: 0, ensino: 0, idiomas: 0 }
   for (const s of sessions) {
@@ -49,6 +53,19 @@ export async function loadWeekStats(weekId: string): Promise<WeekStats> {
     errorsByCategory,
     weakest,
     weakestSubject: ws && subj.get(ws[0]) ? { id: ws[0], name: subj.get(ws[0])!.name, value: ws[1] } : undefined,
+    minutesBySubject: [...bySubject.entries()]
+      .map(([id, minutes]) => ({ id, name: subj.get(id)?.name ?? '?', color: subj.get(id)?.color ?? '#94a3b8', minutes }))
+      .filter((x) => x.minutes > 0)
+      .sort((a, b) => b.minutes - a.minutes),
+    dutyDays: [...dutyDays].filter((d) => d >= weekId && d < addDays(weekId, 7)).length,
+    fading: [...memory.entries()]
+      .filter(([, m]) => m.value < 0.4)
+      .sort((a, b) => a[1].value - b[1].value)
+      .slice(0, 5)
+      .map(([id]) => {
+        const t = tmap.get(id)
+        return { topicId: id, name: t?.name ?? '?', subjectName: (t && subj.get(t.subjectId)?.name) ?? '' }
+      }),
   }
 }
 

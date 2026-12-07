@@ -366,7 +366,7 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
       </div>
 
       {/* Ferramentas de IA: barra flutuante que acompanha a nota */}
-      <div className="pointer-events-none sticky bottom-5 z-10 mt-6 flex justify-center">
+      <div className="pointer-events-none sticky bottom-24 z-10 sm:bottom-5 mt-6 flex justify-center">
         <div className="note-dock pointer-events-auto flex items-center gap-1 rounded-[20px] bg-[#f6f7fb]/95 p-1.5 backdrop-blur">
           <ToolBtn variant="dock" tool="melhorar" label="Melhorar texto" busy={improve?.loading} busyLabel="Organizando…" onClick={() => void runImprove()} title="Organiza a nota (ou o trecho selecionado) para ficar fácil de reler" />
           <span className="h-7 w-px bg-line" />

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 const QUERY = '(max-width: 640px) and (pointer: coarse)'
 const mq = () => (typeof window !== 'undefined' ? window.matchMedia?.(QUERY) : undefined)
 
-/** Celular = modo consulta: só Início (estatísticas) e Semana (calendário). */
+/** Celular = modo leve: Início, Semana, Caderno (ler e anotar) e Questões (Rush no ônibus). */
 export function useIsPhone(): boolean {
   const [phone, setPhone] = useState(() => !!mq()?.matches)
   useEffect(() => {
@@ -18,5 +18,5 @@ export function useIsPhone(): boolean {
 }
 
 /** Rotas que o celular mostra; o resto volta para o Início. */
-export const PHONE_ROUTES = ['/', '/calendario', '/checkin']
+export const PHONE_ROUTES = ['/', '/calendario', '/checkin', '/caderno', '/questoes', '/recuperacao']
 export const isPhoneRoute = (path: string) => PHONE_ROUTES.some((r) => (r === '/' ? path === '/' : path.startsWith(r)))

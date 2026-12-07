@@ -19,6 +19,12 @@ export interface WeekStats {
   weakest: { topicId: string; name: string; subjectName: string; value: number }[]
   /** Matéria com menor domínio médio. */
   weakestSubject?: { id: string; name: string; value: number }
+  /** Tempo por matéria na semana (maior primeiro). */
+  minutesBySubject?: { id: string; name: string; color: string; minutes: number }[]
+  /** Dias em que o obrigatório fechou (código + banco + 10 questões). */
+  dutyDays?: number
+  /** Tópicos estudados que estão ficando vermelhos no mapa. */
+  fading?: { topicId: string; name: string; subjectName: string }[]
 }
 
 export const hasWeekData = (s: WeekStats) => s.sessions > 0 || s.planned > 0

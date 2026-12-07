@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ChevronDown, ChevronRight, FilePlus2, FileText, Link2, Search, Trash2 } from 'lucide-react'
 import { AREAS, useNote, useNotes, useSubjects, useTopics } from '../db/hooks'
 import { createNote, deleteNote, updateNote } from '../db/repo'
+import { useIsPhone } from '../lib/phone'
 import { db } from '../db/db'
 import type { Note } from '../db/types'
 import { AREA_COLOR, tint } from '../lib/colors'
@@ -19,6 +20,7 @@ import { Btn, Card, inputCls } from '../components/ui'
 export function NotebookPage() {
   const { noteId } = useParams()
   const navigate = useNavigate()
+  const phone = useIsPhone()
   const subjects = useSubjects()
   const topics = useTopics()
   const notes = useNotes()
@@ -82,8 +84,14 @@ export function NotebookPage() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[300px_1fr]">
+      {/* No celular, com uma nota aberta, a lista dá lugar à nota */}
+      {phone && note && (
+        <Link to="/caderno" className="-mb-3 inline-flex w-fit items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-sm font-bold text-slate-600 shadow-sm">
+          ← Notas
+        </Link>
+      )}
       {/* Árvore */}
-      <Card className="h-fit p-4 lg:sticky lg:top-24">
+      <Card className={`h-fit p-4 lg:sticky lg:top-24 ${phone && note ? 'hidden' : ''}`}>
         <div className="relative mb-3">
           <Search size={15} className="absolute top-2.5 left-3 text-muted" />
           <input className={`${inputCls} pl-9`} placeholder="Buscar nas notas…" value={query} onChange={(e) => setQuery(e.target.value)} />

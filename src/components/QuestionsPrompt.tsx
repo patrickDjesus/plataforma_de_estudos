@@ -14,6 +14,8 @@ interface Pending {
   /** Bloco sem conteúdo marcado: dá para dizer o que estudou (opcional). */
   topics: Topic[]
   topicId?: string
+  /** Tópico da nota que você editou durante o bloco (vem marcado). */
+  guess?: string
 }
 
 /** Ao concluir um bloco, a Mendi pergunta se você fez questões e quantas. */
@@ -31,7 +33,16 @@ export function QuestionsPromptHost() {
           b.subjectId ? db.subjects.get(b.subjectId) : undefined,
           b.subjectId && !b.topicId ? db.topics.where('subjectId').equals(b.subjectId).sortBy('order') : Promise.resolve([] as Topic[]),
         ])
-        setQueue((q) => (q.some((x) => x.blockId === blockId) ? q : [...q, { blockId, label: topic?.name ?? subject?.name ?? 'este bloco', subject, topics, topicId: b.topicId }]))
+        // Nota de um tópico desta matéria editada enquanto o bloco rolava: provavelmente foi o que estudou
+        let guess: string | undefined
+        if (!b.topicId && b.subjectId) {
+          const ss = await db.sessions.filter((x) => x.blockId === blockId).toArray()
+          const from = ss.length ? Math.min(...ss.map((x) => x.startedAt)) - 5 * 60000 : new Date(b.date + 'T00:00:00').getTime()
+          const to = ss.length ? Math.max(...ss.map((x) => x.startedAt + x.seconds * 1000)) + 10 * 60000 : Date.now()
+          const edited = await db.notes.filter((n) => n.subjectId === b.subjectId && !!n.topicId && n.updatedAt >= from && n.updatedAt <= to).toArray()
+          guess = edited.sort((x, y) => y.updatedAt - x.updatedAt)[0]?.topicId
+        }
+        setQueue((q) => (q.some((x) => x.blockId === blockId) ? q : [...q, { blockId, label: topic?.name ?? subject?.name ?? 'este bloco', subject, topics, topicId: b.topicId, guess }]))
       }),
     [],
   )
@@ -70,7 +81,7 @@ function Prompt({ p, onDone }: { p: Pending; onDone: () => void }) {
   const [withCorrect, setWithCorrect] = useState(false)
   const [correct, setCorrect] = useState(0)
   const [saving, setSaving] = useState(false)
-  const [studied, setStudied] = useState('')
+  const [studied, setStudied] = useState(p.guess ?? '')
   const color = p.subject?.color ?? '#3e63f2'
 
   useEffect(() => {
@@ -111,7 +122,7 @@ function Prompt({ p, onDone }: { p: Pending; onDone: () => void }) {
           {p.topics.length > 0 && (
             <div>
               <div className="mb-2 text-sm font-bold">
-                O que você estudou? <span className="font-medium text-muted">(opcional)</span>
+                O que você estudou? <span className="font-medium text-muted">{p.guess ? '(pela nota que você editou)' : '(opcional)'}</span>
               </div>
               <select value={studied} onChange={(e) => setStudied(e.target.value)} className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-brand">
                 <option value="">Não quero dizer</option>

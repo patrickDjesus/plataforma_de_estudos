@@ -748,6 +748,36 @@ function RetroStep({ stats, onDone, onSkip }: { stats: WeekStats; onDone: (worke
           </div>
           <div className="mt-1 text-xs text-muted">{stats.planned ? `${stats.done} de ${stats.planned} blocos` : 'Sem blocos planejados'}</div>
         </div>
+        {stats.minutesBySubject && stats.minutesBySubject.length > 0 && (
+          <div className="rounded-2xl bg-[#f6f7f9] p-4">
+            <div className="mb-1.5 text-xs font-bold text-muted uppercase">Por matéria</div>
+            {stats.minutesBySubject.slice(0, 5).map((m) => (
+              <div key={m.id} className="mb-1 flex items-center gap-2 text-sm">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: m.color }} />
+                <span className="min-w-0 flex-1 truncate">{m.name}</span>
+                <b className="tabular-nums">{h(m.minutes)}</b>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="rounded-2xl bg-[#f6f7f9] p-4">
+          <div className="text-xs font-bold text-muted uppercase">Obrigatório fechado</div>
+          <div className="mt-1 font-display text-3xl font-extrabold">
+            {stats.dutyDays ?? 0}
+            <span className="text-base text-muted"> de 6 dias</span>
+          </div>
+          <div className="mt-1 text-xs text-muted">Código, banco e 10 questões no mesmo dia.</div>
+        </div>
+        {stats.fading && stats.fading.length > 0 && (
+          <div className="rounded-2xl bg-[#f6f7f9] p-4">
+            <div className="mb-1.5 text-xs font-bold text-muted uppercase">Esquecendo (vermelho no mapa)</div>
+            {stats.fading.map((t) => (
+              <div key={t.topicId} className="truncate text-sm">
+                {t.name} <span className="text-[11px] text-muted">· {t.subjectName}</span>
+              </div>
+            ))}
+          </div>
+        )}
         {stats.weakest.length > 0 && (
           <div className="rounded-2xl bg-[#f6f7f9] p-4">
             <div className="mb-1.5 text-xs font-bold text-muted uppercase">Pontos mais fracos</div>

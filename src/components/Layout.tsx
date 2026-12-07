@@ -81,7 +81,7 @@ export function Layout() {
             <NavLink to="/" className="flex shrink-0 items-center" aria-label="Mendonça, início">
               <Logo />
             </NavLink>
-            <span className="rounded-full bg-[#f1f2f5] px-2.5 py-1 text-[11px] font-bold text-muted">Modo consulta</span>
+            
             <div className="flex items-center gap-2">
               <SyncBadge />
             </div>
@@ -90,8 +90,8 @@ export function Layout() {
         <main key={`/${location.pathname.split('/')[1]}`} className="page-in px-3 py-4">
           <Outlet />
         </main>
-        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 border-t border-line bg-white" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} aria-label="Navegação">
-          {NAV.slice(0, 2).map(({ to, label, icon: Icon }) => (
+        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-white" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} aria-label="Navegação">
+          {NAV.filter((n) => ['/', '/calendario', '/questoes', '/caderno'].includes(n.to)).map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-bold ${isActive ? 'text-brand' : 'text-slate-500'}`}>
               <Icon size={22} strokeWidth={2} />
               {label}

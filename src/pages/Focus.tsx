@@ -3,7 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { BookOpen, Check, Pause, Play, SkipForward, Square, X } from 'lucide-react'
 import { db } from '../db/db'
-import { useNotes, useSettings } from '../db/hooks'
+import { useMemory } from '../db/mastery'
+import { agoLabel, memoryColor } from '../lib/memory'
+import { useNotes, useSettings, useTopics } from '../db/hooks'
 import { addSession, pauseTimer, rateReview, resumeTimer, setTopicDone, startTimer, stopTimer, updateSession } from '../db/repo'
 import type { ReviewRating } from '../db/types'
 import { RATING_LABEL } from '../lib/review'
@@ -229,6 +231,7 @@ export function FocusPage() {
                 </div>
               </div>
             </div>
+            {!isReview && <TopicSuggestions subjectId={block.subjectId} topicId={block.topicId} color={color} onPick={(id) => db.blocks.update(block.id, { topicId: id })} />}
             <label htmlFor="focus-goal" className="mb-2 block text-sm font-semibold">
               Meu objetivo
             </label>
@@ -496,6 +499,57 @@ function Shell({ children, onClose, color = '#3e63f2', title }: { children: Reac
         </button>
       </header>
       {children}
+    </div>
+  )
+}
+
+/**
+ * Sugestões do que estudar no bloco (sem obrigar): primeiro o que está ficando vermelho no mapa,
+ * depois o próximo tópico que você ainda não estudou. Escolher marca o conteúdo no bloco.
+ */
+function TopicSuggestions({ subjectId, topicId, color, onPick }: { subjectId?: string; topicId?: string; color: string; onPick: (id: string | undefined) => void }) {
+  const topics = useTopics()
+  const memory = useMemory()
+  if (!subjectId) return null
+  const mine = topics.filter((t) => t.subjectId === subjectId).sort((a, b) => a.order - b.order)
+  if (!mine.length) return null
+  const chosen = mine.find((t) => t.id === topicId)
+  const fading = mine
+    .filter((t) => memory.has(t.id) && memory.get(t.id)!.value < 0.5)
+    .sort((a, b) => memory.get(a.id)!.value - memory.get(b.id)!.value)
+    .slice(0, 2)
+  const fresh = mine.filter((t) => !t.done && !memory.has(t.id)).slice(0, 3 - fading.length)
+  const list = [...fading.map((t) => ({ t, why: `esquecendo · ${agoLabel(memory.get(t.id)!.last)}` })), ...fresh.map((t) => ({ t, why: 'ainda não estudado' }))]
+  return (
+    <div className="mb-5 rounded-2xl bg-[#f8f9fb] p-4">
+      <div className="mb-2 flex items-center justify-between text-sm font-semibold">
+        <span>
+          O que estudar? <span className="font-medium text-muted">(opcional)</span>
+        </span>
+        {chosen && (
+          <button onClick={() => onPick(undefined)} className="text-xs font-bold text-muted hover:text-ink">
+            Deixar livre
+          </button>
+        )}
+      </div>
+      {chosen ? (
+        <p className="text-sm">
+          Vai estudar <b style={{ color }}>{chosen.name}</b>.
+        </p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {list.map(({ t, why }) => (
+            <button key={t.id} onClick={() => onPick(t.id)} className="rounded-xl border border-line bg-white px-3 py-2 text-left transition hover:-translate-y-0.5 hover:border-transparent hover:shadow-md">
+              <span className="flex items-center gap-1.5 text-sm font-bold">
+                <span className="h-2 w-2 rounded-full" style={{ background: memory.has(t.id) ? memoryColor(memory.get(t.id)!.value) : '#cbd5e1' }} />
+                {t.name}
+              </span>
+              <span className="block text-[11px] text-muted">{why}</span>
+            </button>
+          ))}
+          {list.length === 0 && <p className="text-xs text-muted">Escolha qualquer conteúdo da matéria. Ao terminar, dá para dizer o que estudou.</p>}
+        </div>
+      )}
     </div>
   )
 }
