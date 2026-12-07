@@ -253,7 +253,7 @@ export function HomePage() {
                           <SubjectIcon subject={s} size={46} />
                           <div className="min-w-0 flex-1">
                             <div className="text-[11px] font-semibold" style={{ color: s?.color }}>
-                              {b.kind === 'revisao' ? `Revisão · ${s?.name}` : s?.name}
+                              {b.kind === 'revisao' ? `Revisão · ${s?.name}` : t ? s?.name : 'Estudo livre'}
                               {scope === 'semana' && <span className="text-muted"> · {DAY_SHORT[weekDates(weekId).indexOf(b.date)].toLowerCase()}</span>}
                             </div>
                             <div className={`truncate text-sm font-bold ${b.done ? 'text-muted line-through' : ''}`}>{t?.name ?? s?.name}</div>
