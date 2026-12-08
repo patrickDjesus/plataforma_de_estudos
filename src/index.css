@@ -664,3 +664,12 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 /* Obrigatório do dia */
 @keyframes duty-check { 0% { transform: scale(0) rotate(-30deg) } 70% { transform: scale(1.25) } 100% { transform: scale(1) } }
 .duty-check { animation: duty-check .45s cubic-bezier(.2, .8, .2, 1) both; }
+
+/* Banner do cargo: crachá balançando */
+@keyframes rb-swing { 0%, 100% { transform: rotate(-6deg) } 50% { transform: rotate(6deg) } }
+.rb-swing { transform-origin: 50% 0; animation: rb-swing 3.4s ease-in-out infinite; }
+@keyframes rb-shine { 0% { transform: translateX(-140%) skewX(-20deg) } 55%, 100% { transform: translateX(380%) skewX(-20deg) } }
+.rb-shine { animation: rb-shine 3.8s ease-in-out infinite; }
+@keyframes rb-float { 0%, 100% { transform: translateY(0); opacity: .35 } 50% { transform: translateY(-10px); opacity: .9 } }
+.rb-float { animation: rb-float 3s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .rb-swing, .rb-shine, .rb-float { animation: none; } }

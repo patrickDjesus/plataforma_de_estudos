@@ -8,10 +8,9 @@ import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
 import { PY_NOTE } from '../lib/pyRun'
 import { ROLES, deliveryScore } from '../lib/career'
-import { useCareer } from './CareerCard'
+import { RoleBanner, useCareer } from './CareerCard'
 import { Scores } from './Scores'
 import { askConfirm } from './confirm'
-import { Capybara } from './Capybara'
 import { applyConceptResult, conceptId, conceptState, pickCandidates } from '../lib/concepts'
 import { Boss, bossGender, type BossMood } from './OfficeBoss'
 import { CodeEditor, GradeRing, LANG_NAME, RichText, runCode, type Lang, type RunResult } from './CodeLab'
@@ -244,15 +243,6 @@ Responda SOMENTE com JSON: {"nota":8,"notas":{"clareza":8,"bordas":7,"organizaca
 
 /* ---------------- Peças ---------------- */
 
-function Bars({ n, on }: { n: number; on: boolean }) {
-  return (
-    <span className="flex gap-1">
-      {[1, 2, 3, 4].map((k) => (
-        <span key={k} className={`h-2 w-4 rounded-full ${k <= n ? (on ? 'bg-[#3e63f2]' : 'bg-[#8aa2ff]') : 'bg-[#e6e8ee]'}`} />
-      ))}
-    </span>
-  )
-}
 
 const withPatch = (code: string, t: OfficeTask | undefined) => (t && t.patch && !t.patched ? `${code.trimEnd()}\n\n${t.patch.trim()}\n` : code)
 
@@ -343,23 +333,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
   return (
     <div className="grid flex-1 items-start gap-5 xl:grid-cols-[1fr_300px]">
       <div>
-        <div className="mb-4 flex items-center gap-3">
-          <Capybara pose="focado" size={64} />
-          <div>
-            <h2 className="text-xl font-bold">Empresarial</h2>
-            <p className="text-sm text-muted">Um projeto inteiro de uma empresa, com tarefas do gerente, em {LANG_NAME[lang]}.</p>
-          </div>
-        </div>
-
-        <div className="mb-5 flex items-center gap-3 rounded-2xl border-2 border-[#3e63f2] bg-[#eef2ff] p-3.5">
-          <Bars n={LEVELS.find((l) => l.id === level)?.bars ?? 1} on />
-          <div className="min-w-0">
-            <div className="font-bold">Você entra como {level}</div>
-            <div className="text-xs text-muted">
-              {LEVELS.find((l) => l.id === level)?.text} · {LEVELS.find((l) => l.id === level)?.tasks} tarefas. Cada tarefa aprovada conta para a promoção.
-            </div>
-          </div>
-        </div>
+        <RoleBanner role={level} from="#6d8bff" to="#3e63f2" />
 
         <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Empresa</div>
         <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">

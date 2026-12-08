@@ -64,7 +64,7 @@ function Eye({ x, kind, side, look }: { x: number; kind: Eyes; side: 'l' | 'r'; 
   const ly = look[1] * 4 + py
   return (
     <g>
-      <g className="capi-blink" style={{ transformOrigin: `${x}px ${y}px` }}>
+      <g className="capi-blink">
         <circle cx={x} cy={y} r="18" fill="#fff" />
         <circle cx={x + lx * 0.4} cy={y + ly * 0.4} r="15" fill={C.iris} stroke={C.irisRing} strokeWidth="2" />
         <circle cx={x + lx} cy={y + ly} r="8.6" fill={C.eye} />

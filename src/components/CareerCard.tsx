@@ -5,6 +5,7 @@ import { db } from '../db/db'
 import { MIN_AVG, ROLES, careerMarks, computeCareer, type Career, type Track } from '../lib/career'
 import { confetti, playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
+import { Capybara } from './Capybara'
 
 /** Carreira de um lado (Código ou Banco), lida direto das entregas. */
 export function useCareer(track: Track): Career | undefined {
@@ -78,6 +79,42 @@ export function CareerCard({ track, color }: { track: Track; color: string }) {
         ) : (
           <p className="text-sm font-semibold text-slate-700">Topo do plano de carreira. Média {c.avg === null ? '—' : c.avg.toFixed(1).replace('.', ',')}.</p>
         )}
+      </div>
+    </div>
+  )
+}
+
+/** Banner do cargo no Empresarial: só o cargo e um crachá balançando. */
+export function RoleBanner({ role, from, to }: { role: string; from: string; to: string }) {
+  return (
+    <div className="relative mb-5 flex h-[150px] items-center overflow-hidden rounded-[22px] px-6" style={{ background: `linear-gradient(135deg, ${from}, ${to})` }}>
+      {[
+        [12, 22, 0],
+        [38, 70, 0.8],
+        [58, 18, 1.6],
+        [70, 76, 2.2],
+      ].map(([l, t, d], i) => (
+        <span key={i} className="rb-float pointer-events-none absolute h-2 w-2 rounded-full bg-white/50" style={{ left: `${l}%`, top: `${t}%`, animationDelay: `${d}s` }} />
+      ))}
+      <span className="pointer-events-none absolute -right-10 -bottom-16 h-52 w-52 rounded-full bg-white/10" />
+      <div className="relative font-display text-4xl font-extrabold text-white drop-shadow-[0_2px_0_rgba(0,0,0,.12)] sm:text-5xl">{role}</div>
+      <div className="absolute top-0 right-6 sm:right-14">
+        <div className="rb-swing flex flex-col items-center">
+          <span className="h-10 w-3 rounded-b-sm" style={{ background: `repeating-linear-gradient(180deg, #ffffff 0 6px, ${to} 6px 12px)` }} />
+          <span className="-mt-0.5 h-3 w-5 rounded-sm bg-slate-300" />
+          <div className="relative -mt-0.5 w-[92px] overflow-hidden rounded-xl bg-white pb-2 shadow-[0_14px_24px_-10px_rgba(0,0,0,.45)]">
+            <div className="flex h-4 items-center justify-center" style={{ background: to }}>
+              <span className="h-1.5 w-6 rounded-full bg-white/70" />
+            </div>
+            <div className="mx-auto mt-1.5 grid h-[52px] w-[52px] place-items-center overflow-hidden rounded-lg bg-[#eef2f7]">
+              <Capybara pose="focado" size={50} />
+            </div>
+            <div className="mt-1 truncate px-1 text-center text-[10px] font-extrabold tracking-wide uppercase" style={{ color: to }}>
+              {role}
+            </div>
+            <span className="rb-shine pointer-events-none absolute inset-y-0 left-0 w-8 bg-white/60" />
+          </div>
+        </div>
       </div>
     </div>
   )

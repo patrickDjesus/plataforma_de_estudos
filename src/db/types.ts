@@ -36,6 +36,8 @@ export interface Note {
   topicId?: string
   content: string // HTML do editor
   updatedAt: number
+  /** Vezes que você escreveu a nota de memória na Recuperação (nota de 0 a 10). */
+  recalls?: { at: number; score: number }[]
 }
 
 /** Janela de disponibilidade em minutos desde 00:00. */

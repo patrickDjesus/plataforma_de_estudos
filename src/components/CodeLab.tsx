@@ -731,9 +731,7 @@ function Challenges({ lang }: { lang: Lang }) {
             <Capybara pose="focado" size={64} />
             <div>
               <h2 className="text-xl font-bold">Nova tarefa</h2>
-              <p className="text-sm text-muted">
-                Nível de <b className="text-ink">{role}</b>, em {LANG_NAME[lang]}. Alguém da empresa pede, o QA confere.
-              </p>
+              <span className="mt-0.5 inline-block rounded-full bg-[#e9f9f2] px-2.5 py-0.5 text-xs font-bold text-[#0f8a63]">{role}</span>
             </div>
           </div>
 

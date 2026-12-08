@@ -151,9 +151,7 @@ export function Pipeline() {
             <p className="text-sm text-muted">Extrai do banco com SQL, transforma em Python, carrega no destino. O dia a dia de Engenharia de Dados.</p>
           </div>
         </div>
-        <p className="mb-5 text-sm text-muted">
-          Nível de <b className="text-ink">{role}</b>. Conta para a sua promoção no Código.
-        </p>
+        <span className="mb-5 inline-block rounded-full bg-[#e6fbfa] px-2.5 py-0.5 text-xs font-bold text-[#0e8fa3]">{role}</span>
         {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
         <button
           onClick={create}

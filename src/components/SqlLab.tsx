@@ -17,12 +17,6 @@ import { CareerCard, useCareer } from './CareerCard'
 import { ROLES, SQL_LEVEL, deliveryScore } from '../lib/career'
 import { SqlOffice } from './SqlOffice'
 
-const LEVEL_INFO: Record<string, { bars: number; hint: string }> = {
-  Fácil: { bars: 1, hint: 'Filtros, ordem e contas.' },
-  Médio: { bars: 2, hint: 'Grupos, JOIN e subconsulta.' },
-  Difícil: { bars: 3, hint: 'Janela, CTE, CASE e datas.' },
-  Entrevista: { bars: 4, hint: 'Como cai em vaga de dados.' },
-}
 const TOPIC_GROUPS: { label: string; items: string[] }[] = [
   { label: 'Básico', items: ['Qualquer', 'SELECT e WHERE', 'ORDER BY e LIMIT', 'COUNT, SUM e AVG', 'GROUP BY e HAVING', 'JOIN', 'Subconsultas', 'INSERT, UPDATE e DELETE'] },
   { label: 'Avançado', items: ['Funções de janela', 'CTE (WITH)', 'CASE WHEN', 'Datas'] },
@@ -387,9 +381,7 @@ function Challenges() {
         </div>
 
         <WeakChips list={history} onPick={setTopic} color={BRAND.ink} />
-        <p className="mb-5 text-sm text-muted">
-          Nível de <b className="text-ink">{level}</b> ({LEVEL_INFO[SQL_LEVEL[level]]?.hint.toLowerCase().replace(/\.$/, '')}). Conta para a sua promoção no Banco.
-        </p>
+        <span className="mb-5 inline-block rounded-full bg-[#e8f4ff] px-2.5 py-0.5 text-xs font-bold text-[#0b5cad]">{level}</span>
 
         <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Tempo</div>
         <TimeLimitPicker value={limit} onChange={onLimit} color={BRAND.ink} soft={BRAND.soft} />

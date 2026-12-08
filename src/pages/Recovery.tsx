@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookX, Layers3, RotateCcw, Sparkles, Swords } from 'lucide-react'
+import { BookX, Layers3, PenLine, RotateCcw, Sparkles, Swords } from 'lucide-react'
 import { db } from '../db/db'
 import { useSubjectMap, useTopics } from '../db/hooks'
 import { rateCard, rateReview } from '../db/repo'
@@ -16,12 +16,13 @@ import { Capybara } from '../components/Capybara'
 import { SubjectIcon } from '../components/SubjectIcon'
 import { Btn, Card, Tabs } from '../components/ui'
 import { ErrorsPage } from './Errors'
+import { NoteRecall, useRecallQueue } from '../components/NoteRecall'
 import { useMemory } from '../db/mastery'
 import { agoLabel, memoryColor } from '../lib/memory'
 import { SceneBanner, recoveryScene } from '../components/Scenes'
 import { FxText, Fx } from '../components/Fx'
 
-type RecTab = 'hoje' | 'erros' | 'cartoes'
+type RecTab = 'hoje' | 'lembrar' | 'erros' | 'cartoes'
 
 /** Recuperação: revisões de hoje, o que está esquecendo, caderno de erros e cartões. */
 export function RecoveryPage() {
@@ -32,7 +33,11 @@ export function RecoveryPage() {
   const [filter, setFilter] = useState<string | null>(null)
   const [session, setSession] = useState<Flashcard[] | null>(null)
   const [params] = useSearchParams()
-  const [tab, setTab] = useState<RecTab>(() => (params.get('aba') === 'erros' ? 'erros' : params.get('aba') === 'cartoes' ? 'cartoes' : 'hoje'))
+  const [tab, setTab] = useState<RecTab>(() => {
+    const a = params.get('aba')
+    return a === 'erros' || a === 'cartoes' || a === 'lembrar' ? a : 'hoje'
+  })
+  const recall = useRecallQueue()
   const errorsDue = useLiveQuery(() => db.errors.filter((e) => !e.resolved && e.due <= today).count(), [today], 0)
   const [modal, setModal] = useState<{ subjectId: string; topicId?: string; origin: 'revisao' | 'demanda' } | null>(null)
 
@@ -104,6 +109,7 @@ export function RecoveryPage() {
           onChange={setTab}
           items={[
             { id: 'hoje', label: 'Hoje', icon: <RotateCcw size={15} /> },
+            { id: 'lembrar', label: recall.length ? `Lembrar · ${recall.length}` : 'Lembrar', icon: <PenLine size={15} /> },
             { id: 'erros', label: errorsDue ? `Erros · ${errorsDue}` : 'Erros', icon: <BookX size={15} /> },
             { id: 'cartoes', label: due.length ? `Cartões · ${due.length}` : 'Cartões', icon: <Layers3 size={15} /> },
           ]}
@@ -117,6 +123,16 @@ export function RecoveryPage() {
               <ReviewsToday onChallenge={(subjectId, topicId) => setModal({ subjectId, topicId, origin: 'revisao' })} />
             </div>
             <div className="space-y-5">
+              {recall.length > 0 && (
+                <button onClick={() => setTab('lembrar')} className="flex w-full items-center gap-3 rounded-[22px] border border-line bg-white p-5 text-left transition hover:-translate-y-0.5">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white" style={{ background: 'linear-gradient(145deg, #7d97ff, #3e63f2)' }}>
+                    <PenLine size={20} />
+                  </span>
+                  <span className="flex-1 font-bold">
+                    {recall.length} {recall.length === 1 ? 'nota' : 'notas'} do caderno para lembrar
+                  </span>
+                </button>
+              )}
               <Forgetting onChallenge={(subjectId, topicId) => setModal({ subjectId, topicId, origin: 'demanda' })} />
               <ErrorsCard onOpen={() => setTab('erros')} />
               {due.length > 0 && (
@@ -128,6 +144,7 @@ export function RecoveryPage() {
             </div>
           </div>
         )}
+        {tab === 'lembrar' && <NoteRecall />}
         {tab === 'erros' && <ErrorsPage embedded />}
         {tab === 'cartoes' && (
           <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">

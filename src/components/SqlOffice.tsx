@@ -11,16 +11,10 @@ import { KIND_LABEL, managerReplyPrompt, projectPrompt, stateBefore } from '../l
 import { askConfirm } from './confirm'
 import { Boss, bossGender, type BossMood } from './OfficeBoss'
 import { CodeEditor, IdeWindow } from './CodeEditor'
-import { useCareer } from './CareerCard'
+import { RoleBanner, useCareer } from './CareerCard'
 import { ROLES, SQL_OFFICE_LEVEL, deliveryScore } from '../lib/career'
 import { ResultGrid, SchemaPanel, TerminalLog, ideBtn, useLiveDb } from './SqlLab'
 
-const LEVELS = [
-  { id: 'Iniciante', hint: 'SELECT, WHERE e ORDER BY' },
-  { id: 'Intermediário', hint: 'GROUP BY, JOIN e correções' },
-  { id: 'Avançado', hint: 'Janela, CTE, índices e incidentes' },
-]
-const INK = '#0b5cad'
 
 type RawTask = { titulo?: string; tipo?: string; mensagem?: string; resposta?: string; mudanca?: string; solucao?: string; conferencia?: string; dica?: string }
 
@@ -106,17 +100,7 @@ export function SqlOffice() {
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[1fr_340px]">
       <div className="rounded-[22px] border border-line bg-white p-5">
-        <div className="mb-4 flex items-center gap-4">
-          <Boss gender="f" mood="neutro" size={84} />
-          <div>
-            <h2 className="text-xl font-bold">Seu primeiro emprego com dados</h2>
-            <p className="text-sm text-muted">Uma empresa inventada, com banco de verdade. A gerente pede relatórios e correções, e o banco muda a cada pedido.</p>
-          </div>
-        </div>
-        <div className="mb-5 rounded-2xl border-2 p-3.5" style={{ borderColor: INK, background: '#e8f4ff' }}>
-          <span className="block font-bold">Você entra como {level}</span>
-          <span className="block text-xs text-muted">{LEVELS.find((l) => l.id === SQL_OFFICE_LEVEL[level])?.hint}. Cada pedido aprovado conta para a promoção.</span>
-        </div>
+        <RoleBanner role={level} from="#38bdf8" to="#0b5cad" />
         {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
         <button
           onClick={create}
