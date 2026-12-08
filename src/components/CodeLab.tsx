@@ -736,7 +736,8 @@ function Challenges({ lang }: { lang: Lang }) {
     }
     setQaReport({ ok: true, passed, total: all.length })
     const roleOk = (ROLES as readonly string[]).includes(cur.level)
-    const mark = !cur.solved && roleOk && !cur.sawSolution ? { career: { role: cur.level, score: deliveryScore(cur.failedDeliveries ?? 0, cur.usedHint ? 1 : 0), at: Date.now() } } : {}
+    const overtime = !!cur.estimateMin && !!cur.startedAt && Date.now() - cur.startedAt > cur.estimateMin * 2 * 60_000
+    const mark = !cur.solved && roleOk && !cur.sawSolution ? { career: { role: cur.level, score: deliveryScore(cur.failedDeliveries ?? 0, cur.usedHint ? 1 : 0, overtime), at: Date.now(), topic: cur.topic } } : {}
     const wasSolved = cur.solved
     persist({ code, attempts: cur.attempts + 1, solved: true, ...(wasSolved ? {} : { solvedAt: Date.now() }), ...mark })
     if (!wasSolved) celebrate(mark.career ? `Nota ${String(mark.career.score).replace('.', ',')} na entrega.` : 'Passou em todos os testes do QA.')
@@ -894,10 +895,11 @@ function Challenges({ lang }: { lang: Lang }) {
                 <button
                   onClick={async () => {
                     if (showSolution) return setShowSolution(false)
-                    const msg = cur.solved || cur.sawSolution ? 'Ver a solução?' : 'Ver a solução? Esta tarefa deixa de contar para a sua promoção.'
+                    const counts = !cur.solved && !cur.sawSolution && (ROLES as readonly string[]).includes(cur.level)
+                    const msg = counts ? 'Ver a solução? Entra como nota 0 na sua média de promoção.' : 'Ver a solução?'
                     if (await askConfirm(msg, false, { title: 'Ver solução', yes: 'Ver mesmo assim', no: 'Vou tentar' })) {
                       setShowSolution(true)
-                      if (!cur.solved && !cur.sawSolution) persist({ sawSolution: true })
+                      if (!cur.solved && !cur.sawSolution) persist({ sawSolution: true, ...(counts ? { career: { role: cur.level, score: 0, at: Date.now(), topic: cur.topic, fail: true } } : {}) })
                     }
                   }}
                   className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}
@@ -1072,7 +1074,7 @@ function Challenges({ lang }: { lang: Lang }) {
               <>
                 <div className="font-display text-lg font-bold text-[#0f8a63]">Entregue! Passou nos {qaReport.total} testes do QA</div>
                 <p className="mt-0.5 text-sm text-slate-700">
-                  {cur.career ? `Nota ${String(cur.career.score).replace('.', ',')} para a promoção.` : cur.sawSolution ? 'Não conta para a promoção (você viu a solução).' : ''}
+                  {cur.career ? `Nota ${String(cur.career.score).replace('.', ',')} para a promoção.` : cur.sawSolution ? 'Nota 0 na promoção (você viu a solução).' : ''}
                   {cur.estimateMin && taken ? ` Você estimou ${cur.estimateMin} min e levou ${taken} min.` : ''}
                 </p>
                 <button onClick={() => setCur(null)} className="mt-3 rounded-xl bg-[#0f8a63] px-4 py-2 text-sm font-bold text-white hover:brightness-110">

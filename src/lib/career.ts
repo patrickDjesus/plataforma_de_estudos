@@ -1,50 +1,118 @@
-import type { CareerMark, CodeChallenge, OfficeProject, SqlChallenge, SqlProject } from '../db/types'
+import type { CareerExam, CareerMark, CodeChallenge, OfficeProject, SqlChallenge, SqlProject } from '../db/types'
 
 export type Track = 'codigo' | 'banco'
 export const ROLES = ['Estagiário', 'Júnior', 'Júnior+', 'Pleno'] as const
 export type Role = (typeof ROLES)[number]
-/** Entregas no cargo para poder subir, e a média mínima delas. */
-export const NEED = [8, 10, 12]
-export const MIN_AVG = 7
+/** O que cada cargo precisa para fazer a prova de promoção (índice = cargo atual). */
+export const REQS = [
+  { entregas: 25, media: 8, dias: 10, temas: 5, projetos: 1 },
+  { entregas: 40, media: 8.3, dias: 15, temas: 7, projetos: 2 },
+  { entregas: 60, media: 8.5, dias: 25, temas: 9, projetos: 3 },
+]
+/** Média das últimas N entregas no cargo (as reprovadas por ver a solução entram com 0). */
+export const AVG_WINDOW = 20
+/** Prova de promoção: tempo e espera depois de reprovar. */
+export const EXAM_MIN = 60
+export const EXAM_COOLDOWN_DAYS = 3
+
+export interface Req {
+  id: 'entregas' | 'media' | 'dias' | 'temas' | 'projetos'
+  label: string
+  have: number
+  need: number
+  ok: boolean
+}
 
 export interface Career {
   role: Role
   index: number
   next?: Role
-  /** Entregas que contam no cargo atual (no máximo `need`). */
-  done: number
-  need: number
-  /** Média das últimas `need` entregas no cargo (null se nenhuma). */
+  reqs: Req[]
+  /** Todos os requisitos batidos: libera a prova. */
+  ready: boolean
+  /** Reprovou na prova: só pode tentar de novo depois disso. */
+  retryAt: number | null
   avg: number | null
   promotions: { role: Role; at: number }[]
+  exams: CareerExam[]
   total: number
 }
 
-/** Refaz a carreira em ordem: só conta entrega feita no cargo da época; sobe com N entregas e média >= 7; nunca desce. */
-export function computeCareer(marks: CareerMark[]): Career {
-  const list = [...marks].sort((a, b) => a.at - b.at)
-  let i = 0
-  let cur: number[] = []
-  const promotions: Career['promotions'] = []
-  for (const m of list) {
-    if (m.role !== ROLES[i]) continue
-    cur.push(m.score)
-    const need = NEED[i]
-    if (need && cur.length >= need && average(cur.slice(-need)) >= MIN_AVG) {
-      i++
-      promotions.push({ role: ROLES[i], at: m.at })
-      cur = []
-    }
-  }
-  const need = NEED[i] ?? 0
-  const last = need ? cur.slice(-need) : cur.slice(-12)
-  return { role: ROLES[i], index: i, next: ROLES[i + 1], done: Math.min(cur.length, need || cur.length), need, avg: last.length ? average(last) : null, promotions, total: list.length }
+type Ev = { at: number; t: 'mark'; m: CareerMark } | { at: number; t: 'projeto'; role: string } | { at: number; t: 'exame'; e: CareerExam }
+
+const dayKey = (at: number) => {
+  const d = new Date(at)
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 }
 
-const average = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
+/** Refaz a carreira em ordem: só conta o que foi feito no cargo da época; sobe só passando na prova com tudo batido; nunca desce. */
+export function computeCareer(marks: CareerMark[], projects: { role: string; at: number }[] = [], exams: CareerExam[] = [], now = Date.now()): Career {
+  const evs: Ev[] = [...marks.map((m) => ({ at: m.at, t: 'mark' as const, m })), ...projects.map((p) => ({ at: p.at, t: 'projeto' as const, role: p.role })), ...exams.map((e) => ({ at: e.at, t: 'exame' as const, e }))].sort((a, b) => a.at - b.at)
+  let i = 0
+  let scores: number[] = []
+  let count = 0
+  let days = new Set<string>()
+  let topics = new Set<string>()
+  let projs = 0
+  let lastFail: number | null = null
+  const promotions: Career['promotions'] = []
+  const reqsNow = (): Req[] => {
+    const r = REQS[i]
+    if (!r) return []
+    const last = scores.slice(-AVG_WINDOW)
+    const avg = last.length ? last.reduce((a, b) => a + b, 0) / last.length : 0
+    return [
+      { id: 'entregas', label: 'Entregas', have: count, need: r.entregas, ok: count >= r.entregas },
+      { id: 'media', label: `Média (últimas ${AVG_WINDOW})`, have: Math.round(avg * 10) / 10, need: r.media, ok: last.length >= Math.min(AVG_WINDOW, r.entregas) && avg >= r.media },
+      { id: 'dias', label: 'Dias diferentes', have: days.size, need: r.dias, ok: days.size >= r.dias },
+      { id: 'temas', label: 'Temas diferentes', have: topics.size, need: r.temas, ok: topics.size >= r.temas },
+      { id: 'projetos', label: 'Projetos entregues', have: projs, need: r.projetos, ok: projs >= r.projetos },
+    ]
+  }
+  for (const ev of evs) {
+    if (ev.t === 'mark') {
+      if (ev.m.role !== ROLES[i]) continue
+      scores.push(ev.m.fail ? 0 : ev.m.score)
+      if (!ev.m.fail) {
+        count++
+        days.add(dayKey(ev.m.at))
+        if (ev.m.topic && ev.m.topic !== 'Qualquer') topics.add(ev.m.topic)
+      }
+    } else if (ev.t === 'projeto') {
+      if (ev.role === ROLES[i]) projs++
+    } else if (ev.e.role === ROLES[i] && ROLES[i + 1]) {
+      const met = reqsNow().every((r) => r.ok)
+      if (ev.e.passed && met) {
+        i++
+        promotions.push({ role: ROLES[i], at: ev.at })
+        scores = []
+        count = 0
+        days = new Set()
+        topics = new Set()
+        projs = 0
+        lastFail = null
+      } else if (!ev.e.passed) lastFail = ev.at
+    }
+  }
+  const reqs = reqsNow()
+  const last = scores.slice(-AVG_WINDOW)
+  const retryAt = lastFail !== null && now < lastFail + EXAM_COOLDOWN_DAYS * 86_400_000 ? lastFail + EXAM_COOLDOWN_DAYS * 86_400_000 : null
+  return {
+    role: ROLES[i],
+    index: i,
+    next: ROLES[i + 1],
+    reqs,
+    ready: !!ROLES[i + 1] && reqs.every((r) => r.ok),
+    retryAt,
+    avg: last.length ? last.reduce((a, b) => a + b, 0) / last.length : null,
+    promotions,
+    exams: exams.filter((e) => e.role === ROLES[i]),
+    total: marks.length,
+  }
+}
 
-/** Nota da entrega: começa em 10, perde 1,5 por entrega devolvida e 1 por dica; nunca abaixo de 4. */
-export const deliveryScore = (failed: number, hints: number) => Math.max(4, Math.round((10 - 1.5 * failed - hints) * 10) / 10)
+/** Nota da entrega: começa em 10, perde 2 por entrega devolvida, 1,5 por dica e 1 se passou do dobro da estimativa; mínimo 2. */
+export const deliveryScore = (failed: number, hints: number, overtime = false) => Math.max(2, Math.round((10 - 2 * failed - 1.5 * hints - (overtime ? 1 : 0)) * 10) / 10)
 
 export function careerMarks(track: Track, code: CodeChallenge[], sql: SqlChallenge[], projects: OfficeProject[], sqlProjects: SqlProject[]): CareerMark[] {
   const out: CareerMark[] = []
@@ -57,6 +125,12 @@ export function careerMarks(track: Track, code: CodeChallenge[], sql: SqlChallen
     for (const p of sqlProjects) for (const t of p.tasks) if (t.career) out.push(t.career)
   }
   return out
+}
+
+/** Projetos do Empresarial terminados (contam no cargo em que foram feitos). */
+export function careerProjects(track: Track, projects: OfficeProject[], sqlProjects: SqlProject[]) {
+  const list = track === 'codigo' ? projects : sqlProjects
+  return list.filter((p) => p.finishedAt && (ROLES as readonly string[]).includes(p.level)).map((p) => ({ role: p.level, at: p.finishedAt! }))
 }
 
 /** Dificuldade de cada modo para o cargo. */

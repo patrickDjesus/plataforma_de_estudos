@@ -1,25 +1,32 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BriefcaseBusiness } from 'lucide-react'
+import { BriefcaseBusiness, Check, Lock, Medal } from 'lucide-react'
 import { db } from '../db/db'
-import { MIN_AVG, ROLES, careerMarks, computeCareer, type Career, type Track } from '../lib/career'
+import { ROLES, careerMarks, careerProjects, computeCareer, type Career, type Track } from '../lib/career'
 import { confetti, playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
 import { Capybara } from './Capybara'
+import { PromotionExam } from './PromotionExam'
 
-/** Carreira de um lado (Código ou Banco), lida direto das entregas. */
+/** Carreira de um lado (Código ou Banco), lida direto das entregas, projetos e provas. */
 export function useCareer(track: Track): Career | undefined {
   return useLiveQuery(async () => {
-    const [code, sql, projects, sqlProjects] = await Promise.all([db.code.toArray(), db.sql.toArray(), db.projects.toArray(), db.sqlProjects.toArray()])
-    return computeCareer(careerMarks(track, code, sql, projects, sqlProjects))
+    const [code, sql, projects, sqlProjects, exams] = await Promise.all([db.code.toArray(), db.sql.toArray(), db.projects.toArray(), db.sqlProjects.toArray(), db.exams.toArray()])
+    return computeCareer(
+      careerMarks(track, code, sql, projects, sqlProjects),
+      careerProjects(track, projects, sqlProjects),
+      exams.filter((e) => e.track === track),
+    )
   }, [track])
 }
 
 const SEEN = (t: Track) => `mendonca-cargo-${t}`
 const NAME: Record<Track, string> = { codigo: 'Código', banco: 'Banco de dados' }
+const fmt = (n: number) => String(n).replace('.', ',')
 
 export function CareerCard({ track, color }: { track: Track; color: string }) {
   const c = useCareer(track)
+  const [exam, setExam] = useState<Career | null>(null)
 
   // Promoção: festa uma vez (só se aconteceu agora há pouco, para não comemorar ao abrir em outro aparelho)
   useEffect(() => {
@@ -40,46 +47,64 @@ export function CareerCard({ track, color }: { track: Track; color: string }) {
   }, [c, track, color])
 
   if (!c) return null
-  const pct = c.need ? Math.round((c.done / c.need) * 100) : 100
-  const avgOk = c.avg === null || c.avg >= MIN_AVG
+  const wait = c.retryAt ? Math.ceil((c.retryAt - Date.now()) / 86_400_000) : 0
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[22px] border border-line bg-white px-4 py-3.5 sm:px-5">
-      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-white shadow-[0_8px_16px_-8px_rgba(16,24,40,.5)]" style={{ background: `linear-gradient(145deg, ${color}cc, ${color})` }}>
-        <BriefcaseBusiness size={22} />
-      </span>
-      <div className="min-w-0">
-        <div className="text-[11px] font-bold tracking-wider text-muted uppercase">Seu cargo · {NAME[track]}</div>
-        <div className="font-display text-xl font-extrabold">{c.role}</div>
-      </div>
-      <div className="flex items-center gap-1" aria-label="Plano de carreira">
-        {ROLES.map((r, i) => (
-          <span key={r} className="flex items-center gap-1">
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${i === c.index ? 'text-white' : i < c.index ? 'bg-[#eef2f7] text-slate-500' : 'bg-[#f3f4f7] text-slate-400'}`} style={i === c.index ? { background: color } : undefined}>
-              {r}
+    <div className="rounded-[22px] border border-line bg-white px-4 py-3.5 sm:px-5">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-white shadow-[0_8px_16px_-8px_rgba(16,24,40,.5)]" style={{ background: `linear-gradient(145deg, ${color}cc, ${color})` }}>
+          <BriefcaseBusiness size={22} />
+        </span>
+        <div className="min-w-0">
+          <div className="text-[11px] font-bold tracking-wider text-muted uppercase">Seu cargo · {NAME[track]}</div>
+          <div className="font-display text-xl font-extrabold">{c.role}</div>
+        </div>
+        <div className="flex items-center gap-1" aria-label="Plano de carreira">
+          {ROLES.map((r, i) => (
+            <span key={r} className="flex items-center gap-1">
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${i === c.index ? 'text-white' : i < c.index ? 'bg-[#eef2f7] text-slate-500' : 'bg-[#f3f4f7] text-slate-400'}`} style={i === c.index ? { background: color } : undefined}>
+                {r}
+              </span>
+              {i < ROLES.length - 1 && <span className="h-px w-2 bg-[#dfe3ea]" />}
             </span>
-            {i < ROLES.length - 1 && <span className="h-px w-2 bg-[#dfe3ea]" />}
-          </span>
-        ))}
-      </div>
-      <div className="min-w-[220px] flex-1">
+          ))}
+        </div>
         {c.next ? (
-          <>
-            <div className="flex items-baseline justify-between gap-3 text-xs">
-              <span className="font-bold text-slate-700">
-                {c.done}/{c.need} entregas para {c.next}
-              </span>
-              <span className={`font-bold ${avgOk ? 'text-muted' : 'text-rose-600'}`}>
-                média {c.avg === null ? '—' : c.avg.toFixed(1).replace('.', ',')} {!avgOk && `(precisa ${MIN_AVG})`}
-              </span>
-            </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#eef0f4]">
-              <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: color }} />
-            </div>
-          </>
+          <button
+            onClick={() => setExam(c)}
+            disabled={!c.ready || !!c.retryAt}
+            className={`ml-auto inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold ${c.ready && !c.retryAt ? 'act-btn text-white' : 'cursor-not-allowed bg-[#f3f4f7] text-slate-400'}`}
+            style={c.ready && !c.retryAt ? { background: color } : undefined}
+          >
+            {c.ready && !c.retryAt ? <Medal size={16} /> : <Lock size={15} />}
+            {c.retryAt ? `Prova em ${wait} ${wait === 1 ? 'dia' : 'dias'}` : `Prova para ${c.next}`}
+          </button>
         ) : (
-          <p className="text-sm font-semibold text-slate-700">Topo do plano de carreira. Média {c.avg === null ? '—' : c.avg.toFixed(1).replace('.', ',')}.</p>
+          <span className="ml-auto text-sm font-semibold text-muted">Topo do plano. Média {c.avg === null ? '—' : fmt(Math.round(c.avg * 10) / 10)}</span>
         )}
       </div>
+      {c.next && (
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {c.reqs.map((r) => {
+            const pct = Math.min(100, Math.round((r.have / r.need) * 100))
+            return (
+              <div key={r.id} className={`rounded-xl px-3 py-2 ${r.ok ? 'bg-[#e9f9f1]' : 'bg-[#f6f7fa]'}`}>
+                <div className="flex items-center justify-between gap-1 text-[11px] font-bold text-muted">
+                  <span className="truncate">{r.label}</span>
+                  {r.ok && <Check size={13} className="shrink-0 text-[#0f8a63]" />}
+                </div>
+                <div className={`font-display text-base font-extrabold tabular-nums ${r.ok ? 'text-[#0f8a63]' : 'text-slate-800'}`}>
+                  {fmt(r.have)}
+                  <span className="text-xs font-bold text-muted">/{fmt(r.need)}</span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white">
+                  <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: r.ok ? '#2fcf9b' : color }} />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {exam && <PromotionExam track={track} career={exam} color={color} onClose={() => setExam(null)} />}
     </div>
   )
 }

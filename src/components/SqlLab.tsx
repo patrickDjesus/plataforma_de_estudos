@@ -486,7 +486,7 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
       const v = await checkSql(cur, codeRef.current)
       setVerdict(v)
       const first = v.ok && !cur.solved
-      const mark = first && !cur.sawSolution && (ROLES as readonly string[]).includes(cur.level) ? { career: { role: cur.level, score: deliveryScore(cur.attempts, cur.usedHints ?? 0), at: Date.now() } } : {}
+      const mark = first && !cur.sawSolution && (ROLES as readonly string[]).includes(cur.level) ? { career: { role: cur.level, score: deliveryScore(cur.attempts, cur.usedHints ?? 0), at: Date.now(), topic: cur.topic } } : {}
       persist({ attempts: cur.attempts + 1, ...(first ? { solved: true, solvedAt: Date.now(), ...mark } : {}) })
       if (v.ok) {
         playSfx('ok')
@@ -567,10 +567,11 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
             <button
               onClick={async () => {
                 if (showSolution) return setShowSolution(false)
-                const msg = cur.solved || cur.sawSolution || !(ROLES as readonly string[]).includes(cur.level) ? 'Ver a solução?' : 'Ver a solução? Este desafio deixa de contar para a sua promoção.'
+                const counts = !cur.solved && !cur.sawSolution && (ROLES as readonly string[]).includes(cur.level)
+                const msg = counts ? 'Ver a solução? Entra como nota 0 na sua média de promoção.' : 'Ver a solução?'
                 if (await askConfirm(msg, false, { title: 'Ver solução', yes: 'Ver mesmo assim', no: 'Vou tentar' })) {
                   setShowSolution(true)
-                  if (!cur.solved && !cur.sawSolution) persist({ sawSolution: true })
+                  if (!cur.solved && !cur.sawSolution) persist({ sawSolution: true, ...(counts ? { career: { role: cur.level, score: 0, at: Date.now(), topic: cur.topic, fail: true } } : {}) })
                 }
               }}
               className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}

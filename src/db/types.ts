@@ -305,6 +305,24 @@ export interface CareerMark {
   role: string
   score: number
   at: number
+  /** Tema da entrega (conta para "temas diferentes"). */
+  topic?: string
+  /** Viu a solução: entra na média com 0 e não conta como entrega. */
+  fail?: boolean
+}
+
+/** Prova de promoção: 3 tarefas do cargo de cima, 60 min, precisa resolver todas. */
+export interface CareerExam {
+  id: string
+  track: 'codigo' | 'banco'
+  /** Cargo de quem fez a prova (e o que tentou). */
+  role: string
+  next: string
+  at: number
+  solved: number
+  total: number
+  seconds: number
+  passed: boolean
 }
 
 type TestCase = { args: unknown[]; expected: unknown }

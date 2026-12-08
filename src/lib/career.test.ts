@@ -1,43 +1,93 @@
 import { describe, expect, it } from 'vitest'
-import { computeCareer, deliveryScore } from './career'
+import { REQS, computeCareer, deliveryScore } from './career'
+import type { CareerExam, CareerMark } from '../db/types'
 
-const marks = (role: string, scores: number[], from = 0) => scores.map((score, i) => ({ role, score, at: from + i }))
+const DAY = 86_400_000
+const T0 = new Date(2026, 0, 5, 10).getTime()
+const TOPICS = ['Listas', 'Textos', 'Dicionários', 'Recursão', 'Algoritmos', 'Ordenar e buscar', 'Dados (tabelas)', 'Classes e objetos', 'Erros (try/except)', 'Pipeline']
+
+/** n entregas no cargo, espalhadas em `days` dias e `topics` temas. */
+const marks = (role: string, n: number, score = 9, days = 30, topics = 10, from = T0): CareerMark[] =>
+  Array.from({ length: n }, (_, i) => ({ role, score, at: from + (i % days) * DAY + i * 1000, topic: TOPICS[i % topics] }))
+const exam = (role: string, next: string, at: number, passed: boolean): CareerExam => ({ id: String(at), track: 'codigo', role, next, at, solved: passed ? 3 : 1, total: 3, seconds: 600, passed })
+const proj = (role: string, n: number, at = T0) => Array.from({ length: n }, (_, i) => ({ role, at: at + i }))
 
 describe('carreira', () => {
-  it('começa como estagiário', () => {
+  it('começa como Estagiário com tudo por fazer', () => {
     const c = computeCareer([])
     expect(c.role).toBe('Estagiário')
-    expect(c.done).toBe(0)
-    expect(c.need).toBe(8)
-    expect(c.avg).toBeNull()
+    expect(c.next).toBe('Júnior')
+    expect(c.ready).toBe(false)
+    expect(c.reqs.map((r) => r.need)).toEqual([REQS[0].entregas, REQS[0].media, REQS[0].dias, REQS[0].temas, REQS[0].projetos])
   })
-  it('sobe com 8 entregas e média >= 7', () => {
-    const c = computeCareer(marks('Estagiário', [8, 8, 8, 8, 8, 8, 8, 7]))
-    expect(c.role).toBe('Júnior')
-    expect(c.done).toBe(0)
-    expect(c.promotions).toHaveLength(1)
-  })
-  it('média baixa trava; depois melhora e sobe', () => {
-    const low = marks('Estagiário', [4, 4, 4, 4, 4, 4, 4, 4])
-    expect(computeCareer(low).role).toBe('Estagiário')
-    const better = [...low, ...marks('Estagiário', [10, 10, 10, 10, 10, 10, 10, 10], 100)]
-    expect(computeCareer(better).role).toBe('Júnior')
-  })
-  it('entrega de outro cargo não conta', () => {
-    const c = computeCareer(marks('Júnior', [10, 10, 10, 10, 10, 10, 10, 10]))
+
+  it('8 entregas boas não bastam mais', () => {
+    const c = computeCareer(marks('Estagiário', 8), proj('Estagiário', 1), [exam('Estagiário', 'Júnior', T0 + 60 * DAY, true)])
     expect(c.role).toBe('Estagiário')
-    expect(c.done).toBe(0)
+    expect(c.ready).toBe(false)
   })
+
+  it('com tudo batido libera a prova, mas só sobe passando nela', () => {
+    const m = marks('Estagiário', 25)
+    const ready = computeCareer(m, proj('Estagiário', 1))
+    expect(ready.ready).toBe(true)
+    expect(ready.role).toBe('Estagiário')
+    const up = computeCareer(m, proj('Estagiário', 1), [exam('Estagiário', 'Júnior', T0 + 60 * DAY, true)])
+    expect(up.role).toBe('Júnior')
+    expect(up.promotions).toHaveLength(1)
+    expect(up.reqs[0].have).toBe(0)
+  })
+
+  it('poucos dias, poucos temas ou sem projeto travam', () => {
+    expect(computeCareer(marks('Estagiário', 25, 9, 3), proj('Estagiário', 1)).ready).toBe(false)
+    expect(computeCareer(marks('Estagiário', 25, 9, 30, 2), proj('Estagiário', 1)).ready).toBe(false)
+    expect(computeCareer(marks('Estagiário', 25), []).ready).toBe(false)
+  })
+
+  it('média abaixo da exigida trava, e ver a solução entra como zero', () => {
+    expect(computeCareer(marks('Estagiário', 25, 7.5), proj('Estagiário', 1)).ready).toBe(false)
+    const zeros: CareerMark[] = [0, 1, 2].map((i) => ({ role: 'Estagiário', score: 0, at: T0 + 40 * DAY + i, fail: true }))
+    const c = computeCareer([...marks('Estagiário', 25), ...zeros], proj('Estagiário', 1))
+    expect(c.reqs.find((r) => r.id === 'media')!.ok).toBe(false)
+    expect(c.reqs[0].have).toBe(25)
+  })
+
+  it('reprovar na prova dá 3 dias de espera', () => {
+    const failAt = T0 + 60 * DAY
+    const c = computeCareer(marks('Estagiário', 25), proj('Estagiário', 1), [exam('Estagiário', 'Júnior', failAt, false)], failAt + DAY)
+    expect(c.role).toBe('Estagiário')
+    expect(c.retryAt).toBe(failAt + 3 * DAY)
+    expect(computeCareer(marks('Estagiário', 25), proj('Estagiário', 1), [exam('Estagiário', 'Júnior', failAt, false)], failAt + 4 * DAY).retryAt).toBeNull()
+  })
+
+  it('prova passada antes de bater os requisitos não vale', () => {
+    const c = computeCareer(marks('Estagiário', 25), proj('Estagiário', 1), [exam('Estagiário', 'Júnior', T0 - DAY, true)])
+    expect(c.role).toBe('Estagiário')
+  })
+
   it('chega a Pleno e para', () => {
-    const all = [...marks('Estagiário', Array(8).fill(9)), ...marks('Júnior', Array(10).fill(9), 100), ...marks('Júnior+', Array(12).fill(9), 200), ...marks('Pleno', [9, 9], 300)]
-    const c = computeCareer(all)
+    let at = T0
+    const all: CareerMark[] = []
+    const ps: { role: string; at: number }[] = []
+    const ex: CareerExam[] = []
+    ;(['Estagiário', 'Júnior', 'Júnior+'] as const).forEach((role, i) => {
+      all.push(...marks(role, REQS[i].entregas, 9.5, 40, 10, at))
+      ps.push(...proj(role, REQS[i].projetos, at))
+      at += 60 * DAY
+      ex.push(exam(role, ['Júnior', 'Júnior+', 'Pleno'][i], at, true))
+      at += DAY
+    })
+    const c = computeCareer(all, ps, ex)
     expect(c.role).toBe('Pleno')
     expect(c.next).toBeUndefined()
-    expect(c.need).toBe(0)
+    expect(c.ready).toBe(false)
   })
-  it('nota da entrega', () => {
+
+  it('nota da entrega é mais dura', () => {
     expect(deliveryScore(0, 0)).toBe(10)
-    expect(deliveryScore(1, 1)).toBe(7.5)
-    expect(deliveryScore(9, 3)).toBe(4)
+    expect(deliveryScore(1, 0)).toBe(8)
+    expect(deliveryScore(1, 1)).toBe(6.5)
+    expect(deliveryScore(0, 0, true)).toBe(9)
+    expect(deliveryScore(9, 9)).toBe(2)
   })
 })

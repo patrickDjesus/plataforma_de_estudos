@@ -215,7 +215,7 @@ function PipelineView({ initial, onBack }: { initial: SqlChallenge; onBack: () =
     setVerdict(v)
     const first = v.ok && !cur.solved
     const fails = cur.attempts // conferências erradas antes desta
-    const mark = first && !cur.sawSolution && (ROLES as readonly string[]).includes(cur.level) ? { career: { role: cur.level, score: deliveryScore(fails, cur.usedHints ?? 0), at: Date.now() } } : {}
+    const mark = first && !cur.sawSolution && (ROLES as readonly string[]).includes(cur.level) ? { career: { role: cur.level, score: deliveryScore(fails, cur.usedHints ?? 0), at: Date.now(), topic: 'Pipeline' } } : {}
     const patch: Partial<SqlChallenge> = { attempts: cur.attempts + 1, ...(first ? { solved: true, solvedAt: Date.now(), ...mark } : {}) }
     setCur({ ...cur, ...patch })
     void db.sql.update(cur.id, patch)
@@ -257,12 +257,14 @@ function PipelineView({ initial, onBack }: { initial: SqlChallenge; onBack: () =
             <button
               onClick={async () => {
                 if (sol) return setSol(false)
-                const msg = cur.solved || cur.sawSolution ? 'Ver a solução?' : 'Ver a solução? Este pipeline deixa de contar para a sua promoção.'
+                const counts = !cur.solved && !cur.sawSolution && (ROLES as readonly string[]).includes(cur.level)
+                const msg = counts ? 'Ver a solução? Entra como nota 0 na sua média de promoção.' : 'Ver a solução?'
                 if (await askConfirm(msg, false, { title: 'Ver solução', yes: 'Ver mesmo assim', no: 'Vou tentar' })) {
                   setSol(true)
                   if (!cur.solved && !cur.sawSolution) {
-                    setCur({ ...cur, sawSolution: true })
-                    void db.sql.update(cur.id, { sawSolution: true })
+                    const patch: Partial<SqlChallenge> = { sawSolution: true, ...(counts ? { career: { role: cur.level, score: 0, at: Date.now(), topic: 'Pipeline', fail: true } } : {}) }
+                    setCur({ ...cur, ...patch })
+                    void db.sql.update(cur.id, patch)
                   }
                 }
               }}
@@ -386,17 +388,18 @@ export function interviewGrade(solved: number, total: number, seconds: number, l
   return Math.round(Math.min(10, base + (solved === total ? spare * 1 : 0)) * 10) / 10
 }
 
-async function makeCode(level: string, topic: string): Promise<CodeChallenge | null> {
+export async function makeCode(level: string, topic: string): Promise<CodeChallenge | null> {
   const ai = await getAI()
   if (!ai) return null
   for (let a = 0; a < 2; a++) {
-    const o = await ai.json<{ titulo?: string; enunciado?: string; funcao?: string; exemplos?: { entrada?: string; saida?: string }[]; dica?: string; codigoInicial?: string; solucao?: string; testes?: { args?: unknown[]; esperado?: unknown }[] }>(challengePrompt('python', level, topic, []), {
+    const o = await ai.json<{ titulo?: string; enunciado?: string; funcao?: string; exemplos?: { entrada?: string; saida?: string }[]; dica?: string; codigoInicial?: string; solucao?: string; testes?: { args?: unknown[]; esperado?: unknown }[]; testesOcultos?: { args?: unknown[]; esperado?: unknown }[] }>(challengePrompt('python', level, topic, []), {
       tier: 'complex',
       fresh: true,
     })
     if (!o?.titulo || !o.funcao || !o.solucao) continue
     const tests = (o.testes ?? []).filter((t) => Array.isArray(t?.args)).map((t) => ({ args: t.args!, expected: t.esperado }))
-    const r = await runCode('python', String(o.solucao), String(o.funcao), tests)
+    const hidden = (o.testesOcultos ?? []).filter((t) => Array.isArray(t?.args)).map((t) => ({ args: t.args!, expected: t.esperado }))
+    const r = await runCode('python', String(o.solucao), String(o.funcao), [...tests, ...hidden])
     if (r.error || !tests.length || !r.results.every((x) => x.ok)) continue
     return {
       id: uid(),
@@ -411,6 +414,7 @@ async function makeCode(level: string, topic: string): Promise<CodeChallenge | n
       solution: String(o.solucao),
       fn: String(o.funcao),
       tests,
+      hidden,
       code: blankStart('python'),
       solved: false,
       attempts: 0,
@@ -419,18 +423,18 @@ async function makeCode(level: string, topic: string): Promise<CodeChallenge | n
   return null
 }
 
-async function makeSql(): Promise<SqlChallenge | null> {
+export async function makeSql(level = 'Entrevista', topic = 'Qualquer'): Promise<SqlChallenge | null> {
   const ai = await getAI()
   if (!ai) return null
   await loadSql()
   for (let a = 0; a < 2; a++) {
-    const o = await ai.json<{ titulo?: string; enunciado?: string; tipo?: string; montagem?: string; solucao?: string; conferencia?: string; dicas?: string[]; codigoInicial?: string }>(sqlChallengePrompt('Entrevista', 'Qualquer', []), { tier: 'complex', fresh: true })
+    const o = await ai.json<{ titulo?: string; enunciado?: string; tipo?: string; montagem?: string; solucao?: string; conferencia?: string; dicas?: string[]; codigoInicial?: string }>(sqlChallengePrompt(level, topic, []), { tier: 'complex', fresh: true })
     if (!o?.titulo || !o.montagem || !o.solucao) continue
     const c: SqlChallenge = {
       id: uid(),
       createdAt: Date.now(),
-      level: 'Entrevista',
-      topic: 'Entrevista',
+      level,
+      topic: level === 'Entrevista' ? 'Entrevista' : topic,
       title: String(o.titulo),
       statement: String(o.enunciado ?? ''),
       kind: o.tipo === 'alteracao' ? 'alteracao' : 'consulta',
@@ -601,14 +605,15 @@ export function MockInterview() {
   )
 }
 
-function InterviewCode({ c, solved, onSolved }: { c: CodeChallenge; solved: boolean; onSolved: () => void }) {
+export function InterviewCode({ c, solved, onSolved }: { c: CodeChallenge; solved: boolean; onSolved: () => void }) {
   const [code, setCode] = useState(c.code)
-  const [run, setRun] = useState<RunResult | null>(null)
+  const [run, setRun] = useState<(RunResult & { hiddenFail: number }) | null>(null)
   const [busy, setBusy] = useState(false)
   const go = async () => {
     setBusy(true)
-    const r = await runCode('python', code, c.fn, c.tests)
-    setRun(r)
+    const vis = c.tests ?? []
+    const r = await runCode('python', code, c.fn, [...vis, ...(c.hidden ?? [])])
+    setRun({ ...r, results: r.results.slice(0, vis.length), hiddenFail: r.error ? 0 : r.results.slice(vis.length).filter((x) => !x.ok).length })
     setBusy(false)
     await db.code.update(c.id, { code, attempts: ((await db.code.get(c.id))?.attempts ?? 0) + 1 })
     if (!r.error && r.results.length && r.results.every((x) => x.ok) && !solved) {
@@ -650,6 +655,11 @@ function InterviewCode({ c, solved, onSolved }: { c: CodeChallenge; solved: bool
               </span>
             </div>
           ))}
+          {run.hiddenFail > 0 && (
+            <div className="mt-1 flex items-center gap-2 text-rose-300">
+              <XCircle size={14} className="shrink-0 text-rose-400" /> {run.hiddenFail} {run.hiddenFail === 1 ? 'teste escondido falhou' : 'testes escondidos falharam'}
+            </div>
+          )}
           {run.logs.length > 0 && <pre className="mt-2 max-h-28 overflow-auto text-[#8a93a8]">{run.logs.join('\n')}</pre>}
         </div>
       )}
@@ -657,7 +667,7 @@ function InterviewCode({ c, solved, onSolved }: { c: CodeChallenge; solved: bool
   )
 }
 
-function InterviewSql({ c, solved, onSolved }: { c: SqlChallenge; solved: boolean; onSolved: () => void }) {
+export function InterviewSql({ c, solved, onSolved }: { c: SqlChallenge; solved: boolean; onSolved: () => void }) {
   const [code, setCode] = useState(c.code)
   const codeRef = useRef(code)
   codeRef.current = code
