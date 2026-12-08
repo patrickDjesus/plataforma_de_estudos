@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, MessageCircleQuestion, Trophy, Workflow, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
+import { BookOpen, MessageCircleQuestion, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
 import { db, uid } from '../db/db'
 import type { CodeChallenge } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
@@ -288,8 +288,8 @@ export function CodeLab() {
   }
   const doors: { id: typeof tab; title: string; text: string; art: ReactNode; ring: string }[] = [
     { id: 'desafio', title: 'Desafios', text: 'Problemas de lógica ou um projeto de empresa com tarefas do gerente.', art: <DoorChallenge />, ring: '#0f8a63' },
-    { id: 'pipeline', title: 'Pipeline', text: 'Extrai com SQL, transforma em Python. Engenharia de dados.', art: <DoorTile from="#3fd6d0" to="#0e8fa3" icon={<Workflow size={26} />} />, ring: '#0e8fa3' },
-    { id: 'entrevista', title: 'Entrevista', text: '3 desafios misturados, 45 minutos, nota no final.', art: <DoorTile from="#4b5263" to="#121826" icon={<Trophy size={26} />} />, ring: '#121826' },
+    { id: 'pipeline', title: 'Pipeline', text: 'Extrai com SQL, transforma em Python. Engenharia de dados.', art: <DoorPipeline />, ring: '#0e8fa3' },
+    { id: 'entrevista', title: 'Entrevista', text: '3 desafios misturados, 45 minutos, nota no final.', art: <DoorInterview />, ring: '#ee7a1c' },
     { id: 'mendi', title: 'Falar com a Mendi', text: 'Revisar o seu código ou tirar uma dúvida.', art: <DoorMine />, ring: '#3e63f2' },
   ]
   return (
@@ -397,13 +397,6 @@ export function CodeLab() {
 }
 
 /** Porta com ícone num quadradinho com degradê (mesmo estilo dos ícones de matéria). */
-function DoorTile({ from, to, icon }: { from: string; to: string; icon: ReactNode }) {
-  return (
-    <span className="grid h-[52px] w-[52px] place-items-center rounded-2xl text-white shadow-[0_8px_16px_-8px_rgba(16,24,40,.6)]" style={{ background: `linear-gradient(145deg, ${from}, ${to})` }}>
-      {icon}
-    </span>
-  )
-}
 
 /* Logos das linguagens */
 export function PythonLogo({ size = 22 }: { size?: number }) {
@@ -443,6 +436,70 @@ function DoorChallenge() {
       </g>
       <path className="cl-zap" d="M62 6 L54 22 L60 22 L56 34 L68 18 L62 18 L66 6Z" fill="#ffd34d" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
       <path className="cl-twk" d="M14 58 l1.6 3.4 3.4 1.6 -3.4 1.6 -1.6 3.4 -1.6 -3.4 -3.4 -1.6 3.4 -1.6z" fill="#fff" />
+    </svg>
+  )
+}
+function DoorPipeline() {
+  return (
+    <svg viewBox="0 0 80 80" width="72" height="72" aria-hidden="true" className="cl-art">
+      <defs>
+        <linearGradient id="cl-p-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4fe0d8" /><stop offset="1" stopColor="#0e8fa3" /></linearGradient>
+      </defs>
+      <rect x="4" y="8" width="72" height="68" rx="20" fill="#0a6b7a" />
+      <rect x="4" y="4" width="72" height="68" rx="20" fill="url(#cl-p-bg)" />
+      <ellipse cx="26" cy="16" rx="16" ry="6" fill="#fff" opacity=".22" />
+      {/* banco de onde sai */}
+      <g transform="translate(1 2)" opacity=".3" fill="#06454f">
+        <path d="M12 24v20c0 3 5 5 10 5s10-2 10-5V24z" />
+      </g>
+      <path d="M12 24v20c0 3 5 5 10 5s10-2 10-5V24z" fill="#e8fbfa" />
+      <ellipse cx="22" cy="24" rx="10" ry="4.5" fill="#fff" />
+      <path d="M12 31c0 2.6 4.5 4.5 10 4.5s10-1.9 10-4.5M12 38c0 2.6 4.5 4.5 10 4.5s10-1.9 10-4.5" fill="none" stroke="#0e8fa3" strokeWidth="1.8" opacity=".55" />
+      {/* cano com os dados passando */}
+      <path d="M32 40h6a4 4 0 0 1 4 4v4a4 4 0 0 0 4 4h4" fill="none" stroke="#06454f" strokeWidth="6" strokeLinecap="round" opacity=".25" />
+      <path d="M32 39h6a4 4 0 0 1 4 4v4a4 4 0 0 0 4 4h4" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".55" />
+      <circle className="cl-flow" cx="33" cy="39" r="2" fill="#ffd34d" />
+      <circle className="cl-flow" style={{ animationDelay: '.55s' }} cx="33" cy="39" r="2" fill="#ffd34d" />
+      {/* tabela de destino */}
+      <g className="cl-float">
+        <rect x="48" y="38" width="22" height="26" rx="5" fill="#06454f" opacity=".3" transform="translate(2 2)" />
+        <rect x="48" y="38" width="22" height="26" rx="5" fill="#fff" />
+        <rect x="48" y="38" width="22" height="7" rx="5" fill="#ffd34d" />
+        <rect x="48" y="42" width="22" height="3" fill="#ffd34d" />
+        <path d="M52 50h14M52 55h14M52 60h9" stroke="#0e8fa3" strokeWidth="2.2" strokeLinecap="round" />
+      </g>
+      <path className="cl-twk" d="M64 12 l1.5 3.2 3.2 1.5 -3.2 1.5 -1.5 3.2 -1.5 -3.2 -3.2 -1.5 3.2 -1.5z" fill="#fff" />
+    </svg>
+  )
+}
+function DoorInterview() {
+  return (
+    <svg viewBox="0 0 80 80" width="72" height="72" aria-hidden="true" className="cl-art">
+      <defs>
+        <linearGradient id="cl-i-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffbd59" /><stop offset="1" stopColor="#ee7a1c" /></linearGradient>
+      </defs>
+      <rect x="4" y="8" width="72" height="68" rx="20" fill="#b0500d" />
+      <rect x="4" y="4" width="72" height="68" rx="20" fill="url(#cl-i-bg)" />
+      <ellipse cx="26" cy="16" rx="16" ry="6" fill="#fff" opacity=".24" />
+      {/* prancheta da entrevista */}
+      <g className="cl-float">
+        <rect x="16" y="19" width="34" height="44" rx="6" fill="#7a3507" opacity=".3" transform="translate(2 3)" />
+        <rect x="16" y="19" width="34" height="44" rx="6" fill="#fff" />
+        <rect x="25" y="15" width="16" height="8" rx="3" fill="#16181d" />
+        <path d="M22 32l2.5 2.5 4.5-5M22 42l2.5 2.5 4.5-5" fill="none" stroke="#2fcf9b" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M33 32h11M33 42h9" stroke="#c9ced9" strokeWidth="2.6" strokeLinecap="round" />
+        <circle cx="25" cy="52.5" r="3" fill="none" stroke="#c9ced9" strokeWidth="2.2" />
+        <path d="M33 52.5h7" stroke="#c9ced9" strokeWidth="2.6" strokeLinecap="round" />
+      </g>
+      {/* cronômetro */}
+      <circle cx="58" cy="54" r="14" fill="#7a3507" opacity=".3" transform="translate(1.5 2)" />
+      <rect x="55.5" y="35" width="5" height="5" rx="1.5" fill="#16181d" />
+      <circle cx="58" cy="54" r="14" fill="#16181d" />
+      <circle cx="58" cy="54" r="10.5" fill="#fff" />
+      <path d="M58 46.5v2M65.5 54h-2M58 61.5v-2M50.5 54h2" stroke="#16181d" strokeWidth="1.6" strokeLinecap="round" />
+      <path className="cl-tick" style={{ transformOrigin: '58px 54px' }} d="M58 54V47" stroke="#ee7a1c" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="58" cy="54" r="1.8" fill="#16181d" />
+      <path className="cl-zap" d="M64 9 l1.6 3.4 3.4 1.6 -3.4 1.6 -1.6 3.4 -1.6 -3.4 -3.4 -1.6 3.4 -1.6z" fill="#fff" />
     </svg>
   )
 }
