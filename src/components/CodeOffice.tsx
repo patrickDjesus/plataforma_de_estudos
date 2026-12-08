@@ -6,11 +6,12 @@ import type { OfficeLog, OfficeProject, OfficeTask } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
+import { PY_NOTE } from '../lib/pyRun'
 import { askConfirm } from './confirm'
 import { Capybara } from './Capybara'
 import { applyConceptResult, conceptId, conceptState, pickCandidates } from '../lib/concepts'
 import { Boss, bossGender, type BossMood } from './OfficeBoss'
-import { CodeEditor, GradeRing, LANG_NAME, RichText, runJS, type Lang, type RunResult } from './CodeLab'
+import { CodeEditor, GradeRing, LANG_NAME, RichText, runCode, type Lang, type RunResult } from './CodeLab'
 
 /*
  * Modo Empresarial: a IA inventa uma empresa e um sisteminha, e o gerente passa tarefas
@@ -88,6 +89,7 @@ const projectPrompt = (lang: Lang, level: (typeof LEVELS)[number], sector: strin
   const py = lang === 'python'
   return `Você é o gerente de uma empresa brasileira inventada e vai passar um PROJETO de programação para um funcionário novo. Ele ainda está aprendendo: já sabe o básico e está entrando no intermediário.
 Linguagem: ${LANG_NAME[lang]}. Cargo do funcionário: ${level.id}. Ramo da empresa: ${sector === 'Qualquer' ? 'escolha um ramo do dia a dia' : sector}.
+${py ? PY_NOTE : ''}
 ${avoid.length ? `Não repita estas empresas: ${avoid.slice(0, 12).join('; ')}.` : ''}
 Monte:
 - Uma empresa com nome criativo e um sistema realista que ela usa no dia a dia (ex.: pedidos e entregas de uma lanchonete, estoque e reposição de uma loja, boletim e frequência de uma escola, ranking e premiação de um campeonato).
@@ -154,7 +156,7 @@ ${code}
 
 REGRAS DA REVISÃO (siga à risca):
 1. Você SÓ pode reprovar por um critério de aceite não cumprido ou por um teste que falha. Nada de exigência nova. Estilo, nome de variável, eficiência ou "dava pra melhorar" NUNCA reprovam: isso vai em "extra".
-2. ${p.lang === 'python' ? 'Rode cada teste de cabeça, linha por linha, no código dele.' : 'Use o resultado real dos testes acima.'} Se um teste contradiz os critérios, o teste está errado: ignore esse teste.
+2. ${ran ? 'Use o resultado REAL dos testes acima (o código foi executado de verdade).' : 'Rode cada teste de cabeça, linha por linha, no código dele.'} Se um teste contradiz os critérios, o teste está errado: ignore esse teste.
 3. Marque cada critério como true ou false em "criterios", na mesma ordem.
 4. Se reprovar, liste TODOS os problemas de uma vez em "problemas" (não guarde nada pra próxima entrega). Cada problema é um caso concreto: a chamada que você testou, o que deveria dar, o que o código dele dá e em que parte do código está o erro. Não escreva a correção.
 5. Coerência: não volte atrás no que já aceitou e não troque o pedido. Se ele corrigiu o que você apontou e os critérios batem, aprove.
@@ -526,8 +528,8 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
       await db.projects.update(p.id, { code: src })
       await addLog(view, { t: 'entrega', at: Date.now(), n: attempt })
       let ran = ''
-      if (p.lang === 'javascript' && task.fn) {
-        const r = await runJS(src, task.fn, task.tests)
+      if (task.fn) {
+        const r = await runCode(p.lang, src, task.fn, task.tests)
         setRun(r)
         ran = r.error ? `Erro: ${r.error}` : r.results.map((x) => `${x.label} → ${x.got} (esperado ${x.expected}) ${x.ok ? 'OK' : 'ERRADO'}`).join('\n')
       }

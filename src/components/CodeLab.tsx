@@ -12,6 +12,7 @@ import type { CodeReview } from '../db/types'
 import { Card } from './ui'
 import { Fx } from './Fx'
 import { Office } from './CodeOffice'
+import { PY_NOTE, runPython } from '../lib/pyRun'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 export { CodeEditor, IdeWindow }
 
@@ -46,7 +47,7 @@ Linguagem: ${LANG_NAME[lang]}. Nível: ${level}. Tema: ${topic === 'Qualquer' ? 
 ${avoid.length ? `Não repita estes desafios: ${avoid.slice(0, 15).join('; ')}.` : ''}
 Regras:
 - Simples e divertido, com contexto do dia a dia (escola, futebol, lanche, jogo...). Nada de matemática pesada.
-- Resolve-se em 3 a 15 linhas, sem bibliotecas. O aluno escreve UMA função que recebe parâmetros e RETORNA o resultado (não imprime).
+- Resolve-se em 3 a 15 linhas, sem bibliotecas.${lang === 'python' ? ' ' + PY_NOTE : ''} O aluno escreve UMA função que recebe parâmetros e RETORNA o resultado (não imprime).
 - Nome da função em ${lang === 'python' ? 'snake_case' : 'camelCase'}, em português sem acento.
 - "Bem fácil" = uma conta ou um if. "Fácil" = if/else ou um laço simples. "Médio" = laço com condição, listas ou textos.
 Responda SOMENTE com JSON:
@@ -129,6 +130,11 @@ export function runJS(code: string, fn?: string, tests?: CodeChallenge['tests'])
     }
     w.postMessage({ code, fn: safeFn, tests: tests ?? [] })
   })
+}
+
+/** Roda o código na linguagem certa: JavaScript e Python de verdade, os dois no navegador. */
+export function runCode(lang: Lang, code: string, fn?: string, tests?: CodeChallenge['tests']): Promise<RunResult> {
+  return lang === 'python' ? runPython(code, fn, tests) : runJS(code, fn, tests)
 }
 
 /* ---------------- Editor ---------------- */
@@ -491,7 +497,7 @@ function Challenges({ lang }: { lang: Lang }) {
   const doRun = async () => {
     if (!cur) return
     setLoading('rodar')
-    const r = await runJS(code, cur.fn, cur.tests)
+    const r = await runCode(cur.lang, code, cur.fn, cur.tests)
     setRun(r)
     setLoading('')
     persist({ code })
@@ -507,8 +513,8 @@ function Challenges({ lang }: { lang: Lang }) {
     setError('')
     try {
       let ran = ''
-      if (cur.lang === 'javascript') {
-        const r = await runJS(code, cur.fn, cur.tests)
+      {
+        const r = await runCode(cur.lang, code, cur.fn, cur.tests)
         setRun(r)
         ran = r.error ? `Erro: ${r.error}` : r.results.map((x) => `${x.label} → ${x.got} (esperado ${x.expected}) ${x.ok ? 'OK' : 'ERRADO'}`).join('\n')
       }
@@ -620,7 +626,6 @@ function Challenges({ lang }: { lang: Lang }) {
       </div>
     )
 
-  const isJS = cur.lang === 'javascript'
   return (
     <div ref={box} className="space-y-4">
       <button onClick={() => setCur(null)} className="text-xs font-bold text-muted hover:text-ink">
@@ -661,7 +666,7 @@ function Challenges({ lang }: { lang: Lang }) {
                 <Eye size={13} /> Solução
               </button>
             )}
-            {isJS && (
+            {(
               <button onClick={doRun} disabled={!!loading} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`}>
                 {loading === 'rodar' ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} fill="currentColor" />} Rodar
               </button>
@@ -1054,8 +1059,8 @@ function Mentor({ lang }: { lang: Lang }) {
         className="rounded-[22px]"
         goal={goal.trim() ? <p>{goal}</p> : undefined}
         actions={
-          lang === 'javascript' && (
-            <button onClick={async () => setRun(await runJS(code))} disabled={!code.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-40">
+          (
+            <button onClick={async () => setRun(await runCode(lang, code))} disabled={!code.trim()} className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-40">
               <Play size={13} fill="currentColor" /> Rodar
             </button>
           )

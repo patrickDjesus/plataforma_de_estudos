@@ -20,6 +20,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
     "@lezer/highlight": "^1.2.5",
+    "@micropython/micropython-webassembly-pyscript": "^1.28.0-6",
     "@supabase/supabase-js": "^2.119.2",
     "@tiptap/core": "^3.33.1",
     "@tiptap/extension-highlight": "^3.33.1",

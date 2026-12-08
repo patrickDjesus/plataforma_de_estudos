@@ -7,6 +7,8 @@ export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
   // O SQLite (sql.js) vem como .wasm embutido no código
   assetsInclude: ['**/*.wasm'],
+  // O Python (MicroPython) roda num worker que usa await no topo: precisa ser módulo
+  worker: { format: 'es', rolldownOptions: { output: { inlineDynamicImports: true } } },
   // A integração Supabase da Vercel cria as variáveis com o prefixo NEXT_PUBLIC_
   envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   resolve: {
