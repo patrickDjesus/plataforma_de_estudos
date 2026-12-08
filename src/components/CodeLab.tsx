@@ -56,6 +56,19 @@ const save = (k: string, v: unknown) => {
   }
 }
 
+/** Editor vazio: o aluno escreve a função inteira, do nome ao return. */
+export const blankStart = (lang: Lang, what = 'sua função') => `${lang === 'python' ? '#' : '//'} Escreva ${what} aqui.\n`
+
+/** Nome da função que os testes vão chamar. */
+export function FnChip({ fn }: { fn?: string }) {
+  if (!fn) return null
+  return (
+    <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#5b7cff]/15 px-2.5 py-1 font-mono text-[12px] text-[#a9b8ff]">
+      <span className="font-sans font-bold text-[#8a93a8]">função</span> {fn}
+    </div>
+  )
+}
+
 /* ---------------- Prompts ---------------- */
 
 export const challengePrompt = (lang: Lang, level: string, topic: string, avoid: string[]) => `Você cria desafios de PROGRAMAÇÃO para um estudante de Engenharia de Dados que quer ficar bom de verdade (e passar em entrevista de estágio).
@@ -67,7 +80,7 @@ Regras:
 - Nome da função em ${lang === 'python' ? 'snake_case' : 'camelCase'}, em português sem acento.
 - "Fácil" = 3 a 10 linhas: if/else e um laço. "Médio" = 8 a 20 linhas: listas, textos ou dicionários, com 2 ou 3 casos especiais. "Difícil" = 15 a 35 linhas: várias regras, casos de borda que pegam (vazio, empate, repetidos, negativos), e talvez uma função auxiliar. "Entrevista" = problema de entrevista técnica: precisa pensar no algoritmo antes de escrever, e a solução ingênua (laço dentro de laço) é aceitável mas a dica aponta a melhor.
 Responda SOMENTE com JSON:
-{"titulo":"curto","enunciado":"2 a 4 frases explicando o que a função recebe e o que deve retornar","funcao":"nome_da_funcao","exemplos":[{"entrada":"chamada da função","saida":"resultado"}],"dica":"uma pista que não entrega a resposta","codigoInicial":"só a assinatura da função com um comentário dentro, pronta para completar","solucao":"código completo e simples da resposta","testes":[{"args":[valores],"esperado":valor}]}
+{"titulo":"curto","enunciado":"2 a 4 frases como um pedido de trabalho: diga o NOME EXATO da função, o que cada parâmetro é (nome e tipo) e o que ela deve retornar. O aluno escreve tudo do zero, inclusive a linha da definição, então o enunciado precisa bastar","funcao":"nome_da_funcao","exemplos":[{"entrada":"chamada da função","saida":"resultado"}],"dica":"uma pista que não entrega a resposta","codigoInicial":"vazio (só no tema Debug vem a função com o bug)","solucao":"código completo e simples da resposta","testes":[{"args":[valores],"esperado":valor}]}
 Dê 2 exemplos e de 4 a 6 testes (inclua casos de borda). Os testes usam só valores JSON (números, textos, listas, true/false).`
 
 const reviewPrompt = (c: CodeChallenge, code: string, ran: string) => `Você é a Mendi, uma tutora de programação paciente e animada, ajudando um iniciante.
@@ -550,7 +563,7 @@ function Challenges({ lang }: { lang: Lang }) {
         solution: o.solucao ? String(o.solucao) : undefined,
         fn: o.funcao ? String(o.funcao) : undefined,
         tests: (o.testes ?? []).filter((t) => Array.isArray(t?.args)).map((t) => ({ args: t.args!, expected: t.esperado })),
-        code: String(o.codigoInicial ?? ''),
+        code: topic === 'Debug: ache o erro' ? String(o.codigoInicial ?? '') : blankStart(lang),
         solved: false,
         attempts: 0,
       }
@@ -786,6 +799,7 @@ function Challenges({ lang }: { lang: Lang }) {
             </div>
             <h2 className="font-display text-xl font-bold text-white">{cur.title}</h2>
             <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{cur.statement}</p>
+            {cur.topic !== 'Debug: ache o erro' && <FnChip fn={cur.fn} />}
             {cur.examples.length > 0 && (
               <div className="mt-4 space-y-1.5">
                 {cur.examples.map((e, i) => (

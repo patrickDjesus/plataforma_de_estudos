@@ -145,7 +145,7 @@ Monte:
   CLAREZA (o mais importante): a mensagem e os critérios têm que deixar 100% claro o que a função recebe, o que devolve e o que fazer nos casos especiais. Os "criterios" listam TUDO que vai ser cobrado na revisão; nada fora deles pode ser cobrado depois. Os "testes" batem exatamente com os critérios (confira cada um de cabeça, rodando no código corrigido, antes de responder).
   "mensagem": a ordem do gerente, como mensagem de chat do trabalho, 2 a 4 frases, com o motivo (cliente reclamou, o caixa precisa, o dono pediu...). Pode citar colegas.
   "criterios": 2 a 4 critérios objetivos, cada um verificável por um teste.
-  "codigoExtra": código que entra no fim do arquivo quando a tarefa começa. Em "nova" e "testes": só a assinatura da função com um comentário TODO dentro${py ? ' e pass' : ''}. Em "revisao": a função do colega. Nos outros: vazio (a função já está no arquivo).
+  "codigoExtra": código que entra no fim do arquivo quando a tarefa começa. Em "nova" e "testes": só UMA linha de comentário (${py ? '#' : '//'} TODO: ...) dizendo o que falta; SEM a assinatura, porque ele escreve a função inteira sozinho, do nome ao return. Por isso a mensagem ou os critérios dessas tarefas dizem o NOME EXATO da função e os parâmetros (nome e tipo). Em "revisao": a função do colega. Nos outros: vazio (a função já está no arquivo).
   "testes": 3 a 5 testes chamando a função só com valores JSON (números, textos, listas, objetos, true/false). Cada teste funciona sozinho, sem depender de outra tarefa ter mudado os dados.
   "dica": uma pista que não entrega a resposta.
 ${

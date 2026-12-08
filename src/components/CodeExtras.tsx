@@ -10,7 +10,7 @@ import { PY_NOTE, runPython } from '../lib/pyRun'
 import { askConfirm } from './confirm'
 import { Capybara } from './Capybara'
 import { CodeEditor, IdeWindow } from './CodeEditor'
-import { Countdown, challengePrompt, runCode, type RunResult } from './CodeLab'
+import { Countdown, FnChip, blankStart, challengePrompt, runCode, type RunResult } from './CodeLab'
 import { ResultGrid, SchemaPanel, TerminalLog, ideBtn, sqlChallengePrompt, useLiveDb } from './SqlLab'
 
 /* ======================= Pipeline (Python + SQL) ======================= */
@@ -23,11 +23,11 @@ Regras:
 - Cenário realista (vendas de loja online, corridas de app, notas de alunos, logs de acesso, estoque...). "montagem": CREATE TABLE + INSERT com 12 a 30 linhas e dados um pouco sujos (espaços, caixa diferente, NULL, duplicado, número em texto).
 - "extracao": um SELECT simples que traz as linhas cruas (sem fazer a transformação no SQL).
 - A transformação é de verdade: limpar (strip, lower/title), converter tipos, descartar inválidos, deduplicar, calcular colunas novas, agrupar e somar, ou classificar em faixas. Fácil: 1 ou 2 passos. Médio: 3 passos. Difícil: 4+ passos, com agrupamento.
-- "enunciado": como uma tarefa do time de dados, dizendo exatamente as chaves de cada dicionário de saída e as regras (e se a ordem importa).
+- "enunciado": como uma tarefa do time de dados, pedindo para criar a função transformar(linhas) e dizendo exatamente as chaves de cada dicionário de saída e as regras (e se a ordem importa).
 - "solucao": código Python completo e simples com def transformar(linhas): ... return resultado.
-- "codigoInicial": a assinatura com um comentário mostrando o formato de uma linha de entrada.
+- "codigoInicial": vazio. O aluno escreve a função inteira sozinho; o enunciado diz que ela se chama transformar(linhas).
 - "dica": uma pista.
-Responda SOMENTE com JSON: {"titulo":"","enunciado":"","montagem":"","extracao":"SELECT ...","solucao":"def transformar(linhas):\\n    ...","codigoInicial":"def transformar(linhas):\\n    # ...\\n    return []","dica":"","ordemImporta":false}`
+Responda SOMENTE com JSON: {"titulo":"","enunciado":"","montagem":"","extracao":"SELECT ...","solucao":"def transformar(linhas):\\n    ...","codigoInicial":"","dica":"","ordemImporta":false}`
 
 type Row = Record<string, Cell>
 
@@ -119,7 +119,7 @@ export function Pipeline() {
           solution: String(o.extracao),
           pipeline: { extract: String(o.extracao), py: String(o.solucao) },
           hint: o.dica ? String(o.dica) : undefined,
-          code: String(o.codigoInicial || 'def transformar(linhas):\n    # cada linha é um dicionário\n    return []\n'),
+          code: blankStart('python', 'a função transformar(linhas)'),
           solved: false,
           attempts: 0,
         }
@@ -396,7 +396,7 @@ async function makeCode(level: string, topic: string): Promise<CodeChallenge | n
       solution: String(o.solucao),
       fn: String(o.funcao),
       tests,
-      code: String(o.codigoInicial ?? ''),
+      code: blankStart('python'),
       solved: false,
       attempts: 0,
     }
@@ -614,6 +614,7 @@ function InterviewCode({ c, solved, onSolved }: { c: CodeChallenge; solved: bool
         <div className="thin-scroll max-h-[520px] overflow-y-auto border-b border-white/5 p-5 text-[#c9cede] lg:border-r lg:border-b-0">
           <h2 className="font-display text-xl font-bold text-white">{c.title}</h2>
           <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{c.statement}</p>
+          <FnChip fn={c.fn} />
           {c.examples.map((e, i) => (
             <div key={i} className="mt-2 rounded-lg bg-black/30 px-3 py-2 font-mono text-[12.5px]">
               {e.input} <span className="text-[#596071]">→</span> <span className="text-[#7ef0b5]">{e.output}</span>
