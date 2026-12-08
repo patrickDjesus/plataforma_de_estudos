@@ -382,7 +382,8 @@ export interface SqlProject {
 export interface OfficeTask {
   id: string
   title: string
-  kind: 'nova' | 'bug' | 'melhoria'
+  /** refatorar = deixar legível sem mudar o resultado; testes = escrever os testes; otimizar = ficar rápido; revisao = revisar o código de um colega. */
+  kind: 'nova' | 'bug' | 'melhoria' | 'refatorar' | 'testes' | 'otimizar' | 'revisao'
   message: string
   criteria: string[]
   /** Código que entra no arquivo quando a tarefa começa (função pela metade, código com defeito...). */
@@ -428,6 +429,8 @@ export interface OfficeProject {
   grade?: number
   verdict?: string
   tips?: string[]
+  /** Notas por critério na avaliação final (0 a 10). */
+  scores?: { clareza: number; bordas: number; organizacao: number; testes: number }
 }
 
 /** Código revisado pela Mendi e aprovado (biblioteca do "Meu código"). */

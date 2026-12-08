@@ -2,16 +2,16 @@ import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, Briefcase, Building2, CheckCircle2, Copy, Database, Download, FileCode2, Star } from 'lucide-react'
 import { db } from '../db/db'
-import { buildCases, caseDone, caseLang, caseReadme, caseTasks, slugOf, type Case } from '../lib/portfolio'
+import { OFFICE_KIND, buildCases, caseDone, caseLang, caseReadme, caseTasks, slugOf, type Case } from '../lib/portfolio'
 import { KIND_LABEL } from '../lib/sqlOffice'
 import { CodeEditor, IdeWindow } from '../components/CodeEditor'
 import { GradeRing, JsLogo, PythonLogo } from '../components/CodeLab'
 import { Boss, bossGender } from '../components/OfficeBoss'
 import { Capybara } from '../components/Capybara'
 import { Card } from '../components/ui'
+import { Scores } from '../components/Scores'
 
 type Filter = 'todos' | 'codigo' | 'banco'
-const OFFICE_KIND = { nova: 'Funcionalidade nova', bug: 'Correção de bug', melhoria: 'Melhoria' } as const
 const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
 
 /** Baixa um texto como arquivo (se o navegador deixar; senão, avisa para copiar). */
@@ -283,6 +283,7 @@ function CaseView({ c, onBack }: { c: Case; onBack: () => void }) {
                   <Star size={13} /> Avaliação final
                 </div>
                 <p className="text-slate-700">{c.project.verdict}</p>
+                {c.project.scores && <Scores s={c.project.scores} />}
                 {c.project.tips && c.project.tips.length > 0 && (
                   <ul className="mt-2 space-y-1">
                     {c.project.tips.map((t, i) => (

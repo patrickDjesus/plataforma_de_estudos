@@ -28,3 +28,14 @@ describe('portfólio', () => {
     expect(slugOf('Focinho Feliz Clínica Veterinária')).toBe('focinho-feliz-clinica-veterinaria')
   })
 })
+
+describe('memória do gerente', () => {
+  it('junta os problemas e dicas dos projetos anteriores sem repetir', async () => {
+    const { managerMemory } = await import('../components/CodeOffice')
+    const p = { ...office, tips: ['Teste com lista vazia'], tasks: [{ ...office.tasks[0], reviews: [{ ok: false, summary: '', points: ['total([]) deveria dar 0', 'Teste com lista vazia'] }] }] } as unknown as OfficeProject
+    const m = managerMemory([p], 'python')
+    expect(m).toContain('total([]) deveria dar 0')
+    expect(m.match(/lista vazia/g)?.length).toBe(1)
+    expect(managerMemory([p], 'javascript')).toBe('')
+  })
+})

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
+import { Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
 import { db, uid } from '../db/db'
 import type { CodeChallenge } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
@@ -18,8 +18,22 @@ export { CodeEditor, IdeWindow }
 
 export type Lang = CodeChallenge['lang']
 export const LANG_NAME: Record<Lang, string> = { python: 'Python', javascript: 'JavaScript' }
-const LEVELS = ['Bem fácil', 'Fácil', 'Médio']
-const TOPICS = ['Qualquer', 'Variáveis e contas', 'Condições (if)', 'Laços (for/while)', 'Listas', 'Textos', 'Funções']
+const LEVELS = ['Fácil', 'Médio', 'Difícil', 'Entrevista']
+const TOPICS = ['Qualquer', 'Condições e laços', 'Listas', 'Textos', 'Dicionários', 'Erros (try/except)', 'Classes e objetos', 'Recursão', 'Ordenar e buscar', 'Algoritmos', 'Dados (tabelas)', 'Debug: ache o erro']
+/** O que cada tema cobra (vai para a IA). */
+const TOPIC_RULES: Record<string, string> = {
+  'Condições e laços': 'if/elif/else, for e while, acumuladores e contadores.',
+  Listas: 'percorrer, filtrar, somar, achar maior/menor, listas dentro de listas.',
+  Textos: 'fatiar, contar letras, inverter, maiúsculas, separar por espaço, validar formatos.',
+  Dicionários: 'contar ocorrências, agrupar, mapear chave→valor, listas de dicionários.',
+  'Erros (try/except)': 'tratar entrada inválida com try/except (converter texto em número, chave que não existe, divisão por zero) e devolver um valor padrão ou uma mensagem.',
+  'Classes e objetos': 'uma classe pequena com __init__ e 1 a 3 métodos; a função pedida cria o objeto, chama os métodos e devolve um resultado simples (número, texto, lista) para o teste.',
+  Recursão: 'a solução natural é recursiva (soma de dígitos, potência, achatar lista, palíndromo). Diga no enunciado que é para usar recursão.',
+  'Ordenar e buscar': 'ordenar por critério (sorted com key), busca binária, achar o k-ésimo, remover duplicados mantendo a ordem.',
+  Algoritmos: 'problema clássico de entrevista de estágio: dois ponteiros, janela deslizante, pilha (parênteses balanceados), fila, contagem com dicionário, prefix sum. Enunciado no estilo LeetCode fácil/médio, com restrições de tamanho.',
+  'Dados (tabelas)': 'manipular uma "tabela" como lista de dicionários, no estilo pandas sem pandas: filtrar linhas, agrupar e somar, média por grupo, juntar duas tabelas por uma chave, limpar valores vazios. Dados realistas (vendas, alunos, viagens).',
+  'Debug: ache o erro': 'o "codigoInicial" é a função COMPLETA, mas com 1 ou 2 bugs de verdade (erro de uma posição, condição trocada, acumulador no lugar errado, caso de borda esquecido). O enunciado conta o que a função deveria fazer e mostra a chamada que dá errado com o resultado errado, sem dizer onde está o bug. O aluno corrige.',
+}
 
 const LANG_KEY = 'mendonca-code-lang'
 const MODE_KEY = 'mendonca-code-mode'
@@ -42,14 +56,14 @@ const save = (k: string, v: unknown) => {
 
 /* ---------------- Prompts ---------------- */
 
-const challengePrompt = (lang: Lang, level: string, topic: string, avoid: string[]) => `Você cria desafios curtos de LÓGICA DE PROGRAMAÇÃO para alguém que está começando a programar agora.
-Linguagem: ${LANG_NAME[lang]}. Nível: ${level}. Tema: ${topic === 'Qualquer' ? 'qualquer tema básico' : topic}.
+const challengePrompt = (lang: Lang, level: string, topic: string, avoid: string[]) => `Você cria desafios de PROGRAMAÇÃO para um estudante de Engenharia de Dados que quer ficar bom de verdade (e passar em entrevista de estágio).
+Linguagem: ${LANG_NAME[lang]}. Nível: ${level}. Tema: ${topic === 'Qualquer' ? 'qualquer tema que combine com o nível' : `${topic}: ${TOPIC_RULES[topic] ?? ''}`}.
 ${avoid.length ? `Não repita estes desafios: ${avoid.slice(0, 15).join('; ')}.` : ''}
 Regras:
-- Simples e divertido, com contexto do dia a dia (escola, futebol, lanche, jogo...). Nada de matemática pesada.
-- Resolve-se em 3 a 15 linhas, sem bibliotecas.${lang === 'python' ? ' ' + PY_NOTE : ''} O aluno escreve UMA função que recebe parâmetros e RETORNA o resultado (não imprime).
+- Contexto do dia a dia ou de empresa (loja, app de delivery, campeonato, banco, streaming...). Nada de matemática pesada.
+- Sem bibliotecas.${lang === 'python' ? ' ' + PY_NOTE : ''} O aluno escreve UMA função que recebe parâmetros e RETORNA o resultado (não imprime).
 - Nome da função em ${lang === 'python' ? 'snake_case' : 'camelCase'}, em português sem acento.
-- "Bem fácil" = uma conta ou um if. "Fácil" = if/else ou um laço simples. "Médio" = laço com condição, listas ou textos.
+- "Fácil" = 3 a 10 linhas: if/else e um laço. "Médio" = 8 a 20 linhas: listas, textos ou dicionários, com 2 ou 3 casos especiais. "Difícil" = 15 a 35 linhas: várias regras, casos de borda que pegam (vazio, empate, repetidos, negativos), e talvez uma função auxiliar. "Entrevista" = problema de entrevista técnica: precisa pensar no algoritmo antes de escrever, e a solução ingênua (laço dentro de laço) é aceitável mas a dica aponta a melhor.
 Responda SOMENTE com JSON:
 {"titulo":"curto","enunciado":"2 a 4 frases explicando o que a função recebe e o que deve retornar","funcao":"nome_da_funcao","exemplos":[{"entrada":"chamada da função","saida":"resultado"}],"dica":"uma pista que não entrega a resposta","codigoInicial":"só a assinatura da função com um comentário dentro, pronta para completar","solucao":"código completo e simples da resposta","testes":[{"args":[valores],"esperado":valor}]}
 Dê 2 exemplos e de 4 a 6 testes (inclua casos de borda). Os testes usam só valores JSON (números, textos, listas, true/false).`
@@ -135,6 +149,49 @@ export function runJS(code: string, fn?: string, tests?: CodeChallenge['tests'])
 /** Roda o código na linguagem certa: JavaScript e Python de verdade, os dois no navegador. */
 export function runCode(lang: Lang, code: string, fn?: string, tests?: CodeChallenge['tests']): Promise<RunResult> {
   return lang === 'python' ? runPython(code, fn, tests) : runJS(code, fn, tests)
+}
+
+/* ---------------- Tempo ---------------- */
+
+/** Escolha de tempo do desafio (estilo prova de entrevista). */
+export function TimeLimitPicker({ value, onChange, color, soft }: { value: number; onChange: (m: number) => void; color: string; soft: string }) {
+  return (
+    <div className="mb-5 flex flex-wrap gap-2">
+      {[0, 5, 10, 15, 20].map((m) => {
+        const on = value === m
+        return (
+          <button key={m} onClick={() => onChange(m)} className="rounded-xl border-2 px-3 py-1.5 text-sm font-bold transition" style={{ borderColor: on ? color : '#e6e8ee', background: on ? soft : '#fff', color: on ? color : '#475569' }}>
+            {m ? `${m} min` : 'Sem tempo'}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Relógio regressivo no topo do editor. Passou do tempo: fica vermelho e conta quanto passou. */
+export function Countdown({ startedAt, minutes, stopped }: { startedAt: number; minutes: number; stopped?: boolean }) {
+  const [now, setNow] = useState(() => Date.now())
+  const [frozen, setFrozen] = useState<number | null>(null)
+  useEffect(() => {
+    if (stopped) {
+      setFrozen((f) => f ?? Date.now())
+      return
+    }
+    const t = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(t)
+  }, [stopped])
+  const end = startedAt + minutes * 60000
+  const at = frozen ?? now
+  const left = Math.round((end - at) / 1000)
+  const over = left < 0
+  const abs = Math.abs(left)
+  const label = `${over ? '+' : ''}${Math.floor(abs / 60)}:${String(abs % 60).padStart(2, '0')}`
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-mono text-xs font-bold ${stopped ? 'bg-[#2fcf9b]/20 text-[#7ef0b5]' : over ? 'bg-rose-500/20 text-rose-300' : left < 60 ? 'bg-amber-400/20 text-amber-300' : 'bg-white/10 text-white'}`} title={over ? 'Passou do tempo' : 'Tempo restante'}>
+      <TimerIcon size={13} /> {stopped ? `feito em ${Math.floor((at - startedAt) / 60000)}:${String(Math.round(((at - startedAt) / 1000) % 60)).padStart(2, '0')}` : label}
+    </span>
+  )
 }
 
 /* ---------------- Editor ---------------- */
@@ -402,9 +459,10 @@ const slug = (t: string, lang: Lang) =>
     .slice(0, 28) + (lang === 'python' ? '.py' : '.js')
 
 const LEVEL_INFO: Record<string, { bars: number; hint: string }> = {
-  'Bem fácil': { bars: 1, hint: 'uma conta ou um if' },
-  Fácil: { bars: 2, hint: 'if/else e laços simples' },
-  Médio: { bars: 3, hint: 'laços com listas e textos' },
+  Fácil: { bars: 1, hint: 'if/else e um laço' },
+  Médio: { bars: 2, hint: 'listas, textos e dicionários' },
+  Difícil: { bars: 3, hint: 'várias regras e casos de borda' },
+  Entrevista: { bars: 4, hint: 'pensar no algoritmo antes' },
 }
 const TOPIC_ICON: Record<string, { icon: ReactNode; from: string; to: string }> = {
   Qualquer: { icon: <Dices size={18} />, from: '#8a93a8', to: '#5b6478' },
@@ -413,7 +471,15 @@ const TOPIC_ICON: Record<string, { icon: ReactNode; from: string; to: string }> 
   'Laços (for/while)': { icon: <Repeat size={18} />, from: '#a77bff', to: '#6233d6' },
   Listas: { icon: <Brackets size={18} />, from: '#2fb5d6', to: '#1479a8' },
   Textos: { icon: <Type size={18} />, from: '#ff6b7a', to: '#c9273b' },
-  Funções: { icon: <Braces size={18} />, from: '#2fcf9b', to: '#0f8a63' },
+  'Condições e laços': { icon: <GitBranch size={18} />, from: '#ff9a3d', to: '#e2551b' },
+  Dicionários: { icon: <Braces size={18} />, from: '#2fcf9b', to: '#0f8a63' },
+  'Erros (try/except)': { icon: <ShieldAlert size={18} />, from: '#ff6b7a', to: '#b91c1c' },
+  'Classes e objetos': { icon: <Box size={18} />, from: '#5b7cff', to: '#3e63f2' },
+  Recursão: { icon: <Repeat size={18} />, from: '#a77bff', to: '#6233d6' },
+  'Ordenar e buscar': { icon: <ArrowDownUp size={18} />, from: '#38bdf8', to: '#0b5cad' },
+  Algoritmos: { icon: <Cpu size={18} />, from: '#3b3f4a', to: '#121826' },
+  'Dados (tabelas)': { icon: <Table2 size={18} />, from: '#3fd6d0', to: '#0e8fa3' },
+  'Debug: ache o erro': { icon: <Bug size={18} />, from: '#f43f5e', to: '#9f1239' },
 }
 
 /* ---------------- Desafios ---------------- */
@@ -423,6 +489,8 @@ function Challenges({ lang }: { lang: Lang }) {
   const [level, setLevel] = useState(LEVELS[0])
   const [topic, setTopic] = useState(TOPICS[0])
   const [cur, setCur] = useState<CodeChallenge | null>(null)
+  const [limit, setLimit] = useState(0)
+  const [startedAt, setStartedAt] = useState(0)
   const [code, setCode] = useState('')
   const [loading, setLoading] = useState<'' | 'novo' | 'rodar' | 'enviar' | 'solucao'>('')
   const [error, setError] = useState('')
@@ -434,6 +502,7 @@ function Challenges({ lang }: { lang: Lang }) {
   const solved = history.filter((h) => h.solved).length
 
   const open = (c: CodeChallenge) => {
+    setStartedAt(Date.now())
     setCur(c)
     setCode(c.code)
     setRun(null)
@@ -548,15 +617,15 @@ function Challenges({ lang }: { lang: Lang }) {
           </div>
 
           <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Nível</div>
-          <div className="mb-5 grid grid-cols-3 gap-2.5">
+          <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {LEVELS.map((l) => {
               const on = level === l
               const info = LEVEL_INFO[l]
               return (
                 <button key={l} onClick={() => setLevel(l)} className={`rounded-2xl border-2 p-3.5 text-left transition ${on ? 'border-[#0f8a63] bg-[#e9f9f2]' : 'border-line bg-white hover:border-[#9fe6cb]'}`}>
                   <span className="flex gap-1">
-                    {[1, 2, 3].map((k) => (
-                      <span key={k} className={`h-2 w-5 rounded-full ${k <= info.bars ? (on ? 'bg-[#0f8a63]' : 'bg-[#2fcf9b]') : 'bg-[#e6e8ee]'}`} />
+                    {[1, 2, 3, 4].map((k) => (
+                      <span key={k} className={`h-2 w-4 rounded-full ${k <= info.bars ? (on ? 'bg-[#0f8a63]' : 'bg-[#2fcf9b]') : 'bg-[#e6e8ee]'}`} />
                     ))}
                   </span>
                   <span className="mt-2 block font-bold">{l}</span>
@@ -565,6 +634,9 @@ function Challenges({ lang }: { lang: Lang }) {
               )
             })}
           </div>
+
+          <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Tempo</div>
+          <TimeLimitPicker value={limit} onChange={setLimit} color="#0f8a63" soft="#e9f9f2" />
 
           <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Tema</div>
           <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -650,6 +722,7 @@ function Challenges({ lang }: { lang: Lang }) {
         }
         actions={
           <>
+            {limit > 0 && <Countdown startedAt={startedAt} minutes={limit} stopped={cur.solved} />}
             {cur.hint && (
               <button onClick={() => setShowHint((v) => !v)} className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`}>
                 <Lightbulb size={13} /> Dica

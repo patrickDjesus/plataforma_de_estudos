@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Bug, CheckCircle2, ClipboardPaste, Copy, Download, Sparkles, Dices, Dumbbell, Gamepad2, GraduationCap, HeartPulse, Landmark, Loader2, Lock, Plus, Send, Store, Trash2, Truck, UtensilsCrossed, Wrench, XCircle } from 'lucide-react'
+import { Bug, CheckCircle2, Eye, Gauge, ClipboardPaste, Copy, Download, Sparkles, Dices, Dumbbell, Gamepad2, GraduationCap, HeartPulse, Landmark, Loader2, Lock, Plus, Send, Store, Trash2, Truck, UtensilsCrossed, Wrench, XCircle } from 'lucide-react'
 import { db, uid } from '../db/db'
 import type { OfficeLog, OfficeProject, OfficeTask } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
 import { PY_NOTE } from '../lib/pyRun'
+import { Scores } from './Scores'
 import { askConfirm } from './confirm'
 import { Capybara } from './Capybara'
 import { applyConceptResult, conceptId, conceptState, pickCandidates } from '../lib/concepts'
@@ -41,7 +42,15 @@ const LEVELS: { id: string; bars: number; text: string; tasks: number; lines: st
     text: 'código bagunçado, bugs sutis e regras de negócio',
     tasks: 6,
     lines: '110 a 150',
-    rules: 'Listas de dicionários, contagem e agrupamento, ordenação, validação de dados sujos, regras de negócio com várias faixas (desconto progressivo, frete por região, estoque mínimo). 2 ou 3 tarefas "bug", pelo menos uma sutil (erro de uma posição no range, arredondamento, >= vs >, lista alterada sem querer, acumulador que não zera). 1 "melhoria" que é arrumar uma função bagunçada sem quebrar o resto. Sem classes, bibliotecas ou recursão.',
+    rules: 'Listas de dicionários, contagem e agrupamento, ordenação, validação de dados sujos, regras de negócio com várias faixas (desconto progressivo, frete por região, estoque mínimo). 2 tarefas "bug", pelo menos uma sutil (erro de uma posição no range, arredondamento, >= vs >, lista alterada sem querer, acumulador que não zera). 1 "refatorar" (uma função bagunçada fica legível sem mudar o resultado) e 1 "testes" (escrever os testes de uma função que já existe). Sem classes, bibliotecas ou recursão.',
+  },
+  {
+    id: 'Pleno',
+    bars: 4,
+    text: 'legado, pedido vago, revisão e desempenho',
+    tasks: 7,
+    lines: '160 a 230',
+    rules: 'Código LEGADO de verdade: funções longas, nomes ruins, regra de negócio escondida em if aninhado, duplicação. Tarefas obrigatórias: 2 "bug" sutis (um deles só aparece com dado sujo ou caso de borda, e a mensagem nem diz qual função), 1 "refatorar", 1 "testes", 1 "otimizar" (uma função com laço dentro de laço que fica lenta com muitos itens; a solução usa dicionário/conjunto; os critérios exigem isso), 1 "revisao" (no "codigoExtra" vem a função que um colega escreveu, com 3 problemas plantados: um bug, um caso de borda esquecido e uma má prática; ele escreve a revisão como comentários "# REVISÃO:" acima da função). Pelo menos 1 tarefa tem a mensagem VAGA de propósito ("deixa o relatório mais justo", "arruma aquilo do desconto"): os critérios só ficam claros se ele perguntar; responda bem se ele perguntar. Pode usar classes simples se fizer sentido.',
   },
 ]
 
@@ -62,6 +71,29 @@ const KIND: Record<OfficeTask['kind'], { label: string; icon: ReactNode; cls: st
   nova: { label: 'Nova', icon: <Plus size={11} strokeWidth={3} />, cls: 'bg-[#e9f0ff] text-[#3e63f2]' },
   bug: { label: 'Bug', icon: <Bug size={11} strokeWidth={2.6} />, cls: 'bg-[#ffecef] text-[#c9273b]' },
   melhoria: { label: 'Melhoria', icon: <Wrench size={11} strokeWidth={2.6} />, cls: 'bg-[#fff4dc] text-[#b7791f]' },
+  refatorar: { label: 'Refatorar', icon: <Sparkles size={11} strokeWidth={2.6} />, cls: 'bg-[#f1ebff] text-[#6233d6]' },
+  testes: { label: 'Testes', icon: <CheckCircle2 size={11} strokeWidth={2.6} />, cls: 'bg-[#e9f9f2] text-[#0f8a63]' },
+  otimizar: { label: 'Otimizar', icon: <Gauge size={11} strokeWidth={2.6} />, cls: 'bg-[#e8f4ff] text-[#0b5cad]' },
+  revisao: { label: 'Revisar colega', icon: <Eye size={11} strokeWidth={2.6} />, cls: 'bg-[#fff0e6] text-[#c2410c]' },
+}
+const KINDS = Object.keys(KIND) as OfficeTask['kind'][]
+
+/**
+ * Memória do gerente: os problemas mais comuns que ele apontou nos seus projetos anteriores
+ * (de qualquer empresa), para o próximo projeto cobrar exatamente isso.
+ */
+export function managerMemory(projects: OfficeProject[], lang: Lang): string {
+  const notes: string[] = []
+  for (const p of [...projects].filter((x) => x.lang === lang).sort((a, b) => b.createdAt - a.createdAt).slice(0, 6)) {
+    for (const t of p.tasks) for (const r of t.reviews ?? []) if (!r.ok) notes.push(...r.points.slice(0, 2))
+    for (const tip of p.tips ?? []) notes.push(tip)
+  }
+  return notes
+    .map((x) => x.replace(/\s+/g, ' ').trim())
+    .filter((x, i, a) => x && a.indexOf(x) === i)
+    .slice(0, 8)
+    .map((x) => `- ${x.slice(0, 180)}`)
+    .join('\n')
 }
 
 /* ---------------- Prompts ---------------- */
@@ -85,9 +117,9 @@ const lit = (v: unknown, lang: Lang): string => {
 /** Linha de exemplo: chamada → resultado esperado, na sintaxe da linguagem. */
 const exampleLine = (t: OfficeTask, x: NonNullable<OfficeTask['tests']>[number], lang: Lang) => `${t.fn}(${x.args.map((a) => lit(a, lang)).join(', ')}) → ${lit(x.expected, lang)}`
 
-const projectPrompt = (lang: Lang, level: (typeof LEVELS)[number], sector: string, avoid: string[], novos: string[], revisao: string[]) => {
+const projectPrompt = (lang: Lang, level: (typeof LEVELS)[number], sector: string, avoid: string[], novos: string[], revisao: string[], memory = '') => {
   const py = lang === 'python'
-  return `Você é o gerente de uma empresa brasileira inventada e vai passar um PROJETO de programação para um funcionário novo. Ele ainda está aprendendo: já sabe o básico e está entrando no intermediário.
+  return `${memory ? `O QUE ESSE FUNCIONÁRIO COSTUMA ERRAR (de projetos anteriores, em outras empresas):\n${memory}\n- Faça pelo menos 1 tarefa que cobre exatamente um desses pontos fracos, sem avisar.\n- O gerente ouviu falar dele: em UMA mensagem, comente de leve o ponto fraco ("me falaram que você às vezes esquece a lista vazia, fica de olho").\n\n` : ''}Você é o gerente de uma empresa brasileira inventada e vai passar um PROJETO de programação para um funcionário novo. Ele ainda está aprendendo: já sabe o básico e está entrando no intermediário.
 Linguagem: ${LANG_NAME[lang]}. Cargo do funcionário: ${level.id}. Ramo da empresa: ${sector === 'Qualquer' ? 'escolha um ramo do dia a dia' : sector}.
 ${py ? PY_NOTE : ''}
 ${avoid.length ? `Não repita estas empresas: ${avoid.slice(0, 12).join('; ')}.` : ''}
@@ -103,13 +135,17 @@ Monte:
 - Exatamente ${level.tasks} tarefas, da mais fácil para a mais difícil. Cada tarefa mexe em UMA função, com nome em ${py ? 'snake_case' : 'camelCase'}, em português sem acento.
   Tipos:
   "nova": criar uma função, de preferência usando funções que já existem no arquivo.
-  "bug": o defeito já está DENTRO do codigoInicial, numa função que já existe ("codigoExtra" vazio). A mensagem é uma reclamação de cliente ou de colega descrevendo o SINTOMA ("cliente comprou 3 e pagou como 2", "o relatório de sexta veio com a Ana duplicada"), nunca a causa nem a linha. ${level.id === 'Júnior+' ? 'Não diga qual função é: ele tem que investigar.' : 'Pode dizer qual função está suspeita.'} Pode ter um comentário enganoso perto do bug ("isso aqui tá certo, já testei"). Cada bug é um erro que uma pessoa cometeria de verdade.
-  "melhoria": mudar uma função que já existe no arquivo (regra nova, validação, caso de borda, deixar legível sem mudar o resultado).
+  "bug": o defeito já está DENTRO do codigoInicial, numa função que já existe ("codigoExtra" vazio). A mensagem é uma reclamação de cliente ou de colega descrevendo o SINTOMA ("cliente comprou 3 e pagou como 2", "o relatório de sexta veio com a Ana duplicada"), nunca a causa nem a linha. ${level.id === 'Júnior+' || level.id === 'Pleno' ? 'Não diga qual função é: ele tem que investigar.' : 'Pode dizer qual função está suspeita.'} Pode ter um comentário enganoso perto do bug ("isso aqui tá certo, já testei"). Cada bug é um erro que uma pessoa cometeria de verdade.
+  "melhoria": mudar uma função que já existe no arquivo (regra nova, validação, caso de borda).
+  "refatorar": uma função feia (nomes ruins, if aninhado, repetição) que funciona: deixar legível SEM mudar o resultado. Os testes são os mesmos de antes; os critérios falam de legibilidade concreta (nomes claros, sem repetição, função menor).
+  "testes": ele escreve uma função "testar_NOME" (ou testarNome) sem parâmetros, com asserts que cobrem os casos normais e de borda da função NOME que já existe e está certa. "funcao" é o nome da função de teste, e "testes" é [{"args":[],"esperado":null}]. Os critérios dizem quais casos os asserts precisam cobrir.
+  "otimizar": a função funciona mas é lenta (laço dentro de laço, busca repetida em lista). Os critérios pedem a técnica (dicionário, conjunto, um laço só) e os testes conferem o resultado.
+  "revisao": "codigoExtra" traz a função de um colega com problemas plantados. Ele escreve a revisão em comentários "${py ? '#' : '//'} REVISÃO:" acima da função, sem precisar corrigir. Sem "funcao" e sem "testes"; os critérios listam os problemas que ele precisa achar.
   ${level.rules}
   CLAREZA (o mais importante): a mensagem e os critérios têm que deixar 100% claro o que a função recebe, o que devolve e o que fazer nos casos especiais. Os "criterios" listam TUDO que vai ser cobrado na revisão; nada fora deles pode ser cobrado depois. Os "testes" batem exatamente com os critérios (confira cada um de cabeça, rodando no código corrigido, antes de responder).
   "mensagem": a ordem do gerente, como mensagem de chat do trabalho, 2 a 4 frases, com o motivo (cliente reclamou, o caixa precisa, o dono pediu...). Pode citar colegas.
   "criterios": 2 a 4 critérios objetivos, cada um verificável por um teste.
-  "codigoExtra": código que entra no fim do arquivo quando a tarefa começa. Em "nova": só a assinatura da função com um comentário TODO dentro${py ? ' e pass' : ''}. Em "bug" e "melhoria": vazio (a função já está no arquivo).
+  "codigoExtra": código que entra no fim do arquivo quando a tarefa começa. Em "nova" e "testes": só a assinatura da função com um comentário TODO dentro${py ? ' e pass' : ''}. Em "revisao": a função do colega. Nos outros: vazio (a função já está no arquivo).
   "testes": 3 a 5 testes chamando a função só com valores JSON (números, textos, listas, objetos, true/false). Cada teste funciona sozinho, sem depender de outra tarefa ter mudado os dados.
   "dica": uma pista que não entrega a resposta.
 ${
@@ -195,17 +231,22 @@ Arquivo final:
 \`\`\`
 ${code}
 \`\`\`
-Dê a avaliação final, lembrando que ele está aprendendo (cargo ${p.level}): nota inteira de 0 a 10, um veredito de 1 a 2 frases e até 3 dicas para crescer.
+Dê a avaliação final, rígida mas justa para o cargo ${p.level}. Dê uma nota de 0 a 10 para cada critério:
+- "clareza": nomes, legibilidade, comentários úteis (não óbvios);
+- "bordas": lista vazia, valores no limite, dado sujo, divisão por zero;
+- "organizacao": funções pequenas, sem repetição, reaproveita o que já existe no arquivo;
+- "testes": quantas entregas precisou até aprovar (1 entrega por tarefa = 10; muitas tentativas baixam).
+A "nota" geral é a média arredondada. Veredito de 1 a 2 frases e até 3 dicas concretas para crescer (cite trechos do código).
 ${VOZ}
-Responda SOMENTE com JSON: {"nota":8,"veredito":"","dicas":[""]}`
+Responda SOMENTE com JSON: {"nota":8,"notas":{"clareza":8,"bordas":7,"organizacao":8,"testes":9},"veredito":"","dicas":[""]}`
 
 /* ---------------- Peças ---------------- */
 
 function Bars({ n, on }: { n: number; on: boolean }) {
   return (
     <span className="flex gap-1">
-      {[1, 2, 3].map((k) => (
-        <span key={k} className={`h-2 w-5 rounded-full ${k <= n ? (on ? 'bg-[#3e63f2]' : 'bg-[#8aa2ff]') : 'bg-[#e6e8ee]'}`} />
+      {[1, 2, 3, 4].map((k) => (
+        <span key={k} className={`h-2 w-4 rounded-full ${k <= n ? (on ? 'bg-[#3e63f2]' : 'bg-[#8aa2ff]') : 'bg-[#e6e8ee]'}`} />
       ))}
     </span>
   )
@@ -239,7 +280,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
       const cand = pickCandidates(lang, LEVELS.indexOf(lv) + 1, await db.concepts.toArray(), Date.now())
       type Raw = { titulo?: string; tipo?: string; mensagem?: string; criterios?: string[]; funcao?: string; codigoExtra?: string; testes?: { args?: unknown[]; esperado?: unknown }[]; dica?: string; conceito?: string; conceitoTipo?: string }
       const o = await ai.json<{ ramo?: string; empresa?: string; produto?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; arquivo?: string; codigoInicial?: string; tarefas?: Raw[] }>(
-        projectPrompt(lang, lv, sector, projects.map((p) => p.company), cand.novos, cand.revisao),
+        projectPrompt(lang, lv, sector, projects.map((p) => p.company), cand.novos, cand.revisao, managerMemory(projects, lang)),
         { fresh: true, tier: 'complex' },
       )
       // No máximo um conceito novo e uma revisão, e só da lista oferecida
@@ -256,7 +297,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
         .map((t, i) => ({
           id: `T-${i + 1}`,
           title: String(t.titulo),
-          kind: t.tipo === 'bug' || t.tipo === 'melhoria' ? t.tipo : 'nova',
+          kind: KINDS.includes(t.tipo as OfficeTask['kind']) ? (t.tipo as OfficeTask['kind']) : 'nova',
           message: String(t.mensagem),
           criteria: (t.criterios ?? []).map(String).slice(0, 5),
           patch: t.codigoExtra ? String(t.codigoExtra) : undefined,
@@ -308,7 +349,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
         </div>
 
         <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Seu cargo</div>
-        <div className="mb-5 grid gap-2.5 sm:grid-cols-3">
+        <div className="mb-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {LEVELS.map((l) => {
             const on = level === l.id
             return (
@@ -500,11 +541,13 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
     try {
       const ai = await getAI()
       if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui.')
-      const o = await ai.json<{ nota?: number; veredito?: string; dicas?: string[] }>(finalPrompt(await fresh(), finalCode), { fresh: true })
-      const grade = Math.max(0, Math.min(10, Math.round(Number(o?.nota ?? 7))))
+      const o = await ai.json<{ nota?: number; notas?: Record<string, unknown>; veredito?: string; dicas?: string[] }>(finalPrompt(await fresh(), finalCode), { fresh: true, tier: 'complex' })
+      const clamp = (v: unknown) => Math.max(0, Math.min(10, Math.round(Number(v ?? 7)) || 0))
+      const scores = o?.notas ? { clareza: clamp(o.notas.clareza), bordas: clamp(o.notas.bordas), organizacao: clamp(o.notas.organizacao), testes: clamp(o.notas.testes) } : undefined
+      const grade = scores ? Math.round((scores.clareza + scores.bordas + scores.organizacao + scores.testes) / 4) : clamp(o?.nota)
       const verdict = String(o?.veredito ?? '')
       const tips = Array.isArray(o?.dicas) ? o.dicas.map(String).slice(0, 3) : []
-      await db.projects.update(p.id, { finishedAt: Date.now(), grade, verdict, tips, current: p.tasks.length })
+      await db.projects.update(p.id, { finishedAt: Date.now(), grade, verdict, tips, current: p.tasks.length, ...(scores ? { scores } : {}) })
       // Vai para a Biblioteca junto com os códigos aprovados
       await db.snippets.add({ id: uid(), createdAt: Date.now(), lang: p.lang, goal: `${p.company}: ${p.product}`, code: finalCode, grade, verdict, tips })
       playSfx('ok')
@@ -904,6 +947,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
                   <div className="min-w-0 text-[13px] text-slate-700">
                     <div className="font-display font-bold text-[#3e63f2]">Projeto entregue</div>
                     <p className="mt-0.5">{p.verdict}</p>
+                    {p.scores && <Scores s={p.scores} />}
                   </div>
                 </div>
               )}

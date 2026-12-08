@@ -11,7 +11,7 @@ export type Case =
   | { type: 'banco'; id: string; at: number; done: boolean; project: SqlProject }
 
 const LANG_LABEL = { python: 'Python', javascript: 'JavaScript' } as const
-const OFFICE_KIND = { nova: 'Funcionalidade nova', bug: 'Correção de bug', melhoria: 'Melhoria' } as const
+export const OFFICE_KIND = { nova: 'Funcionalidade nova', bug: 'Correção de bug', melhoria: 'Melhoria', refatorar: 'Refatoração', testes: 'Testes', otimizar: 'Otimização', revisao: 'Revisão de código' } as const
 const date = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })
 
 export function buildCases(code: OfficeProject[], sql: SqlProject[]): Case[] {
@@ -54,6 +54,7 @@ export function caseReadme(c: Case): string {
     L.push('## Solução final', '', `\`${p.fileName}\``, '', '```' + fence, p.code.trim(), '```', '')
     if (p.finishedAt) {
       L.push('## Avaliação', '', `**Nota:** ${p.grade ?? '-'}/10`, '')
+      if (p.scores) L.push(`Clareza ${p.scores.clareza} · Casos de borda ${p.scores.bordas} · Organização ${p.scores.organizacao} · Entregas ${p.scores.testes}`, '')
       if (p.verdict) L.push(p.verdict, '')
       if (p.tips?.length) L.push(...p.tips.map((x) => `- ${x}`), '')
     }
