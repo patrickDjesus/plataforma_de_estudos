@@ -334,9 +334,13 @@ export interface SqlChallenge {
   /** Para "alteracao": SELECT que mostra se o banco ficou certo. */
   check?: string
   hint?: string
+  /** Dicas em 3 níveis: direção, qual cláusula, metade da consulta. */
+  hints?: string[]
   code: string
   solved: boolean
   solvedAt?: number
+  /** Outros jeitos certos de escrever (conferidos no banco). */
+  alternatives?: { label: string; sql: string }[]
   attempts: number
   feedback?: string
 }
@@ -345,8 +349,8 @@ export interface SqlChallenge {
 export interface SqlTask {
   id: string
   title: string
-  /** relatorio = consulta; correcao = consertar dados; estrutura = mudar tabelas. */
-  kind: 'relatorio' | 'correcao' | 'estrutura'
+  /** relatorio = consulta; correcao = consertar dados; estrutura = mudar tabelas; incidente = algo quebrou e precisa recuperar. */
+  kind: 'relatorio' | 'correcao' | 'estrutura' | 'incidente'
   message: string
   answer: 'consulta' | 'alteracao'
   /** SQL que muda a empresa antes deste pedido (ex.: chegou uma tabela nova). */

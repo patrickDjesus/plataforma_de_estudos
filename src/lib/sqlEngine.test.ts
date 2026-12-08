@@ -34,3 +34,16 @@ describe('sqlEngine', () => {
     expect((await checkSql(ch, "INSERT INTO alunos (nome, nota, turma) VALUES ('Duda', 8, 'B')")).ok).toBe(false)
   })
 })
+
+describe('temas avançados no SQLite do site', () => {
+  it('funções de janela, CTE e EXPLAIN QUERY PLAN funcionam', async () => {
+    const setup = `CREATE TABLE v (id INTEGER PRIMARY KEY, loja TEXT, valor REAL);
+WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) INSERT INTO v (loja, valor) SELECT 'L' || (i % 5), i FROM n;`
+    const top = { kind: 'consulta' as const, setup, solution: 'SELECT loja, valor FROM (SELECT loja, valor, ROW_NUMBER() OVER (PARTITION BY loja ORDER BY valor DESC) r FROM v) WHERE r = 1 ORDER BY loja' }
+    const cte = 'WITH m AS (SELECT loja, MAX(valor) valor FROM v GROUP BY loja) SELECT loja, valor FROM m ORDER BY loja'
+    expect((await checkSql(top, cte)).ok).toBe(true)
+    const idx = { kind: 'alteracao' as const, setup, solution: 'CREATE INDEX idx_v_loja ON v(loja)', check: "EXPLAIN QUERY PLAN SELECT * FROM v WHERE loja = 'L1'" }
+    expect((await checkSql(idx, 'CREATE INDEX idx_v_loja ON v (loja);')).ok).toBe(true)
+    expect((await checkSql(idx, 'SELECT 1')).ok).toBe(false)
+  })
+})

@@ -12,17 +12,36 @@ import { askConfirm } from './confirm'
 import { Capybara } from './Capybara'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 import { Fx } from './Fx'
-import { RichText } from './CodeLab'
+import { Countdown, RichText, TimeLimitPicker } from './CodeLab'
 import { SqlOffice } from './SqlOffice'
 
-const LEVELS = ['Bem fácil', 'Fácil', 'Médio', 'Difícil']
+const LEVELS = ['Fácil', 'Médio', 'Difícil', 'Entrevista']
 const LEVEL_INFO: Record<string, { bars: number; hint: string }> = {
-  'Bem fácil': { bars: 1, hint: 'Uma tabela, um filtro.' },
-  Fácil: { bars: 2, hint: 'Filtros, ordem e contas.' },
-  Médio: { bars: 3, hint: 'Grupos e JOIN.' },
-  Difícil: { bars: 4, hint: 'Várias tabelas, subconsultas.' },
+  Fácil: { bars: 1, hint: 'Filtros, ordem e contas.' },
+  Médio: { bars: 2, hint: 'Grupos, JOIN e subconsulta.' },
+  Difícil: { bars: 3, hint: 'Janela, CTE, CASE e datas.' },
+  Entrevista: { bars: 4, hint: 'Como cai em vaga de dados.' },
 }
-const TOPICS = ['Qualquer', 'SELECT e WHERE', 'ORDER BY e LIMIT', 'COUNT, SUM e AVG', 'GROUP BY e HAVING', 'JOIN', 'Subconsultas', 'INSERT, UPDATE e DELETE', 'CREATE TABLE e chaves']
+const TOPIC_GROUPS: { label: string; items: string[] }[] = [
+  { label: 'Básico', items: ['Qualquer', 'SELECT e WHERE', 'ORDER BY e LIMIT', 'COUNT, SUM e AVG', 'GROUP BY e HAVING', 'JOIN', 'Subconsultas', 'INSERT, UPDATE e DELETE'] },
+  { label: 'Avançado', items: ['Funções de janela', 'CTE (WITH)', 'CASE WHEN', 'Datas'] },
+  { label: 'Engenharia de dados', items: ['Limpeza de dados', 'Qualidade de dados', 'Carga incremental', 'Modelo estrela', 'Modelagem (criar tabelas)', 'Índices e desempenho', 'Explorar banco desconhecido'] },
+]
+const TOPICS = TOPIC_GROUPS.flatMap((g) => g.items)
+/** O que cada tema cobra (vai para a IA). */
+const TOPIC_RULES: Record<string, string> = {
+  'Funções de janela': 'ROW_NUMBER, RANK, DENSE_RANK, SUM/AVG OVER (PARTITION BY ... ORDER BY ...), LAG/LEAD. Ex.: "top 3 de cada categoria", "total acumulado por mês", "diferença para o mês anterior".',
+  'CTE (WITH)': 'consulta em etapas com WITH (uma ou mais CTEs), inclusive WITH RECURSIVE quando fizer sentido (hierarquia, calendário).',
+  'CASE WHEN': 'classificar linhas em faixas, contagem condicional (SUM(CASE WHEN ...)), pivotar colunas.',
+  Datas: "datas em texto 'AAAA-MM-DD' com date(), strftime('%Y-%m', ...), julianday() para diferença de dias, 'últimos 30 dias', agrupar por mês/semana.",
+  'Limpeza de dados': 'dados sujos de propósito: nomes com espaços e caixa diferente (TRIM, LOWER), duplicados, valores vazios vs NULL, números guardados como texto (CAST). Ele limpa com UPDATE/DELETE ou devolve a versão limpa num SELECT.',
+  'Qualidade de dados': 'achar problemas: pedidos sem cliente (LEFT JOIN ... IS NULL), chaves duplicadas, valores fora da faixa, datas no futuro. A resposta é um relatório dos registros com problema.',
+  'Carga incremental': 'existe uma tabela de staging com dados novos e alterados: inserir só os novos (INSERT ... SELECT ... WHERE NOT EXISTS) e/ou atualizar os que mudaram, sem duplicar. Pode usar INSERT ... ON CONFLICT DO UPDATE (upsert).',
+  'Modelo estrela': 'tabela de fatos (vendas) e dimensões (produto, cliente, data/calendário): consultas analíticas que juntam fatos e dimensões e agregam por atributos das dimensões.',
+  'Modelagem (criar tabelas)': 'tipo "alteracao": a mensagem descreve o negócio e os dados chegam numa tabela bruta (staging). Ele cria as tabelas normalizadas com os NOMES EXATOS de tabelas e colunas que o enunciado define (com PRIMARY KEY e FOREIGN KEY) e carrega os dados da staging. A conferência é um SELECT de relatório com JOIN nas tabelas novas.',
+  'Índices e desempenho': 'a montagem gera uma tabela GRANDE com WITH RECURSIVE (20 mil a 50 mil linhas, nada de INSERT linha a linha). Tipo "alteracao": ele cria o índice certo para uma consulta lenta. O enunciado diz o NOME exato do índice e a consulta lenta. A conferência é: EXPLAIN QUERY PLAN <a consulta lenta> (assim só passa se o plano usar o índice).',
+  'Explorar banco desconhecido': 'banco com 4 a 6 tabelas e nomes de colunas pouco óbvios, SEM explicar a estrutura no enunciado. Só a pergunta de negócio ("quem foi o cliente que mais gastou em março?"). Ele precisa explorar as tabelas sozinho.',
+}
 const BRAND = { from: '#38bdf8', to: '#0b5cad', ink: '#0b5cad', soft: '#e8f4ff', line: '#a9d6ff' }
 export const ideBtn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-40'
 const SANDBOX_KEY = 'mendonca-sql-livre'
@@ -30,21 +49,29 @@ const SANDBOX_CODE_KEY = 'mendonca-sql-livre-codigo'
 
 /* ---------------- Prompts ---------------- */
 
-const challengePrompt = (level: string, topic: string, avoid: string[]) => `Você cria desafios de BANCO DE DADOS (SQL) para um estudante de Engenharia de Dados que está aprendendo.
-O banco é SQLite (use só SQL que o SQLite aceita: sem SHOW, sem AUTO_INCREMENT, sem funções do MySQL/Postgres como NOW(); datas como texto 'AAAA-MM-DD').
-Nível: ${level}. Tema: ${topic === 'Qualquer' ? 'qualquer um adequado ao nível' : topic}.
+const challengePrompt = (level: string, topic: string, avoid: string[]) => `Você cria desafios de BANCO DE DADOS (SQL) para um estudante de Engenharia de Dados que quer ficar bom de verdade e passar em entrevista de vaga de dados.
+O banco é SQLite 3.4x (aceita funções de janela, CTE, WITH RECURSIVE, upsert; sem SHOW, AUTO_INCREMENT, NOW(), ILIKE; datas como texto 'AAAA-MM-DD').
+Nível: ${level}. Tema: ${topic === 'Qualquer' ? 'qualquer um adequado ao nível' : `${topic}: ${TOPIC_RULES[topic] ?? ''}`}.
+Níveis: "Fácil" = uma tabela, filtro e ordem. "Médio" = GROUP BY, JOIN de 2 tabelas, subconsulta simples. "Difícil" = 3+ tabelas, funções de janela, CTE, CASE, datas, armadilhas com NULL e empate. "Entrevista" = pergunta típica de entrevista de analista/engenheiro de dados (top N por grupo, retenção, sessões, segundo maior, crescimento mês a mês), enunciado curto e direto.
 ${avoid.length ? `Não repita estes desafios: ${avoid.slice(0, 15).join('; ')}.` : ''}
 Regras:
 - Um cenário realista e simples (loja, escola, clínica, streaming, delivery, biblioteca, time de futebol...), com 1 a 4 tabelas bem nomeadas em português, sem acento, snake_case.
-- "montagem": CREATE TABLE com chaves primárias (e estrangeiras quando houver relação) e INSERT com 6 a 15 linhas por tabela, com dados variados que deixem o desafio interessante (inclua casos que pegam quem erra: NULL, empate, valor no limite).
+- "montagem": CREATE TABLE com chaves primárias (e estrangeiras quando houver relação) e dados variados que deixem o desafio interessante (inclua casos que pegam quem erra: NULL, empate, valor no limite, duplicado). Fácil/Médio: 10 a 30 linhas por tabela com INSERT. Difícil/Entrevista: centenas de linhas geradas com WITH RECURSIVE + INSERT ... SELECT (use abs(random()) % N ou expressões com o contador para variar), mais algumas linhas escritas à mão com os casos especiais.
 - "tipo": "consulta" quando a resposta é um SELECT; "alteracao" quando ele precisa mudar o banco (INSERT, UPDATE, DELETE, CREATE TABLE, ALTER TABLE).
 - "solucao": o SQL certo. Para "consulta", termina com o SELECT da resposta. Se a ordem importa, peça a ordem no enunciado e use ORDER BY.
 - "conferencia": só para "alteracao": um SELECT que mostra se o banco ficou certo (com ORDER BY). Para "consulta", deixe "".
 - "enunciado": 2 a 4 frases dizendo exatamente o que trazer (quais colunas, em que ordem) ou o que mudar. Fale como um colega de trabalho pedindo algo.
-- "dica": uma pista que não entrega a resposta.
+- "dicas": exatamente 3 dicas, da mais leve para a mais forte: 1) a direção (o que pensar), 2) qual cláusula ou função usar, 3) metade da consulta pronta (o começo), sem entregar o fim.
 - "codigoInicial": só um comentário SQL curto (-- ...) para ele começar.
 Responda SOMENTE com JSON:
-{"titulo":"curto","enunciado":"","tipo":"consulta","montagem":"","solucao":"","conferencia":"","dica":"","codigoInicial":"-- "}`
+{"titulo":"curto","enunciado":"","tipo":"consulta","montagem":"","solucao":"","conferencia":"","dicas":["","",""],"codigoInicial":"-- "}`
+
+const alternativesPrompt = (c: SqlChallenge) => `Desafio de SQL (SQLite): "${c.title}". ${c.statement}
+Banco:
+${c.setup.slice(0, 2500)}
+Uma solução certa: ${c.solution}
+Escreva 2 OUTRAS soluções certas, com técnicas diferentes entre si e da original (ex.: JOIN vs subconsulta, CTE vs subconsulta, janela vs GROUP BY), que devolvam exatamente o mesmo resultado no SQLite.
+Responda SOMENTE com JSON: {"alternativas":[{"tecnica":"nome curto, ex.: Com CTE","sql":""}]}`
 
 const explainPrompt = (c: SqlChallenge, code: string, v: Verdict) => `Você é a Mendi, tutora de banco de dados, paciente e direta. O aluno está aprendendo SQL (SQLite).
 Desafio: "${c.title}". ${c.statement}
@@ -58,6 +85,8 @@ ${v.ok ? 'Elogie em 1 frase e dê 1 dica para escrever a consulta de um jeito ai
 Responda em texto simples, sem títulos. Use \`crase\` para nomes de tabela, coluna e comandos.`
 
 /* ---------------- Peças ---------------- */
+
+const fmtMs = (ms: number) => (ms < 1 ? 'menos de 1 ms' : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1).replace('.', ',')} s`)
 
 const fmtCell = (v: Cell) => (v === null ? 'NULL' : v instanceof Uint8Array ? `<${v.length} bytes>` : String(v))
 
@@ -128,13 +157,14 @@ export function TerminalLog({ log, onClear }: { log: LogEntry[]; onClear: () => 
                     <ResultGrid columns={o.columns} rows={o.rows} />
                     <div className="text-[11px] text-[#596071]">
                       {o.rows.length} linha{o.rows.length === 1 ? '' : 's'}
+                      {o.ms !== undefined ? ` · ${fmtMs(o.ms)}` : ''}
                     </div>
                   </>
                 ) : (
                   <div className="text-[#8a93a8]">(nenhuma linha)</div>
                 )
               ) : o.kind === 'ok' ? (
-                <div className="text-[#7ef0b5]">✓ ok{o.changes ? ` · ${o.changes} linha${o.changes === 1 ? '' : 's'} alterada${o.changes === 1 ? '' : 's'}` : ''}</div>
+                <div className="text-[#7ef0b5]">✓ ok{o.changes ? ` · ${o.changes} linha${o.changes === 1 ? '' : 's'} alterada${o.changes === 1 ? '' : 's'}` : ''}{o.ms !== undefined && o.ms >= 1 ? <span className="text-[#596071]"> · {fmtMs(o.ms)}</span> : null}</div>
               ) : (
                 <div className="flex gap-2 rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-rose-300">
                   <XCircle size={14} className="mt-0.5 shrink-0" />
@@ -290,6 +320,7 @@ function Challenges() {
   const [cur, setCur] = useState<SqlChallenge | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [limit, onLimit] = useState(0)
   const solved = history.filter((h) => h.solved).length
 
   const create = async () => {
@@ -301,7 +332,7 @@ function Challenges() {
       await loadSql()
       // A IA às vezes erra o SQL de montagem: confere rodando de verdade e tenta de novo uma vez
       for (let attempt = 0; attempt < 2; attempt++) {
-        const o = await ai.json<{ titulo?: string; enunciado?: string; tipo?: string; montagem?: string; solucao?: string; conferencia?: string; dica?: string; codigoInicial?: string }>(
+        const o = await ai.json<{ titulo?: string; enunciado?: string; tipo?: string; montagem?: string; solucao?: string; conferencia?: string; dica?: string; dicas?: string[]; codigoInicial?: string }>(
           challengePrompt(level, topic, history.map((h) => h.title)),
           { tier: attempt ? 'complex' : 'quick', fresh: true },
         )
@@ -317,7 +348,8 @@ function Challenges() {
           setup: String(o.montagem),
           solution: String(o.solucao),
           check: o.conferencia ? String(o.conferencia) : undefined,
-          hint: o.dica ? String(o.dica) : undefined,
+          hint: o.dicas?.[0] ? String(o.dicas[0]) : o.dica ? String(o.dica) : undefined,
+          hints: Array.isArray(o.dicas) ? o.dicas.map(String).filter(Boolean).slice(0, 3) : undefined,
           code: String(o.codigoInicial || '-- Escreva seu SQL aqui\n'),
           solved: false,
           attempts: 0,
@@ -338,7 +370,7 @@ function Challenges() {
     }
   }
 
-  if (cur) return <ChallengeView key={cur.id} initial={cur} onBack={() => setCur(null)} />
+  if (cur) return <ChallengeView key={cur.id} initial={cur} limit={limit} onBack={() => setCur(null)} />
 
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[1fr_300px]">
@@ -370,16 +402,26 @@ function Challenges() {
           })}
         </div>
 
+        <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Tempo</div>
+        <TimeLimitPicker value={limit} onChange={onLimit} color={BRAND.ink} soft={BRAND.soft} />
+
         <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Tema</div>
-        <div className="mb-6 flex flex-wrap gap-2">
-          {TOPICS.map((t) => {
-            const on = topic === t
-            return (
-              <button key={t} onClick={() => setTopic(t)} className="rounded-xl border-2 px-3 py-1.5 font-mono text-[12.5px] font-bold transition" style={{ borderColor: on ? BRAND.ink : '#e6e8ee', background: on ? BRAND.soft : '#fff', color: on ? BRAND.ink : '#475569' }}>
-                {t}
-              </button>
-            )
-          })}
+        <div className="mb-6 space-y-3">
+          {TOPIC_GROUPS.map((g) => (
+            <div key={g.label}>
+              <div className="mb-1.5 text-[11px] font-semibold text-muted">{g.label}</div>
+              <div className="flex flex-wrap gap-2">
+                {g.items.map((t) => {
+                  const on = topic === t
+                  return (
+                    <button key={t} onClick={() => setTopic(t)} className="rounded-xl border-2 px-3 py-1.5 font-mono text-[12.5px] font-bold transition" style={{ borderColor: on ? BRAND.ink : '#e6e8ee', background: on ? BRAND.soft : '#fff', color: on ? BRAND.ink : '#475569' }}>
+                      {t}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
         </div>
 
         {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
@@ -428,15 +470,18 @@ function Challenges() {
   )
 }
 
-function ChallengeView({ initial, onBack }: { initial: SqlChallenge; onBack: () => void }) {
+function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; onBack: () => void; limit?: number }) {
   const [cur, setCur] = useState(initial)
   const [code, setCode] = useState(initial.code)
   const live = useLiveDb(() => freshDb(cur.setup), cur.id)
   const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [busy, setBusy] = useState<'' | 'conferir' | 'explicar'>('')
   const [talk, setTalk] = useState('')
-  const [showHint, setShowHint] = useState(false)
+  const [hintLevel, setHintLevel] = useState(0)
   const [showSolution, setShowSolution] = useState(false)
+  const [startedAt] = useState(() => Date.now())
+  const [altBusy, setAltBusy] = useState(false)
+  const hints = cur.hints?.length ? cur.hints : cur.hint ? [cur.hint] : []
   const box = useRef<HTMLDivElement>(null)
   const codeRef = useRef(code)
   codeRef.current = code
@@ -468,6 +513,27 @@ function ChallengeView({ initial, onBack }: { initial: SqlChallenge; onBack: () 
       } else playSfx('bad')
     } finally {
       setBusy('')
+    }
+  }
+
+  /** Outros jeitos certos: a IA sugere, o banco confere, e só aparece o que dá o mesmo resultado. */
+  const alternatives = async () => {
+    setAltBusy(true)
+    try {
+      const ai = await getAI()
+      if (!ai) throw new Error()
+      const o = await ai.json<{ alternativas?: { tecnica?: string; sql?: string }[] }>(alternativesPrompt(cur), { fresh: true })
+      const ok: { label: string; sql: string }[] = [{ label: 'A solução da Mendi', sql: cur.solution }]
+      for (const a of o?.alternativas ?? []) {
+        if (!a?.sql) continue
+        const v = await checkSql(cur, String(a.sql)).catch(() => ({ ok: false }) as Verdict)
+        if (v.ok) ok.push({ label: String(a.tecnica ?? 'Outro jeito'), sql: String(a.sql) })
+      }
+      persist({ alternatives: ok })
+    } catch {
+      persist({ alternatives: [{ label: 'A solução da Mendi', sql: cur.solution }] })
+    } finally {
+      setAltBusy(false)
     }
   }
 
@@ -504,9 +570,10 @@ function ChallengeView({ initial, onBack }: { initial: SqlChallenge; onBack: () 
         }
         actions={
           <>
-            {cur.hint && (
-              <button onClick={() => setShowHint((v) => !v)} className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`}>
-                <Lightbulb size={13} /> Dica
+            {limit > 0 && <Countdown startedAt={startedAt} minutes={limit} stopped={cur.solved} />}
+            {hints.length > 0 && hintLevel < hints.length && (
+              <button onClick={() => setHintLevel((v) => v + 1)} className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`} title="Cada clique mostra uma dica mais forte">
+                <Lightbulb size={13} /> Dica {hints.length > 1 ? `${hintLevel + 1}/${hints.length}` : ''}
               </button>
             )}
             <button
@@ -555,11 +622,11 @@ function ChallengeView({ initial, onBack }: { initial: SqlChallenge; onBack: () 
               <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{cur.statement}</p>
               {cur.kind === 'consulta' && <p className="mt-2 text-[12px] text-[#8a93a8]">A resposta é o último SELECT do seu código.</p>}
             </div>
-            {showHint && cur.hint && (
-              <div className="capi-pop rounded-xl border border-[#ffd34d]/30 bg-[#ffd34d]/10 px-3.5 py-2.5 text-sm text-[#ffe08a]">
-                <Fx name="bulb" /> {cur.hint}
+            {hints.slice(0, hintLevel).map((h, i) => (
+              <div key={i} className="capi-pop rounded-xl border border-[#ffd34d]/30 bg-[#ffd34d]/10 px-3.5 py-2.5 text-sm whitespace-pre-wrap text-[#ffe08a]">
+                <Fx name="bulb" /> <b>Dica {i + 1}:</b> {h}
               </div>
-            )}
+            ))}
             {showSolution && <pre className="capi-pop thin-scroll overflow-x-auto rounded-xl bg-black/30 px-3.5 py-3 font-mono text-[12.5px] leading-[1.55] whitespace-pre-wrap text-[#e6e9f2]">{cur.solution}</pre>}
             <div>
               <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">
@@ -611,12 +678,27 @@ function ChallengeView({ initial, onBack }: { initial: SqlChallenge; onBack: () 
                   {verdict.ok ? 'Dá pra melhorar?' : 'Me explica o erro'}
                 </button>
               )}
+              {verdict.ok && !cur.alternatives?.length && (
+                <button onClick={alternatives} disabled={altBusy} className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+                  {altBusy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Outros jeitos de resolver
+                </button>
+              )}
               {verdict.ok && (
                 <button onClick={onBack} className="rounded-xl px-4 py-2 text-sm font-bold text-white hover:brightness-110" style={{ background: BRAND.ink }}>
                   Próximo desafio
                 </button>
               )}
             </div>
+            {verdict.ok && cur.alternatives && cur.alternatives.length > 0 && (
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                {cur.alternatives.map((a, i) => (
+                  <div key={i} className="min-w-0 rounded-xl bg-[#16181d] p-3">
+                    <div className="mb-1.5 text-[11px] font-bold tracking-wider text-[#7cc4ff] uppercase">{a.label}</div>
+                    <pre className="thin-scroll overflow-x-auto font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-[#e6e9f2]">{a.sql}</pre>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

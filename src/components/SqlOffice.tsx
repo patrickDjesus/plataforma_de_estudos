@@ -16,7 +16,7 @@ import { ResultGrid, SchemaPanel, TerminalLog, ideBtn, useLiveDb } from './SqlLa
 const LEVELS = [
   { id: 'Iniciante', hint: 'SELECT, WHERE e ORDER BY' },
   { id: 'Intermediário', hint: 'GROUP BY, JOIN e correções' },
-  { id: 'Avançado', hint: 'Subconsultas e estrutura' },
+  { id: 'Avançado', hint: 'Janela, CTE, índices e incidentes' },
 ]
 const INK = '#0b5cad'
 
@@ -62,12 +62,12 @@ export function SqlOffice() {
         } catch {
           continue
         }
-        for (const r of o.pedidos.slice(0, 6)) {
+        for (const r of o.pedidos.slice(0, 10)) {
           if (!r?.mensagem || !r.solucao) continue
           const task: SqlTask = {
             id: uid(),
             title: String(r.titulo ?? 'Pedido'),
-            kind: r.tipo === 'correcao' ? 'correcao' : r.tipo === 'estrutura' ? 'estrutura' : 'relatorio',
+            kind: r.tipo === 'correcao' || r.tipo === 'estrutura' || r.tipo === 'incidente' ? r.tipo : 'relatorio',
             message: String(r.mensagem),
             answer: r.resposta === 'alteracao' ? 'alteracao' : 'consulta',
             patch: r.mudanca?.trim() ? String(r.mudanca) : undefined,
@@ -83,7 +83,7 @@ export function SqlOffice() {
           const v = await checkSql({ kind: task.answer, setup: stateBefore(candidate, candidate.tasks.length - 1), solution: task.solution, check: task.check }, task.solution).catch(() => ({ ok: false }) as Verdict)
           if (v.ok) p.tasks.push(task)
         }
-        if (p.tasks.length < 3) continue
+        if (p.tasks.length < 4) continue
         p.tasks[0].log = [{ at: Date.now(), who: 'gerente', text: p.tasks[0].message }]
         await db.sqlProjects.add(p)
         setOpenId(p.id)

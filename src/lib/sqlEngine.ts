@@ -27,8 +27,8 @@ export function loadSql(): Promise<SqlJsStatic> {
 
 export type Cell = string | number | null | Uint8Array
 export type StepOut =
-  | { sql: string; kind: 'rows'; columns: string[]; rows: Cell[][] }
-  | { sql: string; kind: 'ok'; changes: number }
+  | { sql: string; kind: 'rows'; columns: string[]; rows: Cell[][]; ms?: number }
+  | { sql: string; kind: 'ok'; changes: number; ms?: number }
   | { sql: string; kind: 'error'; message: string }
 
 /** Cria um banco novo e roda o SQL de montagem. */
@@ -46,15 +46,16 @@ export function runScript(db: Database, script: string): StepOut[] {
   try {
     for (const stmt of db.iterateStatements(script)) {
       const sql = stmt.getSQL().trim()
+      const t0 = performance.now()
       try {
         const columns = stmt.getColumnNames()
         if (columns.length) {
           const rows: Cell[][] = []
           while (stmt.step()) rows.push(stmt.get() as Cell[])
-          out.push({ sql, kind: 'rows', columns, rows })
+          out.push({ sql, kind: 'rows', columns, rows, ms: performance.now() - t0 })
         } else {
           stmt.step()
-          out.push({ sql, kind: 'ok', changes: db.getRowsModified() })
+          out.push({ sql, kind: 'ok', changes: db.getRowsModified(), ms: performance.now() - t0 })
         }
       } finally {
         stmt.free()
