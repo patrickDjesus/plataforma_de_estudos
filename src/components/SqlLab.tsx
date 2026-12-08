@@ -12,7 +12,7 @@ import { askConfirm } from './confirm'
 import { Capybara } from './Capybara'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 import { Fx } from './Fx'
-import { Countdown, RichText, TimeLimitPicker } from './CodeLab'
+import { Countdown, RichText, TimeLimitPicker, WeakChips } from './CodeLab'
 import { SqlOffice } from './SqlOffice'
 
 const LEVELS = ['Fácil', 'Médio', 'Difícil', 'Entrevista']
@@ -49,7 +49,7 @@ const SANDBOX_CODE_KEY = 'mendonca-sql-livre-codigo'
 
 /* ---------------- Prompts ---------------- */
 
-const challengePrompt = (level: string, topic: string, avoid: string[]) => `Você cria desafios de BANCO DE DADOS (SQL) para um estudante de Engenharia de Dados que quer ficar bom de verdade e passar em entrevista de vaga de dados.
+export const sqlChallengePrompt = (level: string, topic: string, avoid: string[]) => `Você cria desafios de BANCO DE DADOS (SQL) para um estudante de Engenharia de Dados que quer ficar bom de verdade e passar em entrevista de vaga de dados.
 O banco é SQLite 3.4x (aceita funções de janela, CTE, WITH RECURSIVE, upsert; sem SHOW, AUTO_INCREMENT, NOW(), ILIKE; datas como texto 'AAAA-MM-DD').
 Nível: ${level}. Tema: ${topic === 'Qualquer' ? 'qualquer um adequado ao nível' : `${topic}: ${TOPIC_RULES[topic] ?? ''}`}.
 Níveis: "Fácil" = uma tabela, filtro e ordem. "Médio" = GROUP BY, JOIN de 2 tabelas, subconsulta simples. "Difícil" = 3+ tabelas, funções de janela, CTE, CASE, datas, armadilhas com NULL e empate. "Entrevista" = pergunta típica de entrevista de analista/engenheiro de dados (top N por grupo, retenção, sessões, segundo maior, crescimento mês a mês), enunciado curto e direto.
@@ -333,7 +333,7 @@ function Challenges() {
       // A IA às vezes erra o SQL de montagem: confere rodando de verdade e tenta de novo uma vez
       for (let attempt = 0; attempt < 2; attempt++) {
         const o = await ai.json<{ titulo?: string; enunciado?: string; tipo?: string; montagem?: string; solucao?: string; conferencia?: string; dica?: string; dicas?: string[]; codigoInicial?: string }>(
-          challengePrompt(level, topic, history.map((h) => h.title)),
+          sqlChallengePrompt(level, topic, history.map((h) => h.title)),
           { tier: attempt ? 'complex' : 'quick', fresh: true },
         )
         if (!o?.titulo || !o.enunciado || !o.montagem || !o.solucao) continue
@@ -383,6 +383,7 @@ function Challenges() {
           </div>
         </div>
 
+        <WeakChips list={history} onPick={setTopic} color={BRAND.ink} />
         <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Nível</div>
         <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {LEVELS.map((l) => {

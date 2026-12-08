@@ -5,13 +5,13 @@ import { db } from '../db/db'
 import { OFFICE_KIND, buildCases, caseDone, caseLang, caseReadme, caseTasks, slugOf, type Case } from '../lib/portfolio'
 import { KIND_LABEL } from '../lib/sqlOffice'
 import { CodeEditor, IdeWindow } from '../components/CodeEditor'
-import { GradeRing, JsLogo, PythonLogo } from '../components/CodeLab'
+import { GradeRing, JsLogo, Library, PythonLogo } from '../components/CodeLab'
 import { Boss, bossGender } from '../components/OfficeBoss'
 import { Capybara } from '../components/Capybara'
 import { Card } from '../components/ui'
 import { Scores } from '../components/Scores'
 
-type Filter = 'todos' | 'codigo' | 'banco'
+type Filter = 'todos' | 'codigo' | 'banco' | 'aprovados'
 const fmtDate = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
 
 /** Baixa um texto como arquivo (se o navegador deixar; senão, avisa para copiar). */
@@ -91,21 +91,26 @@ export function PortfolioPage() {
         </div>
       </div>
 
-      <div className="flex rounded-2xl bg-white p-1 shadow-sm" style={{ width: 'fit-content' }} role="tablist">
+      <div className="flex max-w-full overflow-x-auto rounded-2xl bg-white p-1 shadow-sm" style={{ width: 'fit-content' }} role="tablist">
         {(
           [
             ['todos', 'Todos'],
             ['codigo', 'Código'],
             ['banco', 'Banco de dados'],
+            ['aprovados', 'Códigos aprovados'],
           ] as const
         ).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={filter === id} onClick={() => setFilter(id)} className={`rounded-xl px-4 py-1.5 text-sm font-bold transition ${filter === id ? 'bg-[#121826] text-white' : 'text-muted hover:text-ink'}`}>
+          <button key={id} role="tab" aria-selected={filter === id} onClick={() => setFilter(id)} className={`shrink-0 rounded-xl px-4 py-1.5 text-sm whitespace-nowrap font-bold transition ${filter === id ? 'bg-[#121826] text-white' : 'text-muted hover:text-ink'}`}>
             {label}
           </button>
         ))}
       </div>
 
-      {shown.length === 0 ? (
+      {filter === 'aprovados' ? (
+        <Card>
+          <Library />
+        </Card>
+      ) : shown.length === 0 ? (
         <Card className="flex flex-col items-center py-10 text-center">
           <Capybara pose="pensando" size={130} />
           <p className="mt-2 max-w-md text-sm text-muted">Ainda nada por aqui. Termine um projeto no modo Empresarial (Questões → Código ou Banco de dados) e ele aparece como case.</p>

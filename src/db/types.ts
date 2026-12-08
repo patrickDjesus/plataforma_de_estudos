@@ -303,6 +303,8 @@ export interface CodeChallenge {
   createdAt: number
   lang: 'python' | 'javascript'
   level: string
+  /** Tema escolhido (para achar seus pontos fracos). */
+  topic?: string
   title: string
   statement: string
   examples: { input: string; output: string }[]
@@ -341,6 +343,8 @@ export interface SqlChallenge {
   solvedAt?: number
   /** Outros jeitos certos de escrever (conferidos no banco). */
   alternatives?: { label: string; sql: string }[]
+  /** Pipeline: SELECT que extrai as linhas e a solução em Python (def transformar). */
+  pipeline?: { extract: string; py: string }
   attempts: number
   feedback?: string
 }

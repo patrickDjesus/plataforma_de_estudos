@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
+import { Trophy, Workflow, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
 import { db, uid } from '../db/db'
 import type { CodeChallenge } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
@@ -12,7 +12,9 @@ import type { CodeReview } from '../db/types'
 import { Card } from './ui'
 import { Fx } from './Fx'
 import { Office } from './CodeOffice'
+import { MockInterview, Pipeline } from './CodeExtras'
 import { PY_NOTE, runPython } from '../lib/pyRun'
+import { weakTopics } from '../lib/weakness'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 export { CodeEditor, IdeWindow }
 
@@ -56,7 +58,7 @@ const save = (k: string, v: unknown) => {
 
 /* ---------------- Prompts ---------------- */
 
-const challengePrompt = (lang: Lang, level: string, topic: string, avoid: string[]) => `Você cria desafios de PROGRAMAÇÃO para um estudante de Engenharia de Dados que quer ficar bom de verdade (e passar em entrevista de estágio).
+export const challengePrompt = (lang: Lang, level: string, topic: string, avoid: string[]) => `Você cria desafios de PROGRAMAÇÃO para um estudante de Engenharia de Dados que quer ficar bom de verdade (e passar em entrevista de estágio).
 Linguagem: ${LANG_NAME[lang]}. Nível: ${level}. Tema: ${topic === 'Qualquer' ? 'qualquer tema que combine com o nível' : `${topic}: ${TOPIC_RULES[topic] ?? ''}`}.
 ${avoid.length ? `Não repita estes desafios: ${avoid.slice(0, 15).join('; ')}.` : ''}
 Regras:
@@ -151,6 +153,25 @@ export function runCode(lang: Lang, code: string, fn?: string, tests?: CodeChall
   return lang === 'python' ? runPython(code, fn, tests) : runJS(code, fn, tests)
 }
 
+
+/** Seus pontos fracos (temas em que mais tropeça): um clique escolhe o tema. */
+export function WeakChips({ list, onPick, color }: { list: { topic?: string; solved: boolean; attempts: number }[]; onPick: (topic: string) => void; color: string }) {
+  const weak = weakTopics(list)
+  if (!weak.length) return null
+  return (
+    <div className="mb-5 rounded-2xl border border-rose-100 bg-rose-50/60 p-3">
+      <div className="mb-2 text-xs font-bold text-rose-700">Seus pontos fracos: treine o que mais te pega</div>
+      <div className="flex flex-wrap gap-2">
+        {weak.map((w) => (
+          <button key={w.topic} onClick={() => onPick(w.topic)} className="rounded-xl bg-white px-3 py-1.5 text-sm font-bold shadow-sm transition hover:-translate-y-0.5" style={{ color }}>
+            {w.topic} <span className="text-[11px] font-semibold text-muted">· {w.misses} tropeço{w.misses === 1 ? '' : 's'}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /* ---------------- Tempo ---------------- */
 
 /** Escolha de tempo do desafio (estilo prova de entrevista). */
@@ -235,7 +256,8 @@ export function RichText({ text }: { text: string }) {
 /* ---------------- Principal ---------------- */
 
 export function CodeLab() {
-  const [tab, setTab] = useState<'desafio' | 'meu' | 'duvidas' | 'biblioteca'>('desafio')
+  const [tab, setTab] = useState<'desafio' | 'pipeline' | 'entrevista' | 'mendi'>('desafio')
+  const [mendi, setMendi] = useState<'meu' | 'duvidas'>('meu')
   const [lang, setLangState] = useState<Lang>(() => load<Lang>(LANG_KEY, 'python'))
   const setLang = (l: Lang) => {
     setLangState(l)
@@ -248,9 +270,9 @@ export function CodeLab() {
   }
   const doors: { id: typeof tab; title: string; text: string; art: ReactNode; ring: string }[] = [
     { id: 'desafio', title: 'Desafios', text: 'Problemas de lógica ou um projeto de empresa com tarefas do gerente.', art: <DoorChallenge />, ring: '#0f8a63' },
-    { id: 'meu', title: 'Meu código', text: 'Cole o seu código e a Mendi aponta o que melhorar.', art: <DoorMine />, ring: '#3e63f2' },
-    { id: 'duvidas', title: 'Dúvidas', text: 'Pergunta qualquer coisa de programação.', art: <DoorDoubts />, ring: '#e08a00' },
-    { id: 'biblioteca', title: 'Biblioteca', text: 'Seus códigos aprovados, com a nota de cada um.', art: <DoorLibrary />, ring: '#6233d6' },
+    { id: 'pipeline', title: 'Pipeline', text: 'Extrai com SQL, transforma em Python. Engenharia de dados.', art: <DoorTile from="#3fd6d0" to="#0e8fa3" icon={<Workflow size={26} />} />, ring: '#0e8fa3' },
+    { id: 'entrevista', title: 'Entrevista', text: '3 desafios misturados, 45 minutos, nota no final.', art: <DoorTile from="#4b5263" to="#121826" icon={<Trophy size={26} />} />, ring: '#121826' },
+    { id: 'mendi', title: 'Falar com a Mendi', text: 'Revisar o seu código ou tirar uma dúvida.', art: <DoorMine />, ring: '#3e63f2' },
   ]
   return (
     <div className="space-y-5">
@@ -277,6 +299,20 @@ export function CodeLab() {
 
       <div className="flex flex-col rounded-[22px] border border-line bg-white p-4 sm:p-5" style={{ minHeight: 'max(520px, calc(100vh - 520px))' }}>
         <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+          {tab === 'mendi' && (
+            <div className="mr-auto flex rounded-2xl bg-[#f1f3f8] p-1" role="tablist">
+              {(
+                [
+                  ['meu', 'Revisar meu código'],
+                  ['duvidas', 'Tirar dúvida'],
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} role="tab" aria-selected={mendi === id} onClick={() => setMendi(id)} className={`rounded-xl px-3.5 py-1.5 text-sm font-bold transition ${mendi === id ? 'bg-white text-[#3e63f2] shadow-[0_4px_10px_-6px_rgba(16,24,40,.4)]' : 'text-muted hover:text-ink'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {tab === 'desafio' && (
             <div className="mr-auto flex rounded-2xl bg-[#f1f3f8] p-1" role="tablist">
               {(
@@ -299,8 +335,14 @@ export function CodeLab() {
               ))}
             </div>
           )}
-          <span className="mr-1 text-xs font-bold text-muted">Linguagem</span>
-          {(['python', 'javascript'] as Lang[]).map((l) => (
+          {tab === 'pipeline' || tab === 'entrevista' ? (
+            <span className="flex items-center gap-2 text-xs font-bold text-muted">
+              <PythonLogo /> Python + SQL
+            </span>
+          ) : (
+            <span className="mr-1 text-xs font-bold text-muted">Linguagem</span>
+          )}
+          {tab !== 'pipeline' && tab !== 'entrevista' && (['python', 'javascript'] as Lang[]).map((l) => (
             <button
               key={l}
               onClick={() => setLang(l)}
@@ -314,10 +356,33 @@ export function CodeLab() {
           ))}
         </div>
         <div key={tab + mode} className="home-panel flex min-w-0 flex-1 flex-col">
-          {tab === 'desafio' ? mode === 'empresa' ? <Office lang={lang} /> : <Challenges lang={lang} /> : tab === 'meu' ? <Mentor lang={lang} /> : tab === 'biblioteca' ? <Library /> : <Doubts lang={lang} />}
+          {tab === 'desafio' ? (
+            mode === 'empresa' ? (
+              <Office lang={lang} />
+            ) : (
+              <Challenges lang={lang} />
+            )
+          ) : tab === 'pipeline' ? (
+            <Pipeline />
+          ) : tab === 'entrevista' ? (
+            <MockInterview />
+          ) : mendi === 'meu' ? (
+            <Mentor lang={lang} />
+          ) : (
+            <Doubts lang={lang} />
+          )}
         </div>
       </div>
     </div>
+  )
+}
+
+/** Porta com ícone num quadradinho com degradê (mesmo estilo dos ícones de matéria). */
+function DoorTile({ from, to, icon }: { from: string; to: string; icon: ReactNode }) {
+  return (
+    <span className="grid h-[52px] w-[52px] place-items-center rounded-2xl text-white shadow-[0_8px_16px_-8px_rgba(16,24,40,.6)]" style={{ background: `linear-gradient(145deg, ${from}, ${to})` }}>
+      {icon}
+    </span>
   )
 }
 
@@ -389,60 +454,6 @@ function DoorMine() {
         <path d="M49 72 L50 66 L56 70Z" fill="#f3d2a2" />
         <path d="M48.6 72.6 L49.4 69.8 L52 71.4Z" fill="#23263a" />
       </g>
-    </svg>
-  )
-}
-function DoorLibrary() {
-  return (
-    <svg viewBox="0 0 80 80" width="72" height="72" aria-hidden="true" className="cl-art">
-      <defs>
-        <linearGradient id="cl-l-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#b896ff" /><stop offset="1" stopColor="#6233d6" /></linearGradient>
-      </defs>
-      <rect x="4" y="8" width="72" height="68" rx="20" fill="#3b1f9e" />
-      <rect x="4" y="4" width="72" height="68" rx="20" fill="url(#cl-l-bg)" />
-      <ellipse cx="26" cy="16" rx="16" ry="6" fill="#fff" opacity=".22" />
-      <rect x="14" y="58" width="52" height="5" rx="2.5" fill="#2a1d55" opacity=".35" />
-      <g className="cl-float">
-        <rect x="16" y="22" width="11" height="36" rx="3" fill="#fff" />
-        <rect x="16" y="28" width="11" height="3" fill="#ff8fa3" />
-        <rect x="29" y="18" width="12" height="40" rx="3" fill="#ffd34d" />
-        <path d="M32 26h6M32 30h6" stroke="#b8860b" strokeWidth="2" strokeLinecap="round" />
-        <rect x="44" y="26" width="11" height="32" rx="3" fill="#7ef0b5" transform="rotate(12 49.5 42)" />
-      </g>
-      <g className="cl-zap">
-        <circle cx="60" cy="20" r="11" fill="#fff" />
-        <text x="60" y="25" textAnchor="middle" fontFamily="Sora, sans-serif" fontSize="13" fontWeight="800" fill="#6233d6">
-          10
-        </text>
-      </g>
-      <path className="cl-twk" d="M14 12 l1.6 3.4 3.4 1.6 -3.4 1.6 -1.6 3.4 -1.6 -3.4 -3.4 -1.6 3.4 -1.6z" fill="#fff" />
-    </svg>
-  )
-}
-function DoorDoubts() {
-  return (
-    <svg viewBox="0 0 80 80" width="72" height="72" aria-hidden="true" className="cl-art">
-      <defs>
-        <linearGradient id="cl-q-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffd166" /><stop offset="1" stopColor="#f29100" /></linearGradient>
-      </defs>
-      <rect x="4" y="8" width="72" height="68" rx="20" fill="#c06d00" />
-      <rect x="4" y="4" width="72" height="68" rx="20" fill="url(#cl-q-bg)" />
-      <ellipse cx="26" cy="16" rx="16" ry="6" fill="#fff" opacity=".28" />
-      <g className="cl-float" style={{ animationDelay: '.3s' }}>
-        <path d="M36 34h28a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6h-6l1 7-8-7H36a6 6 0 0 1-6-6V40a6 6 0 0 1 6-6z" fill="#16181d" />
-        <g className="cl-dots">
-          <circle cx="42" cy="47" r="3" fill="#7ef0b5" />
-          <circle cx="50" cy="47" r="3" fill="#7ef0b5" />
-          <circle cx="58" cy="47" r="3" fill="#7ef0b5" />
-        </g>
-      </g>
-      <g className="cl-float">
-        <path d="M18 17h26a7 7 0 0 1 7 7v13a7 7 0 0 1-7 7H30l-9 7 1.5-7H18a7 7 0 0 1-7-7V24a7 7 0 0 1 7-7z" fill="#7a4100" opacity=".25" />
-        <path d="M16 14h26a7 7 0 0 1 7 7v13a7 7 0 0 1-7 7H28l-9 7 1.5-7H16a7 7 0 0 1-7-7V21a7 7 0 0 1 7-7z" fill="#fff" />
-        <path d="M24.5 23.5a4.5 4.5 0 1 1 6.6 4c-1.4.8-2.1 1.6-2.1 3" fill="none" stroke="#e08a00" strokeWidth="3" strokeLinecap="round" />
-        <circle cx="29" cy="35" r="1.9" fill="#e08a00" />
-      </g>
-      <path className="cl-twk" d="M66 14 l1.8 3.8 3.8 1.8 -3.8 1.8 -1.8 3.8 -1.8 -3.8 -3.8 -1.8 3.8 -1.8z" fill="#fff" />
     </svg>
   )
 }
@@ -518,16 +529,20 @@ function Challenges({ lang }: { lang: Lang }) {
     try {
       const ai = await getAI()
       if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
+      // A solução da IA tem que passar nos próprios testes (rodando de verdade); senão, pede outro
+      let c: CodeChallenge | null = null
+      for (let attempt = 0; attempt < 3 && !c; attempt++) {
       const o = await ai.json<{ titulo?: string; enunciado?: string; funcao?: string; exemplos?: { entrada?: string; saida?: string }[]; dica?: string; codigoInicial?: string; solucao?: string; testes?: { args?: unknown[]; esperado?: unknown }[] }>(
         challengePrompt(lang, level, topic, history.filter((h) => h.lang === lang).map((h) => h.title)),
-        { tier: 'quick', fresh: true },
+        { tier: attempt ? 'complex' : 'quick', fresh: true },
       )
-      if (!o?.titulo || !o.enunciado) throw new Error()
-      const c: CodeChallenge = {
+      if (!o?.titulo || !o.enunciado) continue
+      const cand: CodeChallenge = {
         id: uid(),
         createdAt: Date.now(),
         lang,
         level,
+        topic,
         title: String(o.titulo),
         statement: String(o.enunciado),
         examples: (o.exemplos ?? []).filter((e) => e?.entrada).map((e) => ({ input: String(e.entrada), output: String(e.saida ?? '') })),
@@ -539,6 +554,13 @@ function Challenges({ lang }: { lang: Lang }) {
         solved: false,
         attempts: 0,
       }
+      if (cand.solution && cand.fn && cand.tests?.length) {
+        const r = await runCode(lang, cand.solution, cand.fn, cand.tests)
+        if (r.error || !r.results.every((x) => x.ok)) continue
+      }
+      c = cand
+      }
+      if (!c) throw new Error()
       await db.code.add(c)
       open(c)
       playSfx('pop')
@@ -616,6 +638,7 @@ function Challenges({ lang }: { lang: Lang }) {
             </div>
           </div>
 
+          <WeakChips list={history.filter((h) => h.lang === lang)} onPick={setTopic} color="#0f8a63" />
           <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Nível</div>
           <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {LEVELS.map((l) => {
@@ -1313,7 +1336,7 @@ export function GradeRing({ grade, size = 96 }: { grade: number; size?: number }
 }
 
 /* ---------------- Biblioteca: códigos aprovados ---------------- */
-function Library() {
+export function Library() {
   const list = useLiveQuery(() => db.snippets.orderBy('createdAt').reverse().toArray(), [], [])
   const [open, setOpen] = useState<CodeReview | null>(null)
   const [tab, setTab] = useState<'seu' | 'mendi'>('seu')
@@ -1324,7 +1347,7 @@ function Library() {
       <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
         <Capybara pose="estudando" size={104} />
         <p className="mt-2 font-display text-lg font-bold">Sua biblioteca está vazia</p>
-        <p className="max-w-sm text-sm text-muted">Quando a Mendi aprovar um código seu no Meu código, ele fica guardado aqui com a nota.</p>
+        <p className="max-w-sm text-sm text-muted">Quando a Mendi aprovar um código seu em Falar com a Mendi → Revisar meu código, ele fica guardado aqui com a nota.</p>
       </div>
     )
 
