@@ -298,6 +298,15 @@ export interface Practice {
 }
 
 /** Desafio de programação (aba Código das Questões). */
+/** Entrega que conta para a carreira (cargo na hora da entrega e nota de 0 a 10). */
+export interface CareerMark {
+  role: string
+  score: number
+  at: number
+}
+
+type TestCase = { args: unknown[]; expected: unknown }
+
 export interface CodeChallenge {
   id: string
   createdAt: number
@@ -318,6 +327,26 @@ export interface CodeChallenge {
   feedback?: string
   /** Quando foi resolvido (conta para o obrigatório do dia). */
   solvedAt?: number
+  /** Testes do QA que você não vê (a entrega roda todos). */
+  hidden?: TestCase[]
+  /** Regra que o enunciado não conta: só sabe quem perguntar. */
+  hiddenRule?: string
+  /** Quem fez o pedido (responde as perguntas e muda o pedido). */
+  requester?: { name: string; role: string }
+  qa?: { q: string; a: string }[]
+  /** Pedido que muda depois da primeira entrega aprovada. */
+  change?: { message: string; tests: TestCase[]; hidden: TestCase[]; solution: string }
+  changed?: boolean
+  /** Biblioteca interna da empresa: código que roda junto e a documentação que você lê. */
+  library?: { code: string; docs: { sig: string; doc: string }[] }
+  /** Estimativa de tempo (min) e quando começou a contar. */
+  estimateMin?: number
+  startedAt?: number
+  /** Entregas que voltaram do QA. */
+  failedDeliveries?: number
+  usedHint?: boolean
+  sawSolution?: boolean
+  career?: CareerMark
 }
 
 /** Desafio do modo Banco de dados: um banco pronto (SQLite no navegador) e uma tarefa em SQL. */
@@ -347,6 +376,9 @@ export interface SqlChallenge {
   pipeline?: { extract: string; py: string }
   attempts: number
   feedback?: string
+  usedHints?: number
+  sawSolution?: boolean
+  career?: CareerMark
 }
 
 /** Pedido do gerente no modo Empresarial de banco de dados. */
@@ -368,6 +400,7 @@ export interface SqlTask {
   attempts: number
   /** Conversa com o gerente: entregas e respostas. */
   log: { at: number; who: 'gerente' | 'voce'; text: string; ok?: boolean }[]
+  career?: CareerMark
 }
 
 /** Projeto do modo Empresarial de banco: uma empresa inventada com um banco que muda a cada pedido. */
@@ -411,6 +444,7 @@ export interface OfficeTask {
   /** Conceito do banco que a tarefa usa: apresentado pelo nome (novo) ou cobrado sem aviso (revisão). */
   concept?: string
   conceptKind?: 'novo' | 'revisao'
+  career?: CareerMark
 }
 
 export type OfficeLog =

@@ -7,6 +7,8 @@ import { AIError, getAI } from '../lib/ai'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
 import { PY_NOTE } from '../lib/pyRun'
+import { ROLES, deliveryScore } from '../lib/career'
+import { useCareer } from './CareerCard'
 import { Scores } from './Scores'
 import { askConfirm } from './confirm'
 import { Capybara } from './Capybara'
@@ -265,7 +267,8 @@ export function Office({ lang }: { lang: Lang }) {
 }
 
 function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficeProject[]; onOpen: (id: string) => void }) {
-  const [level, setLevel] = useState(LEVELS[1].id)
+  const career = useCareer('codigo')
+  const level = career?.role ?? 'Estagiário'
   const [sector, setSector] = useState('Qualquer')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -348,19 +351,14 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
           </div>
         </div>
 
-        <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Seu cargo</div>
-        <div className="mb-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          {LEVELS.map((l) => {
-            const on = level === l.id
-            return (
-              <button key={l.id} onClick={() => setLevel(l.id)} className={`rounded-2xl border-2 p-3.5 text-left transition ${on ? 'border-[#3e63f2] bg-[#eef2ff]' : 'border-line bg-white hover:border-[#b9c7ff]'}`}>
-                <Bars n={l.bars} on={on} />
-                <span className="mt-2 block font-bold">{l.id}</span>
-                <span className="block text-xs text-muted">{l.text}</span>
-                <span className="mt-1.5 block text-[11px] font-bold text-[#3e63f2]">{l.tasks} tarefas</span>
-              </button>
-            )
-          })}
+        <div className="mb-5 flex items-center gap-3 rounded-2xl border-2 border-[#3e63f2] bg-[#eef2ff] p-3.5">
+          <Bars n={LEVELS.find((l) => l.id === level)?.bars ?? 1} on />
+          <div className="min-w-0">
+            <div className="font-bold">Você entra como {level}</div>
+            <div className="text-xs text-muted">
+              {LEVELS.find((l) => l.id === level)?.text} · {LEVELS.find((l) => l.id === level)?.tasks} tarefas. Cada tarefa aprovada conta para a promoção.
+            </div>
+          </div>
         </div>
 
         <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Empresa</div>
@@ -381,7 +379,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
         {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
         <button
           onClick={create}
-          disabled={loading}
+          disabled={loading || !career}
           className="act-btn inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold text-white disabled:opacity-70"
           style={{ background: 'linear-gradient(145deg, #5b7cff, #3e63f2)', boxShadow: '0 12px 22px -12px #3e63f2' }}
         >
@@ -593,10 +591,12 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
         mood: ok ? 'feliz' : attempt >= 3 ? 'bravo' : 'chateado',
         ...(ok && task.concept && task.conceptKind ? { concept: { name: task.concept, kind: task.conceptKind, used: fb.usedConcept } } : {}),
       }
+          const hints = (t: OfficeTask) => ((t.log ?? log).some((e) => e.t === 'dica') ? 1 : 0)
       await patchTask(view, (t) => ({
         feedback: fb,
         attempts: attempt,
         done: t.done || ok,
+        ...(ok && !t.done && !t.career && (ROLES as readonly string[]).includes(p.level) ? { career: { role: p.level, score: deliveryScore(attempt - 1, hints(t)), at: Date.now() } } : {}),
         reviews: [...(t.reviews ?? []), { ok, summary: fb.summary, points: problems }].slice(-6),
         log: [...(t.log ?? log), entry].slice(-60),
       }))

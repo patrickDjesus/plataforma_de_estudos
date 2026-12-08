@@ -10,6 +10,8 @@ import { PY_NOTE, runPython } from '../lib/pyRun'
 import { askConfirm } from './confirm'
 import { Capybara } from './Capybara'
 import { CodeEditor, IdeWindow } from './CodeEditor'
+import { useCareer } from './CareerCard'
+import { PIPELINE_LEVEL, ROLES, deliveryScore } from '../lib/career'
 import { Countdown, FnChip, blankStart, challengePrompt, runCode, type RunResult } from './CodeLab'
 import { ResultGrid, SchemaPanel, TerminalLog, ideBtn, sqlChallengePrompt, useLiveDb } from './SqlLab'
 
@@ -83,7 +85,8 @@ const asTable = (rows: unknown): { columns: string[]; rows: Cell[][] } | null =>
 
 export function Pipeline() {
   const list = useLiveQuery(() => db.sql.filter((c) => !!c.pipeline).toArray(), [], [])
-  const [level, setLevel] = useState('Médio')
+  const career = useCareer('codigo')
+  const role = career?.role ?? 'Estagiário'
   const [cur, setCur] = useState<SqlChallenge | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -97,7 +100,7 @@ export function Pipeline() {
       if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
       await loadSql()
       for (let attempt = 0; attempt < 3; attempt++) {
-        const o = await ai.json<{ titulo?: string; enunciado?: string; montagem?: string; extracao?: string; solucao?: string; codigoInicial?: string; dica?: string; ordemImporta?: boolean }>(pipelinePrompt(level, list.map((x) => x.title)), {
+        const o = await ai.json<{ titulo?: string; enunciado?: string; montagem?: string; extracao?: string; solucao?: string; codigoInicial?: string; dica?: string; ordemImporta?: boolean }>(pipelinePrompt(PIPELINE_LEVEL[role], list.map((x) => x.title)), {
           tier: attempt ? 'complex' : 'quick',
           fresh: true,
         })
@@ -110,7 +113,7 @@ export function Pipeline() {
         const c: SqlChallenge = {
           id: uid(),
           createdAt: Date.now(),
-          level,
+          level: role,
           topic: 'Pipeline',
           title: String(o.titulo),
           statement: String(o.enunciado ?? ''),
@@ -148,18 +151,13 @@ export function Pipeline() {
             <p className="text-sm text-muted">Extrai do banco com SQL, transforma em Python, carrega no destino. O dia a dia de Engenharia de Dados.</p>
           </div>
         </div>
-        <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Nível</div>
-        <div className="mb-6 flex flex-wrap gap-2">
-          {['Fácil', 'Médio', 'Difícil'].map((l) => (
-            <button key={l} onClick={() => setLevel(l)} className="rounded-xl border-2 px-4 py-2 text-sm font-bold transition" style={{ borderColor: level === l ? '#0e8fa3' : '#e6e8ee', background: level === l ? '#e6fbfa' : '#fff', color: level === l ? '#0e8fa3' : '#475569' }}>
-              {l}
-            </button>
-          ))}
-        </div>
+        <p className="mb-5 text-sm text-muted">
+          Nível de <b className="text-ink">{role}</b>. Conta para a sua promoção no Código.
+        </p>
         {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
         <button
           onClick={create}
-          disabled={loading}
+          disabled={loading || !career}
           className="act-btn inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold text-white disabled:opacity-70"
           style={{ background: 'linear-gradient(145deg, #3fd6d0, #0e8fa3)', boxShadow: '0 12px 22px -12px #0e8fa3' }}
         >
@@ -217,7 +215,10 @@ function PipelineView({ initial, onBack }: { initial: SqlChallenge; onBack: () =
     }
     const v = samePipelineOutput(r.value, expected, cur.kind === 'alteracao')
     setVerdict(v)
-    const patch: Partial<SqlChallenge> = { attempts: cur.attempts + 1, ...(v.ok && !cur.solved ? { solved: true, solvedAt: Date.now() } : {}) }
+    const first = v.ok && !cur.solved
+    const fails = cur.attempts // conferências erradas antes desta
+    const mark = first && !cur.sawSolution && (ROLES as readonly string[]).includes(cur.level) ? { career: { role: cur.level, score: deliveryScore(fails, cur.usedHints ?? 0), at: Date.now() } } : {}
+    const patch: Partial<SqlChallenge> = { attempts: cur.attempts + 1, ...(first ? { solved: true, solvedAt: Date.now(), ...mark } : {}) }
     setCur({ ...cur, ...patch })
     void db.sql.update(cur.id, patch)
     if (v.ok) {
@@ -242,14 +243,30 @@ function PipelineView({ initial, onBack }: { initial: SqlChallenge; onBack: () =
         actions={
           <>
             {cur.hint && (
-              <button onClick={() => setHint((v) => !v)} className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`}>
+              <button
+                onClick={() => {
+                  setHint((v) => !v)
+                  if (!cur.solved && !cur.usedHints) {
+                    setCur({ ...cur, usedHints: 1 })
+                    void db.sql.update(cur.id, { usedHints: 1 })
+                  }
+                }}
+                className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`}
+              >
                 <Lightbulb size={13} /> Dica
               </button>
             )}
             <button
               onClick={async () => {
                 if (sol) return setSol(false)
-                if (await askConfirm('Ver a solução? Vale tentar mais um pouquinho antes!', false, { title: 'Ver solução', yes: 'Ver mesmo assim', no: 'Vou tentar' })) setSol(true)
+                const msg = cur.solved || cur.sawSolution ? 'Ver a solução?' : 'Ver a solução? Este pipeline deixa de contar para a sua promoção.'
+                if (await askConfirm(msg, false, { title: 'Ver solução', yes: 'Ver mesmo assim', no: 'Vou tentar' })) {
+                  setSol(true)
+                  if (!cur.solved && !cur.sawSolution) {
+                    setCur({ ...cur, sawSolution: true })
+                    void db.sql.update(cur.id, { sawSolution: true })
+                  }
+                }
               }}
               className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}
             >

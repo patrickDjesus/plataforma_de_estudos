@@ -13,9 +13,10 @@ import { Capybara } from './Capybara'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 import { Fx } from './Fx'
 import { Countdown, RichText, TimeLimitPicker, WeakChips } from './CodeLab'
+import { CareerCard, useCareer } from './CareerCard'
+import { ROLES, SQL_LEVEL, deliveryScore } from '../lib/career'
 import { SqlOffice } from './SqlOffice'
 
-const LEVELS = ['Fácil', 'Médio', 'Difícil', 'Entrevista']
 const LEVEL_INFO: Record<string, { bars: number; hint: string }> = {
   Fácil: { bars: 1, hint: 'Filtros, ordem e contas.' },
   Médio: { bars: 2, hint: 'Grupos, JOIN e subconsulta.' },
@@ -283,6 +284,7 @@ export function SqlLab() {
   }
   return (
     <div className="space-y-5">
+      <CareerCard track="banco" color="#0b5cad" />
       <div className="flex rounded-2xl bg-[#f1f3f8] p-1" role="tablist" style={{ width: 'fit-content' }}>
         {(
           [
@@ -315,7 +317,8 @@ export function SqlLab() {
 
 function Challenges() {
   const history = useLiveQuery(() => db.sql.orderBy('createdAt').reverse().toArray(), [], [])
-  const [level, setLevel] = useState(LEVELS[0])
+  const career = useCareer('banco')
+  const level = career?.role ?? 'Estagiário'
   const [topic, setTopic] = useState(TOPICS[0])
   const [cur, setCur] = useState<SqlChallenge | null>(null)
   const [loading, setLoading] = useState(false)
@@ -333,7 +336,7 @@ function Challenges() {
       // A IA às vezes erra o SQL de montagem: confere rodando de verdade e tenta de novo uma vez
       for (let attempt = 0; attempt < 2; attempt++) {
         const o = await ai.json<{ titulo?: string; enunciado?: string; tipo?: string; montagem?: string; solucao?: string; conferencia?: string; dica?: string; dicas?: string[]; codigoInicial?: string }>(
-          sqlChallengePrompt(level, topic, history.map((h) => h.title)),
+          sqlChallengePrompt(SQL_LEVEL[level], topic, history.map((h) => h.title)),
           { tier: attempt ? 'complex' : 'quick', fresh: true },
         )
         if (!o?.titulo || !o.enunciado || !o.montagem || !o.solucao) continue
@@ -384,24 +387,9 @@ function Challenges() {
         </div>
 
         <WeakChips list={history} onPick={setTopic} color={BRAND.ink} />
-        <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Nível</div>
-        <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {LEVELS.map((l) => {
-            const on = level === l
-            const info = LEVEL_INFO[l]
-            return (
-              <button key={l} onClick={() => setLevel(l)} className="rounded-2xl border-2 p-3.5 text-left transition" style={{ borderColor: on ? BRAND.ink : '#e6e8ee', background: on ? BRAND.soft : '#fff' }}>
-                <span className="flex gap-1">
-                  {[1, 2, 3, 4].map((k) => (
-                    <span key={k} className="h-2 w-4 rounded-full" style={{ background: k <= info.bars ? (on ? BRAND.ink : BRAND.from) : '#e6e8ee' }} />
-                  ))}
-                </span>
-                <span className="mt-2 block font-bold">{l}</span>
-                <span className="block text-xs text-muted">{info.hint}</span>
-              </button>
-            )
-          })}
-        </div>
+        <p className="mb-5 text-sm text-muted">
+          Nível de <b className="text-ink">{level}</b> ({LEVEL_INFO[SQL_LEVEL[level]]?.hint.toLowerCase().replace(/\.$/, '')}). Conta para a sua promoção no Banco.
+        </p>
 
         <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Tempo</div>
         <TimeLimitPicker value={limit} onChange={onLimit} color={BRAND.ink} soft={BRAND.soft} />
@@ -428,7 +416,7 @@ function Challenges() {
         {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
         <button
           onClick={create}
-          disabled={loading}
+          disabled={loading || !career}
           className="act-btn inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold text-white disabled:opacity-70"
           style={{ background: `linear-gradient(145deg, ${BRAND.from}, ${BRAND.to})`, boxShadow: `0 12px 22px -12px ${BRAND.to}` }}
         >
@@ -505,7 +493,9 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
     try {
       const v = await checkSql(cur, codeRef.current)
       setVerdict(v)
-      persist({ attempts: cur.attempts + 1, ...(v.ok && !cur.solved ? { solved: true, solvedAt: Date.now() } : {}) })
+      const first = v.ok && !cur.solved
+      const mark = first && !cur.sawSolution && (ROLES as readonly string[]).includes(cur.level) ? { career: { role: cur.level, score: deliveryScore(cur.attempts, cur.usedHints ?? 0), at: Date.now() } } : {}
+      persist({ attempts: cur.attempts + 1, ...(first ? { solved: true, solvedAt: Date.now(), ...mark } : {}) })
       if (v.ok) {
         playSfx('ok')
         const [x, y] = centerOf(box.current)
@@ -573,14 +563,23 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
           <>
             {limit > 0 && <Countdown startedAt={startedAt} minutes={limit} stopped={cur.solved} />}
             {hints.length > 0 && hintLevel < hints.length && (
-              <button onClick={() => setHintLevel((v) => v + 1)} className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`} title="Cada clique mostra uma dica mais forte">
+              <button
+                onClick={() => {
+                  setHintLevel((v) => v + 1)
+                  if (!cur.solved && hintLevel + 1 > (cur.usedHints ?? 0)) persist({ usedHints: hintLevel + 1 })
+                }}
+                className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`} title="Cada clique mostra uma dica mais forte">
                 <Lightbulb size={13} /> Dica {hints.length > 1 ? `${hintLevel + 1}/${hints.length}` : ''}
               </button>
             )}
             <button
               onClick={async () => {
                 if (showSolution) return setShowSolution(false)
-                if (await askConfirm('Ver a solução? Vale tentar mais um pouquinho antes!', false, { title: 'Ver solução', yes: 'Ver mesmo assim', no: 'Vou tentar' })) setShowSolution(true)
+                const msg = cur.solved || cur.sawSolution || !(ROLES as readonly string[]).includes(cur.level) ? 'Ver a solução?' : 'Ver a solução? Este desafio deixa de contar para a sua promoção.'
+                if (await askConfirm(msg, false, { title: 'Ver solução', yes: 'Ver mesmo assim', no: 'Vou tentar' })) {
+                  setShowSolution(true)
+                  if (!cur.solved && !cur.sawSolution) persist({ sawSolution: true })
+                }
               }}
               className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}
             >

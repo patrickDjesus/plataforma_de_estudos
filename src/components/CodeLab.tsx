@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Trophy, Workflow, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
+import { BookOpen, MessageCircleQuestion, Trophy, Workflow, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
 import { db, uid } from '../db/db'
 import type { CodeChallenge } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
@@ -15,12 +15,13 @@ import { Office } from './CodeOffice'
 import { MockInterview, Pipeline } from './CodeExtras'
 import { PY_NOTE, runPython } from '../lib/pyRun'
 import { weakTopics } from '../lib/weakness'
+import { ROLES, SITUATIONS, TREINO_LEVEL, deliveryScore } from '../lib/career'
+import { CareerCard, useCareer } from './CareerCard'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 export { CodeEditor, IdeWindow }
 
 export type Lang = CodeChallenge['lang']
 export const LANG_NAME: Record<Lang, string> = { python: 'Python', javascript: 'JavaScript' }
-const LEVELS = ['Fácil', 'Médio', 'Difícil', 'Entrevista']
 const TOPICS = ['Qualquer', 'Condições e laços', 'Listas', 'Textos', 'Dicionários', 'Erros (try/except)', 'Classes e objetos', 'Recursão', 'Ordenar e buscar', 'Algoritmos', 'Dados (tabelas)', 'Debug: ache o erro']
 /** O que cada tema cobra (vai para a IA). */
 const TOPIC_RULES: Record<string, string> = {
@@ -71,17 +72,21 @@ export function FnChip({ fn }: { fn?: string }) {
 
 /* ---------------- Prompts ---------------- */
 
-export const challengePrompt = (lang: Lang, level: string, topic: string, avoid: string[]) => `Você cria desafios de PROGRAMAÇÃO para um estudante de Engenharia de Dados que quer ficar bom de verdade (e passar em entrevista de estágio).
+export type Situations = { incompleto: boolean; muda: boolean; biblioteca: boolean }
+
+export const challengePrompt = (lang: Lang, level: string, topic: string, avoid: string[], sit: Situations = { incompleto: false, muda: false, biblioteca: false }) => `Você cria desafios de PROGRAMAÇÃO para um estudante de Engenharia de Dados que quer ficar bom de verdade (e passar em entrevista de estágio). Cada desafio é um PEDIDO DE TRABALHO feito por alguém da empresa.
 Linguagem: ${LANG_NAME[lang]}. Nível: ${level}. Tema: ${topic === 'Qualquer' ? 'qualquer tema que combine com o nível' : `${topic}: ${TOPIC_RULES[topic] ?? ''}`}.
 ${avoid.length ? `Não repita estes desafios: ${avoid.slice(0, 15).join('; ')}.` : ''}
 Regras:
 - Contexto do dia a dia ou de empresa (loja, app de delivery, campeonato, banco, streaming...). Nada de matemática pesada.
 - Sem bibliotecas.${lang === 'python' ? ' ' + PY_NOTE : ''} O aluno escreve UMA função que recebe parâmetros e RETORNA o resultado (não imprime).
 - Nome da função em ${lang === 'python' ? 'snake_case' : 'camelCase'}, em português sem acento.
-- "Fácil" = 3 a 10 linhas: if/else e um laço. "Médio" = 8 a 20 linhas: listas, textos ou dicionários, com 2 ou 3 casos especiais. "Difícil" = 15 a 35 linhas: várias regras, casos de borda que pegam (vazio, empate, repetidos, negativos), e talvez uma função auxiliar. "Entrevista" = problema de entrevista técnica: precisa pensar no algoritmo antes de escrever, e a solução ingênua (laço dentro de laço) é aceitável mas a dica aponta a melhor.
-Responda SOMENTE com JSON:
-{"titulo":"curto","enunciado":"2 a 4 frases como um pedido de trabalho: diga o NOME EXATO da função, o que cada parâmetro é (nome e tipo) e o que ela deve retornar. O aluno escreve tudo do zero, inclusive a linha da definição, então o enunciado precisa bastar","funcao":"nome_da_funcao","exemplos":[{"entrada":"chamada da função","saida":"resultado"}],"dica":"uma pista que não entrega a resposta","codigoInicial":"vazio (só no tema Debug vem a função com o bug)","solucao":"código completo e simples da resposta","testes":[{"args":[valores],"esperado":valor}]}
-Dê 2 exemplos e de 4 a 6 testes (inclua casos de borda). Os testes usam só valores JSON (números, textos, listas, true/false).`
+- "Fácil" = 3 a 10 linhas: if/else e um laço. "Médio" = 8 a 20 linhas: listas, textos ou dicionários, com 2 ou 3 casos especiais. "Difícil" = 15 a 35 linhas: várias regras, casos de borda que pegam (vazio, empate, repetidos, negativos), e talvez uma função auxiliar. "Pleno" = 20 a 45 linhas: regra de negócio de verdade com várias etapas, dados sujos, e a solução ingênua fica lenta (precisa de dicionário/conjunto). "Entrevista" = problema de entrevista técnica: precisa pensar no algoritmo antes de escrever, e a solução ingênua (laço dentro de laço) é aceitável mas a dica aponta a melhor.
+- "testes": 2 ou 3 casos simples que o aluno VÊ (os mesmos dos exemplos). "testesOcultos": 5 a 8 casos que ele NÃO vê, como o QA da empresa faria: casos de borda (vazio, um item só, empate, repetidos, negativos, texto com espaço ou maiúscula), todos coerentes com o que foi pedido.
+- "solicitante": quem fez o pedido (nome e sobrenome, e o cargo, ex.: analista de vendas, líder do time de dados).
+${sit.incompleto ? `- PEDIDO INCOMPLETO: o enunciado NÃO conta uma regra importante (o que fazer com valor negativo ou vazio, como desempatar, se ignora maiúsculas, se arredonda). Ponha essa regra em "regraOculta" (1 frase). Pelo menos 2 dos testesOcultos dependem dela; os testes visíveis não. Deixe uma brecha natural no enunciado, para quem estiver atento perceber que falta perguntar. A solucao segue a regra.\n` : ''}${sit.muda ? `- PEDIDO QUE MUDA: depois da primeira entrega, quem pediu muda o pedido. "mudanca": {"mensagem":"mensagem de chat curta e natural, tipo 'Ficou ótimo! Ah, esqueci de falar: ...', com UMA regra nova ou mudança no formato do retorno; o nome e os parâmetros da função continuam iguais","testes":[2 casos visíveis já com a regra nova],"testesOcultos":[4 a 6 casos já com a regra nova],"solucao":"a solução completa nova"}.\n` : ''}${sit.biblioteca ? `- BIBLIOTECA DA EMPRESA: a empresa já tem 2 ou 3 funções prontas que a solução DEVE usar (ex.: buscar_preco(sku), taxa_do_estado(uf), normalizar_nome(txt)). "biblioteca": {"codigo":"as funções completas em ${LANG_NAME[lang]}, com os dados internos que precisarem (dicionário de preços etc.)","funcoes":[{"assinatura":"buscar_preco(sku)","descricao":"o que faz, o que devolve e o que acontece no caso especial (ex.: devolve None se o SKU não existe)"}]}. O enunciado diz para usar a biblioteca da empresa. A solucao só chama essas funções, não redefine. Os testes dependem dos dados da biblioteca.\n` : ''}Responda SOMENTE com JSON:
+{"titulo":"curto","enunciado":"2 a 4 frases como um pedido de trabalho: diga o NOME EXATO da função, o que cada parâmetro é (nome e tipo) e o que ela deve retornar. O aluno escreve tudo do zero, inclusive a linha da definição","funcao":"nome_da_funcao","exemplos":[{"entrada":"chamada da função","saida":"resultado"}],"dica":"uma pista que não entrega a resposta","codigoInicial":"vazio (só no tema Debug vem a função com o bug)","solucao":"código completo e simples da resposta","testes":[{"args":[valores],"esperado":valor}],"testesOcultos":[{"args":[valores],"esperado":valor}],"solicitante":{"nome":"","cargo":""}${sit.incompleto ? ',"regraOculta":""' : ''}${sit.muda ? ',"mudanca":{"mensagem":"","testes":[],"testesOcultos":[],"solucao":""}' : ''}${sit.biblioteca ? ',"biblioteca":{"codigo":"","funcoes":[{"assinatura":"","descricao":""}]}' : ''}}
+Os testes usam só valores JSON (números, textos, listas, true/false). Confira cada teste de cabeça rodando a solucao antes de responder.`
 
 const reviewPrompt = (c: CodeChallenge, code: string, ran: string) => `Você é a Mendi, uma tutora de programação paciente e animada, ajudando um iniciante.
 Desafio (${LANG_NAME[c.lang]}): ${c.title}
@@ -93,7 +98,7 @@ Código do aluno:
 ${code}
 \`\`\`
 ${ran ? `Resultado real dos testes ao rodar o código:\n${ran}\n` : ''}
-Avalie se o código resolve o desafio para todos os casos (inclusive os de borda). Se estiver errado, mostre ONDE está o problema e dê uma pista, mas NÃO entregue o código da resposta. Elogie o que estiver bom. Português simples, frases curtas.
+Faça uma revisão de código como um colega mais experiente faria antes da entrega: o que pode quebrar (casos de borda, sem listar os testes), nomes, legibilidade e simplicidade. Se tiver erro, mostre ONDE e dê uma pista, mas NÃO entregue o código da resposta. Elogie o que estiver bom. Português simples, frases curtas.
 Responda SOMENTE com JSON: {"correto":true,"resumo":"1 frase","pontos":["até 3 observações curtas"],"proximoPasso":"uma dica ou melhoria curta"}`
 
 const chatPrompt = (lang: Lang, history: Msg[], q: string) => `Você é a Mendi, uma coruja tutora de programação. O aluno está começando a programar agora (prefere ${LANG_NAME[lang]}).
@@ -289,6 +294,7 @@ export function CodeLab() {
   ]
   return (
     <div className="space-y-5">
+      <CareerCard track="codigo" color="#0f8a63" />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {doors.map((d) => {
           const on = tab === d.id
@@ -482,12 +488,6 @@ const slug = (t: string, lang: Lang) =>
     .replace(/^[-_]|[-_]$/g, '')
     .slice(0, 28) + (lang === 'python' ? '.py' : '.js')
 
-const LEVEL_INFO: Record<string, { bars: number; hint: string }> = {
-  Fácil: { bars: 1, hint: 'if/else e um laço' },
-  Médio: { bars: 2, hint: 'listas, textos e dicionários' },
-  Difícil: { bars: 3, hint: 'várias regras e casos de borda' },
-  Entrevista: { bars: 4, hint: 'pensar no algoritmo antes' },
-}
 const TOPIC_ICON: Record<string, { icon: ReactNode; from: string; to: string }> = {
   Qualquer: { icon: <Dices size={18} />, from: '#8a93a8', to: '#5b6478' },
   'Variáveis e contas': { icon: <Box size={18} />, from: '#5b7cff', to: '#3e63f2' },
@@ -508,31 +508,48 @@ const TOPIC_ICON: Record<string, { icon: ReactNode; from: string; to: string }> 
 
 /* ---------------- Desafios ---------------- */
 
+type Raw = { args?: unknown[]; esperado?: unknown }
+const toTests = (xs?: Raw[]) => (xs ?? []).filter((t) => Array.isArray(t?.args)).map((t) => ({ args: t.args!, expected: t.esperado }))
+/** Código do aluno + biblioteca da empresa (vem depois, para os números de linha do erro continuarem certos). */
+const withLib = (c: CodeChallenge, code: string) => (c.library?.code ? `${code}\n\n${c.library.code}\n` : code)
+const roll = (p: number) => Math.random() < p
+const ESTIMATES = [5, 10, 15, 20, 30, 45]
+
+const askPrompt = (c: CodeChallenge, role: string, q: string) => `Você é ${c.requester?.name ?? 'quem fez o pedido'}, ${c.requester?.role ?? 'da empresa'}. Você pediu esta tarefa a um(a) ${role} de programação:
+"${c.statement}"${c.changed && c.change ? `\nDepois você mudou o pedido: "${c.change.message}"` : ''}
+Regra que você tem na cabeça e não escreveu: ${c.hiddenRule || 'nenhuma, o pedido está completo'}.
+Casos que você vai conferir (não liste): ${[...(c.changed && c.change ? [...c.change.tests, ...c.change.hidden] : [...(c.tests ?? []), ...(c.hidden ?? [])])].map((t) => `${c.fn}(${t.args.map((a) => JSON.stringify(a)).join(', ')}) → ${JSON.stringify(t.expected)}`).join('; ')}
+${(c.qa ?? []).length ? `Já conversaram:\n${c.qa!.map((x) => `- ${x.q} → ${x.a}`).join('\n')}\n` : ''}A pessoa perguntou: "${q}"
+Responda como colega de trabalho num chat, em 1 a 3 frases, português informal. Responda só o que foi perguntado. Se a pergunta tocar na regra que você não escreveu, conte a regra com clareza. Não escreva código e não dê a solução.`
+
 function Challenges({ lang }: { lang: Lang }) {
   const history = useLiveQuery(() => db.code.orderBy('createdAt').reverse().toArray(), [], [])
-  const [level, setLevel] = useState(LEVELS[0])
+  const career = useCareer('codigo')
+  const role = career?.role ?? 'Estagiário'
   const [topic, setTopic] = useState(TOPICS[0])
   const [cur, setCur] = useState<CodeChallenge | null>(null)
-  const [limit, setLimit] = useState(0)
-  const [startedAt, setStartedAt] = useState(0)
   const [code, setCode] = useState('')
-  const [loading, setLoading] = useState<'' | 'novo' | 'rodar' | 'enviar' | 'solucao'>('')
+  const [loading, setLoading] = useState<'' | 'novo' | 'rodar' | 'entregar' | 'enviar' | 'perguntar'>('')
   const [error, setError] = useState('')
   const [run, setRun] = useState<RunResult | null>(null)
+  const [qaReport, setQaReport] = useState<{ ok: boolean; passed: number; total: number; fail?: { label: string; got: string; expected: string }; error?: string; changed?: boolean } | null>(null)
   const [review, setReview] = useState<{ correto: boolean; resumo: string; pontos: string[]; proximoPasso: string } | null>(null)
   const [showHint, setShowHint] = useState(false)
   const [showSolution, setShowSolution] = useState(false)
+  const [askOpen, setAskOpen] = useState(false)
+  const [q, setQ] = useState('')
   const box = useRef<HTMLDivElement>(null)
   const solved = history.filter((h) => h.solved).length
 
   const open = (c: CodeChallenge) => {
-    setStartedAt(Date.now())
     setCur(c)
     setCode(c.code)
     setRun(null)
+    setQaReport(null)
     setReview(null)
     setShowHint(false)
     setShowSolution(false)
+    setAskOpen(false)
     setError('')
   }
 
@@ -542,36 +559,62 @@ function Challenges({ lang }: { lang: Lang }) {
     try {
       const ai = await getAI()
       if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
+      const chance = SITUATIONS[role]
+      const debug = topic === 'Debug: ache o erro'
+      const sit = { incompleto: !debug && roll(chance.incompleto), muda: roll(chance.muda), biblioteca: !debug && roll(chance.biblioteca) }
       // A solução da IA tem que passar nos próprios testes (rodando de verdade); senão, pede outro
       let c: CodeChallenge | null = null
       for (let attempt = 0; attempt < 3 && !c; attempt++) {
-      const o = await ai.json<{ titulo?: string; enunciado?: string; funcao?: string; exemplos?: { entrada?: string; saida?: string }[]; dica?: string; codigoInicial?: string; solucao?: string; testes?: { args?: unknown[]; esperado?: unknown }[] }>(
-        challengePrompt(lang, level, topic, history.filter((h) => h.lang === lang).map((h) => h.title)),
-        { tier: attempt ? 'complex' : 'quick', fresh: true },
-      )
-      if (!o?.titulo || !o.enunciado) continue
-      const cand: CodeChallenge = {
-        id: uid(),
-        createdAt: Date.now(),
-        lang,
-        level,
-        topic,
-        title: String(o.titulo),
-        statement: String(o.enunciado),
-        examples: (o.exemplos ?? []).filter((e) => e?.entrada).map((e) => ({ input: String(e.entrada), output: String(e.saida ?? '') })),
-        hint: o.dica ? String(o.dica) : undefined,
-        solution: o.solucao ? String(o.solucao) : undefined,
-        fn: o.funcao ? String(o.funcao) : undefined,
-        tests: (o.testes ?? []).filter((t) => Array.isArray(t?.args)).map((t) => ({ args: t.args!, expected: t.esperado })),
-        code: topic === 'Debug: ache o erro' ? String(o.codigoInicial ?? '') : blankStart(lang),
-        solved: false,
-        attempts: 0,
-      }
-      if (cand.solution && cand.fn && cand.tests?.length) {
-        const r = await runCode(lang, cand.solution, cand.fn, cand.tests)
+        const o = await ai.json<{
+          titulo?: string
+          enunciado?: string
+          funcao?: string
+          exemplos?: { entrada?: string; saida?: string }[]
+          dica?: string
+          codigoInicial?: string
+          solucao?: string
+          testes?: Raw[]
+          testesOcultos?: Raw[]
+          solicitante?: { nome?: string; cargo?: string }
+          regraOculta?: string
+          mudanca?: { mensagem?: string; testes?: Raw[]; testesOcultos?: Raw[]; solucao?: string }
+          biblioteca?: { codigo?: string; funcoes?: { assinatura?: string; descricao?: string }[] }
+        }>(challengePrompt(lang, TREINO_LEVEL[role], topic, history.filter((h) => h.lang === lang).map((h) => h.title), sit), { tier: 'complex', fresh: true })
+        if (!o?.titulo || !o.enunciado || !o.funcao || !o.solucao) continue
+        const cand: CodeChallenge = {
+          id: uid(),
+          createdAt: Date.now(),
+          lang,
+          level: role,
+          topic,
+          title: String(o.titulo),
+          statement: String(o.enunciado),
+          examples: (o.exemplos ?? []).filter((e) => e?.entrada).map((e) => ({ input: String(e.entrada), output: String(e.saida ?? '') })),
+          hint: o.dica ? String(o.dica) : undefined,
+          solution: String(o.solucao),
+          fn: String(o.funcao),
+          tests: toTests(o.testes),
+          hidden: toTests(o.testesOcultos),
+          code: debug ? String(o.codigoInicial ?? '') : blankStart(lang),
+          solved: false,
+          attempts: 0,
+          requester: o.solicitante?.nome ? { name: String(o.solicitante.nome), role: String(o.solicitante.cargo ?? '') } : undefined,
+          hiddenRule: sit.incompleto && o.regraOculta ? String(o.regraOculta) : undefined,
+          library:
+            sit.biblioteca && o.biblioteca?.codigo
+              ? { code: String(o.biblioteca.codigo), docs: (o.biblioteca.funcoes ?? []).filter((f) => f?.assinatura).map((f) => ({ sig: String(f.assinatura), doc: String(f.descricao ?? '') })) }
+              : undefined,
+        }
+        if (!cand.tests!.length) continue
+        const r = await runCode(lang, withLib(cand, cand.solution!), cand.fn, [...cand.tests!, ...cand.hidden!])
         if (r.error || !r.results.every((x) => x.ok)) continue
-      }
-      c = cand
+        const m = o.mudanca
+        if (sit.muda && m?.mensagem && m.solucao) {
+          const change = { message: String(m.mensagem), tests: toTests(m.testes), hidden: toTests(m.testesOcultos), solution: String(m.solucao) }
+          const rc = change.tests.length ? await runCode(lang, withLib(cand, change.solution), cand.fn, [...change.tests, ...change.hidden]) : null
+          if (rc && !rc.error && rc.results.every((x) => x.ok)) cand.change = change
+        }
+        c = cand
       }
       if (!c) throw new Error()
       await db.code.add(c)
@@ -591,23 +634,71 @@ function Challenges({ lang }: { lang: Lang }) {
     db.code.update(cur.id, patch)
   }
 
-  const celebrate = () => {
+  const celebrate = (text: string) => {
     playSfx('ok')
     const [x, y] = centerOf(box.current)
     confetti(x, y, 70, ['#2fcf9b', '#ffd34d', '#ffffff', '#3e63f2'])
-    showMascot({ pose: 'comemorando', title: 'Desafio resolvido!', text: 'Mandou bem demais! Bora pro próximo?', autoHideMs: 5000 })
+    showMascot({ pose: 'comemorando', title: 'Entregue!', text, autoHideMs: 5000 })
   }
+
+  const visible = (c: CodeChallenge) => (c.changed && c.change ? c.change.tests : c.tests)
+  const hiddenOf = (c: CodeChallenge) => (c.changed && c.change ? c.change.hidden : (c.hidden ?? []))
 
   const doRun = async () => {
     if (!cur) return
     setLoading('rodar')
-    const r = await runCode(cur.lang, code, cur.fn, cur.tests)
+    const r = await runCode(cur.lang, withLib(cur, code), cur.fn, visible(cur))
     setRun(r)
     setLoading('')
     persist({ code })
-    if (r.results.length && r.results.every((x) => x.ok) && !cur.solved) {
-      persist({ code, solved: true, solvedAt: Date.now() })
-      celebrate()
+  }
+
+  /** Entregar: roda os testes que você vê e os do QA. Passou tudo: entregue (ou o pedido muda). */
+  const deliver = async () => {
+    if (!cur || !code.trim()) return
+    setLoading('entregar')
+    setReview(null)
+    const vis = visible(cur) ?? []
+    const all = [...vis, ...hiddenOf(cur)]
+    const r = await runCode(cur.lang, withLib(cur, code), cur.fn, all)
+    setRun({ ...r, results: r.results.slice(0, vis.length) })
+    setLoading('')
+    const passed = r.results.filter((x) => x.ok).length
+    if (r.error || passed < all.length) {
+      const fail = r.results.find((x) => !x.ok)
+      setQaReport({ ok: false, passed: r.error ? 0 : passed, total: all.length, fail, error: r.error })
+      persist({ code, attempts: cur.attempts + 1, failedDeliveries: (cur.failedDeliveries ?? 0) + 1 })
+      playSfx('bad')
+      return
+    }
+    if (cur.change && !cur.changed) {
+      setQaReport({ ok: true, passed, total: all.length, changed: true })
+      persist({ code, attempts: cur.attempts + 1, changed: true })
+      playSfx('pop')
+      return
+    }
+    setQaReport({ ok: true, passed, total: all.length })
+    const roleOk = (ROLES as readonly string[]).includes(cur.level)
+    const mark = !cur.solved && roleOk && !cur.sawSolution ? { career: { role: cur.level, score: deliveryScore(cur.failedDeliveries ?? 0, cur.usedHint ? 1 : 0), at: Date.now() } } : {}
+    const wasSolved = cur.solved
+    persist({ code, attempts: cur.attempts + 1, solved: true, ...(wasSolved ? {} : { solvedAt: Date.now() }), ...mark })
+    if (!wasSolved) celebrate(mark.career ? `Nota ${String(mark.career.score).replace('.', ',')} na entrega.` : 'Passou em todos os testes do QA.')
+  }
+
+  const ask = async () => {
+    if (!cur || !q.trim()) return
+    setLoading('perguntar')
+    setError('')
+    try {
+      const ai = await getAI()
+      if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
+      const a = (await ai.text(askPrompt(cur, cur.level, q.trim()), { fresh: true })).trim()
+      persist({ qa: [...(cur.qa ?? []), { q: q.trim(), a }] })
+      setQ('')
+    } catch (e) {
+      setError(e instanceof AIError ? e.message : 'Não consegui perguntar agora. Tente de novo.')
+    } finally {
+      setLoading('')
     }
   }
 
@@ -616,21 +707,14 @@ function Challenges({ lang }: { lang: Lang }) {
     setLoading('enviar')
     setError('')
     try {
-      let ran = ''
-      {
-        const r = await runCode(cur.lang, code, cur.fn, cur.tests)
-        setRun(r)
-        ran = r.error ? `Erro: ${r.error}` : r.results.map((x) => `${x.label} → ${x.got} (esperado ${x.expected}) ${x.ok ? 'OK' : 'ERRADO'}`).join('\n')
-      }
+      const r = await runCode(cur.lang, withLib(cur, code), cur.fn, visible(cur))
+      setRun(r)
+      const ran = r.error ? `Erro: ${r.error}` : r.results.map((x) => `${x.label} → ${x.got} (esperado ${x.expected}) ${x.ok ? 'OK' : 'ERRADO'}`).join('\n')
       const ai = await getAI()
       if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
       const o = await ai.json<{ correto?: boolean; resumo?: string; pontos?: string[]; proximoPasso?: string }>(reviewPrompt(cur, code, ran), { fresh: true })
-      const rv = { correto: !!o?.correto, resumo: String(o?.resumo ?? ''), pontos: Array.isArray(o?.pontos) ? o.pontos.map(String).slice(0, 3) : [], proximoPasso: String(o?.proximoPasso ?? '') }
-      setReview(rv)
-      const wasSolved = cur.solved
-      persist({ code, attempts: cur.attempts + 1, solved: cur.solved || rv.correto, feedback: rv.resumo, ...(rv.correto && !cur.solved ? { solvedAt: Date.now() } : {}) })
-      if (rv.correto && !wasSolved) celebrate()
-      else if (!rv.correto) playSfx('bad')
+      setReview({ correto: !!o?.correto, resumo: String(o?.resumo ?? ''), pontos: Array.isArray(o?.pontos) ? o.pontos.map(String).slice(0, 3) : [], proximoPasso: String(o?.proximoPasso ?? '') })
+      persist({ code, feedback: String(o?.resumo ?? '') })
     } catch (e) {
       setError(e instanceof AIError ? e.message : 'Não consegui corrigir agora. Seu código continua aqui; tente de novo.')
     } finally {
@@ -638,7 +722,7 @@ function Challenges({ lang }: { lang: Lang }) {
     }
   }
 
-  // Sem desafio aberto: escolher nível/tema e ver o histórico
+  // Sem desafio aberto: escolher o tema e ver o histórico
   if (!cur)
     return (
       <div className="grid flex-1 items-start gap-5 xl:grid-cols-[1fr_300px]">
@@ -646,33 +730,14 @@ function Challenges({ lang }: { lang: Lang }) {
           <div className="mb-4 flex items-center gap-3">
             <Capybara pose="focado" size={64} />
             <div>
-              <h2 className="text-xl font-bold">Novo desafio</h2>
-              <p className="text-sm text-muted">A Mendi inventa, você resolve em {LANG_NAME[lang]}.</p>
+              <h2 className="text-xl font-bold">Nova tarefa</h2>
+              <p className="text-sm text-muted">
+                Nível de <b className="text-ink">{role}</b>, em {LANG_NAME[lang]}. Alguém da empresa pede, o QA confere.
+              </p>
             </div>
           </div>
 
           <WeakChips list={history.filter((h) => h.lang === lang)} onPick={setTopic} color="#0f8a63" />
-          <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Nível</div>
-          <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {LEVELS.map((l) => {
-              const on = level === l
-              const info = LEVEL_INFO[l]
-              return (
-                <button key={l} onClick={() => setLevel(l)} className={`rounded-2xl border-2 p-3.5 text-left transition ${on ? 'border-[#0f8a63] bg-[#e9f9f2]' : 'border-line bg-white hover:border-[#9fe6cb]'}`}>
-                  <span className="flex gap-1">
-                    {[1, 2, 3, 4].map((k) => (
-                      <span key={k} className={`h-2 w-4 rounded-full ${k <= info.bars ? (on ? 'bg-[#0f8a63]' : 'bg-[#2fcf9b]') : 'bg-[#e6e8ee]'}`} />
-                    ))}
-                  </span>
-                  <span className="mt-2 block font-bold">{l}</span>
-                  <span className="block text-xs text-muted">{info.hint}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Tempo</div>
-          <TimeLimitPicker value={limit} onChange={setLimit} color="#0f8a63" soft="#e9f9f2" />
 
           <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Tema</div>
           <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -693,19 +758,19 @@ function Challenges({ lang }: { lang: Lang }) {
           {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
           <button
             onClick={create}
-            disabled={!!loading}
+            disabled={!!loading || !career}
             className="act-btn inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold text-white disabled:opacity-70"
             style={{ background: 'linear-gradient(145deg, #2fcf9b, #0f8a63)', boxShadow: '0 12px 22px -12px #0f8a63' }}
           >
             {loading === 'novo' ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
-            {loading === 'novo' ? 'Criando…' : 'Gerar desafio'}
+            {loading === 'novo' ? 'Recebendo o pedido…' : 'Receber tarefa'}
           </button>
         </div>
 
         {/* histórico como "arquivos" */}
         <div className="overflow-hidden rounded-[20px] bg-[#16181d] text-[#e6e9f2]">
           <div className="flex items-center justify-between border-b border-white/5 bg-[#1d2027] px-4 py-3">
-            <span className="text-xs font-bold tracking-wider text-[#8a93a8] uppercase">Seus desafios</span>
+            <span className="text-xs font-bold tracking-wider text-[#8a93a8] uppercase">Suas tarefas</span>
             {history.length > 0 && (
               <span className="rounded-full bg-[#2fcf9b]/15 px-2 py-0.5 text-[11px] font-bold text-[#7ef0b5]">
                 {solved}/{history.length}
@@ -713,7 +778,7 @@ function Challenges({ lang }: { lang: Lang }) {
             )}
           </div>
           {history.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-[#8a93a8]">Nenhum ainda.</p>
+            <p className="px-4 py-8 text-center text-sm text-[#8a93a8]">Nenhuma ainda.</p>
           ) : (
             <div className="thin-scroll max-h-[440px] overflow-y-auto py-1.5">
               {history.map((h) => (
@@ -721,9 +786,12 @@ function Challenges({ lang }: { lang: Lang }) {
                   {h.solved ? <CheckCircle2 size={15} className="shrink-0 text-[#2fcf9b]" /> : <span className="h-[15px] w-[15px] shrink-0 rounded-full border-2 border-[#596071]" />}
                   <button onClick={() => open(h)} className="min-w-0 flex-1 text-left">
                     <div className="truncate font-mono text-[12.5px]">{slug(h.title, h.lang)}</div>
-                    <div className="text-[10.5px] text-[#8a93a8]">{h.level}</div>
+                    <div className="text-[10.5px] text-[#8a93a8]">
+                      {h.level}
+                      {h.career && ` · nota ${String(h.career.score).replace('.', ',')}`}
+                    </div>
                   </button>
-                  <button onClick={async () => (await askConfirm('Apagar este desafio?')) && db.code.delete(h.id)} className="rounded p-1 text-[#596071] opacity-0 transition group-hover:opacity-100 hover:text-rose-400" title="Apagar">
+                  <button onClick={async () => (await askConfirm('Apagar esta tarefa?')) && db.code.delete(h.id)} className="rounded p-1 text-[#596071] opacity-0 transition group-hover:opacity-100 hover:text-rose-400" title="Apagar">
                     <Trash2 size={13} />
                   </button>
                 </div>
@@ -734,10 +802,14 @@ function Challenges({ lang }: { lang: Lang }) {
       </div>
     )
 
+  const started = cur.solved || !!cur.startedAt
+  const taken = cur.solvedAt && cur.startedAt ? Math.max(1, Math.round((cur.solvedAt - cur.startedAt) / 60000)) : null
+  const hiddenCount = hiddenOf(cur).length
+
   return (
     <div ref={box} className="space-y-4">
       <button onClick={() => setCur(null)} className="text-xs font-bold text-muted hover:text-ink">
-        ← Desafios
+        ← Tarefas
       </button>
       <IdeWindow
         file={slug(cur.title, cur.lang)}
@@ -745,57 +817,63 @@ function Challenges({ lang }: { lang: Lang }) {
           <>
             <div className="mb-1 font-bold text-white">{cur.title}</div>
             <p className="whitespace-pre-wrap">{cur.statement}</p>
-            {cur.examples.length > 0 && (
-              <div className="mt-2.5 space-y-1">
-                {cur.examples.map((e, i) => (
-                  <div key={i} className="rounded-lg bg-black/30 px-2.5 py-1.5 font-mono text-[12px]">
-                    {e.input} <span className="text-[#596071]">→</span> <span className="text-[#7ef0b5]">{e.output}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+            {cur.changed && cur.change && <p className="mt-2 whitespace-pre-wrap text-[#ffd34d]">Mudança: {cur.change.message}</p>}
           </>
         }
         actions={
-          <>
-            {limit > 0 && <Countdown startedAt={startedAt} minutes={limit} stopped={cur.solved} />}
-            {cur.hint && (
-              <button onClick={() => setShowHint((v) => !v)} className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`}>
-                <Lightbulb size={13} /> Dica
+          started && (
+            <>
+              {cur.estimateMin && cur.startedAt ? <Countdown startedAt={cur.startedAt} minutes={cur.estimateMin} stopped={cur.solved} /> : null}
+              {cur.hint && (
+                <button
+                  onClick={() => {
+                    setShowHint((v) => !v)
+                    if (!cur.usedHint && !cur.solved) persist({ usedHint: true })
+                  }}
+                  className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`}
+                >
+                  <Lightbulb size={13} /> Dica
+                </button>
+              )}
+              {cur.solution && (
+                <button
+                  onClick={async () => {
+                    if (showSolution) return setShowSolution(false)
+                    const msg = cur.solved || cur.sawSolution ? 'Ver a solução?' : 'Ver a solução? Esta tarefa deixa de contar para a sua promoção.'
+                    if (await askConfirm(msg, false, { title: 'Ver solução', yes: 'Ver mesmo assim', no: 'Vou tentar' })) {
+                      setShowSolution(true)
+                      if (!cur.solved && !cur.sawSolution) persist({ sawSolution: true })
+                    }
+                  }}
+                  className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}
+                >
+                  <Eye size={13} /> Solução
+                </button>
+              )}
+              <button onClick={send} disabled={!!loading || !code.trim()} className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`} title="A Mendi lê seu código e comenta">
+                {loading === 'enviar' ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />} Revisão
               </button>
-            )}
-            {cur.solution && (
-              <button
-                onClick={async () => {
-                  if (showSolution) return setShowSolution(false)
-                  if (await askConfirm('Ver a solução? Vale tentar mais um pouquinho antes!', false, { title: 'Ver solução', yes: 'Ver mesmo assim', no: 'Vou tentar' })) setShowSolution(true)
-                }}
-                className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}
-              >
-                <Eye size={13} /> Solução
-              </button>
-            )}
-            {(
               <button onClick={doRun} disabled={!!loading} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`}>
                 {loading === 'rodar' ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} fill="currentColor" />} Rodar
               </button>
-            )}
-            <button onClick={send} disabled={!!loading || !code.trim()} className={`${ideBtn} bg-[#2fcf9b] text-[#08321f] hover:brightness-110`}>
-              {loading === 'enviar' ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} {loading === 'enviar' ? 'Lendo…' : 'Enviar pra Mendi'}
-            </button>
-          </>
+              <button onClick={deliver} disabled={!!loading || !code.trim()} className={`${ideBtn} bg-[#2fcf9b] text-[#08321f] hover:brightness-110`}>
+                {loading === 'entregar' ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} {loading === 'entregar' ? 'QA testando…' : 'Entregar'}
+              </button>
+            </>
+          )
         }
       >
         <div className="grid lg:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)]">
-          {/* enunciado, como um README */}
-          <div className="thin-scroll max-h-[460px] overflow-y-auto border-b border-white/5 p-5 text-[#c9cede] lg:border-r lg:border-b-0">
-            <div className="mb-2 flex items-center gap-2">
+          {/* pedido, como um README */}
+          <div className="thin-scroll max-h-[520px] overflow-y-auto border-b border-white/5 p-5 text-[#c9cede] lg:border-r lg:border-b-0">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
               <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-[#8a93a8]">{cur.level}</span>
               {cur.solved && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-[#2fcf9b]/15 px-2 py-0.5 text-[11px] font-bold text-[#7ef0b5]">
-                  <CheckCircle2 size={11} /> resolvido
+                  <CheckCircle2 size={11} /> entregue{cur.career && ` · nota ${String(cur.career.score).replace('.', ',')}`}
                 </span>
               )}
+              {cur.requester && <span className="text-[11px] text-[#8a93a8]">pedido de {cur.requester.name}{cur.requester.role && `, ${cur.requester.role}`}</span>}
             </div>
             <h2 className="font-display text-xl font-bold text-white">{cur.title}</h2>
             <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{cur.statement}</p>
@@ -809,18 +887,90 @@ function Challenges({ lang }: { lang: Lang }) {
                 ))}
               </div>
             )}
+            {cur.changed && cur.change && (
+              <div className="mt-4 rounded-xl border border-[#ffd34d]/30 bg-[#ffd34d]/10 px-3.5 py-2.5 text-sm text-[#ffe08a]">
+                <div className="mb-0.5 text-[10.5px] font-bold tracking-wider uppercase opacity-80">{cur.requester?.name ?? 'Quem pediu'} mudou o pedido</div>
+                {cur.change.message}
+                {cur.change.tests.slice(0, 2).map((t, i) => (
+                  <div key={i} className="mt-1.5 font-mono text-[12px] text-[#e6e9f2]">
+                    {cur.fn}({t.args.map((a) => JSON.stringify(a)).join(', ')}) <span className="text-[#596071]">→</span> <span className="text-[#7ef0b5]">{JSON.stringify(t.expected)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {cur.library && (
+              <div className="mt-4 rounded-xl border border-[#5b7cff]/25 bg-[#5b7cff]/10 px-3.5 py-3">
+                <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-bold tracking-wider text-[#a9b8ff] uppercase">
+                  <BookOpen size={12} /> Biblioteca da empresa (já existe, só chamar)
+                </div>
+                <div className="space-y-2">
+                  {cur.library.docs.map((d) => (
+                    <div key={d.sig}>
+                      <div className="font-mono text-[12.5px] text-[#e6e9f2]">{d.sig}</div>
+                      <div className="text-[12.5px] leading-snug text-[#aab2c5]">{d.doc}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {cur.requester && (
+              <div className="mt-4">
+                {(cur.qa ?? []).map((x, i) => (
+                  <div key={i} className="mb-2 text-[13px]">
+                    <div className="text-[#8a93a8]">Você: {x.q}</div>
+                    <div className="text-[#e6e9f2]">
+                      <b>{cur.requester!.name.split(' ')[0]}:</b> {x.a}
+                    </div>
+                  </div>
+                ))}
+                {askOpen ? (
+                  <div className="flex gap-2">
+                    <input
+                      value={q}
+                      onChange={(e) => setQ(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && void ask()}
+                      placeholder={`Pergunte a ${cur.requester.name.split(' ')[0]}…`}
+                      className="min-w-0 flex-1 rounded-lg bg-black/30 px-3 py-2 text-sm text-white outline-none placeholder:text-[#596071]"
+                      autoFocus
+                    />
+                    <button onClick={ask} disabled={!!loading || !q.trim()} className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}>
+                      {loading === 'perguntar' ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                    </button>
+                  </div>
+                ) : (
+                  <button onClick={() => setAskOpen(true)} className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-[#a9b8ff] hover:text-white">
+                    <MessageCircleQuestion size={14} /> Perguntar a {cur.requester.name.split(' ')[0]}
+                  </button>
+                )}
+              </div>
+            )}
             {showHint && cur.hint && (
               <div className="capi-pop mt-4 rounded-xl border border-[#ffd34d]/30 bg-[#ffd34d]/10 px-3.5 py-2.5 text-sm text-[#ffe08a]">
                 <Fx name="bulb" /> {cur.hint}
               </div>
             )}
-            {showSolution && cur.solution && <pre className="capi-pop thin-scroll mt-4 overflow-x-auto rounded-xl bg-black/30 px-3.5 py-3 font-mono text-[12.5px] leading-[1.55] text-[#e6e9f2]">{cur.solution}</pre>}
+            {showSolution && cur.solution && <pre className="capi-pop thin-scroll mt-4 overflow-x-auto rounded-xl bg-black/30 px-3.5 py-3 font-mono text-[12.5px] leading-[1.55] text-[#e6e9f2]">{cur.changed && cur.change ? cur.change.solution : cur.solution}</pre>}
           </div>
-          <CodeEditor value={code} onChange={setCode} lang={cur.lang} bare />
+          {started ? (
+            <CodeEditor value={code} onChange={setCode} lang={cur.lang} bare onRun={() => void doRun()} />
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-3 p-8 text-center">
+              <TimerIcon size={28} className="text-[#8a93a8]" />
+              <div className="font-display text-lg font-bold text-white">Leia o pedido. Quanto tempo você leva?</div>
+              <p className="max-w-xs text-sm text-[#8a93a8]">O relógio começa agora e no fim você vê se acertou a estimativa.</p>
+              <div className="mt-1 flex flex-wrap justify-center gap-2">
+                {ESTIMATES.map((m) => (
+                  <button key={m} onClick={() => persist({ estimateMin: m, startedAt: Date.now() })} className="rounded-xl bg-white/10 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-[#2fcf9b] hover:text-[#08321f]">
+                    {m} min
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
         {run && (
           <div className="border-t border-white/5 px-5 py-3 font-mono text-[12.5px]">
-            <div className="mb-1.5 text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">Terminal</div>
+            <div className="mb-1.5 text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">Terminal · testes que você vê</div>
             {run.error && <p className="text-rose-300">{run.error}</p>}
             {run.results.map((r, i) => (
               <div key={i} className="flex items-start gap-2 text-[#c9cede]">
@@ -836,29 +986,66 @@ function Challenges({ lang }: { lang: Lang }) {
         )}
       </IdeWindow>
       {error && <p className="text-sm font-semibold text-rose-600">{error}</p>}
+      {started && !cur.solved && !qaReport && hiddenCount > 0 && <p className="text-xs text-muted">Na entrega, o QA roda mais {hiddenCount} testes que você não vê.</p>}
+
+      {qaReport && (
+        <div className={`capi-pop flex items-start gap-4 rounded-[20px] border-2 bg-white p-5 ${qaReport.ok ? (qaReport.changed ? 'border-[#ffe08a]' : 'border-[#9fe6cb]') : 'border-rose-200'}`}>
+          <Capybara pose={qaReport.ok ? (qaReport.changed ? 'focado' : 'comemorando') : 'pensando'} size={78} />
+          <div className="min-w-0 flex-1">
+            {!qaReport.ok ? (
+              <>
+                <div className="font-display text-lg font-bold text-rose-600">O QA devolveu</div>
+                <p className="mt-0.5 text-sm text-slate-700">
+                  {qaReport.error ? `Deu erro: ${qaReport.error}` : `Passou em ${qaReport.passed} de ${qaReport.total} testes.`}
+                </p>
+                {qaReport.fail && (
+                  <div className="mt-2 rounded-xl bg-[#16181d] px-3.5 py-2.5 font-mono text-[12.5px] text-[#c9cede]">
+                    Quebrou com {qaReport.fail.label} → <b className="text-rose-300">{qaReport.fail.got}</b> <span className="text-[#8a93a8]">(esperado {qaReport.fail.expected})</span>
+                  </div>
+                )}
+                <p className="mt-2 text-xs text-muted">Cada entrega devolvida tira 1,5 da nota.{cur.requester && !cur.qa?.length ? ' Faltou alguma regra? Pergunte a quem pediu.' : ''}</p>
+              </>
+            ) : qaReport.changed && cur.change ? (
+              <>
+                <div className="font-display text-lg font-bold text-[#b7791f]">QA aprovou. Mas o pedido mudou</div>
+                <p className="mt-1 text-sm text-slate-700">
+                  <b>{cur.requester?.name ?? 'Quem pediu'}:</b> {cur.change.message}
+                </p>
+                <p className="mt-2 text-xs text-muted">Ajuste o seu código e entregue de novo.</p>
+              </>
+            ) : (
+              <>
+                <div className="font-display text-lg font-bold text-[#0f8a63]">Entregue! Passou nos {qaReport.total} testes do QA</div>
+                <p className="mt-0.5 text-sm text-slate-700">
+                  {cur.career ? `Nota ${String(cur.career.score).replace('.', ',')} para a promoção.` : cur.sawSolution ? 'Não conta para a promoção (você viu a solução).' : ''}
+                  {cur.estimateMin && taken ? ` Você estimou ${cur.estimateMin} min e levou ${taken} min.` : ''}
+                </p>
+                <button onClick={() => setCur(null)} className="mt-3 rounded-xl bg-[#0f8a63] px-4 py-2 text-sm font-bold text-white hover:brightness-110">
+                  Próxima tarefa
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {review && (
-        <div className={`capi-pop flex items-start gap-4 rounded-[20px] border-2 bg-white p-5 ${review.correto ? 'border-[#9fe6cb]' : 'border-[#ffe08a]'}`}>
-          <Capybara pose={review.correto ? 'comemorando' : 'pensando'} size={78} />
+        <div className="capi-pop flex items-start gap-4 rounded-[20px] border-2 border-[#d9e0ff] bg-white p-5">
+          <Capybara pose="pensando" size={78} />
           <div className="min-w-0 flex-1">
-            <div className={`font-display text-lg font-bold ${review.correto ? 'text-[#0f8a63]' : 'text-[#b7791f]'}`}>{review.correto ? 'Resolvido!' : 'Quase lá'}</div>
+            <div className="font-display text-lg font-bold text-[#3e63f2]">Revisão da Mendi</div>
             <p className="mt-0.5 text-sm text-slate-700">{review.resumo}</p>
             {review.pontos.length > 0 && (
               <ul className="mt-3 space-y-1.5">
                 {review.pontos.map((p, i) => (
                   <li key={i} className="flex gap-2 text-sm text-slate-700">
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0f8a63]" />
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#3e63f2]" />
                     <RichText text={p} />
                   </li>
                 ))}
               </ul>
             )}
             {review.proximoPasso && <p className="mt-3 text-sm font-semibold text-slate-800">{review.proximoPasso}</p>}
-            {review.correto && (
-              <button onClick={() => setCur(null)} className="mt-4 rounded-xl bg-[#0f8a63] px-4 py-2 text-sm font-bold text-white hover:brightness-110">
-                Próximo desafio
-              </button>
-            )}
           </div>
         </div>
       )}

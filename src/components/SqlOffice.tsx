@@ -11,6 +11,8 @@ import { KIND_LABEL, managerReplyPrompt, projectPrompt, stateBefore } from '../l
 import { askConfirm } from './confirm'
 import { Boss, bossGender, type BossMood } from './OfficeBoss'
 import { CodeEditor, IdeWindow } from './CodeEditor'
+import { useCareer } from './CareerCard'
+import { ROLES, SQL_OFFICE_LEVEL, deliveryScore } from '../lib/career'
 import { ResultGrid, SchemaPanel, TerminalLog, ideBtn, useLiveDb } from './SqlLab'
 
 const LEVELS = [
@@ -26,7 +28,8 @@ type RawTask = { titulo?: string; tipo?: string; mensagem?: string; resposta?: s
 export function SqlOffice() {
   const projects = useLiveQuery(() => db.sqlProjects.orderBy('createdAt').reverse().toArray(), [], [])
   const [openId, setOpenId] = useState<string | null>(null)
-  const [level, setLevel] = useState(LEVELS[0].id)
+  const career = useCareer('banco')
+  const level = career?.role ?? 'Estagiário'
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const open = projects.find((p) => p.id === openId)
@@ -40,7 +43,7 @@ export function SqlOffice() {
       await loadSql()
       for (let attempt = 0; attempt < 2; attempt++) {
         const o = await ai.json<{ empresa?: string; setor?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; montagem?: string; pedidos?: RawTask[] }>(
-          projectPrompt(level, projects.map((p) => p.company)),
+          projectPrompt(SQL_OFFICE_LEVEL[level], projects.map((p) => p.company)),
           { tier: 'complex', fresh: true },
         )
         if (!o?.empresa || !o.montagem || !Array.isArray(o.pedidos)) continue
@@ -110,22 +113,14 @@ export function SqlOffice() {
             <p className="text-sm text-muted">Uma empresa inventada, com banco de verdade. A gerente pede relatórios e correções, e o banco muda a cada pedido.</p>
           </div>
         </div>
-        <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Nível</div>
-        <div className="mb-6 grid gap-2.5 sm:grid-cols-3">
-          {LEVELS.map((l) => {
-            const on = level === l.id
-            return (
-              <button key={l.id} onClick={() => setLevel(l.id)} className="rounded-2xl border-2 p-3.5 text-left transition" style={{ borderColor: on ? INK : '#e6e8ee', background: on ? '#e8f4ff' : '#fff' }}>
-                <span className="block font-bold">{l.id}</span>
-                <span className="block text-xs text-muted">{l.hint}</span>
-              </button>
-            )
-          })}
+        <div className="mb-5 rounded-2xl border-2 p-3.5" style={{ borderColor: INK, background: '#e8f4ff' }}>
+          <span className="block font-bold">Você entra como {level}</span>
+          <span className="block text-xs text-muted">{LEVELS.find((l) => l.id === SQL_OFFICE_LEVEL[level])?.hint}. Cada pedido aprovado conta para a promoção.</span>
         </div>
         {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
         <button
           onClick={create}
-          disabled={loading}
+          disabled={loading || !career}
           className="act-btn inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold text-white disabled:opacity-70"
           style={{ background: 'linear-gradient(145deg, #38bdf8, #0b5cad)', boxShadow: '0 12px 22px -12px #0b5cad' }}
         >
@@ -235,7 +230,8 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
       if (v.ok) {
         const next = view + 1
         const finished = next >= p.tasks.length
-        await patchTask(view, { done: true, doneAt: now, attempts: task.attempts + 1, code: codeRef.current, log }, finished ? { current: next, finishedAt: now } : { current: next })
+        const mark = (ROLES as readonly string[]).includes(p.level) && !task.career ? { career: { role: p.level, score: deliveryScore(task.attempts, hint ? 1 : 0), at: now } } : {}
+        await patchTask(view, { done: true, doneAt: now, attempts: task.attempts + 1, code: codeRef.current, log, ...mark }, finished ? { current: next, finishedAt: now } : { current: next })
         if (!finished) await patchTask(next, { log: [{ at: now + 2, who: 'gerente', text: p.tasks[next].message }] })
         playSfx('ok')
         const [x, y] = centerOf(box.current)
