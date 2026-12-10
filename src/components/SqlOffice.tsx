@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Briefcase, Building2, CheckCircle2, Database as DbIcon, Lightbulb, Loader2, Lock, MessageCircleQuestion, Play, RotateCcw, Send, Trash2 } from 'lucide-react'
+import { Briefcase, Building2, CheckCircle2, ChevronDown, GraduationCap, Database as DbIcon, Lightbulb, Loader2, Lock, MessageCircleQuestion, Play, RotateCcw, Send, Trash2 } from 'lucide-react'
 import { db, uid } from '../db/db'
 import type { SqlProject, SqlTask } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
 import { checkSql, freshDb, loadSql, type Verdict } from '../lib/sqlEngine'
-import { KIND_LABEL, managerReplyPrompt, projectPrompt, stateBefore } from '../lib/sqlOffice'
+import { KIND_LABEL, SQL_OFFICE, managerReplyPrompt, projectPrompt, stateBefore } from '../lib/sqlOffice'
 import { askConfirm } from './confirm'
 import { Boss, bossGender, type BossMood } from './OfficeBoss'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 import { RoleBanner, useCareer } from './CareerCard'
-import { ROLES, SQL_OFFICE_LEVEL, deliveryScore } from '../lib/career'
+import { ROLES, deliveryScore } from '../lib/career'
 import { ResultGrid, SchemaPanel, TerminalLog, ideBtn, useLiveDb } from './SqlLab'
 
 
-type RawTask = { titulo?: string; tipo?: string; mensagem?: string; resposta?: string; mudanca?: string; solucao?: string; conferencia?: string; dica?: string }
+type RawTask = { titulo?: string; tipo?: string; mensagem?: string; resposta?: string; mudanca?: string; solucao?: string; conferencia?: string; dica?: string; conceito?: { nome?: string; explicacao?: string; exemplo?: string } | null }
 
 /** Modo Empresarial de banco: uma empresa, um(a) gerente e pedidos em SQL que mudam o banco. */
 export function SqlOffice() {
@@ -37,7 +37,7 @@ export function SqlOffice() {
       await loadSql()
       for (let attempt = 0; attempt < 2; attempt++) {
         const o = await ai.json<{ empresa?: string; setor?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; montagem?: string; pedidos?: RawTask[] }>(
-          projectPrompt(SQL_OFFICE_LEVEL[level], projects.map((p) => p.company)),
+          projectPrompt(level, projects.map((p) => p.company)),
           { tier: 'complex', fresh: true },
         )
         if (!o?.empresa || !o.montagem || !Array.isArray(o.pedidos)) continue
@@ -59,7 +59,9 @@ export function SqlOffice() {
         } catch {
           continue
         }
-        for (const r of o.pedidos.slice(0, 10)) {
+        const want = (SQL_OFFICE[level] ?? SQL_OFFICE.Estagiário).tasks
+        for (const r of o.pedidos.slice(0, want + 1)) {
+          if (p.tasks.length >= want) break
           if (!r?.mensagem || !r.solucao) continue
           const task: SqlTask = {
             id: uid(),
@@ -71,6 +73,7 @@ export function SqlOffice() {
             solution: String(r.solucao),
             check: r.conferencia?.trim() ? String(r.conferencia) : undefined,
             hint: r.dica ? String(r.dica) : undefined,
+            concept: r.conceito?.nome && r.conceito.explicacao ? { name: String(r.conceito.nome), text: String(r.conceito.explicacao), example: String(r.conceito.exemplo ?? '') } : undefined,
             code: '',
             done: false,
             attempts: 0,
@@ -80,7 +83,7 @@ export function SqlOffice() {
           const v = await checkSql({ kind: task.answer, setup: stateBefore(candidate, candidate.tasks.length - 1), solution: task.solution, check: task.check }, task.solution).catch(() => ({ ok: false }) as Verdict)
           if (v.ok) p.tasks.push(task)
         }
-        if (p.tasks.length < 4) continue
+        if (p.tasks.length < Math.min(4, want)) continue
         p.tasks[0].log = [{ at: Date.now(), who: 'gerente', text: p.tasks[0].message }]
         await db.sqlProjects.add(p)
         setOpenId(p.id)
@@ -161,6 +164,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
   const [busy, setBusy] = useState<'' | 'entregar' | 'ajuda'>('')
   const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [hint, setHint] = useState(false)
+  const [learn, setLearn] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const chatEnd = useRef<HTMLDivElement>(null)
 
@@ -168,6 +172,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
     setCode(task?.code || `-- ${task?.title ?? ''}\n`)
     setVerdict(null)
     setHint(false)
+    setLearn(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view])
   useEffect(() => {
@@ -314,6 +319,23 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
             {hint && task.hint && (
               <div className="capi-pop mt-3 rounded-xl border border-[#ffd34d]/50 bg-[#fffbea] px-3 py-2 text-sm text-[#7a5a00]">
                 <Lightbulb size={14} className="mr-1 inline" /> {task.hint}
+              </div>
+            )}
+            {task.concept && (
+              <div className="mt-3 overflow-hidden rounded-xl border border-[#bfe3ff] bg-[#f0f8ff]">
+                <button onClick={() => setLearn((v) => !v)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold text-[#0b5cad]">
+                  <GraduationCap size={15} className="shrink-0" />
+                  <span className="flex-1">
+                    Novo: <code className="font-mono">{task.concept.name}</code>
+                  </span>
+                  <ChevronDown size={15} className={`shrink-0 transition-transform ${learn ? 'rotate-180' : ''}`} />
+                </button>
+                {learn && (
+                  <div className="capi-pop space-y-2 px-3 pb-3 text-sm text-slate-700">
+                    <p>{task.concept.text}</p>
+                    {task.concept.example && <pre className="overflow-x-auto rounded-lg bg-[#16181d] px-3 py-2 font-mono text-[11.5px] whitespace-pre-wrap text-[#cfe6ff]">{task.concept.example}</pre>}
+                  </div>
+                )}
               </div>
             )}
             {task.patch && (

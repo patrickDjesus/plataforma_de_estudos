@@ -414,6 +414,8 @@ export interface SqlTask {
   solution: string
   check?: string
   hint?: string
+  /** Comando que aparece pela primeira vez no projeto, explicado (Estagiário e Júnior). */
+  concept?: { name: string; text: string; example: string }
   code: string
   done: boolean
   doneAt?: number

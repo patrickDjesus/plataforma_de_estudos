@@ -136,7 +136,6 @@ export function careerProjects(track: Track, projects: OfficeProject[], sqlProje
 /** Dificuldade de cada modo para o cargo. */
 export const TREINO_LEVEL: Record<Role, string> = { Estagiário: 'Fácil', Júnior: 'Médio', 'Júnior+': 'Difícil', Pleno: 'Pleno' }
 export const SQL_LEVEL: Record<Role, string> = { Estagiário: 'Fácil', Júnior: 'Médio', 'Júnior+': 'Difícil', Pleno: 'Entrevista' }
-export const SQL_OFFICE_LEVEL: Record<Role, string> = { Estagiário: 'Iniciante', Júnior: 'Intermediário', 'Júnior+': 'Avançado', Pleno: 'Avançado' }
 export const PIPELINE_LEVEL: Record<Role, string> = { Estagiário: 'Fácil', Júnior: 'Médio', 'Júnior+': 'Difícil', Pleno: 'Difícil' }
 
 /** Chance de cada situação de trabalho aparecer num desafio do Treino, por cargo. */

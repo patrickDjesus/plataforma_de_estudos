@@ -19,21 +19,61 @@ export function stateBefore(p: Pick<SqlProject, 'setup' | 'tasks'>, i: number): 
 
 export const KIND_LABEL: Record<SqlTask['kind'], string> = { relatorio: 'Relatório', correcao: 'Correção de dados', estrutura: 'Estrutura', incidente: 'Incidente' }
 
-export const projectPrompt = (level: string, avoid: string[]) => `Você cria um projeto de TREINO DE BANCO DE DADOS no estilo "primeiro emprego": uma empresa brasileira inventada e um(a) gerente que faz pedidos em SQL para um estagiário de Engenharia de Dados.
+/** O que cada cargo recebe no Empresarial de banco (mesma escada do Código: 4, 5, 6, 7 pedidos). */
+export const SQL_OFFICE: Record<string, { tasks: number; tables: string; rows: string; rules: string; concepts: boolean }> = {
+  Estagiário: {
+    tasks: 4,
+    tables: '2 tabelas pequenas (no máximo 5 colunas cada), ligadas por uma chave estrangeira',
+    rows: '6 a 10',
+    concepts: true,
+    rules: `PRIMEIRO EMPREGO, ele está aprendendo SQL agora. Só pode usar: SELECT com colunas escolhidas, WHERE (=, >, <, AND, OR, LIKE simples), ORDER BY, LIMIT, COUNT/SUM/AVG/MIN/MAX, GROUP BY simples, e no máximo 1 pedido com JOIN simples entre as 2 tabelas (o último). Pode ter 1 pedido de UPDATE ou INSERT simples, com WHERE pela chave. PROIBIDO: subconsulta, HAVING, LEFT JOIN, CASE WHEN, funções de janela, CTE, strftime, ALTER, índice, DELETE, incidente, backup e "mudanca".
+- Cada pedido pede UMA coisa só (uma consulta com 1 ou 2 colunas, um filtro ou uma conta). Nada de "traga X, Y e Z ordenado por W filtrando V".
+- A "mensagem" tem 1 ou 2 frases curtas, com palavras do dia a dia, e diz o nome exato das colunas. Sem jargão de banco que ele não conhece.`,
+  },
+  Júnior: {
+    tasks: 5,
+    tables: '2 ou 3 tabelas',
+    rows: '8 a 14',
+    concepts: true,
+    rules: `Pode usar o do Estagiário mais: JOIN, LEFT JOIN, HAVING, CASE WHEN simples, subconsulta simples no WHERE, DELETE e UPDATE com WHERE, datas como texto (comparar 'AAAA-MM-DD'). PROIBIDO: funções de janela, CTE, índice, incidente, backup. No máximo 1 pedido com "mudanca".
+- Cada pedido pede no máximo 2 coisas. "mensagem" com 2 frases, dizendo as colunas.`,
+  },
+  'Júnior+': {
+    tasks: 6,
+    tables: '3 ou 4 tabelas',
+    rows: '8 a 18',
+    concepts: false,
+    rules: `Relatórios (filtro, agrupamento, JOIN, subconsulta, CASE WHEN, datas com strftime, CTE simples), correção de dados (UPDATE/DELETE com cuidado no WHERE), estrutura (CREATE TABLE/ALTER TABLE/INSERT) e limpeza (nomes com espaço, duplicados). Pode ter 1 pedido "incidente" (veja abaixo). No máximo 2 pedidos com "mudanca".`,
+  },
+  Pleno: {
+    tasks: 7,
+    tables: '3 a 5 tabelas',
+    rows: '8 a 20',
+    concepts: false,
+    rules: `Tudo vale: funções de janela, CTE, CASE WHEN, subconsulta correlacionada, datas com strftime, índice, correção de dados, estrutura e limpeza. Exatamente 1 pedido "incidente" (veja abaixo). No máximo 3 pedidos com "mudanca". "mensagem" de 2 a 4 frases, com personalidade.`,
+  },
+}
+
+export const projectPrompt = (role: string, avoid: string[]) => {
+  const lv = SQL_OFFICE[role] ?? SQL_OFFICE.Estagiário
+  const incidente = role === 'Júnior+' || role === 'Pleno'
+  return `Você cria um projeto de TREINO DE BANCO DE DADOS no estilo "primeiro emprego": uma empresa brasileira inventada e um(a) gerente que faz pedidos em SQL para quem trabalha com dados lá.
 O banco é SQLite (sem SHOW, AUTO_INCREMENT, NOW(); datas como texto 'AAAA-MM-DD'; use INTEGER PRIMARY KEY).
-Nível: ${level}. ${avoid.length ? `Não repita estas empresas: ${avoid.slice(0, 10).join(', ')}.` : ''}
+Cargo de quem recebe os pedidos: ${role}. ${avoid.length ? `Não repita estas empresas: ${avoid.slice(0, 10).join(', ')}.` : ''}
 Regras:
-- Empresa realista e simpática (padaria, loja de games, clínica vet, academia, transportadora, e-commerce de tênis...). 3 a 5 tabelas em português, sem acento, snake_case, com chaves primárias e estrangeiras, e 8 a 20 linhas por tabela com dados variados (inclua NULL, repetidos, datas de meses diferentes).
-- 8 pedidos, do mais fácil ao mais difícil, contando uma história contínua da empresa (uma promoção, um mês ruim, um cliente grande, uma auditoria...). Misture: relatórios (SELECT com filtro, ordenação, agrupamento, JOIN, subconsulta${level === 'Iniciante' ? '' : ', funções de janela, CTE, CASE WHEN, datas com strftime'}), correção de dados (UPDATE/DELETE com cuidado no WHERE), estrutura (CREATE TABLE/ALTER TABLE/INSERT, índice) e limpeza (nomes com espaço, duplicados).
-- Exatamente 1 pedido "incidente" entre o 4º e o 7º: a "mudanca" desse pedido SIMULA um acidente de verdade (ex.: um colega rodou UPDATE sem WHERE e zerou os preços, ou apagou os pedidos de um dia) e antes disso guarda uma cópia (CREATE TABLE backup_xxx AS SELECT ... da tabela, feita na véspera, sem os dados de hoje). A mensagem é de pânico ("socorro, os preços sumiram!"). Ele precisa recuperar os dados a partir do backup sem perder o que é de hoje. "resposta": "alteracao", com "conferencia".
-- "mensagem": como o(a) gerente escreveria no chat do trabalho, 2 a 4 frases, dizendo exatamente quais colunas trazer e em que ordem (ou o que mudar). Pode ter um pouco de personalidade.
-- "resposta": "consulta" se a resposta é um SELECT; "alteracao" se muda o banco.
+- Empresa realista e simpática (padaria, loja de games, clínica vet, academia, transportadora, e-commerce de tênis...). ${lv.tables}, nomes em português, sem acento, snake_case, com chave primária, e ${lv.rows} linhas por tabela com dados variados.
+- Exatamente ${lv.tasks} pedidos, do mais fácil ao mais difícil, contando uma história curta da empresa.
+- ${lv.rules}
+${incidente ? `- Pedido "incidente": a "mudanca" desse pedido SIMULA um acidente (ex.: um colega rodou UPDATE sem WHERE e zerou os preços) e antes disso guarda uma cópia (CREATE TABLE backup_xxx AS SELECT ... da tabela, feita na véspera). A mensagem é de pânico. Ele recupera os dados a partir do backup sem perder o que é de hoje. "resposta": "alteracao", com "conferencia".
+` : ''}- "resposta": "consulta" se a resposta é um SELECT; "alteracao" se muda o banco.
 - "solucao": o SQL certo. Para consulta, termina com o SELECT da resposta; se a ordem importa, peça na mensagem e use ORDER BY.
 - "conferencia": só para "alteracao": um SELECT com ORDER BY que mostra se o banco ficou certo. Para consulta, "".
-- "mudanca": opcional, SQL que muda a empresa ANTES do pedido (ex.: chegou uma tabela nova de devoluções; ou o acidente do incidente). Use em no máximo 3 pedidos; senão "".
+- "mudanca": SQL que muda a empresa ANTES do pedido (ex.: chegou uma tabela nova). Só onde as regras deixam; senão "".
 - "dica": uma pista curta que não entrega a resposta.
+${lv.concepts ? `- "conceito": quando o pedido usa um comando que ainda não apareceu nos pedidos anteriores deste projeto (além de SELECT e FROM), explique ele: {"nome":"GROUP BY","explicacao":"1 ou 2 frases bem simples, como para quem nunca viu","exemplo":"um SQL de 1 ou 2 linhas usando uma tabela INVENTADA (produtos, alunos...), NÃO a resposta do pedido"}. Senão null.` : '- "conceito": null.'}
 Responda SOMENTE com JSON:
-{"empresa":"","setor":"","resumo":"1 frase sobre a empresa","gerente":{"nome":"","cargo":"","genero":"m"},"montagem":"CREATE TABLE ...; INSERT ...;","pedidos":[{"titulo":"","tipo":"relatorio ou correcao ou estrutura ou incidente","mensagem":"","resposta":"consulta","mudanca":"","solucao":"","conferencia":"","dica":""}]}`
+{"empresa":"","setor":"","resumo":"1 frase sobre a empresa","gerente":{"nome":"","cargo":"","genero":"m"},"montagem":"CREATE TABLE ...; INSERT ...;","pedidos":[{"titulo":"","tipo":"relatorio ou correcao ou estrutura${incidente ? ' ou incidente' : ''}","mensagem":"","resposta":"consulta","mudanca":"","solucao":"","conferencia":"","dica":"","conceito":null}]}`
+}
 
 export const managerReplyPrompt = (p: SqlProject, t: SqlTask, code: string, ok: boolean, reason: string) => `Você é ${p.manager.name}, ${p.manager.role} na ${p.company}. Fale como no chat do trabalho, em português do Brasil, 1 a 3 frases curtas, com sua personalidade.
 Pedido que você fez: "${t.message}"
