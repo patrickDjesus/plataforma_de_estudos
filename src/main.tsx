@@ -15,6 +15,7 @@ import { CalendarPage } from './pages/Calendar'
 import { NotebookPage } from './pages/Notebook'
 import { SettingsPage } from './pages/Settings'
 import { PortfolioPage } from './pages/Portfolio'
+import { CarteiraPage } from './pages/Carteira'
 import { MindMapPage } from './pages/MindMap'
 import { FocusPage } from './pages/Focus'
 import { RecoveryPage } from './pages/Recovery'
@@ -46,6 +47,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="mapa" element={<MindMapPage />} />
           <Route path="materias" element={<MindMapPage tab="materias" />} />
           <Route path="portfolio" element={<PortfolioPage />} />
+          <Route path="carteira" element={<CarteiraPage />} />
           <Route path="recuperacao" element={<RecoveryPage />} />
           <Route path="questoes" element={<QuestionsPage />} />
           <Route path="erros" element={<Navigate to="/recuperacao?aba=erros" replace />} />

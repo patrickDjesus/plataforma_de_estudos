@@ -142,6 +142,11 @@ export interface Settings {
   defaultDailyMinutes?: number[]
   lastPercents: AreaPercents
   userName?: string
+  /** Carteira: o que a Mendi está vestindo e o tema do editor. */
+  outfit?: Partial<Record<'chapeu' | 'oculos' | 'pescoco' | 'roupa', string>>
+  editorTheme?: string
+  /** Itens da mesa guardados (comprados mas escondidos). */
+  deskHidden?: string[]
   /** Duração de um bloco de revisão (min). */
   reviewMinutes?: number
   /** Fatia máxima da semana para revisões (0–1). */
@@ -361,6 +366,10 @@ export interface CodeChallenge {
   library?: { code: string; docs: { sig: string; doc: string }[] }
   /** Estimativa de tempo (min) e quando começou a contar. */
   estimateMin?: number
+  /** Café comprado: +10 min no prazo. */
+  coffee?: boolean
+  /** Trocada por outra (paga na loja): não fica mais em andamento. */
+  dropped?: boolean
   startedAt?: number
   /** Entregas que voltaram do QA. */
   failedDeliveries?: number
@@ -508,4 +517,16 @@ export interface CodeReview {
   verdict: string
   tips: string[]
   capiCode?: string
+}
+
+/** Movimento da carteira do modo carreira (compras e poupança). Os ganhos vêm das entregas. */
+export interface WalletEvent {
+  id: string
+  at: number
+  kind: 'compra' | 'deposito' | 'saque'
+  amount: number
+  item?: string
+  /** Folga: o dia protegido (AAAA-MM-DD). Café e troca: a tarefa. */
+  day?: string
+  ref?: string
 }

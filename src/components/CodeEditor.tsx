@@ -80,27 +80,27 @@ export function IdeWindow({ file, actions, children, className = '', goal, fill 
 /* ---------------- Cores ---------------- */
 
 const highlight = HighlightStyle.define([
-  { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.operatorKeyword], color: '#ff7ab2', fontWeight: '600' },
-  { tag: [t.string, t.special(t.string)], color: '#a8e07a' },
-  { tag: [t.number, t.bool, t.null, t.atom], color: '#ffa45b' },
-  { tag: [t.comment, t.lineComment, t.blockComment], color: '#6f7a90', fontStyle: 'italic' },
-  { tag: [t.operator, t.compareOperator, t.arithmeticOperator, t.logicOperator, t.updateOperator], color: '#7fd7f5' },
-  { tag: [t.propertyName], color: '#9cc7ff' },
-  { tag: [t.self, t.className, t.typeName], color: '#ffd866' },
-  { tag: [t.variableName], color: '#e6e9f2' },
-  { tag: [t.definition(t.variableName)], color: '#f0f3fb' },
+  { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.operatorKeyword], color: 'var(--cm-keyword, #ff7ab2)', fontWeight: '600' },
+  { tag: [t.string, t.special(t.string)], color: 'var(--cm-string, #a8e07a)' },
+  { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--cm-number, #ffa45b)' },
+  { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--cm-comment, #6f7a90)', fontStyle: 'italic' },
+  { tag: [t.operator, t.compareOperator, t.arithmeticOperator, t.logicOperator, t.updateOperator], color: 'var(--cm-operator, #7fd7f5)' },
+  { tag: [t.propertyName], color: 'var(--cm-property, #9cc7ff)' },
+  { tag: [t.self, t.className, t.typeName], color: 'var(--cm-type, #ffd866)' },
+  { tag: [t.variableName], color: 'var(--cm-text, #e6e9f2)' },
+  { tag: [t.definition(t.variableName)], color: 'var(--cm-text, #f0f3fb)' },
   { tag: [t.escape], color: '#ffb86c' },
-  { tag: [t.punctuation, t.separator], color: '#aab2c5' },
+  { tag: [t.punctuation, t.separator], color: 'var(--cm-punct, #aab2c5)' },
 ])
 
 const theme = EditorView.theme(
   {
-    '&': { color: '#e6e9f2', backgroundColor: '#16181d', height: '100%', fontSize: 'var(--code-size, 14px)' },
+    '&': { color: 'var(--cm-text, #e6e9f2)', backgroundColor: 'var(--cm-bg, #16181d)', height: '100%', fontSize: 'var(--code-size, 14px)' },
     '.cm-scroller': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', lineHeight: '1.6' },
-    '.cm-content': { caretColor: '#7ef0b5', padding: '12px 0' },
-    '.cm-cursor, .cm-dropCursor': { borderLeftColor: '#7ef0b5', borderLeftWidth: '2px' },
+    '.cm-content': { caretColor: 'var(--cm-caret, #7ef0b5)', padding: '12px 0' },
+    '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--cm-caret, #7ef0b5)', borderLeftWidth: '2px' },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: '#3e63f255 !important' },
-    '.cm-gutters': { backgroundColor: '#1d2027', color: '#596071', border: 'none' },
+    '.cm-gutters': { backgroundColor: 'var(--cm-gutter, #1d2027)', color: 'var(--cm-gutterText, #596071)', border: 'none' },
     '.cm-lineNumbers .cm-gutterElement': { padding: '0 10px 0 8px', minWidth: '34px' },
     '.cm-activeLine': { backgroundColor: '#ffffff08' },
     '.cm-activeLineGutter': { backgroundColor: '#ffffff0d', color: '#c9cede' },

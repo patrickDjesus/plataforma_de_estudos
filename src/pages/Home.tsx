@@ -73,7 +73,8 @@ export function HomePage() {
     [sessions, doneBlocksAll, reviews, todayIso],
   )
   const dutyDays = useDutyDays()
-  const streak = dutyStreak(dutyDays, todayIso)
+  const folgas = useLiveQuery(async () => new Set((await db.wallet.toArray()).filter((e) => e.item === 'folga' && e.day).map((e) => e.day!)), [], new Set<string>())
+  const streak = dutyStreak(dutyDays, todayIso, folgas)
 
   const nextBlock = study
     .filter((b) => !b.done && (b.date > todayIso || (b.date === todayIso && b.end > minutesNow())))

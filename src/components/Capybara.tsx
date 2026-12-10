@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 /**
  * Mendi, a coruja-buraqueira mascote do Mendonça.
  * Um único desenho com corpo base + expressões + acessórios, em várias poses.
@@ -49,6 +49,158 @@ const POSE: Record<CapiPose, { eyes: Eyes; mouth: Mouth }> = {
   chorando: { eyes: 'triste', mouth: 'triste' },
 }
 
+
+/* ---------- Roupa comprada na loja (vale para todas as Mendis do site) ---------- */
+export type Outfit = Partial<Record<'chapeu' | 'oculos' | 'pescoco' | 'roupa', string>>
+let outfitNow: Outfit = {}
+const outfitSubs = new Set<() => void>()
+export function setMendiOutfit(o: Outfit) {
+  if (JSON.stringify(o) === JSON.stringify(outfitNow)) return
+  outfitNow = o
+  outfitSubs.forEach((f) => f())
+}
+const useOutfit = () =>
+  useSyncExternalStore(
+    (f) => {
+      outfitSubs.add(f)
+      return () => outfitSubs.delete(f)
+    },
+    () => outfitNow,
+  )
+
+/** Chapéus (na cabeça, acompanham a inclinação). */
+function Hat({ id }: { id: string }) {
+  if (id === 'bone')
+    return (
+      <g>
+        <path d="M44 52 Q44 12 100 10 Q156 12 156 52 Q100 40 44 52 Z" fill="#3e63f2" />
+        <path d="M100 10 L100 46" stroke="#2f4fd0" strokeWidth="2" opacity=".6" />
+        <path d="M70 16 Q66 30 64 46 M130 16 Q134 30 136 46" fill="none" stroke="#2f4fd0" strokeWidth="2" opacity=".5" />
+        <circle cx="100" cy="11" r="4.5" fill="#2f4fd0" />
+        <path d="M40 54 Q100 34 160 54 Q170 60 160 64 Q100 50 40 64 Q30 60 40 54 Z" fill="#2a47c2" />
+        <path d="M87 38 L90 24 L100 34 L110 24 L113 38" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M58 30 Q70 18 88 14" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="3" strokeLinecap="round" />
+      </g>
+    )
+  if (id === 'gorro')
+    return (
+      <g>
+        <path d="M42 56 Q40 8 100 6 Q160 8 158 56 Z" fill="#ff6b6b" />
+        {[60, 76, 92, 108, 124, 140].map((x) => (
+          <path key={x} d={`M${x} ${x < 100 ? 14 + (100 - x) * 0.2 : 14 + (x - 100) * 0.2} Q${x + 2} 34 ${x} 50`} fill="none" stroke="#e24f55" strokeWidth="2.4" opacity=".7" />
+        ))}
+        <rect x="38" y="46" width="124" height="16" rx="8" fill="#e24f55" />
+        {Array.from({ length: 15 }, (_, i) => (
+          <rect key={i} x={45 + i * 7.8} y="49" width="3" height="10" rx="1.5" fill="#c9383f" opacity=".6" />
+        ))}
+        <circle cx="100" cy="2" r="11" fill="#fff4e8" />
+        <circle cx="96" cy="-1" r="4" fill="#fff" />
+        <path d="M58 24 Q72 12 90 10" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="3" strokeLinecap="round" />
+      </g>
+    )
+  if (id === 'coroa')
+    return (
+      <g className="mendi-shine">
+        <path d="M58 40 L54 2 L76 20 L100 -8 L124 20 L146 2 L142 40 Z" fill="#ffcf4d" />
+        <path d="M58 40 L142 40 L141 50 Q100 56 59 50 Z" fill="#f0a91c" />
+        <circle cx="54" cy="2" r="5" fill="#ffe27a" />
+        <circle cx="100" cy="-8" r="6" fill="#ffe27a" />
+        <circle cx="146" cy="2" r="5" fill="#ffe27a" />
+        <circle cx="100" cy="30" r="6" fill="#ff5d8f" />
+        <circle cx="76" cy="34" r="4" fill="#5b7cff" />
+        <circle cx="124" cy="34" r="4" fill="#2fcf9b" />
+        <path d="M64 36 L62 14" stroke="#fff" strokeOpacity=".55" strokeWidth="3" strokeLinecap="round" />
+      </g>
+    )
+  return null
+}
+
+/** Óculos (na frente dos olhos). */
+function Glasses({ id }: { id: string }) {
+  if (id === 'oculos')
+    return (
+      <g>
+        <circle cx={EX[0]} cy={EY} r="22" fill="#fff" fillOpacity=".12" stroke="#b5772c" strokeWidth="4" />
+        <circle cx={EX[1]} cy={EY} r="22" fill="#fff" fillOpacity=".12" stroke="#b5772c" strokeWidth="4" />
+        <path d="M95 77 Q100 72 105 77" fill="none" stroke="#b5772c" strokeWidth="4" />
+        <path d="M52 74 L40 68 M148 74 L160 68" stroke="#b5772c" strokeWidth="3.4" strokeLinecap="round" />
+        <path d="M62 68 Q68 63 76 63 M114 68 Q120 63 128 63" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="2.4" strokeLinecap="round" />
+      </g>
+    )
+  if (id === 'escuros')
+    return (
+      <g>
+        <path d="M48 66 Q48 62 54 62 L94 62 Q98 62 97 68 Q94 96 72 98 Q50 96 48 70 Z" fill="#1c2030" />
+        <path d="M152 66 Q152 62 146 62 L106 62 Q102 62 103 68 Q106 96 128 98 Q150 96 152 70 Z" fill="#1c2030" />
+        <path d="M96 66 Q100 62 104 66" fill="none" stroke="#1c2030" strokeWidth="4" />
+        <path d="M48 66 L38 62 M152 66 L162 62" stroke="#1c2030" strokeWidth="4" strokeLinecap="round" />
+        <path d="M58 70 L70 70 L60 86 Z M112 70 L124 70 L114 86 Z" fill="#fff" opacity=".22" />
+        <path d="M54 66 L92 66 M108 66 L146 66" stroke="#5b7cff" strokeOpacity=".5" strokeWidth="2" strokeLinecap="round" />
+      </g>
+    )
+  return null
+}
+
+/** Pescoço: cachecol ou gravata. */
+function Neck({ id }: { id: string }) {
+  if (id === 'cachecol')
+    return (
+      <g>
+        <path d="M60 116 Q100 140 140 116 L142 130 Q100 154 58 130 Z" fill="#2fbf71" />
+        <path d="M60 116 Q100 140 140 116" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="2.4" />
+        {[76, 92, 108, 124].map((x) => (
+          <path key={x} d={`M${x} ${124 + Math.abs(100 - x) * -0.18 + 4} l0 12`} stroke="#ffd34d" strokeWidth="4" opacity=".9" />
+        ))}
+        <g className="mendi-scarf">
+          <path d="M118 132 Q126 160 120 184 L138 184 Q142 158 134 128 Z" fill="#27ad65" />
+          <path d="M121 150 L137 148 M122 164 L138 162" stroke="#ffd34d" strokeWidth="4" />
+          {[122, 127, 132, 137].map((x) => (
+            <path key={x} d={`M${x} 184 l0 6`} stroke="#27ad65" strokeWidth="2.6" strokeLinecap="round" />
+          ))}
+        </g>
+      </g>
+    )
+  if (id === 'gravata')
+    return (
+      <g>
+        <path d="M78 122 L100 132 L94 144 Z" fill="#fff" />
+        <path d="M122 122 L100 132 L106 144 Z" fill="#fff" />
+        <path d="M94 134 L106 134 L104 144 L96 144 Z" fill="#c9383f" />
+        <path d="M96 144 L104 144 L110 176 L100 188 L90 176 Z" fill="#e24f55" />
+        <path d="M93 158 L107 150 M91 170 L109 162" stroke="#ffcf4d" strokeWidth="3" />
+        <path d="M97 148 L93 172" stroke="#fff" strokeOpacity=".3" strokeWidth="2" strokeLinecap="round" />
+      </g>
+    )
+  return null
+}
+
+/** Moletom: por cima do corpo (as asas ficam por fora). */
+function Hoodie() {
+  return (
+    <g>
+      <path d="M50 132 Q52 104 100 102 Q148 104 150 132 Q156 168 140 186 Q100 198 60 186 Q44 168 50 132 Z" fill="#3e63f2" />
+      <path d="M66 112 Q100 134 134 112 Q128 122 100 124 Q72 122 66 112 Z" fill="#2f4fd0" />
+      <path d="M90 126 L88 146 M110 126 L112 146" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="88" cy="148" r="2.6" fill="#fff" />
+      <circle cx="112" cy="148" r="2.6" fill="#fff" />
+      <path d="M72 162 L128 162 L132 180 Q100 186 68 180 Z" fill="#2f4fd0" />
+      <path d="M93 136 L99 146 L105 136" fill="none" stroke="#fff" strokeOpacity=".0" />
+      <path d="M90 150 L96 158 L102 150 L108 158" fill="none" stroke="#ffd34d" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M60 136 Q62 120 74 112" fill="none" stroke="#fff" strokeOpacity=".22" strokeWidth="4" strokeLinecap="round" />
+    </g>
+  )
+}
+
+/** Capa: atrás de tudo, com o fecho no pescoço. */
+function CapeBack() {
+  return (
+    <g className="mendi-cape">
+      <path d="M58 118 Q30 160 22 204 Q60 214 100 208 Q140 214 178 204 Q170 160 142 118 Q100 130 58 118 Z" fill="#e24f55" />
+      <path d="M58 118 Q46 150 40 200 Q30 202 22 204 Q30 160 58 118 Z" fill="#c9383f" />
+      <path d="M142 118 Q154 150 160 200 Q170 202 178 204 Q170 160 142 118 Z" fill="#c9383f" />
+    </g>
+  )
+}
 
 const EY = 80 // altura dos olhos
 const EX = [74, 126] as const
@@ -197,8 +349,12 @@ function useAlive(ref: React.RefObject<SVGSVGElement | null>, enabled: boolean) 
 }
 
 
-export function Capybara({ pose = 'acenando', size = 120, className = '', alive = true }: { pose?: CapiPose; size?: number; className?: string; alive?: boolean }) {
+export function Capybara({ pose = 'acenando', size = 120, className = '', alive = true, outfit }: { pose?: CapiPose; size?: number; className?: string; alive?: boolean; outfit?: Outfit }) {
   const p = POSE[pose]
+  const global = useOutfit()
+  const wear = outfit ?? global
+  const hat = wear.chapeu && !['comemorando', 'dormindo', 'formado', 'focado'].includes(pose) ? wear.chapeu : undefined
+  const glasses = wear.oculos && pose !== 'estudando' ? wear.oculos : undefined
   const holdsBook = pose === 'estudando'
   const waving = pose === 'acenando' || pose === 'comemorando' || pose === 'formado'
   const chin = pose === 'pensando'
@@ -260,6 +416,7 @@ export function Capybara({ pose = 'acenando', size = 120, className = '', alive 
 
       <g className="capi-bob">
         <g className="owl-sway">
+        {wear.roupa === 'capa' && <CapeBack />}
         {/* pernas compridas (marca da buraqueira) */}
         <g stroke={C.leg} strokeWidth="6" strokeLinecap="round" fill="none">
           <path d="M84 184 V198 M78 201 L84 197 L90 201 M84 197 V202" />
@@ -288,6 +445,7 @@ export function Capybara({ pose = 'acenando', size = 120, className = '', alive 
           <ellipse cx="100" cy="146" rx="56" ry="46" fill="url(#owl-shine)" />
         </g>
 
+        {wear.roupa === 'moletom' && <Hoodie />}
         {/* asa esquerda */}
         {holdsBook ? (
           <Wing d="M56 118 Q36 140 52 170 Q62 178 70 170 Q60 158 64 150 Q58 140 62 124 Z" dots={[[50, 140], [54, 156]]} />
@@ -362,8 +520,12 @@ export function Capybara({ pose = 'acenando', size = 120, className = '', alive 
           <Eye x={EX[0]} kind={eyes} side="l" look={look} />
           <Eye x={EX[1]} kind={eyes} side="r" look={look} />
           <Beak kind={mouth} />
+          {glasses && <Glasses id={glasses} />}
+          {hat && <Hat id={hat} />}
           </g>
         </g>
+        {wear.pescoco && <Neck id={wear.pescoco} />}
+        {wear.roupa === 'capa' && <circle cx="100" cy="124" r="6" fill="#ffcf4d" stroke="#f0a91c" strokeWidth="2" />}
 
         {pose === 'chorando' && (
           <g>

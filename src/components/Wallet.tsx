@@ -1,0 +1,186 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { NavLink } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, uid } from '../db/db'
+import type { WalletEvent } from '../db/types'
+import { EARN_LABEL, HOME_NAMES, ITEM, brl, computeWallet, walletEarnings, type Payslip, type Wallet } from '../lib/wallet'
+import { applyEditorTheme } from '../lib/editorThemes'
+import { playSfx } from '../lib/sfx'
+import { Capybara, setMendiOutfit } from './Capybara'
+import { Coin } from './ShopArt'
+
+/** Carteira lida das entregas e dos movimentos. */
+export function useWallet(): Wallet | undefined {
+  return useLiveQuery(async () => {
+    const [code, sql, projects, sqlProjects, exams, events] = await Promise.all([db.code.toArray(), db.sql.toArray(), db.projects.toArray(), db.sqlProjects.toArray(), db.exams.toArray(), db.wallet.toArray()])
+    return computeWallet(walletEarnings(code, sql, projects, sqlProjects, exams), events)
+  }, [])
+}
+
+/** Compra (confere o saldo de novo na hora). Devolve false se não deu. */
+export async function buy(itemId: string, extra: Partial<WalletEvent> = {}): Promise<boolean> {
+  const it = ITEM[itemId]
+  if (!it) return false
+  const [code, sql, projects, sqlProjects, exams, events] = await Promise.all([db.code.toArray(), db.sql.toArray(), db.projects.toArray(), db.sqlProjects.toArray(), db.exams.toArray(), db.wallet.toArray()])
+  const w = computeWallet(walletEarnings(code, sql, projects, sqlProjects, exams), events)
+  if (w.saldo < it.price || (!it.use && w.owned.has(itemId))) return false
+  await db.wallet.add({ id: uid(), at: Date.now(), kind: 'compra', amount: it.price, item: itemId, ...extra })
+  playSfx('cash')
+  return true
+}
+
+export async function moveSavings(kind: 'deposito' | 'saque', amount: number) {
+  if (amount <= 0) return
+  await db.wallet.add({ id: uid(), at: Date.now(), kind, amount: Math.round(amount) })
+  playSfx('pop')
+}
+
+/** Aplica a roupa da Mendi e o tema do editor em todo o site. */
+export function WalletSync() {
+  const s = useLiveQuery(() => db.settings.get('main'), [])
+  useEffect(() => {
+    setMendiOutfit(s?.outfit ?? {})
+    applyEditorTheme(s?.editorTheme)
+  }, [s?.outfit, s?.editorTheme])
+  return null
+}
+
+/** Saldo no topo, ao lado do cronômetro. */
+/** No PC estreito vira só a moeda; o valor aparece a partir de telas médias. */
+export function WalletPill({ full = false }: { full?: boolean }) {
+  const w = useWallet()
+  if (!w) return null
+  return (
+    <NavLink
+      to="/carteira"
+      title={w.pending ? `${brl(w.pending)} caem na sexta` : 'Carteira'}
+      className={`act-btn flex h-10 items-center gap-1.5 rounded-full border border-[#f6dfa0] bg-[#fffaf0] ${full ? 'pr-3' : 'pr-1.5 lg:pr-3'} pl-1.5 font-display text-[13px] font-extrabold text-[#7a5200] tabular-nums transition hover:border-[#f0c75a]`}
+    >
+      <Coin size={24} />
+      <span className={full ? '' : 'hidden lg:inline'}>{brl(w.saldo)}</span>
+      {w.pending > 0 && <span className={`${full ? '' : 'hidden xl:inline '}ml-0.5 rounded-full bg-[#e9f9f2] px-1.5 py-0.5 text-[10px] font-bold text-[#0f8a63]`}>+{Math.round(w.pending).toLocaleString('pt-BR')}</span>}
+    </NavLink>
+  )
+}
+
+const SEEN = 'mendonca-holerite'
+
+/** Sexta: o holerite aparece uma vez, com as moedas caindo. */
+export function PaydayHost() {
+  const w = useWallet()
+  const [open, setOpen] = useState<Payslip | null>(null)
+  const checked = useRef(false)
+  useEffect(() => {
+    if (!w || checked.current) return
+    checked.current = true
+    const last = w.payslips[0]
+    if (!last || Date.now() - last.at > 8 * 86_400_000) return
+    let seen = 0
+    try {
+      seen = Number(localStorage.getItem(SEEN) ?? 0)
+    } catch {
+      /* sem armazenamento */
+    }
+    if (last.at > seen) window.setTimeout(() => setOpen(last), 900)
+  }, [w])
+  if (!open) return null
+  return (
+    <Holerite
+      slip={open}
+      onClose={() => {
+        try {
+          localStorage.setItem(SEEN, String(open.at))
+        } catch {
+          /* ok */
+        }
+        setOpen(null)
+      }}
+    />
+  )
+}
+
+function useCountUp(to: number, ms = 1400, delay = 500) {
+  const [v, setV] = useState(0)
+  useEffect(() => {
+    let raf = 0
+    const t0 = performance.now() + delay
+    const tick = (now: number) => {
+      const k = Math.min(1, Math.max(0, (now - t0) / ms))
+      setV(Math.round(to * (1 - Math.pow(1 - k, 3))))
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [to, ms, delay])
+  return v
+}
+
+const dateLong = (at: number) => new Date(at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+/** Holerite em papel: entregas, bônus, rendimento, contas e o líquido contando. */
+export function Holerite({ slip, onClose, quiet = false }: { slip: Payslip; onClose: () => void; quiet?: boolean }) {
+  const total = useCountUp(slip.net, quiet ? 1 : 1400, quiet ? 0 : 500)
+  useEffect(() => {
+    if (quiet) return
+    const t = window.setTimeout(() => playSfx('cash'), 600)
+    return () => window.clearTimeout(t)
+  }, [quiet])
+  const coins = useMemo(() => Array.from({ length: quiet ? 0 : 22 }, (_, i) => ({ left: Math.random() * 100, delay: Math.random() * 1.2, size: 16 + Math.random() * 16, spin: (Math.random() > 0.5 ? 1 : -1) * (200 + Math.random() * 400), key: i })), [quiet])
+  const from = new Date(slip.at - 7 * 86_400_000).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
+  const to = new Date(slip.at - 86_400_000).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-[#0b1026]/55 p-4 backdrop-blur-[3px]" onMouseDown={onClose}>
+      {coins.map((c) => (
+        <span key={c.key} className="coin-fall pointer-events-none absolute top-0" style={{ left: `${c.left}%`, animationDelay: `${c.delay}s`, ['--spin' as string]: `${c.spin}deg`, ['--fall' as string]: '105vh' }}>
+          <Coin size={c.size} />
+        </span>
+      ))}
+      <div className="slip-in relative w-full max-w-[380px]" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="absolute -top-16 left-1/2 -translate-x-1/2">
+          <Capybara pose="comemorando" size={96} />
+        </div>
+        <div className="of-receipt overflow-hidden rounded-t-[20px] bg-white pb-6 shadow-[0_30px_60px_-20px_rgba(0,0,0,.5)]">
+          <div className="bg-[#121826] px-5 pt-5 pb-4 text-white">
+            <div className="flex items-center justify-between">
+              <span className="font-display text-lg font-extrabold tracking-wide">Holerite</span>
+              <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-white/80">
+                {from} a {to}
+              </span>
+            </div>
+            <div className="mt-0.5 text-xs text-white/60 first-letter:uppercase">{dateLong(slip.at)}</div>
+          </div>
+          <div className="space-y-2 px-5 pt-4 font-mono text-[13px]">
+            {slip.lines.map((l) => (
+              <Row key={l.kind} label={EARN_LABEL[l.kind]} sub={`×${l.count}`} value={`+${brl(l.amount)}`} />
+            ))}
+            {slip.interest > 0 && <Row label="Rendimento da poupança" value={`+${brl(slip.interest)}`} tone="text-[#0f8a63]" />}
+            {slip.bills > 0 && <Row label={`Contas · ${HOME_NAMES[slip.home]}`} value={`−${brl(slip.bills)}`} tone="text-rose-600" />}
+          </div>
+          <div className="mx-5 mt-4 border-t-2 border-dashed border-[#e3e6ee] pt-4">
+            <div className="text-[11px] font-bold tracking-wider text-muted uppercase">Caiu na conta</div>
+            <div className="flex items-center gap-2 font-display text-[40px] leading-none font-extrabold text-ink tabular-nums">
+              <Coin size={34} />
+              {brl(total)}
+            </div>
+          </div>
+          <div className="px-5 pt-5">
+            <button onClick={onClose} className="act-btn w-full rounded-2xl bg-[#121826] py-3 font-display font-bold text-white">
+              Guardar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Row({ label, sub, value, tone = 'text-ink' }: { label: string; sub?: string; value: string; tone?: string }) {
+  return (
+    <div className="flex items-baseline gap-2">
+      <span className="font-sans font-semibold text-slate-700">{label}</span>
+      {sub && <span className="text-[11px] text-muted">{sub}</span>}
+      <span className="min-w-4 flex-1 translate-y-[-3px] border-b border-dotted border-[#cfd4de]" />
+      <span className={`font-bold tabular-nums ${tone}`}>{value}</span>
+    </div>
+  )
+}

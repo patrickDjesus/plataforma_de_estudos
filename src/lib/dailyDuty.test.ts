@@ -24,3 +24,12 @@ describe('dutyStreak', () => {
     expect(dutyStreak(new Set(['2026-12-03', '2026-12-05']), '2026-12-07')).toBe(1)
   })
 })
+
+describe('folga comprada', () => {
+  it('não quebra a sequência', async () => {
+    const { dutyStreak } = await import('./dailyDuty')
+    // qua 9, ter 8 (folga), seg 7 de dez de 2026
+    expect(dutyStreak(new Set(['2026-12-09', '2026-12-07']), '2026-12-09')).toBe(1)
+    expect(dutyStreak(new Set(['2026-12-09', '2026-12-07']), '2026-12-09', new Set(['2026-12-08']))).toBe(2)
+  })
+})

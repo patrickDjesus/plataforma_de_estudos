@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, Briefcase, Brain, ChevronDown, FileQuestion, CalendarRange, House, LayoutGrid, Settings, Waypoints } from 'lucide-react'
+import { BookOpen, Briefcase, Store, Brain, ChevronDown, FileQuestion, CalendarRange, House, LayoutGrid, Settings, Waypoints } from 'lucide-react'
 import { db } from '../db/db'
 import { clearPlannedTopics, currentWeekId, removeEmptySeedNotes } from '../db/repo'
 import { addDays } from '../lib/dates'
@@ -12,6 +12,7 @@ import { SyncBadge } from './SyncBadge'
 import { cloudLoaded, useSyncStatus } from '../lib/cloud'
 import { useTimer } from '../db/hooks'
 import { MascotHost } from './MascotHost'
+import { PaydayHost, WalletPill, WalletSync } from './Wallet'
 
 /** Nome da aba: com o cronômetro ligado (ou sem espaço) fica só o ícone e o nome abre ao passar o mouse.
  * A coluna da grade vai de 0fr a 1fr, então a abertura acompanha a largura exata do nome.
@@ -37,6 +38,7 @@ const NAV = [
 const MORE = [
   { to: '/mapa', label: 'Mapa e matérias', hint: 'Memória de cada tópico, matérias e ajustes', icon: Waypoints },
   { to: '/portfolio', label: 'Portfólio', hint: 'Os projetos que você entregou', icon: Briefcase },
+  { to: '/carteira', label: 'Carteira e loja', hint: 'Salário, mesa, casa e a Mendi', icon: Store },
   { to: '/config', label: 'Ajustes', hint: 'Perfil, planejador e backup', icon: Settings },
 ]
 
@@ -85,6 +87,7 @@ export function Layout() {
             
             <div className="flex items-center gap-2">
               <SyncBadge />
+              <WalletPill full />
             </div>
           </div>
         </header>
@@ -100,6 +103,8 @@ export function Layout() {
           ))}
         </nav>
         <MascotHost />
+        <WalletSync />
+        <PaydayHost />
       </div>
     )
 
@@ -132,6 +137,7 @@ export function Layout() {
           </nav>
           <div className="flex shrink-0 items-center gap-2">
             <SyncBadge />
+            <WalletPill />
             <TimerPill />
           </div>
         </div>
@@ -141,6 +147,8 @@ export function Layout() {
         <Outlet />
       </main>
       <MascotHost />
+      <WalletSync />
+      <PaydayHost />
     </div>
   )
 }

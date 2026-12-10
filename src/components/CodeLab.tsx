@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, MessageCircleQuestion, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
+import { BookOpen, Coffee, MessageCircleQuestion, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
 import { db, uid } from '../db/db'
 import type { CodeChallenge } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
@@ -18,6 +18,9 @@ import { weakTopics } from '../lib/weakness'
 import { ROLES, SITUATIONS, TREINO_LEVEL, deliveryScore } from '../lib/career'
 import { CareerCard, useCareer } from './CareerCard'
 import { CodeEditor, IdeWindow } from './CodeEditor'
+import { buy, useWallet } from './Wallet'
+import { Coin } from './ShopArt'
+import { ITEM, brl, cafeUsedToday } from '../lib/wallet'
 export { CodeEditor, IdeWindow }
 
 export type Lang = CodeChallenge['lang']
@@ -597,6 +600,9 @@ function Challenges({ lang }: { lang: Lang }) {
   const [q, setQ] = useState('')
   const box = useRef<HTMLDivElement>(null)
   const solved = history.filter((h) => h.solved).length
+  const wallet = useWallet()
+  /** Tarefa começada e não entregue: como no trabalho, só pega outra entregando ou trocando (paga). */
+  const busy = history.find((h) => h.lang === lang && h.level === role && !h.solved && !!h.startedAt && !h.sawSolution && !h.dropped)
 
   const open = (c: CodeChallenge) => {
     setCur(c)
@@ -736,7 +742,7 @@ function Challenges({ lang }: { lang: Lang }) {
     }
     setQaReport({ ok: true, passed, total: all.length })
     const roleOk = (ROLES as readonly string[]).includes(cur.level)
-    const overtime = !!cur.estimateMin && !!cur.startedAt && Date.now() - cur.startedAt > cur.estimateMin * 2 * 60_000
+    const overtime = !!cur.estimateMin && !!cur.startedAt && Date.now() - cur.startedAt > (cur.estimateMin * 2 + (cur.coffee ? 10 : 0)) * 60_000
     const mark = !cur.solved && roleOk && !cur.sawSolution ? { career: { role: cur.level, score: deliveryScore(cur.failedDeliveries ?? 0, cur.usedHint ? 1 : 0, overtime), at: Date.now(), topic: cur.topic } } : {}
     const wasSolved = cur.solved
     persist({ code, attempts: cur.attempts + 1, solved: true, ...(wasSolved ? {} : { solvedAt: Date.now() }), ...mark })
@@ -812,6 +818,31 @@ function Challenges({ lang }: { lang: Lang }) {
           </div>
 
           {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
+          {busy ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-[#ffe2a8] bg-[#fffaf0] p-3.5">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#ffcf4d] text-[#5a3c00]">
+                <TimerIcon size={20} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-[#7a5200]">Em andamento</div>
+                <div className="truncate font-bold">{busy.title}</div>
+              </div>
+              <button onClick={() => open(busy)} className="act-btn rounded-xl bg-[#0f8a63] px-4 py-2 text-sm font-bold text-white">
+                Continuar
+              </button>
+              <button
+                disabled={(wallet?.saldo ?? 0) < ITEM.troca.price}
+                title={(wallet?.saldo ?? 0) < ITEM.troca.price ? `Faltam ${brl(ITEM.troca.price - (wallet?.saldo ?? 0))}` : undefined}
+                onClick={async () => {
+                  if (!(await askConfirm(`Trocar "${busy.title}" por uma nova? Custa ${brl(ITEM.troca.price)}.`, false, { title: 'Trocar tarefa', yes: 'Trocar', no: 'Agora não' }))) return
+                  if (await buy('troca', { ref: busy.id })) await db.code.update(busy.id, { dropped: true })
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-sm font-bold text-[#7a5200] ring-1 ring-[#f6dfa0] disabled:opacity-50"
+              >
+                <Coin size={18} /> Trocar · {brl(ITEM.troca.price)}
+              </button>
+            </div>
+          ) : (
           <button
             onClick={create}
             disabled={!!loading || !career}
@@ -821,6 +852,7 @@ function Challenges({ lang }: { lang: Lang }) {
             {loading === 'novo' ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
             {loading === 'novo' ? 'Recebendo o pedido…' : 'Receber tarefa'}
           </button>
+          )}
         </div>
 
         {/* histórico como "arquivos" */}
@@ -847,9 +879,9 @@ function Challenges({ lang }: { lang: Lang }) {
                       {h.career && ` · nota ${String(h.career.score).replace('.', ',')}`}
                     </div>
                   </button>
-                  <button onClick={async () => (await askConfirm('Apagar esta tarefa?')) && db.code.delete(h.id)} className="rounded p-1 text-[#596071] opacity-0 transition group-hover:opacity-100 hover:text-rose-400" title="Apagar">
+                  {h.id !== busy?.id && <button onClick={async () => (await askConfirm('Apagar esta tarefa?')) && db.code.delete(h.id)} className="rounded p-1 text-[#596071] opacity-0 transition group-hover:opacity-100 hover:text-rose-400" title="Apagar">
                     <Trash2 size={13} />
-                  </button>
+                  </button>}
                 </div>
               ))}
             </div>
@@ -879,7 +911,19 @@ function Challenges({ lang }: { lang: Lang }) {
         actions={
           started && (
             <>
-              {cur.estimateMin && cur.startedAt ? <Countdown startedAt={cur.startedAt} minutes={cur.estimateMin} stopped={cur.solved} /> : null}
+              {cur.estimateMin && cur.startedAt ? <Countdown startedAt={cur.startedAt} minutes={cur.estimateMin + (cur.coffee ? 10 : 0)} stopped={cur.solved} /> : null}
+              {cur.estimateMin && cur.startedAt && !cur.solved && !cur.coffee && wallet && (
+                <button
+                  disabled={wallet.saldo < ITEM.cafe.price || cafeUsedToday(wallet)}
+                  title={cafeUsedToday(wallet) ? 'Um café por dia' : wallet.saldo < ITEM.cafe.price ? `Faltam ${brl(ITEM.cafe.price - wallet.saldo)}` : '+10 min no prazo'}
+                  onClick={async () => {
+                    if (await buy('cafe', { ref: cur.id })) persist({ coffee: true })
+                  }}
+                  className={`${ideBtn} bg-[#ff8a5c]/15 text-[#ffb08f] hover:bg-[#ff8a5c]/25 disabled:opacity-40`}
+                >
+                  <Coffee size={13} /> +10 min · {brl(ITEM.cafe.price)}
+                </button>
+              )}
               {cur.hint && (
                 <button
                   onClick={() => {
