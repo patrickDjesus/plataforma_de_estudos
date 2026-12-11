@@ -17,8 +17,31 @@ export const ACCENTS: Record<string, { brand: string; soft: string; name: string
   'cor-ouro': { brand: '#b77900', soft: '#fff3d4', name: 'Ouro' },
 }
 
+/** Fontes do editor (Google Fonts, carregadas só quando precisa). */
+export const FONTS: Record<string, { family: string; css: string; size?: string }> = {
+  'fon-plex': { family: 'IBM Plex Mono', css: 'IBM+Plex+Mono:wght@400;600' },
+  'fon-jetbrains': { family: 'JetBrains Mono', css: 'JetBrains+Mono:wght@400;600' },
+  'fon-space': { family: 'Space Mono', css: 'Space+Mono:wght@400;700' },
+  'fon-fira': { family: 'Fira Code', css: 'Fira+Code:wght@400;600' },
+  'fon-vt': { family: 'VT323', css: 'VT323', size: '1.3em' },
+}
+const loadedFonts = new Set<string>()
+export function loadFont(id: string) {
+  const f = FONTS[id]
+  if (!f || loadedFonts.has(id) || typeof document === 'undefined') return
+  loadedFonts.add(id)
+  const l = document.createElement('link')
+  l.rel = 'stylesheet'
+  l.href = `https://fonts.googleapis.com/css2?family=${f.css}&display=swap`
+  document.head.appendChild(l)
+}
+export const fontStack = (id?: string) => (id && FONTS[id] ? `'${FONTS[id].family}', ui-monospace, Menlo, Consolas, monospace` : '')
+
 let eq: Record<string, string> = {}
 let installed = false
+
+/** Dança da Mendi em uso (a mascote dança quando sai confete). */
+export const currentDance = () => eq.danca ?? ''
 
 export function applyCosmetics(equip: Record<string, string> = {}) {
   eq = equip
@@ -33,6 +56,14 @@ export function applyCosmetics(equip: Record<string, string> = {}) {
   }
   if (equip.cursor) root.dataset.cursor = equip.cursor
   else delete root.dataset.cursor
+  if (equip.fonte && FONTS[equip.fonte]) {
+    loadFont(equip.fonte)
+    root.style.setProperty('--cm-font', fontStack(equip.fonte))
+    root.style.setProperty('--cm-font-size', FONTS[equip.fonte].size ?? '')
+  } else {
+    root.style.removeProperty('--cm-font')
+    root.style.removeProperty('--cm-font-size')
+  }
   setVictoryStyle(equip.vitoria)
   setVictoryPack(equip.somVitoria)
   install()

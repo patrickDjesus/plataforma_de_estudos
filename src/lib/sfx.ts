@@ -104,6 +104,8 @@ export function setVictoryStyle(style?: string) {
 /** Estoura a comemoração a partir de um ponto da tela (no estilo que estiver em uso). */
 export function confetti(x: number, y: number, n = 50, colors?: string[]) {
   burst(victoryStyle, x, y, n, colors)
+  // A Mendi dança junto (se tiver dança comprada)
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('mendi:vitoria'))
 }
 
 // ---------- Teclas do editor ----------

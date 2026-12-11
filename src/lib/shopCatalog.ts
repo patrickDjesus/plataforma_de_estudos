@@ -15,7 +15,9 @@ export const RARITY_ORDER: Rarity[] = ['comum', 'raro', 'epico', 'lendario']
 export type ShopCat = 'mesa' | 'mendi' | 'casa' | 'tema' | 'vitoria' | 'site' | 'titulo' | 'conforto'
 export type OutfitSlot = 'chapeu' | 'oculos' | 'pescoco' | 'roupa'
 /** O que fica "em uso" (um por vez). */
-export type EquipSlot = 'cursor' | 'digitar' | 'tecla' | 'vitoria' | 'somVitoria' | 'cor' | 'fundo' | 'clique' | 'rastro' | 'titulo'
+export type EquipSlot = 'cursor' | 'digitar' | 'tecla' | 'fonte' | 'vitoria' | 'somVitoria' | 'danca' | 'cor' | 'fundo' | 'clique' | 'rastro' | 'titulo' | 'moldura'
+/** Itens de época: só se compram na temporada (ficam para sempre depois). */
+export type Season = 'natal' | 'junina' | 'halloween'
 
 export interface ShopItem {
   id: string
@@ -32,6 +34,11 @@ export interface ShopItem {
   /** Consumível: some quando usa. */
   use?: 'folga' | 'cafe' | 'troca'
   note?: string
+  /** Bicho da mesa (fica no Pet shop). */
+  pet?: boolean
+  season?: Season
+  /** Não se compra: vem de um conjunto completo. */
+  secret?: boolean
 }
 
 const r = (rarity: Rarity, limited = false) => ({ rarity, limited })
@@ -50,8 +57,22 @@ export const SHOP: ShopItem[] = [
   { id: 'lava', cat: 'mesa', name: 'Lâmpada de lava', price: 950, ...r('raro', true) },
   { id: 'aquario', cat: 'mesa', name: 'Aquário', price: 1300, ...r('raro', true) },
   { id: 'trofeu', cat: 'mesa', name: 'Troféu', price: 2200, ...r('epico', true) },
-  { id: 'gato', cat: 'mesa', name: 'Gato dorminhoco', price: 2600, ...r('epico', true) },
+  { id: 'gato', cat: 'mesa', pet: true, name: 'Gato dorminhoco', price: 2600, ...r('epico', true) },
   { id: 'vinil', cat: 'mesa', name: 'Toca-discos', price: 4800, ...r('lendario', true) },
+  { id: 'caneca', cat: 'mesa', name: 'Caneca', price: 180, ...r('comum') },
+  { id: 'planta-viva', cat: 'mesa', name: 'Planta da sequência', price: 900, note: 'Cresce com a sequência, murcha se ela quebrar', ...r('raro') },
+  { id: 'mural', cat: 'mesa', name: 'Mural das promoções', price: 1200, note: 'Uma foto a cada promoção', ...r('raro') },
+  { id: 'led', cat: 'mesa', name: 'Fita de LED', price: 0, note: 'Prêmio do conjunto Setup gamer', secret: true, ...r('lendario') },
+  // Pet shop
+  { id: 'beta', cat: 'mesa', pet: true, name: 'Peixe-beta', price: 500, ...r('comum') },
+  { id: 'hamster', cat: 'mesa', pet: true, name: 'Hamster na rodinha', price: 700, ...r('comum') },
+  { id: 'papagaio', cat: 'mesa', pet: true, name: 'Papagaio', price: 1100, ...r('raro') },
+  { id: 'cachorro', cat: 'mesa', pet: true, name: 'Vira-lata caramelo', price: 1500, ...r('raro') },
+  // Época
+  { id: 'pisca', cat: 'mesa', season: 'natal', name: 'Pisca-pisca', price: 400, ...r('comum') },
+  { id: 'arvore', cat: 'mesa', season: 'natal', name: 'Árvore de Natal', price: 1800, ...r('epico') },
+  { id: 'bandeirinhas', cat: 'mesa', season: 'junina', name: 'Bandeirinhas', price: 350, ...r('comum') },
+  { id: 'abobora', cat: 'mesa', season: 'halloween', name: 'Abóbora', price: 700, ...r('raro') },
 
   // Mendi
   { id: 'bone', cat: 'mendi', slot: 'chapeu', name: 'Boné', price: 260, ...r('comum') },
@@ -72,6 +93,8 @@ export const SHOP: ShopItem[] = [
   { id: 'aureola', cat: 'mendi', slot: 'chapeu', name: 'Auréola', price: 2400, ...r('epico', true) },
   { id: 'mago', cat: 'mendi', slot: 'chapeu', name: 'Chapéu de mago', price: 6000, ...r('lendario', true) },
   { id: 'asas', cat: 'mendi', slot: 'roupa', name: 'Asas', price: 7500, ...r('lendario', true) },
+  { id: 'gorro-natal', cat: 'mendi', slot: 'chapeu', season: 'natal', name: 'Gorro de Natal', price: 900, ...r('raro') },
+  { id: 'palha', cat: 'mendi', slot: 'chapeu', season: 'junina', name: 'Chapéu de palha', price: 450, ...r('comum') },
 
   // Casa
   { id: 'casa-1', cat: 'casa', level: 1, name: 'Quitinete', price: 3000 },
@@ -90,6 +113,13 @@ export const SHOP: ShopItem[] = [
   { id: 'tema-pordosol', cat: 'tema', name: 'Pôr do sol', price: 1200, ...r('epico') },
   { id: 'tema-aurora', cat: 'tema', name: 'Aurora', price: 1900, ...r('epico', true) },
   { id: 'tema-ouro', cat: 'tema', name: 'Ouro', price: 3600, ...r('lendario', true) },
+  { id: 'tema-madrugada', cat: 'tema', name: 'Madrugada', price: 0, note: 'Prêmio do conjunto Noite de estudo', secret: true, ...r('lendario') },
+  // Editor: fonte
+  { id: 'fon-plex', cat: 'tema', equip: 'fonte', name: 'IBM Plex Mono', price: 300, ...r('comum') },
+  { id: 'fon-jetbrains', cat: 'tema', equip: 'fonte', name: 'JetBrains Mono', price: 380, ...r('comum') },
+  { id: 'fon-space', cat: 'tema', equip: 'fonte', name: 'Space Mono', price: 450, ...r('comum') },
+  { id: 'fon-fira', cat: 'tema', equip: 'fonte', name: 'Fira Code', price: 700, note: 'Com ligaduras: => vira seta', ...r('raro') },
+  { id: 'fon-vt', cat: 'tema', equip: 'fonte', name: 'Terminal antigo', price: 1400, ...r('epico', true) },
   // Editor: cursor
   { id: 'cur-bloco', cat: 'tema', equip: 'cursor', name: 'Cursor bloco', price: 250, ...r('comum') },
   { id: 'cur-neon', cat: 'tema', equip: 'cursor', name: 'Cursor neon', price: 480, ...r('raro') },
@@ -122,6 +152,12 @@ export const SHOP: ShopItem[] = [
   { id: 'som-arcade', cat: 'vitoria', equip: 'somVitoria', name: 'Fliperama', price: 480, ...r('comum') },
   { id: 'som-fanfarra', cat: 'vitoria', equip: 'somVitoria', name: 'Fanfarra', price: 650, ...r('raro') },
   { id: 'som-orquestra', cat: 'vitoria', equip: 'somVitoria', name: 'Orquestra', price: 2800, ...r('lendario', true) },
+  { id: 'vit-patas', cat: 'vitoria', equip: 'vitoria', name: 'Chuva de patinhas', price: 0, note: 'Prêmio do conjunto Bicharada', secret: true, ...r('lendario') },
+  // Vitórias: dança da Mendi
+  { id: 'dan-pulinho', cat: 'vitoria', equip: 'danca', name: 'Pulinho', price: 500, ...r('comum') },
+  { id: 'dan-giro', cat: 'vitoria', equip: 'danca', name: 'Giro', price: 900, ...r('raro') },
+  { id: 'dan-dab', cat: 'vitoria', equip: 'danca', name: 'Dab', price: 1600, ...r('epico') },
+  { id: 'dan-mortal', cat: 'vitoria', equip: 'danca', name: 'Mortal para trás', price: 3900, ...r('lendario', true) },
 
   // Site: cor
   { id: 'cor-roxo', cat: 'site', equip: 'cor', name: 'Roxo', price: 380, ...r('comum') },
@@ -164,6 +200,13 @@ export const SHOP: ShopItem[] = [
   { id: 'tit-deploy', cat: 'titulo', equip: 'titulo', name: 'Lorde do Deploy', price: 1500, ...r('epico', true) },
   { id: 'tit-10x', cat: 'titulo', equip: 'titulo', name: 'Dev 10x', price: 3000, ...r('lendario', true) },
   { id: 'tit-commit', cat: 'titulo', equip: 'titulo', name: 'Escolhido do Commit', price: 3500, ...r('lendario', true) },
+  { id: 'tit-barista', cat: 'titulo', equip: 'titulo', name: 'Barista do código', price: 0, note: 'Prêmio do conjunto Cantinho do café', secret: true, ...r('lendario') },
+  // Moldura do rank (no Início)
+  { id: 'mol-madeira', cat: 'titulo', equip: 'moldura', name: 'Moldura de madeira', price: 400, ...r('comum') },
+  { id: 'mol-louros', cat: 'titulo', equip: 'moldura', name: 'Louros', price: 900, ...r('raro') },
+  { id: 'mol-neon', cat: 'titulo', equip: 'moldura', name: 'Anel neon', price: 1000, ...r('raro') },
+  { id: 'mol-chamas', cat: 'titulo', equip: 'moldura', name: 'Chamas', price: 2200, ...r('epico', true) },
+  { id: 'mol-galaxia', cat: 'titulo', equip: 'moldura', name: 'Galáxia', price: 4400, ...r('lendario', true) },
 
   // Confortos
   { id: 'cafe', cat: 'conforto', use: 'cafe', name: 'Café', price: 40, note: '+10 min no prazo · 1 por dia' },
@@ -177,18 +220,66 @@ export const EQUIP_DEFAULT: Record<EquipSlot, string> = {
   cursor: 'Cursor fino',
   digitar: 'Sem efeito',
   tecla: 'Sem som',
+  fonte: 'Fonte do sistema',
   vitoria: 'Confete',
   somVitoria: 'Padrão',
+  danca: 'Sem dança',
   cor: 'Azul',
   fundo: 'Liso',
   clique: 'Sem efeito',
   rastro: 'Sem rastro',
   titulo: 'Sem título',
+  moldura: 'Sem moldura',
 }
 
 /** Itens que entram na coleção (tudo menos casa e consumíveis). */
 export const COLLECTIBLE = SHOP.filter((i) => i.cat !== 'casa' && i.cat !== 'conforto')
 export const LIMITED = SHOP.filter((i) => i.limited)
+/** Itens que vão para a oferta do dia e para a caixa: nem exclusivo de época, nem prêmio. */
+const REGULAR = COLLECTIBLE.filter((i) => !i.limited && !i.season && !i.secret)
+
+/* ---------------- Época ---------------- */
+
+export const SEASONS: Record<Season, { name: string; from: string; to: string }> = {
+  natal: { name: 'Natal', from: '12-01', to: '01-06' },
+  junina: { name: 'Festa Junina', from: '06-01', to: '07-15' },
+  halloween: { name: 'Halloween', from: '10-15', to: '11-02' },
+}
+/** Temporada aberta no dia (AAAA-MM-DD), se houver. */
+export function seasonOf(day: string): Season | null {
+  const md = day.slice(5, 10)
+  for (const [id, s] of Object.entries(SEASONS) as [Season, (typeof SEASONS)[Season]][]) {
+    if (s.from <= s.to ? md >= s.from && md <= s.to : md >= s.from || md <= s.to) return id
+  }
+  return null
+}
+
+/* ---------------- Conjuntos ---------------- */
+
+export interface ShopSet {
+  id: string
+  name: string
+  items: string[]
+  reward: string
+}
+/** Completar um conjunto libera o prêmio (some se vender uma peça). */
+export const SETS: ShopSet[] = [
+  { id: 'cafe', name: 'Cantinho do café', items: ['cafeteira', 'caneca', 'planta', 'luminaria'], reward: 'tit-barista' },
+  { id: 'gamer', name: 'Setup gamer', items: ['teclado', 'monitor', 'cadeira', 'fone'], reward: 'led' },
+  { id: 'bicharada', name: 'Bicharada', items: ['beta', 'hamster', 'papagaio', 'cachorro'], reward: 'vit-patas' },
+  { id: 'madrugada', name: 'Noite de estudo', items: ['tema-meianoite', 'lava', 'luminaria', 'tit-coruja'], reward: 'tema-madrugada' },
+]
+export const setRewardOf = (id: string) => SETS.find((s) => s.reward === id)
+
+/* ---------------- Brechó ---------------- */
+
+export const RESALE = 0.5
+/** Quanto o brechó paga (metade do preço de tabela). 0 = não compra. */
+export function resalePrice(id: string): number {
+  const it = ITEM[id]
+  if (!it || it.secret || it.use || it.cat === 'casa' || !it.price) return 0
+  return Math.round((it.price * RESALE) / 10) * 10
+}
 
 /* ---------------- Sorteios (com semente: igual em todo aparelho) ---------------- */
 
@@ -236,8 +327,7 @@ export function dailyShop(day: string): DailyShop {
     if (!pool.length) pool = LIMITED.filter((it) => !picks.includes(it.id))
     picks.push(pool[Math.floor(rand() * pool.length)].id)
   }
-  const regular = COLLECTIBLE.filter((it) => !it.limited)
-  const d = regular[Math.floor(rand() * regular.length)]
+  const d = REGULAR[Math.floor(rand() * REGULAR.length)]
   return { day, picks: picks.sort((a, b) => RARITY_ORDER.indexOf(ITEM[a].rarity!) - RARITY_ORDER.indexOf(ITEM[b].rarity!)), deal: { id: d.id, price: Math.round((d.price * (1 - DEAL_OFF)) / 10) * 10 } }
 }
 
@@ -247,10 +337,11 @@ export function priceToday(id: string, day: string): number {
   return shop.deal.id === id ? shop.deal.price : (ITEM[id]?.price ?? Infinity)
 }
 
-/** Item exclusivo só se compra no dia em que está na vitrine. */
+/** Exclusivo só no dia em que está na vitrine; de época só na temporada; prêmio nunca. */
 export function onSaleToday(id: string, day: string): boolean {
   const it = ITEM[id]
-  if (!it) return false
+  if (!it || it.secret) return false
+  if (it.season) return seasonOf(day) === it.season
   return !it.limited || dailyShop(day).picks.includes(id)
 }
 
@@ -266,7 +357,7 @@ export const BOX_WEIGHTS: [Rarity, number][] = [
 
 /** Sorteia um item que você ainda não tem (pode vir exclusivo). null = coleção completa. */
 export function drawBox(owned: Set<string>, rand: () => number = Math.random): string | null {
-  const left = COLLECTIBLE.filter((it) => !owned.has(it.id))
+  const left = COLLECTIBLE.filter((it) => !owned.has(it.id) && !it.season && !it.secret)
   if (!left.length) return null
   const want = pickWeighted(
     rand,

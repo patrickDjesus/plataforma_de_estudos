@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { TitleBadge } from '../components/CosmeticArt'
+import { RankMoldura, TitleBadge } from '../components/CosmeticArt'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Crown, Layers, Settings, ArrowRight, BarChart3, BookOpen, RotateCcw, CalendarCheck2, Check, ChevronRight, Clock3, Flame, Globe2, Play, Target, Trophy, Zap } from 'lucide-react'
@@ -93,9 +93,11 @@ export function HomePage() {
       <Card className="flex flex-wrap items-center gap-x-6 gap-y-5 px-6 py-5">
         <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
           <button onClick={() => setSection('rank')} title="Ver seu rank" className="transition hover:-translate-y-0.5 hover:scale-105">
-            <RankFrame pos={shownRank?.pos ?? 0} size={74}>
-              <RankEmblem pos={shownRank?.pos ?? 0} size={62} />
-            </RankFrame>
+            <RankMoldura id={settings.equip?.moldura} size={74}>
+              <RankFrame pos={shownRank?.pos ?? 0} size={74}>
+                <RankEmblem pos={shownRank?.pos ?? 0} size={62} />
+              </RankFrame>
+            </RankMoldura>
           </button>
           <div className="min-w-0">
             <h1 className="truncate text-xl font-bold">Olá, {name}! <Fx name="wave" /></h1>

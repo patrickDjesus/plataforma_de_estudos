@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Abobora, Arvore, BandeirinhasArt, BandeirinhasWall, Beta, Cachorro, Caneca, Hamster, LedArt, Mural, Papagaio, PiscaArt, PiscaWall, PlantaViva } from './ShopPets'
 
 /*
  * Desenhos da carteira: itens da mesa (cada um numa caixa 120×120, apoiado em y=108),
@@ -727,7 +728,7 @@ const Place = ({ x, bottom, w, children }: { x: number; bottom: number; w: numbe
 }
 
 /** Sala com a mesa, a janela da casa e os itens comprados. Mendi entra por cima (HTML). */
-export function DeskScene({ items, home, mendi }: { items: Set<string>; home: number; mendi: ReactNode }) {
+export function DeskScene({ items, home, mendi, plant = 1, promos = [] }: { items: Set<string>; home: number; mendi: ReactNode; plant?: number; promos?: { role: string; track: 'codigo' | 'banco' }[] }) {
   const has = (id: string) => items.has(id)
   const DESK = 262
   return (
@@ -776,7 +777,39 @@ export function DeskScene({ items, home, mendi }: { items: Set<string>; home: nu
           <rect x="-36" y="-24" width="222" height="7" rx="3.5" fill="#8a93a8" />
         </g>
 
+        {has('pisca') && <PiscaWall />}
+        {has('bandeirinhas') && !has('pisca') && <BandeirinhasWall />}
+        {/* peitoril: bichinhos e a planta da sequência */}
+        {has('hamster') && (
+          <Place x={22} bottom={212} w={62}>
+            <Hamster />
+          </Place>
+        )}
+        {has('beta') && (
+          <Place x={has('hamster') ? 80 : 40} bottom={212} w={56}>
+            <Beta />
+          </Place>
+        )}
+        {has('planta-viva') && (
+          <Place x={146} bottom={212} w={62}>
+            <PlantaViva stage={plant} />
+          </Place>
+        )}
+
         {/* parede */}
+        {has('mural') && (
+          <Place x={331} bottom={172} w={88}>
+            <Mural promos={promos} />
+          </Place>
+        )}
+        {has('papagaio') && (
+          <g>
+            <line x1="583" y1="0" x2="583" y2="98" stroke="#8a93a8" strokeWidth="1.6" strokeDasharray="3 2" />
+            <Place x={548} bottom={161} w={70}>
+              <Papagaio />
+            </Place>
+          </g>
+        )}
         {has('poster') && (
           <Place x={232} bottom={176} w={96}>
             <Poster />
@@ -835,6 +868,22 @@ export function DeskScene({ items, home, mendi }: { items: Set<string>; home: nu
           </Place>
         )}
 
+        {has('arvore') && (
+          <Place x={132} bottom={426} w={116}>
+            <Arvore />
+          </Place>
+        )}
+        {has('led') && (
+          <g className="led-hue">
+            <radialGradient id="led-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0" stopColor="#ff4fd8" stopOpacity=".22" />
+              <stop offset=".6" stopColor="#ff4fd8" stopOpacity=".08" />
+              <stop offset="1" stopColor="#ff4fd8" stopOpacity="0" />
+            </radialGradient>
+            <ellipse cx="390" cy={DESK + 10} rx="300" ry="90" fill="url(#led-glow)" />
+          </g>
+        )}
+
         {/* luz da luminária na mesa */}
         {has('luminaria') && <ellipse cx="282" cy={DESK + 2} rx="80" ry="14" fill="url(#dk-lamp)" />}
 
@@ -848,6 +897,7 @@ export function DeskScene({ items, home, mendi }: { items: Set<string>; home: nu
         <rect x="514" y={DESK + 104} width="24" height="5" rx="2.5" fill={S.woodDark} />
         <rect x="182" y={DESK} width="414" height="18" rx="5" fill="url(#dk-top)" />
         <rect x="182" y={DESK + 14} width="414" height="5" rx="2" fill={S.woodDark} opacity=".6" />
+        {has('led') && <rect className="led-hue" x="188" y={DESK + 18} width="402" height="4" rx="2" fill="#ff4fd8" />}
 
         {/* em cima da mesa */}
         {has('luminaria') && (
@@ -868,14 +918,21 @@ export function DeskScene({ items, home, mendi }: { items: Set<string>; home: nu
             <Teclado />
           </Place>
         )}
-        {has('cafeteira') ? (
+        {has('cafeteira') && (
           <Place x={500} bottom={DESK + 2} w={76}>
             <Cafeteira />
           </Place>
-        ) : (
-          <Place x={has('monitor') ? 512 : 410} bottom={DESK + 2} w={56}>
-            <Copinho />
+        )}
+        {has('caneca') ? (
+          <Place x={has('cafeteira') ? 460 : has('monitor') ? 512 : 410} bottom={DESK + 3} w={46}>
+            <Caneca />
           </Place>
+        ) : (
+          !has('cafeteira') && (
+            <Place x={has('monitor') ? 512 : 410} bottom={DESK + 2} w={56}>
+              <Copinho />
+            </Place>
+          )
         )}
         {has('planta') && (
           <Place x={548} bottom={DESK + 2} w={74}>
@@ -887,6 +944,17 @@ export function DeskScene({ items, home, mendi }: { items: Set<string>; home: nu
         {has('gato') && (
           <Place x={250} bottom={412} w={112}>
             <Gato />
+          </Place>
+        )}
+
+        {has('cachorro') && (
+          <Place x={388} bottom={436} w={124}>
+            <Cachorro />
+          </Place>
+        )}
+        {has('abobora') && (
+          <Place x={540} bottom={434} w={58}>
+            <Abobora />
           </Place>
         )}
 
@@ -912,8 +980,20 @@ export function DeskScene({ items, home, mendi }: { items: Set<string>; home: nu
 }
 
 /** Miniatura de um item da mesa (cartão da loja). */
-export function DeskItemArt({ id }: { id: string }) {
-  const map: Record<string, ReactNode> = { planta: <Planta />, poster: <Poster />, quadro: <Quadro />, luminaria: <Luminaria />, teclado: <Teclado />, cafeteira: <Cafeteira />, monitor: <Monitor />, cadeira: <Cadeira />, cafe: <CafeArt />, troca: <TrocaArt />, folga: <FolgaArt />, globo: <Globo />, lava: <Lava />, aquario: <Aquario />, trofeu: <Trofeu />, gato: <Gato />, vinil: <Vinil /> }
+export function DeskItemArt({ id, plant = 3, promos }: { id: string; plant?: number; promos?: { role: string; track: 'codigo' | 'banco' }[] }) {
+  const map: Record<string, ReactNode> = {
+    caneca: <Caneca />,
+    'planta-viva': <PlantaViva stage={plant} />,
+    mural: <Mural promos={promos ?? [{ role: 'Júnior', track: 'codigo' }, { role: 'Júnior', track: 'banco' }, { role: 'Pleno', track: 'codigo' }]} />,
+    led: <LedArt />,
+    beta: <Beta />,
+    hamster: <Hamster />,
+    papagaio: <Papagaio />,
+    cachorro: <Cachorro />,
+    pisca: <PiscaArt />,
+    arvore: <Arvore />,
+    bandeirinhas: <BandeirinhasArt />,
+    abobora: <Abobora />, planta: <Planta />, poster: <Poster />, quadro: <Quadro />, luminaria: <Luminaria />, teclado: <Teclado />, cafeteira: <Cafeteira />, monitor: <Monitor />, cadeira: <Cadeira />, cafe: <CafeArt />, troca: <TrocaArt />, folga: <FolgaArt />, globo: <Globo />, lava: <Lava />, aquario: <Aquario />, trofeu: <Trofeu />, gato: <Gato />, vinil: <Vinil /> }
   return (
     <svg viewBox="0 0 120 120" className="h-full w-full" aria-hidden="true">
       {map[id]}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COLLECTIBLE, ITEM, LIMITED, SHOP, dailyShop, drawBox, onSaleToday, priceToday, seeded } from './shopCatalog'
+import { COLLECTIBLE, ITEM, LIMITED, SETS, SHOP, dailyShop, drawBox, onSaleToday, priceToday, resalePrice, seasonOf, seeded } from './shopCatalog'
 import { computeWallet } from './wallet'
 import { EDITOR_THEMES } from './editorThemes'
 import { ACCENTS } from './cosmetics'
@@ -62,5 +62,54 @@ describe('catálogo', () => {
     for (const t of EDITOR_THEMES) if (t.id !== 'padrao') expect(ITEM[t.id]?.cat).toBe('tema')
     for (const it of SHOP.filter((i) => i.equip === 'cor')) expect(ACCENTS[it.id]).toBeTruthy()
     for (const it of COLLECTIBLE) expect(it.rarity).toBeTruthy()
+  })
+})
+
+describe('época, conjuntos e brechó', () => {
+  it('temporada certa em cada data (Natal vira o ano)', () => {
+    expect(seasonOf('2026-12-11')).toBe('natal')
+    expect(seasonOf('2027-01-03')).toBe('natal')
+    expect(seasonOf('2027-01-10')).toBeNull()
+    expect(seasonOf('2027-06-20')).toBe('junina')
+    expect(seasonOf('2027-10-31')).toBe('halloween')
+    expect(onSaleToday('arvore', '2026-12-11')).toBe(true)
+    expect(onSaleToday('arvore', '2027-03-01')).toBe(false)
+    expect(onSaleToday('palha', '2026-12-11')).toBe(false)
+  })
+  it('prêmio de conjunto não se compra, não cai na caixa nem na oferta', () => {
+    for (const s of SETS) {
+      expect(ITEM[s.reward].secret).toBe(true)
+      expect(onSaleToday(s.reward, '2026-12-11')).toBe(false)
+      for (const id of s.items) expect(ITEM[id]).toBeTruthy()
+    }
+    const rand = seeded('y')
+    for (let i = 0; i < 200; i++) {
+      const got = drawBox(new Set(), rand)!
+      expect(ITEM[got].secret || ITEM[got].season).toBeFalsy()
+    }
+    for (let i = 0; i < 200; i++) {
+      const d = ITEM[dailyShop(`x${i}`).deal.id]
+      expect(d.secret || d.season || d.limited).toBeFalsy()
+    }
+  })
+  it('conjunto completo libera o prêmio; vender uma peça tira', () => {
+    const t = Date.UTC(2026, 0, 20)
+    const buys = SETS[0].items.map((id, i) => ({ id: 'c' + i, at: t + i, kind: 'compra' as const, amount: 100, item: id }))
+    const w = computeWallet([{ at: 1, amount: 5000, kind: 'treino' }], buys, Date.UTC(2026, 0, 30))
+    expect(w.owned.has(SETS[0].reward)).toBe(true)
+    const sold = computeWallet([{ at: 1, amount: 5000, kind: 'treino' }], [...buys, { id: 'v', at: t + 10, kind: 'venda', amount: resalePrice(SETS[0].items[0]), item: SETS[0].items[0] }], Date.UTC(2026, 0, 30))
+    expect(sold.owned.has(SETS[0].reward)).toBe(false)
+    expect(sold.owned.has(SETS[0].items[0])).toBe(false)
+    expect(sold.saldo).toBe(w.saldo + resalePrice(SETS[0].items[0]))
+  })
+  it('brechó paga metade e não compra casa, conforto nem prêmio', () => {
+    expect(resalePrice('planta')).toBe(Math.round((ITEM.planta.price * 0.5) / 10) * 10)
+    expect(resalePrice('casa-1')).toBe(0)
+    expect(resalePrice('cafe')).toBe(0)
+    expect(resalePrice('led')).toBe(0)
+  })
+  it('venda de item que não tem não mexe no saldo', () => {
+    const w = computeWallet([{ at: 1, amount: 500, kind: 'treino' }], [{ id: 'v', at: Date.UTC(2026, 0, 20), kind: 'venda', amount: 999, item: 'coroa' }], Date.UTC(2026, 0, 30))
+    expect(w.saldo).toBe(500)
   })
 })

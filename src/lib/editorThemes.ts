@@ -29,6 +29,7 @@ export const EDITOR_THEMES: EditorTheme[] = [
   { id: 'tema-pordosol', name: 'Pôr do sol', bg: '#241334', gutter: '#2c1840', gutterText: '#7f5a9e', text: '#fff0e6', caret: '#ffb347', keyword: '#ff6f91', string: '#ffc75f', number: '#f9f871', comment: '#8e6aa8', operator: '#ff9671', property: '#ffb3c6', type: '#ffd28a', punct: '#c49bd6' },
   { id: 'tema-aurora', name: 'Aurora', bg: '#07161d', gutter: '#0a1e27', gutterText: '#3b7280', text: '#e6fff8', caret: '#6dffb3', keyword: '#b38cff', string: '#6dffb3', number: '#5ce1ff', comment: '#4c7f86', operator: '#ff8ad8', property: '#8affd6', type: '#c9a6ff', punct: '#88b6b6' },
   { id: 'tema-ouro', name: 'Ouro', bg: '#14110a', gutter: '#1b170d', gutterText: '#7a6532', text: '#fff6dc', caret: '#ffd34d', keyword: '#ffcf4d', string: '#f5e6a8', number: '#ffb02e', comment: '#8a7748', operator: '#ffe08a', property: '#ffe9b0', type: '#ffc94d', punct: '#bfa86a' },
+  { id: 'tema-madrugada', name: 'Madrugada', bg: '#0d0b1f', gutter: '#141029', gutterText: '#5a4f8a', text: '#ece8ff', caret: '#ffcf6b', keyword: '#ff8fb1', string: '#ffd88a', number: '#8ff0ff', comment: '#6a5f99', operator: '#c7a3ff', property: '#b8c4ff', type: '#ffb37a', punct: '#9a90c4' },
 ]
 
 export const themeById = (id?: string) => EDITOR_THEMES.find((t) => t.id === id) ?? EDITOR_THEMES[0]

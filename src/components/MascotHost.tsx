@@ -14,6 +14,7 @@ import { achievements, computeStats } from '../lib/achievements'
 import { Capybara } from './Capybara'
 import { useSyncStatus } from '../lib/cloud'
 import { FxText } from './Fx'
+import { currentDance } from '../lib/cosmetics'
 
 /**
  * Onde a Mendi mora: o botão no canto da tela, o balão de fala,
@@ -34,6 +35,23 @@ export function MascotHost() {
       }),
     [],
   )
+  // Dança da vitória (comprada na loja): toca quando sai confete
+  const [dance, setDance] = useState<{ id: string; n: number } | null>(null)
+  useEffect(() => {
+    let t = 0
+    const on = () => {
+      const id = currentDance()
+      if (!id) return
+      window.clearTimeout(t)
+      setDance((d) => ({ id, n: (d?.n ?? 0) + 1 }))
+      t = window.setTimeout(() => setDance(null), 1900)
+    }
+    window.addEventListener('mendi:vitoria', on)
+    return () => {
+      window.removeEventListener('mendi:vitoria', on)
+      window.clearTimeout(t)
+    }
+  }, [])
   const location = useLocation()
   const hour = new Date().getHours()
   const idlePose: MascotMessage['pose'] = hour >= 23 || hour < 6 ? 'dormindo' : location.pathname.startsWith('/desafio') || location.pathname.startsWith('/questoes') ? 'focado' : location.pathname.startsWith('/caderno') ? 'estudando' : 'relaxando'
@@ -250,7 +268,9 @@ export function MascotHost() {
         title="Conversar com a Mendi"
       >
         <span className="absolute inset-x-3 bottom-1 h-16 rounded-full bg-brand/15 blur-xl transition group-hover:bg-brand/25" />
-        <Capybara key={msg ? `p-${key}` : 'idle'} pose={msg?.pose ?? mood ?? idlePose} size={phone ? (msg ? 72 : 46) : msg ? 104 : 78} className="relative transition-all" />
+        <span key={dance ? `d${dance.n}` : 'nd'} className={`relative inline-block ${dance ? `mendi-dance-${dance.id.replace('dan-', '')}` : ''}`}>
+          <Capybara key={msg ? `p-${key}` : 'idle'} pose={dance ? 'comemorando' : (msg?.pose ?? mood ?? idlePose)} size={phone ? (msg ? 72 : 46) : msg ? 104 : 78} className="relative transition-all" />
+        </span>
       </button>
     </div>
   )

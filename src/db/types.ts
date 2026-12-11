@@ -525,7 +525,8 @@ export interface CodeReview {
 export interface WalletEvent {
   id: string
   at: number
-  kind: 'compra' | 'deposito' | 'saque'
+  /** venda = brechó (devolve metade do preço e tira o item da coleção). */
+  kind: 'compra' | 'deposito' | 'saque' | 'venda'
   amount: number
   item?: string
   /** Folga: o dia protegido (AAAA-MM-DD). Café e troca: a tarefa. */

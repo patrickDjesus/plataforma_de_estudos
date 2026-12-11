@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, uid } from '../db/db'
 import type { WalletEvent } from '../db/types'
 import { EARN_LABEL, HOME_NAMES, ITEM, brl, computeWallet, walletEarnings, type Payslip, type Wallet } from '../lib/wallet'
-import { BOX_PRICE, dailyShop, drawBox, onSaleToday, priceToday, type EquipSlot } from '../lib/shopCatalog'
+import { BOX_PRICE, dailyShop, drawBox, onSaleToday, priceToday, resalePrice, type EquipSlot } from '../lib/shopCatalog'
 import { applyEditorTheme } from '../lib/editorThemes'
 import { applyCosmetics } from '../lib/cosmetics'
 import { toISODate } from '../lib/dates'
@@ -35,6 +35,21 @@ export async function buy(itemId: string, extra: Partial<WalletEvent> = {}): Pro
   const w = await walletNow()
   if (w.saldo < price || (!it.use && w.owned.has(itemId))) return false
   await db.wallet.add({ id: uid(), at: Date.now(), kind: 'compra', amount: price, item: itemId, ...extra })
+  playSfx('cash')
+  return true
+}
+
+/** Brechó: vende pela metade, tira de uso e da coleção. */
+export async function sell(itemId: string): Promise<boolean> {
+  const it = ITEM[itemId]
+  const value = resalePrice(itemId)
+  const w = await walletNow()
+  if (!it || !value || !w.owned.has(itemId)) return false
+  await db.wallet.add({ id: uid(), at: Date.now(), kind: 'venda', amount: value, item: itemId })
+  const s = await db.settings.get('main')
+  if (it.slot && s?.outfit?.[it.slot] === itemId) await db.settings.update('main', { outfit: { ...s.outfit, [it.slot]: undefined } })
+  if (it.equip && s?.equip?.[it.equip] === itemId) await equip(it.equip, '')
+  if (it.cat === 'tema' && !it.equip && s?.editorTheme === itemId) await db.settings.update('main', { editorTheme: 'padrao' })
   playSfx('cash')
   return true
 }

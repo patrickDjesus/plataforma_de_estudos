@@ -1,6 +1,6 @@
 import type { CareerExam, CareerMark, CodeChallenge, OfficeProject, SqlChallenge, SqlProject, WalletEvent } from '../db/types'
 import { ROLES, type Role } from './career'
-import { ITEM } from './shopCatalog'
+import { ITEM, SETS } from './shopCatalog'
 
 /*
  * Salário do modo carreira. Dinheiro de mentira: não compra cargo, nota nem requisito.
@@ -162,6 +162,11 @@ export function computeWallet(earnings: Earning[], events: WalletEvent[], now = 
         } else if (it?.use) used.push(w)
         else if (w.item) owned.add(w.item)
         if (it?.level) home = Math.max(home, it.level)
+      } else if (w.kind === 'venda') {
+        if (w.item && owned.has(w.item)) {
+          owned.delete(w.item)
+          saldo += w.amount
+        }
       } else if (w.kind === 'deposito') {
         saldo -= w.amount
         savings += w.amount
@@ -172,6 +177,8 @@ export function computeWallet(earnings: Earning[], events: WalletEvent[], now = 
       }
     }
   }
+  // Conjunto completo libera o prêmio
+  for (const set of SETS) if (set.items.every((i) => owned.has(i))) owned.add(set.reward)
   return {
     saldo,
     pending: week.reduce((a, e) => a + e.amount, 0),

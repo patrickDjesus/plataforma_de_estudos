@@ -120,6 +120,39 @@ function Hat({ id }: { id: string }) {
         <path d="M58 24 Q72 12 90 10" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="3" strokeLinecap="round" />
       </g>
     )
+  if (id === 'gorro-natal')
+    return (
+      <g>
+        <path d="M44 54 Q44 12 98 8 Q140 8 160 34 Q170 50 176 70 Q166 60 150 52 Q156 54 156 54 Z" fill="#e24f55" />
+        <path d="M98 8 Q140 8 160 34 Q170 50 176 70 Q164 50 146 40 Q130 26 98 8 Z" fill="#c9383f" />
+        <path d="M60 24 Q74 14 92 12" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="3" strokeLinecap="round" />
+        <rect x="38" y="44" width="124" height="18" rx="9" fill="#fff8f0" />
+        {[50, 66, 84, 102, 120, 138, 152].map((x) => (
+          <circle key={x} cx={x} cy={53 + (x % 3)} r="3.4" fill="#ece3d6" />
+        ))}
+        <circle className="mendi-shine" cx="176" cy="72" r="11" fill="#fff8f0" />
+        <circle cx="172" cy="68" r="4" fill="#fff" />
+      </g>
+    )
+  if (id === 'palha')
+    return (
+      <g>
+        <ellipse cx="100" cy="50" rx="82" ry="14" fill="#e3b04b" />
+        <ellipse cx="100" cy="47" rx="76" ry="10" fill="#f2c65f" />
+        {Array.from({ length: 12 }, (_, i) => (
+          <path key={i} d={`M${30 + i * 12.5} ${44 + Math.abs(6 - i) * 0.6} l6 6`} stroke="#d39b35" strokeWidth="1.6" strokeLinecap="round" />
+        ))}
+        <path d="M58 46 Q58 8 100 6 Q142 8 142 46 Z" fill="#f2c65f" />
+        {[18, 26, 34].map((y) => (
+          <path key={y} d={`M${62 + (y - 18) * 0.2} ${y} Q100 ${y - 6} ${138 - (y - 18) * 0.2} ${y}`} fill="none" stroke="#d39b35" strokeWidth="1.6" />
+        ))}
+        <path d="M58 36 Q100 46 142 36 L142 45 Q100 54 58 45 Z" fill="#e24f55" />
+        <rect x="112" y="16" width="14" height="12" rx="2" fill="#3e63f2" transform="rotate(12 119 22)" />
+        <path d="M113 18 l12 9 M125 18 l-12 9" stroke="#fff" strokeWidth="1.2" opacity=".6" transform="rotate(12 119 22)" />
+        <rect x="70" y="22" width="12" height="10" rx="2" fill="#2fcf9b" transform="rotate(-10 76 27)" />
+        <path d="M66 20 Q78 10 92 9" fill="none" stroke="#fff" strokeOpacity=".4" strokeWidth="3" strokeLinecap="round" />
+      </g>
+    )
   if (id === 'coroa')
     return (
       <g className="mendi-shine">

@@ -1,48 +1,118 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Armchair, Award, CalendarClock, Check, Code2, Coffee, Home as HomeIcon, Lock, Palette, PiggyBank, Receipt, Shirt, Sparkles, Trophy, Wallet as WalletIcon, X } from 'lucide-react'
+import { ArrowLeft, CalendarClock, Home as HomeIcon, Lock, PiggyBank, Receipt, X } from 'lucide-react'
 import { db } from '../db/db'
-import { BILLS, HOME_NAMES, ITEM, SHOP, brl, folgaThisWeek, type ShopCat, type ShopItem, type OutfitSlot, type Payslip } from '../lib/wallet'
-import { BOX_PRICE, COLLECTIBLE, DEAL_OFF, EQUIP_DEFAULT, RARITY, RARITY_ORDER, dailyShop, onSaleToday, priceToday, type EquipSlot, type Rarity } from '../lib/shopCatalog'
+import { useDutyDays } from '../db/daily'
+import { BILLS, HOME_NAMES, ITEM, SHOP, brl, folgaThisWeek, type ShopItem, type OutfitSlot, type Payslip, type Wallet } from '../lib/wallet'
+import { BOX_PRICE, COLLECTIBLE, EQUIP_DEFAULT, RARITY, RARITY_ORDER, SEASONS, SETS, dailyShop, onSaleToday, priceToday, resalePrice, seasonOf, type EquipSlot, type Rarity, type ShopSet } from '../lib/shopCatalog'
+import { dutyStreak } from '../lib/dailyDuty'
 import { themeById } from '../lib/editorThemes'
 import { toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx, previewPack } from '../lib/sfx'
 import { burst, clickFx } from '../lib/particles'
-import { demoKeys, demoTrail } from '../lib/cosmetics'
+import { demoKeys, demoTrail, loadFont, FONTS } from '../lib/cosmetics'
 import { askConfirm } from '../components/confirm'
 import { Capybara, type Outfit } from '../components/Capybara'
 import { Coin, DeskItemArt, DeskScene, HouseArt } from '../components/ShopArt'
-import { AccentPreview, BgPreview, BoxArt, ClickArt, CursorPreview, KeySoundArt, RarityChip, TitleArt, TrailArt, TypingPreview, VictoryArt, VictorySoundArt } from '../components/CosmeticArt'
-import { Holerite, buy, equip, moveSavings, openBox, useItem, useWallet } from '../components/Wallet'
+import { PLANT_STAGE_NAME, plantStage } from '../components/ShopPets'
+import { AccentPreview, BgPreview, BoxArt, ClickArt, CursorPreview, DanceArt, FontArt, KeySoundArt, MolduraArt, RarityChip, TitleArt, TrailArt, TypingPreview, VictoryArt, VictorySoundArt } from '../components/CosmeticArt'
+import { Awning, Chalkboard, Crate, Facade, PaintCans, STORES, type StoreId, type StoreLook } from '../components/ShopStreet'
+import { Bag, Balcao, FlyToBag, InkButton, PaperButton, PriceTag, SetBoard, Shelf, ShelfSpot, rarityWord, type TagState } from '../components/ShopShelf'
+import { Holerite, buy, equip, moveSavings, openBox, sell, useItem, useWallet } from '../components/Wallet'
 
-const CATS: { id: ShopCat; label: string; icon: ReactNode; from: string; to: string }[] = [
-  { id: 'mesa', label: 'Mesa', icon: <Armchair size={16} />, from: '#ffd9a8', to: '#ffb27a' },
-  { id: 'mendi', label: 'Mendi', icon: <Shirt size={16} />, from: '#d6e0ff', to: '#a9bbff' },
-  { id: 'casa', label: 'Casa', icon: <HomeIcon size={16} />, from: '#cdeedd', to: '#93dcb5' },
-  { id: 'tema', label: 'Editor', icon: <Code2 size={16} />, from: '#2a2f3d', to: '#16181d' },
-  { id: 'vitoria', label: 'Vitórias', icon: <Trophy size={16} />, from: '#fff0f6', to: '#ffd3e4' },
-  { id: 'site', label: 'Site', icon: <Palette size={16} />, from: '#eaf1ff', to: '#cbdaff' },
-  { id: 'titulo', label: 'Títulos', icon: <Award size={16} />, from: '#fffaf0', to: '#ffe7b3' },
-  { id: 'conforto', label: 'Confortos', icon: <Coffee size={16} />, from: '#ffe6ef', to: '#ffc1d6' },
-]
-const catOf = (id: ShopCat) => CATS.find((c) => c.id === id)!
+/* ---------------- O que tem em cada loja ---------------- */
 
-/** Seções de cada categoria (as de "em uso" ganham um cartão grátis no começo). */
-const SECTIONS: Partial<Record<ShopCat, { title: string; slot?: EquipSlot; themes?: boolean }[]>> = {
-  tema: [{ title: 'Temas', themes: true }, { title: 'Cursor', slot: 'cursor' }, { title: 'Ao digitar', slot: 'digitar' }, { title: 'Som das teclas', slot: 'tecla' }],
-  vitoria: [{ title: 'Efeito de vitória', slot: 'vitoria' }, { title: 'Som de vitória', slot: 'somVitoria' }],
-  site: [{ title: 'Cor do site', slot: 'cor' }, { title: 'Fundo', slot: 'fundo' }, { title: 'Clique', slot: 'clique' }, { title: 'Rastro do mouse', slot: 'rastro' }],
-  titulo: [{ title: 'Títulos · aparecem no Início', slot: 'titulo' }],
+type Section = { title: string; items: ShopItem[] }
+const free = (equipSlot: EquipSlot, cat: ShopItem['cat']): ShopItem => ({ id: '', cat, equip: equipSlot, name: EQUIP_DEFAULT[equipSlot], price: 0 })
+const FREE_THEME: ShopItem = { id: 'padrao', cat: 'tema', name: 'Padrão', price: 0 }
+const HOUSE_0: ShopItem = { id: 'casa-0', cat: 'casa', name: HOME_NAMES[0], price: 0, level: 0 }
+
+const byShelf = (a: ShopItem, b: ShopItem) => Number(!!a.season) - Number(!!b.season) || Number(!!a.limited) - Number(!!b.limited) || RARITY_ORDER.indexOf(a.rarity ?? 'comum') - RARITY_ORDER.indexOf(b.rarity ?? 'comum') || a.price - b.price
+const shelf = (f: (i: ShopItem) => boolean) => SHOP.filter((i) => f(i) && !i.secret).sort(byShelf)
+const slot = (s: EquipSlot) => shelf((i) => i.equip === s)
+
+function sectionsOf(store: StoreId, season: ReturnType<typeof seasonOf>): Section[] {
+  switch (store) {
+    case 'moveis':
+      return [
+        { title: 'Mesa e parede', items: shelf((i) => i.cat === 'mesa' && !i.pet && !i.limited && !i.season) },
+        { title: 'Raridades', items: shelf((i) => i.cat === 'mesa' && !i.pet && !!i.limited) },
+        { title: 'De época', items: shelf((i) => i.cat === 'mesa' && !!i.season) },
+      ]
+    case 'pets':
+      return [{ title: 'Bichos da mesa', items: shelf((i) => !!i.pet) }]
+    case 'atelie':
+      return (
+        [
+          ['chapeu', 'Chapéus'],
+          ['oculos', 'Óculos'],
+          ['pescoco', 'Pescoço'],
+          ['roupa', 'Roupas'],
+        ] as [OutfitSlot, string][]
+      ).map(([s, title]) => ({ title, items: shelf((i) => i.cat === 'mendi' && i.slot === s) }))
+    case 'oficina':
+      return [
+        { title: 'Temas', items: [FREE_THEME, ...shelf((i) => i.cat === 'tema' && !i.equip)] },
+        { title: 'Fontes', items: [free('fonte', 'tema'), ...slot('fonte')] },
+        { title: 'Cursor', items: [free('cursor', 'tema'), ...slot('cursor')] },
+        { title: 'Ao digitar', items: [free('digitar', 'tema'), ...slot('digitar')] },
+        { title: 'Som das teclas', items: [free('tecla', 'tema'), ...slot('tecla')] },
+      ]
+    case 'festa':
+      return [
+        { title: 'Efeito de vitória', items: [free('vitoria', 'vitoria'), ...slot('vitoria')] },
+        { title: 'Dança da Mendi', items: [free('danca', 'vitoria'), ...slot('danca')] },
+        { title: 'Som de vitória', items: [free('somVitoria', 'vitoria'), ...slot('somVitoria')] },
+      ]
+    case 'tintas':
+      return [
+        { title: 'Cor do site', items: [free('cor', 'site'), ...slot('cor')] },
+        { title: 'Fundo', items: [free('fundo', 'site'), ...slot('fundo')] },
+        { title: 'Clique', items: [free('clique', 'site'), ...slot('clique')] },
+        { title: 'Rastro do mouse', items: [free('rastro', 'site'), ...slot('rastro')] },
+      ]
+    case 'cartorio':
+      return [
+        { title: 'Títulos (aparecem no Início)', items: [free('titulo', 'titulo'), ...slot('titulo')] },
+        { title: 'Moldura do rank', items: [free('moldura', 'titulo'), ...slot('moldura')] },
+      ]
+    case 'imobiliaria':
+      return [{ title: 'Casas', items: [HOUSE_0, ...SHOP.filter((i) => i.cat === 'casa')] }]
+    case 'conveniencia':
+      return [{ title: 'Confortos', items: SHOP.filter((i) => i.cat === 'conforto') }]
+    case 'estacao':
+      return [{ title: season ? SEASONS[season].name : 'Época', items: shelf((i) => !!season && i.season === season) }]
+    case 'brecho':
+      return []
+  }
 }
 
-const byShelf = (a: ShopItem, b: ShopItem) => Number(!!a.limited) - Number(!!b.limited) || RARITY_ORDER.indexOf(a.rarity ?? 'comum') - RARITY_ORDER.indexOf(b.rarity ?? 'comum') || a.price - b.price
+const SETS_IN: Partial<Record<StoreId, string[]>> = { moveis: ['cafe', 'gamer', 'madrugada'], pets: ['bicharada'], oficina: ['madrugada'], festa: ['bicharada'], cartorio: ['cafe'] }
+const WINDOW: Partial<Record<StoreId, string[]>> = {
+  moveis: ['planta', 'luminaria', 'cafeteira'],
+  pets: ['beta', 'cachorro'],
+  atelie: ['coroa'],
+  oficina: ['monitor', 'teclado'],
+  festa: ['vit-baloes', 'dan-pulinho'],
+  cartorio: ['mol-louros'],
+  imobiliaria: ['casa-2'],
+  conveniencia: ['cafe', 'folga'],
+  brecho: ['vinil', 'globo'],
+  estacao: ['arvore', 'pisca'],
+}
 
-/** Desenho de qualquer item (o id vazio é a opção grátis do slot). */
-function ItemArt({ it }: { it: ShopItem }) {
+/* ---------------- Desenho de qualquer item ---------------- */
+
+/** Itens que são "quadro" (ocupam o retângulo todo) ficam emoldurados na prateleira. */
+const isFramed = (it: ShopItem) => it.cat === 'casa' || (it.cat === 'tema' && !it.equip) || (!!it.equip && !['titulo', 'moldura', 'danca'].includes(it.equip))
+
+type Promo = { role: string; track: 'codigo' | 'banco' }
+
+function ItemArt({ it, plant = 3, rankPos = 6, promos }: { it: ShopItem; plant?: number; rankPos?: number; promos?: Promo[] }) {
   if (it.cat === 'mendi')
     return (
-      <div className="flex h-full items-end justify-center pt-2">
-        <Capybara pose="acenando" size={118} outfit={{ [it.slot!]: it.id }} alive={false} />
+      <div className="flex h-full items-end justify-center">
+        <Capybara pose="acenando" size={118} outfit={{ [it.slot!]: it.id }} alive={false} className="h-auto max-h-full w-auto" />
       </div>
     )
   if (it.cat === 'casa') return <HouseArt level={it.level ?? 0} />
@@ -54,10 +124,14 @@ function ItemArt({ it }: { it: ShopItem }) {
       return <TypingPreview id={it.id} />
     case 'tecla':
       return <KeySoundArt id={it.id} />
+    case 'fonte':
+      return <FontArt id={it.id} />
     case 'vitoria':
       return <VictoryArt id={it.id || 'confete'} />
     case 'somVitoria':
       return <VictorySoundArt id={it.id} />
+    case 'danca':
+      return <DanceArt id={it.id} />
     case 'cor':
       return <AccentPreview id={it.id} />
     case 'fundo':
@@ -66,21 +140,54 @@ function ItemArt({ it }: { it: ShopItem }) {
       return <ClickArt id={it.id} />
     case 'rastro':
       return <TrailArt id={it.id} />
+    case 'moldura':
+      return it.id ? <MolduraArt id={it.id} pos={rankPos} /> : <MolduraArt id="" pos={rankPos} />
     case 'titulo':
       return it.id ? (
         <TitleArt id={it.id} />
       ) : (
         <div className="flex h-full items-center justify-center">
-          <span className="rounded-full border-2 border-dashed border-[#e3c98a] px-6 py-2 text-xs font-bold text-[#b39a5e]">sem título</span>
+          <span className="rounded-full border-2 border-dashed border-[#c9b48a] px-5 py-1.5 text-xs font-bold text-[#9c8556]">sem título</span>
         </div>
       )
   }
-  return <DeskItemArt id={it.id} />
+  return <DeskItemArt id={it.id} plant={plant} promos={promos?.length ? promos : undefined} />
 }
-const fullArt = (it: ShopItem) => it.cat === 'casa' || it.equip === 'vitoria'
 
-/** Botão do canto do desenho: provar, testar ou ouvir. */
-function artAction(it: ShopItem): { label: string; run: (el: HTMLElement) => void } | undefined {
+/** Prêmio de conjunto em miniatura (título e efeito não cabem na caixinha). */
+function PrizeMini({ it, plant }: { it: ShopItem; plant: number }) {
+  if (it.equip === 'titulo')
+    return (
+      <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+        <path d="M13 4 h6 l-3 14 z M21 4 h6 l-3 14 z" fill="#e0475b" />
+        <path d="M13 4 l3 14 3 -14 z" fill="#3e63f2" opacity=".9" />
+        <circle cx="20" cy="25" r="11" fill="#f0a91c" />
+        <circle cx="20" cy="25" r="8" fill="#ffd76a" />
+        <path d="M20 19.5 l1.7 3.6 3.9 .5 -2.9 2.7 .8 3.9 -3.5 -1.9 -3.5 1.9 .8 -3.9 -2.9 -2.7 3.9 -.5 z" fill="#c77d00" />
+      </svg>
+    )
+  if (it.equip === 'vitoria')
+    return (
+      <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden="true">
+        {[
+          [12, 14, '#ff8fb1', -18],
+          [27, 24, '#8fb6ff', 14],
+        ].map(([x, y, c, r], i) => (
+          <g key={i} transform={`translate(${x} ${y}) rotate(${r})`} fill={c as string}>
+            <ellipse cx="0" cy="3" rx="5" ry="4.2" />
+            <circle cx="-5" cy="-3" r="1.9" />
+            <circle cx="-1.8" cy="-5.6" r="1.9" />
+            <circle cx="1.8" cy="-5.6" r="1.9" />
+            <circle cx="5" cy="-3" r="1.9" />
+          </g>
+        ))}
+      </svg>
+    )
+  return <ItemArt it={it} plant={plant} />
+}
+
+/** Botão de testar (efeitos que dá para ver ou ouvir sem comprar). */
+function tryAction(it: ShopItem): { label: string; run: (el: HTMLElement) => void } | undefined {
   switch (it.equip) {
     case 'vitoria':
       return { label: 'Testar', run: (el) => burst(it.id || 'confete', ...centerOf(el), 90) }
@@ -113,36 +220,145 @@ function useClock(ms = 30_000) {
   return now
 }
 
+/** Quantas colunas a rua tem (2 no celular, 3, 4 no PC). */
+function useCols() {
+  const get = () => (typeof window === 'undefined' ? 4 : innerWidth >= 1024 ? 4 : innerWidth >= 640 ? 3 : 2)
+  const [n, setN] = useState(get)
+  useEffect(() => {
+    const on = () => setN(get())
+    addEventListener('resize', on)
+    return () => removeEventListener('resize', on)
+  }, [])
+  return n
+}
+
+interface Status {
+  tag: TagState
+  price?: number
+  old?: number
+  lockText?: string
+  stampText?: string
+  /** Pode comprar agora. */
+  buyable?: boolean
+  /** Ação de quem já tem. */
+  use?: { label: string; run?: () => void }
+}
+
+/* ---------------- Página ---------------- */
+
 export function CarteiraPage() {
   const w = useWallet()
   const settings = useLiveQuery(() => db.settings.get('main'), [])
+  const exams = useLiveQuery(() => db.exams.toArray(), [])
+  const dutyDays = useDutyDays()
   const now = useClock()
-  const [tab, setTab] = useState<'loja' | 'holerites'>('loja')
-  const [cat, setCat] = useState<ShopCat>('mesa')
+  const cols = useCols()
+  const [view, setView] = useState<'rua' | StoreId>('rua')
+  const [open, setOpen] = useState<ShopItem | null>(null)
   const [slip, setSlip] = useState<Payslip | null>(null)
+  const [slips, setSlips] = useState(false)
   const [tryOn, setTryOn] = useState<Partial<Record<OutfitSlot, string>>>({})
   const [box, setBox] = useState<string | null>(null)
+  const [bag, setBag] = useState({ n: 0, bump: 0 })
+  const [paying, setPaying] = useState(false)
+  const [flight, setFlight] = useState<{ it: ShopItem; from: DOMRect } | null>(null)
+  const bagEl = useRef<HTMLSpanElement | null>(null)
+  const top = useRef<HTMLDivElement>(null)
+
+  const go = useCallback((v: 'rua' | StoreId) => {
+    setView(v)
+    setTryOn({})
+    window.setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30)
+  }, [])
+
+  // Prévia das fontes ao entrar na Oficina
+  useEffect(() => {
+    if (view === 'oficina') Object.keys(FONTS).forEach(loadFont)
+  }, [view])
+
   if (!w || !settings) return null
 
   const day = toISODate(new Date(now))
+  const season = seasonOf(day)
   const shop = dailyShop(day)
   const outfit: Outfit = settings.outfit ?? {}
   const eq = settings.equip ?? {}
   const hidden = new Set(settings.deskHidden ?? [])
   const onDesk = new Set([...w.owned].filter((i) => ITEM[i]?.cat === 'mesa' && !hidden.has(i)))
-  const days = Math.max(0, Math.ceil((w.nextPayday - now) / 86_400_000))
+  const daysLeft = Math.max(0, Math.ceil((w.nextPayday - now) / 86_400_000))
   const midnight = new Date(now)
   midnight.setHours(24, 0, 0, 0)
   const left = midnight.getTime() - now
   const owned = COLLECTIBLE.filter((i) => w.owned.has(i.id)).length
+  const folgas = new Set(w.used.filter((u) => u.item === 'folga' && u.day).map((u) => u.day!))
+  const streak = dutyStreak(dutyDays, day, folgas)
+  const plant = plantStage(streak, dutyDays.size > 0)
+  const promos = (exams ?? [])
+    .filter((e) => e.passed)
+    .sort((a, b) => a.at - b.at)
+    .map((e) => ({ role: e.next, track: e.track }))
+  const rankPos = 6
 
-  const purchase = async (it: ShopItem, e?: React.MouseEvent) => {
-    const price = priceToday(it.id, day)
-    if (!(await askConfirm(`Comprar ${it.name} por ${brl(price)}?`, false, { title: 'Comprar', yes: 'Comprar', no: 'Agora não' }))) return
+  /* ---------- estado de um item ---------- */
+  const statusOf = (it: ShopItem, sellMode = false): Status => {
+    if (sellMode) return { tag: 'sell', price: resalePrice(it.id) }
+    const isFree = !it.price && !it.secret
+    const has = isFree || w.owned.has(it.id)
+    if (it.cat === 'casa') {
+      if (it.level! === w.home) return { tag: 'using', price: it.price, stampText: 'Morando' }
+      if (it.level! < w.home) return { tag: 'owned', price: it.price, stampText: 'Já morou' }
+      return { tag: w.saldo >= it.price ? 'buy' : 'poor', price: it.price, buyable: w.saldo >= it.price }
+    }
+    if (it.use) {
+      if (it.use === 'folga') return folgaThisWeek(w) ? { tag: 'locked', lockText: 'usada na semana' } : { tag: w.saldo >= it.price ? 'buy' : 'poor', price: it.price, buyable: w.saldo >= it.price }
+      return { tag: 'locked', price: it.price, lockText: `${brl(it.price)} no Treino` }
+    }
+    if (!has) {
+      if (it.secret) return { tag: 'prize' }
+      if (!onSaleToday(it.id, day)) return { tag: 'locked', lockText: it.season ? `volta no ${SEASONS[it.season].name}` : 'só na feira' }
+      const price = priceToday(it.id, day)
+      return { tag: w.saldo >= price ? 'buy' : 'poor', price, old: price < it.price ? it.price : undefined, buyable: w.saldo >= price }
+    }
+    // já tem
+    if (it.cat === 'mendi') {
+      const wearing = outfit[it.slot!] === it.id
+      return { tag: wearing ? 'using' : 'owned', stampText: wearing ? 'Vestindo' : undefined, use: { label: wearing ? 'Tirar' : 'Vestir', run: () => db.settings.update('main', { outfit: { ...outfit, [it.slot!]: wearing ? undefined : it.id } }) } }
+    }
+    if (it.cat === 'mesa') {
+      const on = !hidden.has(it.id)
+      return { tag: on ? 'using' : 'owned', stampText: on ? 'Na mesa' : undefined, use: { label: on ? 'Tirar da mesa' : 'Pôr na mesa', run: () => db.settings.update('main', { deskHidden: on ? [...hidden, it.id] : [...hidden].filter((x) => x !== it.id) }) } }
+    }
+    if (it.cat === 'tema' && !it.equip) {
+      const using = themeById(settings.editorTheme).id === it.id
+      return { tag: using ? 'using' : isFree ? 'free' : 'owned', use: using ? { label: 'Em uso' } : { label: 'Usar', run: () => db.settings.update('main', { editorTheme: it.id }) } }
+    }
+    if (it.equip) {
+      const using = (eq[it.equip] ?? '') === it.id
+      return { tag: using ? 'using' : isFree ? 'free' : 'owned', use: using ? { label: 'Em uso' } : { label: 'Usar', run: () => equip(it.equip!, it.id) } }
+    }
+    return { tag: 'owned' }
+  }
+
+  const look: StoreLook = view === 'rua' ? STORES.moveis : season && view === 'estacao' ? { ...STORES.estacao, name: `Lojinha de ${SEASONS[season].name.replace('Festa ', '')}` } : STORES[view]
+
+  /* ---------- comprar / vender ---------- */
+  const doBuy = async (it: ShopItem) => {
     const ok = await buy(it.id, it.use === 'folga' ? { day: toISODate(new Date()) } : {})
     if (!ok) return
-    if (e) confetti(e.clientX, e.clientY, it.rarity === 'lendario' ? 120 : 40, ['#ffd34d', '#ffb648', '#ffffff', '#2fcf9b'])
+    setPaying(true)
+    const art = document.querySelector('[data-balcao-art]')?.getBoundingClientRect()
+    window.setTimeout(() => {
+      setPaying(false)
+      setOpen(null)
+      if (art) setFlight({ it, from: art })
+      if (it.rarity === 'lendario' || it.rarity === 'epico') confetti(innerWidth / 2, innerHeight / 2, it.rarity === 'lendario' ? 140 : 70, [RARITY[it.rarity].color, '#ffd34d', '#ffffff'])
+    }, 650)
     if (!it.use && it.cat !== 'casa') await useItem(it.id)
+  }
+  const doSell = async (it: ShopItem) => {
+    const v = resalePrice(it.id)
+    if (!(await askConfirm(`Vender ${it.name} por ${brl(v)}? Ele sai da sua coleção.`, true, { title: 'Brechó', yes: 'Vender', no: 'Ficar com ele' }))) return
+    if (await sell(it.id)) setOpen(null)
   }
   const openTheBox = async () => {
     if (!(await askConfirm(`Abrir a Caixa surpresa por ${brl(BOX_PRICE)}? Sai um item que você ainda não tem.`, false, { title: 'Caixa surpresa', yes: 'Abrir', no: 'Agora não' }))) return
@@ -150,248 +366,454 @@ export function CarteiraPage() {
     if (got) setBox(got)
   }
 
-  /** Botão de baixo do cartão, para qualquer item. */
-  const actionFor = (it: ShopItem): ReactNode => {
-    const has = w.owned.has(it.id)
-    if (it.limited && !has && !onSaleToday(it.id, day)) return <Action label="Só na vitrine" icon={<Lock size={13} />} />
-    if (it.cat === 'mendi') {
-      if (!has) return <BuyBtn it={it} price={priceToday(it.id, day)} saldo={w.saldo} onBuy={(e) => purchase(it, e)} />
-      const wearing = outfit[it.slot!] === it.id
-      return <Action on={wearing} onClick={() => db.settings.update('main', { outfit: { ...outfit, [it.slot!]: wearing ? undefined : it.id } })} label={wearing ? 'Tirar' : 'Vestir'} />
-    }
-    if (it.cat === 'mesa') {
-      if (!has) return <BuyBtn it={it} price={priceToday(it.id, day)} saldo={w.saldo} onBuy={(e) => purchase(it, e)} />
-      return <Action on={!hidden.has(it.id)} label={hidden.has(it.id) ? 'Pôr na mesa' : 'Na mesa'} onClick={() => db.settings.update('main', { deskHidden: hidden.has(it.id) ? [...hidden].filter((x) => x !== it.id) : [...hidden, it.id] })} />
-    }
-    if (it.cat === 'casa') return it.level! <= w.home ? <Action on={it.level === w.home} label={it.level === w.home ? 'Morando' : 'Já morou'} /> : <BuyBtn it={it} price={it.price} saldo={w.saldo} onBuy={(e) => purchase(it, e)} />
-    if (it.use === 'folga') return folgaThisWeek(w) ? <Action label="Usada nesta semana" /> : <BuyBtn it={it} price={it.price} saldo={w.saldo} label="Folgar hoje" onBuy={(e) => purchase(it, e)} />
-    if (it.use) return <Action label="No Treino" />
-    if (it.cat === 'tema' && !it.equip) {
-      const free = it.id === 'padrao'
-      if (!free && !has) return <BuyBtn it={it} price={priceToday(it.id, day)} saldo={w.saldo} onBuy={(e) => purchase(it, e)} />
-      const using = themeById(settings.editorTheme).id === it.id
-      return <Action on={using} label={using ? 'Em uso' : 'Usar'} onClick={using ? undefined : () => db.settings.update('main', { editorTheme: it.id })} />
-    }
-    if (it.equip) {
-      if (it.id && !has) return <BuyBtn it={it} price={priceToday(it.id, day)} saldo={w.saldo} onBuy={(e) => purchase(it, e)} />
-      const using = (eq[it.equip] ?? '') === it.id
-      return <Action on={using} label={using ? 'Em uso' : 'Usar'} onClick={using ? undefined : () => equip(it.equip!, it.id)} />
-    }
-    return null
+  /* ---------- prateleira ---------- */
+  const spot = (it: ShopItem, i: number, sellMode = false) => {
+    const st = statusOf(it, sellMode)
+    const selected = view === 'atelie' && tryOn[it.slot!] === it.id
+    return (
+      <ShelfSpot
+        key={it.id || `free-${it.equip}`}
+        label={it.name}
+        art={<ItemArt it={it} plant={plant} rankPos={rankPos} promos={promos} />}
+        framed={isFramed(it)}
+        selected={selected}
+        sparkle={it.rarity === 'lendario'}
+        onClick={() => {
+          if (view === 'atelie' && it.slot && !sellMode) setTryOn((t) => ({ ...t, [it.slot!]: it.id }))
+          setOpen({ ...it, ...(sellMode ? { note: '__sell' } : {}) })
+        }}
+        tag={<PriceTag name={it.name} state={st.tag} price={st.price} old={st.old} rarity={it.rarity} lockText={st.lockText} stampText={st.stampText} tilt={[-3, 2, -1.5, 3, -2.5, 1][i % 6]} />}
+      />
+    )
   }
 
-  const card = (it: ShopItem, extra: Partial<Parameters<typeof ItemCard>[0]> = {}) => {
-    const a = artAction(it)
-    return <ItemCard key={it.id || `free-${it.equip}`} it={it} art={<ItemArt it={it} />} full={fullArt(it)} note={it.cat === 'casa' ? `Contas ${brl(BILLS[it.level!])}/semana` : it.note} action={actionFor(it)} onArt={a ? (el) => a.run(el) : undefined} artLabel={a?.label} {...extra} />
+  const setsFor = (ids: string[]) =>
+    SETS.filter((s) => ids.includes(s.id)).map((s: ShopSet) => ({
+      name: s.name,
+      done: w.owned.has(s.reward),
+      pieces: s.items.map((id) => ({ id, name: ITEM[id].name, have: w.owned.has(id), art: <ItemArt it={ITEM[id]} plant={plant} /> })),
+      reward: { name: ITEM[s.reward].name, art: <PrizeMini it={ITEM[s.reward]} plant={plant} /> },
+    }))
+
+  /* ---------- balcão ---------- */
+  const balcao = () => {
+    if (!open) return null
+    const sellMode = open.note === '__sell'
+    const it: ShopItem = sellMode ? ITEM[open.id] : open
+    const st = statusOf(it, sellMode)
+    const t = tryAction(it)
+    const inSet = SETS.find((s) => s.items.includes(it.id))
+    const prizeOf = SETS.find((s) => s.reward === it.id)
+    const lines = [
+      it.cat === 'casa' ? `Contas: ${BILLS[it.level!] ? `${brl(BILLS[it.level!])} por semana com entrega` : 'nenhuma'}` : '',
+      it.note && it.note !== '__sell' ? it.note : '',
+      it.id === 'planta-viva' ? `Hoje: ${PLANT_STAGE_NAME[plant].toLowerCase()} (sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'})` : '',
+      it.limited && !w.owned.has(it.id) ? 'Exclusivo: só aparece na Feira do dia ou na Caixa surpresa.' : '',
+      it.season ? `De época: só se compra no ${SEASONS[it.season].name}.` : '',
+      inSet ? `Faz parte do conjunto ${inSet.name} (${inSet.items.filter((x) => w.owned.has(x)).length}/${inSet.items.length}).` : '',
+      prizeOf ? `Prêmio de quem completa ${prizeOf.name}.` : '',
+      it.equip === 'rastro' ? '' : '',
+    ]
+    // Prévia grande: mesa e bichos aparecem na sua mesa
+    let preview: ReactNode = <ItemArt it={it} plant={plant} rankPos={rankPos} promos={promos} />
+    let framed = isFramed(it)
+    if (it.cat === 'mesa' && !sellMode) {
+      preview = (
+        <div className="h-full overflow-hidden rounded-[12px] shadow-[0_10px_24px_-14px_rgba(0,0,0,.5)]">
+          <DeskScene items={new Set([...onDesk, it.id])} home={w.home} plant={plant} promos={promos} mendi={<Capybara pose="acenando" size={120} className="h-auto w-full" outfit={outfit} alive={false} />} />
+        </div>
+      )
+      framed = false
+    } else if (it.cat === 'mendi') preview = <Capybara pose="acenando" size={190} outfit={{ ...outfit, ...tryOn, [it.slot!]: it.id }} className="mx-auto h-full w-auto" />
+    else if (it.equip === 'danca') preview = <DanceArt id={it.id} size={it.id === 'dan-mortal' ? 118 : 160} />
+    else if (it.equip === 'moldura') preview = (
+      <div className="flex h-full items-center justify-center">
+        <div className="scale-[1.9]">
+          <MolduraArt id={it.id} pos={rankPos} />
+        </div>
+      </div>
+    )
+
+    const actions: ReactNode[] = []
+    if (sellMode) {
+      actions.push(
+        <InkButton key="v" onClick={() => doSell(it)} className="flex-1">
+          <Coin size={20} /> Vender por {brl(resalePrice(it.id))}
+        </InkButton>,
+      )
+    } else {
+      if (st.buyable)
+        actions.push(
+          <InkButton key="b" onClick={() => doBuy(it)} className="flex-1">
+            <Coin size={20} /> {it.use === 'folga' ? 'Folgar hoje' : it.cat === 'casa' ? 'Mudar para cá' : 'Levar'}
+          </InkButton>,
+        )
+      else if (st.tag === 'poor')
+        actions.push(
+          <InkButton key="p" disabled className="flex-1">
+            <Lock size={14} /> Faltam {brl((st.price ?? 0) - w.saldo)}
+          </InkButton>,
+        )
+      else if (st.tag === 'locked' || st.tag === 'prize')
+        actions.push(
+          <InkButton key="l" disabled className="flex-1">
+            <Lock size={14} /> {st.tag === 'prize' ? 'Complete o conjunto' : st.lockText}
+          </InkButton>,
+        )
+      else if (st.use)
+        actions.push(
+          <InkButton key="u" onClick={st.use.run ? () => void st.use!.run!() : undefined} disabled={!st.use.run} className="flex-1">
+            {st.use.label}
+          </InkButton>,
+        )
+      if (t)
+        actions.push(
+          <PaperButton key="t" onClick={() => t.run(document.querySelector('[data-balcao-art]') as HTMLElement)}>
+            {t.label}
+          </PaperButton>,
+        )
+    }
+    const canSell = !sellMode && w.owned.has(it.id) && resalePrice(it.id) > 0
+    return (
+      <Balcao
+        look={sellMode ? STORES.brecho : look}
+        name={it.name}
+        rarity={it.rarity}
+        lines={lines.filter(Boolean)}
+        preview={preview}
+        framed={framed}
+        priceLabel={sellMode ? 'O brechó paga' : undefined}
+        price={sellMode ? brl(resalePrice(it.id)) : st.price !== undefined && (st.tag === 'buy' || st.tag === 'poor') ? brl(st.price) : undefined}
+        old={st.old}
+        paying={paying}
+        onClose={() => setOpen(null)}
+        actions={
+          <>
+            {actions}
+            {canSell && (
+              <button onClick={() => setOpen({ ...it, note: '__sell' })} className="w-full pt-1 text-center text-[12px] font-bold text-[#7a5200] underline decoration-dotted underline-offset-4">
+                Vender no brechó por {brl(resalePrice(it.id))}
+              </button>
+            )}
+          </>
+        }
+      />
+    )
   }
+
+  /* ---------- a rua ---------- */
+  const streetStores: StoreId[] = [...(season ? (['estacao'] as StoreId[]) : []), 'moveis', 'pets', 'atelie', 'oficina', 'festa', 'tintas', 'cartorio', 'imobiliaria', 'conveniencia', 'brecho']
+  const rows: (StoreId | null)[][] = []
+  for (let i = 0; i < streetStores.length; i += cols) rows.push(Array.from({ length: cols }, (_, k) => streetStores[i + k] ?? null))
+  const windowFor = (id: StoreId) => {
+    if (id === 'tintas') return <PaintCans />
+    const ids = id === 'brecho' ? [...w.owned].filter((x) => resalePrice(x) > 0).slice(-2) : (WINDOW[id] ?? [])
+    const list = ids.length ? ids : (WINDOW[id] ?? [])
+    return list.map((x) =>
+      ITEM[x] || x === 'casa-2' ? (
+        <div key={x} className={`h-full min-w-0 flex-1 ${isFramed(ITEM[x] ?? HOUSE_0) ? 'flex items-center' : ''}`} style={{ maxWidth: `${100 / list.length}%` }}>
+          {isFramed(ITEM[x] ?? HOUSE_0) ? (
+            <span className="block aspect-[4/3] w-full overflow-hidden rounded-[4px] border-2 border-white shadow-sm">
+              <ItemArt it={ITEM[x] ?? HOUSE_0} />
+            </span>
+          ) : (
+            <ItemArt it={ITEM[x]} plant={plant} />
+          )}
+        </div>
+      ) : null,
+    )
+  }
+
+  const sellable = view === 'brecho' ? COLLECTIBLE.filter((i) => w.owned.has(i.id) && resalePrice(i.id) > 0) : []
 
   return (
     <div className="space-y-5">
       {/* A mesa */}
       <div className="overflow-hidden rounded-[26px] border border-line bg-white">
-        <DeskScene items={onDesk} home={w.home} mendi={<Capybara pose="acenando" size={200} className="h-auto w-full" />} />
+        <DeskScene items={onDesk} home={w.home} plant={plant} promos={promos} mendi={<Capybara pose="acenando" size={200} className="h-auto w-full" />} />
         <div className="grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-4">
           <Stat icon={<Coin size={22} />} label="Saldo" value={brl(w.saldo)} big />
-          <Stat icon={<CalendarClock size={20} className="text-[#0f8a63]" />} label={days <= 1 ? 'Cai amanhã' : `Cai na sexta · ${days} dias`} value={`+${brl(w.pending)}`} tone="text-[#0f8a63]" />
+          <Stat
+            icon={<CalendarClock size={20} className="text-[#0f8a63]" />}
+            label={daysLeft <= 1 ? 'Cai amanhã' : `Cai na sexta · ${daysLeft} dias`}
+            value={`+${brl(w.pending)}`}
+            tone="text-[#0f8a63]"
+            extra={
+              <button onClick={() => setSlips(true)} className="ml-auto inline-flex items-center gap-1 rounded-lg bg-[#f3f4f7] px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-[#e8eaef]">
+                <Receipt size={13} /> Holerites
+              </button>
+            }
+          />
           <Savings savings={w.savings} saldo={w.saldo} />
           <Stat icon={<HomeIcon size={20} className="text-[#7a5200]" />} label={HOME_NAMES[w.home]} value={BILLS[w.home] ? `${brl(BILLS[w.home])}/semana` : 'Sem contas'} sub={BILLS[w.home] ? 'Só em semana com entrega' : undefined} />
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            ['loja', 'Loja', <WalletIcon key="l" size={16} />],
-            ['holerites', 'Holerites', <Receipt key="h" size={16} />],
-          ] as const
-        ).map(([id, label, icon]) => (
-          <button key={id} onClick={() => setTab(id)} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition ${tab === id ? 'bg-white text-brand shadow-[0_4px_14px_-6px_rgba(16,24,40,.25)]' : 'text-slate-500 hover:text-ink'}`}>
-            {icon}
-            {label}
-          </button>
-        ))}
-        <div className="ml-auto flex items-center gap-2.5 rounded-xl bg-white px-3.5 py-2 shadow-[0_4px_14px_-8px_rgba(16,24,40,.25)]">
-          <span className="text-xs font-bold text-muted">Coleção</span>
-          <span className="h-2 w-24 overflow-hidden rounded-full bg-[#eef0f4]">
-            <span className="block h-full rounded-full bg-gradient-to-r from-[#a24dff] to-[#f5a312]" style={{ width: `${(owned / COLLECTIBLE.length) * 100}%` }} />
-          </span>
-          <span className="font-display text-sm font-extrabold tabular-nums">
-            {owned}/{COLLECTIBLE.length}
-          </span>
-        </div>
-      </div>
+      <div ref={top} className="scroll-mt-24" />
 
-      {tab === 'holerites' ? (
-        <div className="overflow-hidden rounded-[22px] border border-line bg-white">
-          {w.payslips.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm text-muted">O primeiro holerite chega na sexta.</p>
-          ) : (
-            w.payslips.map((p) => (
-              <button key={p.at} onClick={() => setSlip(p)} className="flex w-full items-center gap-4 border-b border-line px-5 py-3.5 text-left last:border-0 hover:bg-[#f8f9fb]">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#121826] text-white">
-                  <Receipt size={18} />
-                </span>
-                <span className="flex-1">
-                  <span className="block text-sm font-bold">{new Date(p.at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</span>
-                  <span className="block text-xs text-muted">{p.lines.reduce((a, l) => a + l.count, 0)} lançamentos</span>
-                </span>
-                <span className="font-display text-lg font-extrabold text-[#0f8a63] tabular-nums">+{brl(p.net)}</span>
-              </button>
-            ))
-          )}
-        </div>
-      ) : (
+      {view === 'rua' ? (
         <>
-          {/* Vitrine do dia */}
-          <section className="vitrine-sky relative overflow-hidden rounded-[26px] p-4 sm:p-5">
-            <VitrineStars />
-            <div className="relative mb-4 flex flex-wrap items-end gap-x-4 gap-y-1">
-              <div>
-                <div className="flex items-center gap-2 font-display text-xl font-extrabold text-white">
-                  <Sparkles size={20} className="text-[#ffd34d]" />
-                  Vitrine do dia
-                </div>
-                <div className="text-xs font-semibold text-white/60">Exclusivos · trocam em {fmtLeft(left)}</div>
-              </div>
-              <div className="ml-auto flex gap-1.5">
-                {RARITY_ORDER.map((r) => (
-                  <span key={r} className="flex items-center gap-1 text-[10px] font-bold text-white/55">
-                    <i className="h-2 w-2 rounded-full" style={{ background: RARITY[r].color }} />
-                    {RARITY[r].name}
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div className="relative grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              {shop.picks.map((id) => card(ITEM[id]))}
-              {card(ITEM[shop.deal.id], { deal: ITEM[shop.deal.id].price })}
-              <BoxCard saldo={w.saldo} done={owned >= COLLECTIBLE.length} onOpen={openTheBox} />
-            </div>
-          </section>
+          <Feira
+            w={w}
+            picks={shop.picks.map((id) => ITEM[id])}
+            deal={ITEM[shop.deal.id]}
+            left={left}
+            boxDone={owned >= COLLECTIBLE.filter((i) => !i.season && !i.secret).length}
+            onItem={(it) => setOpen(it)}
+            onBox={openTheBox}
+            statusOf={statusOf}
+            art={(it) => <ItemArt it={it} plant={plant} promos={promos} />}
+          />
 
-          <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-            {CATS.map((c) => (
-              <button
-                key={c.id}
-                onClick={() => setCat(c.id)}
-                className={`inline-flex shrink-0 items-center gap-2 rounded-full border-2 px-3.5 py-1.5 text-sm font-bold transition ${cat === c.id ? 'border-ink bg-ink text-white' : 'border-line bg-white text-slate-600 hover:border-slate-300'}`}
-              >
-                {c.icon}
-                {c.label}
-              </button>
+          <section className="street overflow-hidden rounded-[26px]">
+            <div className="flex items-center gap-3 px-4 pt-4 pb-2 sm:px-5">
+              <span className="street-sign">Rua da Mendi</span>
+              <span className="ml-auto flex items-center gap-2 rounded-full bg-white/80 px-3 py-1.5 text-[12px] font-bold text-slate-600 shadow-sm">
+                Álbum
+                <span className="h-1.5 w-16 overflow-hidden rounded-full bg-[#e6e9f0]">
+                  <span className="block h-full rounded-full bg-[#f0a91c]" style={{ width: `${(owned / COLLECTIBLE.length) * 100}%` }} />
+                </span>
+                <b className="font-display text-ink tabular-nums">
+                  {owned}/{COLLECTIBLE.length}
+                </b>
+              </span>
+              <Bag count={bag.n} bump={bag.bump} refEl={(el) => (bagEl.current = el)} />
+            </div>
+            <Clouds />
+            {rows.map((row, r) => (
+              <div key={r}>
+                <div className="relative grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+                  {row.map((id, k) =>
+                    id ? (
+                      <Facade
+                        key={id}
+                        look={id === 'estacao' && season ? { ...STORES.estacao, name: `${SEASONS[season].name.replace('Festa ', '')}` } : STORES[id]}
+                        windowItems={windowFor(id)}
+                        onClick={() => go(id)}
+                        badge={id === 'estacao' ? <span className="street-badge">só agora</span> : undefined}
+                      />
+                    ) : (
+                      <Pracinha key={`p${k}`} />
+                    ),
+                  )}
+                </div>
+                {r < rows.length - 1 && <div className="street-road" />}
+              </div>
             ))}
+          </section>
+        </>
+      ) : (
+        <section className="store-inside overflow-hidden rounded-[26px] border border-black/5" style={{ backgroundColor: look.inside }}>
+          <Awning colors={look.awning} />
+          <div className="flex flex-wrap items-center gap-3 px-4 pt-3 sm:px-6">
+            <PaperButton onClick={() => go('rua')}>
+              <ArrowLeft size={16} strokeWidth={2.6} /> Rua
+            </PaperButton>
+            <span className={`store-title ${look.font === 'hand' ? 'font-hand text-[30px]' : look.font === 'mono' ? 'font-mono text-[20px] font-bold' : 'font-display text-[20px] font-extrabold uppercase'}`} style={{ background: look.signBg, color: look.signInk, borderColor: look.trim }}>
+              {look.name}
+            </span>
+            <span className="ml-auto">
+              <Bag count={bag.n} bump={bag.bump} refEl={(el) => (bagEl.current = el)} />
+            </span>
           </div>
 
-          {cat === 'mendi' ? (
-            <div className="grid items-start gap-5 lg:grid-cols-[300px_1fr]">
-              <div className="rounded-[22px] border border-line bg-gradient-to-b from-[#eef2ff] to-white p-5 lg:sticky lg:top-24">
-                <div className="flex justify-center">
-                  <Capybara pose="acenando" size={210} outfit={{ ...outfit, ...tryOn }} />
+          <div className={`px-3 pt-4 pb-6 sm:px-6 ${view === 'atelie' ? 'grid items-start gap-6 lg:grid-cols-[280px_1fr]' : ''}`}>
+            {view === 'atelie' && (
+              <div className="mirror lg:sticky lg:top-24">
+                <div className="mirror-glass">
+                  <Capybara pose="acenando" size={200} outfit={{ ...outfit, ...tryOn }} className="mx-auto h-auto w-[78%]" />
                 </div>
-                <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-                  {Object.entries({ ...outfit, ...tryOn })
-                    .filter(([, v]) => v)
-                    .map(([slot, id]) => (
-                      <span key={slot} className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${tryOn[slot as OutfitSlot] && !w.owned.has(id!) ? 'bg-[#fff4e5] text-[#7a4a00]' : 'bg-brand-soft text-brand'}`}>
-                        {ITEM[id!]?.name}
-                      </span>
-                    ))}
-                </div>
-                {Object.keys(tryOn).length > 0 && (
-                  <button onClick={() => setTryOn({})} className="mx-auto mt-3 block text-xs font-bold text-muted hover:text-ink">
-                    Tirar o provador
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {SHOP.filter((i) => i.cat === 'mendi')
-                  .sort(byShelf)
-                  .map((it) =>
-                    card(it, {
-                      onArt: () => setTryOn((t) => (t[it.slot!] === it.id ? { ...t, [it.slot!]: undefined } : { ...t, [it.slot!]: it.id })),
-                      artLabel: tryOn[it.slot!] === it.id ? 'Provando' : 'Provar',
-                      selected: tryOn[it.slot!] === it.id,
-                    }),
+                <div className="mt-2 flex min-h-6 flex-wrap justify-center gap-1.5">
+                  {Object.keys(tryOn).length > 0 ? (
+                    <button onClick={() => setTryOn({})} className="font-hand text-[19px] text-[#5b3fd6] underline decoration-dotted underline-offset-4">
+                      tirar o que está provando
+                    </button>
+                  ) : (
+                    <span className="font-hand text-[19px] text-[#7a6bb0]">toque numa peça para provar</span>
                   )}
+                </div>
               </div>
-            </div>
-          ) : SECTIONS[cat] ? (
-            <div className="space-y-6">
-              {SECTIONS[cat]!.map((sec) => {
-                const items = sec.themes ? SHOP.filter((i) => i.cat === 'tema' && !i.equip) : SHOP.filter((i) => i.equip === sec.slot)
-                const free: ShopItem = sec.themes ? { id: 'padrao', cat: 'tema', name: 'Padrão', price: 0 } : { id: '', cat, equip: sec.slot, name: EQUIP_DEFAULT[sec.slot!], price: 0 }
-                return (
-                  <div key={sec.title}>
-                    <h3 className="mb-2.5 text-sm font-extrabold text-slate-700">{sec.title}</h3>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                      {card(free)}
-                      {items.sort(byShelf).map((it) => card(it))}
-                    </div>
+            )}
+            <div className="space-y-8">
+              {view === 'brecho' ? (
+                sellable.length ? (
+                  <Shelf title="Seus itens" aside={<span className="pb-1 text-[12px] font-semibold text-[#7a5200]">O brechó paga metade do preço</span>}>
+                    {sellable.sort(byShelf).map((it, i) => spot(it, i, true))}
+                  </Shelf>
+                ) : (
+                  <div className="py-10 text-center">
+                    <div className="font-hand text-[28px] text-[#7a5200]">Nada para desapegar ainda</div>
+                    <p className="text-sm text-muted">O que você comprar pode ser vendido aqui pela metade.</p>
                   </div>
                 )
-              })}
+              ) : (
+                sectionsOf(view, season)
+                  .filter((s) => s.items.length)
+                  .map((s) => (
+                    <Shelf key={s.title} title={s.title}>
+                      {s.items.map((it, i) => spot(it, i))}
+                    </Shelf>
+                  ))
+              )}
+              {SETS_IN[view] && <SetBoard sets={setsFor(SETS_IN[view]!)} />}
             </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {cat === 'casa' && card({ id: 'casa-0', cat: 'casa', name: HOME_NAMES[0], price: 0, level: 0 }, { note: 'Sem contas', action: <Action on={w.home === 0} label={w.home === 0 ? 'Morando' : 'Já morou'} /> })}
-              {SHOP.filter((i) => i.cat === cat)
-                .sort(cat === 'casa' || cat === 'conforto' ? () => 0 : byShelf)
-                .map((it) => card(it))}
-            </div>
-          )}
-        </>
+          </div>
+        </section>
       )}
+
+      {balcao()}
+      {flight && (
+        <FlyToBag
+          art={<ItemArt it={flight.it} plant={plant} promos={promos} />}
+          from={flight.from}
+          to={() => bagEl.current?.getBoundingClientRect()}
+          onDone={() => {
+            setFlight(null)
+            setBag((b) => ({ n: b.n + 1, bump: b.bump + 1 }))
+            playSfx('pop')
+          }}
+        />
+      )}
+      {slips && <SlipList slips={w.payslips} onPick={(p) => setSlip(p)} onClose={() => setSlips(false)} />}
       {slip && <Holerite slip={slip} quiet onClose={() => setSlip(null)} />}
-      {box && <BoxReveal id={box} onClose={() => setBox(null)} />}
+      {box && <BoxReveal id={box} plant={plant} onClose={() => setBox(null)} />}
     </div>
   )
 }
+
+/* ---------------- Feira do dia ---------------- */
 
 const fmtLeft = (ms: number) => {
   const m = Math.max(1, Math.round(ms / 60_000))
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`
 }
 
-function VitrineStars() {
+function Feira({
+  w,
+  picks,
+  deal,
+  left,
+  boxDone,
+  onItem,
+  onBox,
+  statusOf,
+  art,
+}: {
+  w: Wallet
+  picks: ShopItem[]
+  deal: ShopItem
+  left: number
+  boxDone: boolean
+  onItem: (it: ShopItem) => void
+  onBox: () => void
+  statusOf: (it: ShopItem) => Status
+  art: (it: ShopItem) => ReactNode
+}) {
+  const stall = (it: ShopItem, i: number, extra?: ReactNode) => {
+    const st = statusOf(it)
+    return (
+      <div key={it.id} className="feira-spot">
+        <button type="button" onClick={() => onItem(it)} className="spot-art" aria-label={it.name}>
+          {isFramed(it) ? <span className="shelf-frame">{art(it)}</span> : <span className="block h-full w-full">{art(it)}</span>}
+          {it.rarity === 'lendario' && <span className="spot-sparkle" aria-hidden="true" />}
+          {extra}
+        </button>
+        <Crate />
+        <PriceTag name={it.name} state={st.tag} price={st.price ?? it.price} old={st.old} rarity={it.rarity} stampText={st.stampText} tilt={[-3, 2, -2, 3, -1][i % 5]} />
+      </div>
+    )
+  }
+  const canBox = w.saldo >= BOX_PRICE && !boxDone
   return (
-    <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-      {Array.from({ length: 26 }, (_, i) => (
-        <circle key={i} className="shop-twinkle" cx={`${(i * 37) % 100}%`} cy={`${(i * 53) % 100}%`} r={i % 5 === 0 ? 1.8 : 1} fill="#fff" opacity=".6" style={{ animationDelay: `${(i % 7) * 0.3}s`, transformBox: 'fill-box', transformOrigin: 'center' }} />
+    <section className="feira overflow-hidden rounded-[26px]">
+      <Awning colors={['#e24f55', '#fff4e2']} stripe={30} height={34} />
+      <div className="grid gap-4 px-3 pt-4 pb-5 sm:px-5 lg:grid-cols-[230px_1fr]">
+        <Chalkboard className="self-start">
+          <div className="font-hand text-[34px] leading-none">Feira do dia</div>
+          <div className="mt-1 font-hand text-[21px] leading-tight text-[#ffe9a8]">fecha em {fmtLeft(left)}</div>
+          <div className="mt-2 text-[12px] leading-snug text-white/70">Itens exclusivos. Amanhã a banca é outra.</div>
+          <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-1">
+            {RARITY_ORDER.map((r: Rarity) => (
+              <span key={r} className="flex items-center gap-1.5 font-hand text-[18px] leading-none">
+                <i className="chalk-dot" style={{ background: RARITY[r].color }} />
+                {rarityWord(r)}
+              </span>
+            ))}
+          </div>
+        </Chalkboard>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 xl:grid-cols-6">
+          {picks.map((it, i) => stall(it, i))}
+          {stall(
+            deal,
+            4,
+            <span className="deal-sign" aria-hidden="true">
+              −30%
+            </span>,
+          )}
+          <div className="feira-spot">
+            <button type="button" onClick={canBox ? onBox : undefined} className={`spot-art ${canBox ? '' : 'cursor-default'}`} aria-label="Caixa surpresa">
+              <span className="block h-full w-full">
+                <BoxArt />
+              </span>
+            </button>
+            <Crate tone="#a06536" />
+            <PriceTag name="Caixa surpresa" state={boxDone ? 'locked' : canBox ? 'buy' : 'poor'} lockText="coleção completa" price={BOX_PRICE} rarity="epico" tilt={2} />
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** Terreno vazio no fim da rua. */
+function Pracinha() {
+  return (
+    <div className="relative" style={{ aspectRatio: '200 / 250' }} aria-hidden="true">
+      <svg viewBox="0 0 200 250" className="absolute inset-0 h-full w-full">
+        <rect x="0" y="170" width="200" height="52" fill="#9fd88a" />
+        <path d="M0 170 Q50 160 100 168 Q150 176 200 166 L200 176 L0 176 Z" fill="#8bcf74" />
+        <rect x="92" y="120" width="12" height="60" rx="4" fill="#8a5a2b" />
+        <circle cx="98" cy="104" r="36" fill="#2fbf71" />
+        <circle cx="74" cy="120" r="22" fill="#27ad65" />
+        <circle cx="124" cy="118" r="24" fill="#27ad65" />
+        <circle cx="104" cy="88" r="20" fill="#5fd98e" opacity=".7" />
+        <rect x="28" y="196" width="50" height="6" rx="2" fill="#c98b55" />
+        <rect x="28" y="186" width="50" height="5" rx="2" fill="#c98b55" />
+        <path d="M33 202 v12 M73 202 v12" stroke="#5a4127" strokeWidth="3" />
+        <rect x="158" y="120" width="5" height="102" fill="#3a3f4d" />
+        <path d="M150 122 h21 l-4 -12 h-13 z" fill="#3a3f4d" />
+        <ellipse cx="160.5" cy="124" rx="10" ry="4" fill="#ffe08a" opacity=".8" />
+        <rect x="0" y="222" width="200" height="28" fill="#d6dbe5" />
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+          <path key={i} d={`M${i * 25 + 12} 222 V244`} stroke="#c3c9d6" strokeWidth="1.4" />
+        ))}
+        <rect x="0" y="244" width="200" height="6" fill="#aeb6c6" />
+      </svg>
+    </div>
+  )
+}
+
+function Clouds() {
+  return (
+    <svg viewBox="0 0 800 40" className="pointer-events-none -mb-6 block h-10 w-full" preserveAspectRatio="none" aria-hidden="true">
+      {[
+        [80, 22, 1],
+        [330, 14, 0.8],
+        [610, 24, 1.1],
+      ].map(([x, y, k], i) => (
+        <g key={i} className="cloud-drift" style={{ animationDelay: `${i * -7}s` }} transform={`translate(${x} ${y}) scale(${k})`}>
+          <ellipse cx="0" cy="0" rx="26" ry="9" fill="#fff" opacity=".9" />
+          <ellipse cx="14" cy="-6" rx="14" ry="9" fill="#fff" opacity=".9" />
+          <ellipse cx="-12" cy="-4" rx="11" ry="7" fill="#fff" opacity=".9" />
+        </g>
       ))}
     </svg>
   )
 }
 
-function BoxCard({ saldo, done, onOpen }: { saldo: number; done: boolean; onOpen: () => void }) {
-  const can = saldo >= BOX_PRICE && !done
-  return (
-    <div className="rar-frame rar-frame-epico flex">
-      <div className="flex flex-1 flex-col overflow-hidden rounded-[20px] bg-white">
-        <button type="button" onClick={can ? onOpen : undefined} className="relative h-36 overflow-hidden bg-gradient-to-b from-[#2a1d63] to-[#4b2fb0] p-2">
-          <BoxArt />
-        </button>
-        <div className="flex flex-1 flex-col gap-2 p-3">
-          <div>
-            <div className="text-sm font-bold">Caixa surpresa</div>
-            <div className="text-[11px] text-muted">{done ? 'Coleção completa' : 'Um item que você não tem'}</div>
-          </div>
-          <button
-            onClick={onOpen}
-            disabled={!can}
-            title={can ? undefined : done ? undefined : `Faltam ${brl(BOX_PRICE - saldo)}`}
-            className={`mt-auto flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-extrabold tabular-nums transition ${can ? 'act-btn bg-[#7c4dff] text-white hover:bg-[#6a3cf0]' : 'bg-[#f3f4f7] text-slate-400'}`}
-          >
-            {can ? <Coin size={18} /> : <Lock size={13} />}
-            {brl(BOX_PRICE)}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
+/* ---------------- Caixa surpresa ---------------- */
 
-/** Abertura da caixa: treme, abre e mostra o item com a cor da raridade. */
-function BoxReveal({ id, onClose }: { id: string; onClose: () => void }) {
+function BoxReveal({ id, plant, onClose }: { id: string; plant: number; onClose: () => void }) {
   const it = ITEM[id]
   const rar: Rarity = it?.rarity ?? 'comum'
   const [stage, setStage] = useState<'shake' | 'open'>('shake')
@@ -406,7 +828,6 @@ function BoxReveal({ id, onClose }: { id: string; onClose: () => void }) {
     return () => window.clearTimeout(t)
   }, [rar])
   if (!it) return null
-  const cat = catOf(it.cat)
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b1026]/70 p-4 backdrop-blur-[3px]" onMouseDown={stage === 'open' ? onClose : undefined}>
       <div className="w-full max-w-[340px] text-center" onMouseDown={(e) => e.stopPropagation()}>
@@ -416,9 +837,9 @@ function BoxReveal({ id, onClose }: { id: string; onClose: () => void }) {
         {stage === 'open' && (
           <div className="box-reveal -mt-16">
             <div className={`rar-frame rar-frame-${rar} mx-auto w-48`}>
-              <div className="overflow-hidden rounded-[20px] bg-white">
-                <div className={`relative h-36 overflow-hidden ${fullArt(it) ? '' : 'p-3'}`} style={{ background: `linear-gradient(160deg, ${cat.from}, ${cat.to})` }}>
-                  <ItemArt it={it} />
+              <div className="overflow-hidden rounded-[20px] bg-[#fffaf0]">
+                <div className={`relative h-36 overflow-hidden ${isFramed(it) ? '' : 'p-3'}`}>
+                  <ItemArt it={it} plant={plant} />
                 </div>
               </div>
             </div>
@@ -427,7 +848,7 @@ function BoxReveal({ id, onClose }: { id: string; onClose: () => void }) {
             </div>
             <div className="mt-1.5 font-display text-2xl font-extrabold text-white">{it.name}</div>
             <div className="mt-4 flex gap-2">
-              <button onClick={onClose} className="flex-1 rounded-2xl bg-white/15 py-3 font-display font-bold text-white hover:bg-white/25">
+              <button onClick={onClose} className="btn-paper flex-1 justify-center">
                 Guardar
               </button>
               <button
@@ -435,7 +856,7 @@ function BoxReveal({ id, onClose }: { id: string; onClose: () => void }) {
                   await useItem(id)
                   onClose()
                 }}
-                className="act-btn flex-1 rounded-2xl bg-white py-3 font-display font-bold text-ink"
+                className="btn-ink flex-1 justify-center"
               >
                 Usar agora
               </button>
@@ -447,12 +868,48 @@ function BoxReveal({ id, onClose }: { id: string; onClose: () => void }) {
   )
 }
 
-function Stat({ icon, label, value, sub, tone = 'text-ink', big }: { icon: ReactNode; label: string; value: string; sub?: string; tone?: string; big?: boolean }) {
+/* ---------------- Números e holerites ---------------- */
+
+function SlipList({ slips, onPick, onClose }: { slips: Payslip[]; onPick: (p: Payslip) => void; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[55] flex items-end justify-center bg-[#0b1026]/45 sm:items-center sm:p-4" onMouseDown={onClose}>
+      <div className="balcao-in w-full max-w-[420px] overflow-hidden rounded-t-[22px] bg-white sm:rounded-[22px]" onMouseDown={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <span className="font-display text-lg font-extrabold">Holerites</span>
+          <button onClick={onClose} className="rounded-full p-1.5 text-muted hover:bg-slate-100" aria-label="Fechar">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="max-h-[60vh] overflow-y-auto">
+          {slips.length === 0 ? (
+            <p className="px-5 py-10 text-center text-sm text-muted">O primeiro holerite chega na sexta.</p>
+          ) : (
+            slips.map((p) => (
+              <button key={p.at} onClick={() => onPick(p)} className="flex w-full items-center gap-4 border-b border-line px-5 py-3.5 text-left last:border-0 hover:bg-[#f8f9fb]">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#121826] text-white">
+                  <Receipt size={18} />
+                </span>
+                <span className="flex-1">
+                  <span className="block text-sm font-bold">{new Date(p.at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</span>
+                  <span className="block text-xs text-muted">{p.lines.reduce((a, l) => a + l.count, 0)} lançamentos</span>
+                </span>
+                <span className="font-display text-lg font-extrabold text-[#0f8a63] tabular-nums">+{brl(p.net)}</span>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Stat({ icon, label, value, sub, tone = 'text-ink', big, extra }: { icon: ReactNode; label: string; value: string; sub?: string; tone?: string; big?: boolean; extra?: ReactNode }) {
   return (
     <div className="bg-white px-5 py-4">
       <div className="flex items-center gap-2 text-xs font-bold text-muted">
         {icon}
         <span className="truncate">{label}</span>
+        {extra}
       </div>
       <div className={`mt-1 font-display font-extrabold tabular-nums ${big ? 'text-[28px] leading-tight' : 'text-xl'} ${tone}`}>{value}</div>
       {sub && <div className="text-[11px] text-muted">{sub}</div>}
@@ -513,96 +970,11 @@ function Savings({ savings, saldo }: { savings: number; saldo: number }) {
   )
 }
 
-function ItemCard({
-  it,
-  art,
-  action,
-  note,
-  onArt,
-  artLabel,
-  selected,
-  full,
-  deal,
-}: {
-  it: ShopItem
-  art: ReactNode
-  action: ReactNode
-  note?: string
-  onArt?: (el: HTMLElement) => void
-  artLabel?: string
-  selected?: boolean
-  full?: boolean
-  /** Preço cheio (oferta do dia). */
-  deal?: number
-}) {
-  const cat = catOf(it.cat)
-  const rar = it.rarity
-  return (
-    <div className={`rar-frame ${selected ? 'bg-brand' : `rar-frame-${rar ?? 'comum'}`} flex`}>
-      <div className="flex flex-1 flex-col overflow-hidden rounded-[20px] bg-white">
-        <button
-          type="button"
-          onClick={onArt ? (e) => onArt(e.currentTarget) : undefined}
-          disabled={!onArt}
-          className={`relative h-36 overflow-hidden ${full ? '' : 'p-3'} ${onArt ? 'cursor-pointer' : 'cursor-default'}`}
-          style={{ background: `linear-gradient(160deg, ${cat.from}, ${cat.to})` }}
-        >
-          {art}
-          {rar && rar !== 'comum' && (
-            <span className="absolute top-2 left-2">
-              <RarityChip id={it.id} />
-            </span>
-          )}
-          {deal && <span className="absolute bottom-2 left-2 rounded-full bg-[#ff3b6b] px-2 py-0.5 text-[10px] font-extrabold text-white">−{Math.round(DEAL_OFF * 100)}%</span>}
-          {artLabel && <span className={`absolute top-2 right-2 rounded-full px-2 py-0.5 text-[10px] font-bold ${selected ? 'bg-brand text-white' : 'bg-white/85 text-slate-600'}`}>{artLabel}</span>}
-        </button>
-        <div className="flex flex-1 flex-col gap-2 p-3">
-          <div>
-            <div className="text-sm leading-tight font-bold">{it.name}</div>
-            {deal ? <div className="text-[11px] text-muted line-through">{brl(deal)}</div> : note ? <div className="text-[11px] text-muted">{note}</div> : null}
-          </div>
-          <div className="mt-auto">{action}</div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function BuyBtn({ it, price, saldo, onBuy, label }: { it: ShopItem; price: number; saldo: number; onBuy: (e: React.MouseEvent) => void; label?: string }) {
-  const can = saldo >= price
-  return (
-    <button
-      onClick={onBuy}
-      disabled={!can}
-      aria-label={`Comprar ${it.name}`}
-      title={can ? undefined : `Faltam ${brl(price - saldo)}`}
-      className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-extrabold tabular-nums transition ${can ? 'act-btn bg-[#ffcf4d] text-[#5a3c00] hover:bg-[#ffc22a]' : 'bg-[#f3f4f7] text-slate-400'}`}
-    >
-      {can ? <Coin size={18} /> : <Lock size={13} />}
-      {label ? `${label} · ` : ''}
-      {brl(price)}
-    </button>
-  )
-}
-
-function Action({ label, on, onClick, icon }: { label: string; on?: boolean; onClick?: () => void; icon?: ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={!onClick}
-      className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-bold transition ${on ? 'bg-[#e9f9f2] text-[#0f8a63]' : onClick ? 'bg-[#f3f4f7] text-slate-700 hover:bg-[#e8eaef]' : 'bg-[#f6f7f9] text-slate-400'}`}
-    >
-      {on ? <Check size={14} /> : icon}
-      {label}
-    </button>
-  )
-}
-
 function ThemePreview({ id }: { id: string }) {
   const t = themeById(id)
   const k = (s: string) => <span style={{ color: t.keyword }}>{s}</span>
   return (
-    <div className={`h-full overflow-hidden rounded-xl text-left font-mono text-[11px] leading-[1.65] shadow-[0_10px_20px_-12px_rgba(0,0,0,.6)] ${id === 'tema-ouro' ? 'ring-1 ring-[#ffcf4d]/50' : ''}`} style={{ background: t.bg, color: t.text }}>
+    <div className={`h-full overflow-hidden text-left font-mono text-[11px] leading-[1.65] ${id === 'tema-ouro' ? 'ring-1 ring-[#ffcf4d]/50' : ''}`} style={{ background: t.bg, color: t.text }}>
       <div className="flex gap-1 px-2.5 pt-2 pb-1" style={{ background: t.gutter }}>
         <i className="h-2 w-2 rounded-full bg-[#ff5f57]" />
         <i className="h-2 w-2 rounded-full bg-[#febc2e]" />

@@ -1,6 +1,8 @@
-import { useId, useMemo, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, type CSSProperties, type ReactNode } from 'react'
 import { ITEM, RARITY } from '../lib/shopCatalog'
-import { ACCENTS } from '../lib/cosmetics'
+import { ACCENTS, FONTS, fontStack, loadFont } from '../lib/cosmetics'
+import { Capybara } from './Capybara'
+import { RankEmblem } from './RankArt'
 import { themeById } from '../lib/editorThemes'
 
 /*
@@ -336,6 +338,27 @@ export function VictoryArt({ id }: { id: string }) {
       {night && <rect width="160" height="120" fill={`url(#sky${u})`} />}
       {id === 'vit-neve' && <rect width="160" height="120" fill="#e3eeff" />}
       {id === 'vit-arcoiris' && <rect width="160" height="120" fill="#eaf6ff" />}
+      {id === 'vit-patas' && (
+        <g>
+          <rect width="160" height="120" fill="#fff3e3" />
+          {[
+            [30, 86, -20, 1, '#c97a3a'],
+            [52, 62, 10, 0.9, '#8a5a2b'],
+            [80, 40, -10, 1.15, '#e0a15f'],
+            [108, 64, 20, 0.95, '#c97a3a'],
+            [130, 32, -15, 0.8, '#5b3a1e'],
+            [124, 96, 5, 0.85, '#e0a15f'],
+          ].map(([x, y, r, k, c], i) => (
+            <g key={i} className="shop-float" style={{ animationDelay: `${i * 0.35}s` }} transform={`translate(${x} ${y}) rotate(${r}) scale(${k})`}>
+              <ellipse cx="0" cy="4" rx="9" ry="7.4" fill={c as string} />
+              <ellipse cx="-9" cy="-4" rx="3.4" ry="4.2" fill={c as string} />
+              <ellipse cx="-3.4" cy="-9" rx="3.6" ry="4.4" fill={c as string} />
+              <ellipse cx="3.4" cy="-9" rx="3.6" ry="4.4" fill={c as string} />
+              <ellipse cx="9" cy="-4" rx="3.4" ry="4.2" fill={c as string} />
+            </g>
+          ))}
+        </g>
+      )}
 
       {id === 'confete' && (
         <g className="shop-float">
@@ -849,5 +872,130 @@ export function RarityChip({ id }: { id: string }) {
     <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-wider uppercase ${rar === 'lendario' ? 'rar-chip-legend' : ''}`} style={{ background: rar === 'lendario' ? undefined : c.soft, color: c.text }}>
       {c.name}
     </span>
+  )
+}
+
+/* ---------------- Fonte do editor ---------------- */
+
+export function FontArt({ id }: { id: string }) {
+  useEffect(() => {
+    if (id) loadFont(id)
+  }, [id])
+  const fam = fontStack(id) || 'ui-monospace, Menlo, Consolas, monospace'
+  const big = FONTS[id]?.size ? 1.25 : 1
+  return (
+    <div className="flex h-full flex-col justify-center rounded-xl bg-[#16181d] px-3 text-left text-[#e6e9f2] shadow-[0_10px_20px_-12px_rgba(0,0,0,.6)]" style={{ fontFamily: fam }}>
+      <div className="leading-none text-[#ffd866]" style={{ fontSize: 30 * big }}>
+        Aa{'{}'}
+      </div>
+      <div className="mt-2 leading-[1.45]" style={{ fontSize: 11.5 * big }}>
+        <span className="text-[#ff7ab2]">def</span> soma(a, b):
+        <br />
+        &nbsp;&nbsp;<span className="text-[#ff7ab2]">return</span> a <span className="text-[#7fd7f5]">{'>='}</span> b <span className="text-[#7fd7f5]">{'!='}</span> 0
+      </div>
+    </div>
+  )
+}
+
+/* ---------------- Dança da Mendi ---------------- */
+
+export function DanceArt({ id, size = 96 }: { id: string; size?: number }) {
+  return (
+    <div className="flex h-full items-end justify-center">
+      <span className={`inline-block ${id ? `mendi-dance-${id.replace('dan-', '')} dance-loop` : ''}`}>
+        <Capybara pose={id ? 'comemorando' : 'acenando'} size={size} alive={false} />
+      </span>
+    </div>
+  )
+}
+
+/* ---------------- Moldura do rank ---------------- */
+
+/** Moldura em volta do emblema do rank (Início). */
+export function RankMoldura({ id, size, children }: { id?: string; size: number; children: ReactNode }) {
+  const u = useUid()
+  if (!id) return <>{children}</>
+  const box = size * 1.42
+  return (
+    <div className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 100 100" className="pointer-events-none absolute" style={{ width: box, height: box, left: (size - box) / 2, top: (size - box) / 2 }} aria-hidden="true">
+        <defs>
+          <radialGradient id={`gx${u}`}>
+            <stop offset=".62" stopColor="#1a1446" stopOpacity="0" />
+            <stop offset=".66" stopColor="#2a1d63" />
+            <stop offset="1" stopColor="#4b2fb0" />
+          </radialGradient>
+        </defs>
+        {id === 'mol-madeira' && (
+          <g>
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#a06536" strokeWidth="9" />
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#c98b55" strokeWidth="6" />
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#e0a86f" strokeWidth="1.2" strokeDasharray="9 4 3 6" />
+            {[45, 135, 225, 315].map((a) => (
+              <circle key={a} cx={50 + Math.cos((a * Math.PI) / 180) * 40} cy={50 + Math.sin((a * Math.PI) / 180) * 40} r="1.8" fill="#7a4a22" />
+            ))}
+          </g>
+        )}
+        {id === 'mol-louros' && (
+          <g>
+            {[0, 1].map((side) => (
+              <g key={side} transform={side ? 'translate(100 0) scale(-1 1)' : undefined}>
+                <path d="M46 92 Q10 80 12 44 Q14 24 26 12" fill="none" stroke="#b77900" strokeWidth="2.2" strokeLinecap="round" />
+                {Array.from({ length: 8 }, (_, i) => {
+                  const t = i / 7
+                  const a = Math.PI * (0.62 + t * 0.62)
+                  const x = 50 + Math.cos(a) * 41
+                  const y = 54 + Math.sin(a) * -41 * -1
+                  return <ellipse key={i} cx={x} cy={y} rx="6" ry="2.8" fill={i % 2 ? '#f0a91c' : '#ffcf4d'} transform={`rotate(${(a * 180) / Math.PI + 60} ${x} ${y})`} />
+                })}
+              </g>
+            ))}
+            <path d="M40 92 L50 86 L60 92 L56 98 L50 94 L44 98 Z" fill="#e24f55" />
+          </g>
+        )}
+        {id === 'mol-neon' && (
+          <g className="neon-pulse">
+            <circle cx="50" cy="50" r="41" fill="none" stroke="#ff4fd8" strokeWidth="3" />
+            <circle cx="50" cy="50" r="36.5" fill="none" stroke="#3df5ff" strokeWidth="2" />
+          </g>
+        )}
+        {id === 'mol-chamas' && (
+          <g>
+            {Array.from({ length: 12 }, (_, i) => {
+              const a = (i / 12) * 360
+              return (
+                <g key={i} transform={`rotate(${a} 50 50)`}>
+                  <path className="flame-flick" style={{ animationDelay: `${(i % 4) * 0.15}s` }} d="M50 2 Q57 10 55 15 Q54 12 52 13 Q55 17 50 19 Q45 17 48 12 Q45 14 45 16 Q43 9 50 2 Z" fill={i % 2 ? '#ff8a2a' : '#ff4d2a'} />
+                </g>
+              )
+            })}
+            <circle cx="50" cy="50" r="36" fill="none" stroke="#ffcf4d" strokeWidth="2.4" />
+          </g>
+        )}
+        {id === 'mol-galaxia' && (
+          <g>
+            <circle cx="50" cy="50" r="48" fill={`url(#gx${u})`} />
+            <g className="shop-spin" style={{ transformOrigin: '50px 50px', animationDuration: '14s' }}>
+              {Array.from({ length: 9 }, (_, i) => {
+                const a = (i / 9) * Math.PI * 2
+                return <path key={i} d={starD(50 + Math.cos(a) * 42, 50 + Math.sin(a) * 42, i % 3 ? 2 : 3.4)} fill={i % 3 ? '#fff' : '#ffd34d'} />
+              })}
+            </g>
+            <circle cx="50" cy="50" r="35" fill="none" stroke="#b98cff" strokeWidth="1.4" opacity=".8" />
+          </g>
+        )}
+      </svg>
+      <div className="relative">{children}</div>
+    </div>
+  )
+}
+
+export function MolduraArt({ id, pos = 6 }: { id: string; pos?: number }) {
+  return (
+    <div className="flex h-full items-center justify-center">
+      <RankMoldura id={id} size={72}>
+        <RankEmblem pos={pos} size={64} animated={false} />
+      </RankMoldura>
+    </div>
   )
 }

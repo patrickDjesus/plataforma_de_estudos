@@ -4,7 +4,7 @@
  * do mouse e pelos efeitos de digitação do editor.
  */
 
-type Kind = 'rect' | 'star' | 'coin' | 'heart' | 'balloon' | 'dot' | 'glyph' | 'pixel' | 'rocket' | 'spark' | 'flake' | 'glow' | 'ring' | 'bubble'
+type Kind = 'paw' | 'rect' | 'star' | 'coin' | 'heart' | 'balloon' | 'dot' | 'glyph' | 'pixel' | 'rocket' | 'spark' | 'flake' | 'glow' | 'ring' | 'bubble'
 
 interface P {
   k: Kind
@@ -159,6 +159,23 @@ function draw(c: CanvasRenderingContext2D, p: P, t: number) {
       c.fill()
       break
     }
+    case 'paw': {
+      c.rotate(p.rot)
+      c.beginPath()
+      c.ellipse(0, p.r * 0.35, p.r * 0.62, p.r * 0.5, 0, 0, Math.PI * 2)
+      c.fill()
+      for (const [dx, dy, rr] of [
+        [-0.62, -0.25, 0.24],
+        [-0.22, -0.62, 0.26],
+        [0.22, -0.62, 0.26],
+        [0.62, -0.25, 0.24],
+      ]) {
+        c.beginPath()
+        c.ellipse(dx * p.r, dy * p.r, rr * p.r, rr * p.r * 1.2, dx * 0.6, 0, Math.PI * 2)
+        c.fill()
+      }
+      break
+    }
     case 'dot':
       c.beginPath()
       c.arc(0, 0, p.r, 0, Math.PI * 2)
@@ -283,7 +300,7 @@ function tick() {
 
 /* ---------------- Vitórias ---------------- */
 
-export const VICTORY_STYLES = ['confete', 'vit-estrelas', 'vit-coracoes', 'vit-pixel', 'vit-moedas', 'vit-baloes', 'vit-fogos', 'vit-codigo', 'vit-neve', 'vit-vagalumes', 'vit-arcoiris'] as const
+export const VICTORY_STYLES = ['confete', 'vit-estrelas', 'vit-coracoes', 'vit-pixel', 'vit-moedas', 'vit-baloes', 'vit-fogos', 'vit-codigo', 'vit-neve', 'vit-vagalumes', 'vit-arcoiris', 'vit-patas'] as const
 const CONFETE = ['#3e63f2', '#22b573', '#ffc93c', '#ffffff', '#7c8cff']
 
 /** Estoura a vitória no estilo pedido a partir de um ponto da tela. */
@@ -297,6 +314,13 @@ export function burst(style: string, x: number, y: number, n = 50, colors: strin
         const a = Math.random() * Math.PI * 2
         const sp = rnd(2, 8)
         add({ k: 'star', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2, r: rnd(5, 11), vr: rnd(-0.08, 0.08), c: pick(['#ffd34d', '#ffe98a', '#ffffff', '#ffb648']), g: 0.06, drag: 0.96, life: rnd(70, 110), tw: true })
+      }
+      break
+    case 'vit-patas':
+      for (let i = 0; i < n * 0.55; i++) {
+        const a = -Math.PI / 2 + rnd(-1.1, 1.1)
+        const sp = rnd(4, 10)
+        add({ k: 'paw', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rnd(8, 14), rot: rnd(-0.6, 0.6), vr: rnd(-0.04, 0.04), c: pick(['#c97a3a', '#e0a15f', '#8a5a2b', '#ffb36b', '#5b3a1e']), g: 0.22, drag: 0.985, life: rnd(90, 130) })
       }
       break
     case 'vit-coracoes':

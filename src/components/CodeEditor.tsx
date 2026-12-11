@@ -96,7 +96,7 @@ const highlight = HighlightStyle.define([
 const theme = EditorView.theme(
   {
     '&': { color: 'var(--cm-text, #e6e9f2)', backgroundColor: 'var(--cm-bg, #16181d)', height: '100%', fontSize: 'var(--code-size, 14px)' },
-    '.cm-scroller': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', lineHeight: '1.6' },
+    '.cm-scroller': { fontFamily: 'var(--cm-font, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace)', fontSize: 'var(--cm-font-size, inherit)', lineHeight: '1.6' },
     '.cm-content': { caretColor: 'var(--cm-caret, #7ef0b5)', padding: '12px 0' },
     '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--cm-caret, #7ef0b5)', borderLeftWidth: '2px' },
     '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: '#3e63f255 !important' },
