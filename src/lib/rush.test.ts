@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addBatch, addVariants, advance, defaultRushState, finish, localCheck, localTheoryCheck, override, parseLoose, parseNum, planBatch, rawList, type RushQ, type RushState } from './rush'
+import { addBatch, addVariants, advance, defaultRushState, finish, localCheck, localTheoryCheck, override, parseLoose, parseNum, planBatch, rawList, type RushQ, type RushState, looksLikeCalc, tiposFor } from './rush'
 
 const name = (id: string) => ({ fis: 'Física', bio: 'Biologia' })[id] ?? id
 const topicName = (id: string) => ({ t1: 'Cinemática', t2: 'Dinâmica' })[id]
@@ -127,5 +127,18 @@ describe('fila e dificuldade', () => {
     expect(S.stats.correct).toBe(1)
     expect(S.queue.some((x) => x.parentQ === q.id)).toBe(false)
     expect(S.families[q.family]).toBeUndefined()
+  })
+})
+
+describe('teoria × conta', () => {
+  it('mistura vira tipo por questão', () => {
+    expect(tiposFor(0, 5)).toEqual(['teoria', 'teoria', 'teoria', 'teoria', 'teoria'])
+    expect(tiposFor(100, 3)).toEqual(['conta', 'conta', 'conta'])
+    expect(tiposFor(50, 10).filter((t) => t === 'conta')).toHaveLength(5)
+  })
+  it('reconhece questão de conta mesmo marcada como teoria', () => {
+    expect(looksLikeCalc({ alternativas: ['15 km/h', '30 km/h', '60 km/h', '32 km/h', '10 km/h'], resolucao: '1. v = 30/2 = 15 km/h' })).toBe(true)
+    expect(looksLikeCalc({ alternativas: ['Inércia', 'Ação e reação', 'Gravitação', 'Conservação da energia', 'Empuxo'], valor: null, unidade: '', resolucao: '1. Corpo tende a manter o movimento (inércia).' })).toBe(false)
+    expect(looksLikeCalc({ alternativas: ['1889', '1822', '1888', '1930', '1964'], resolucao: '1. A República foi proclamada em 1889.' })).toBe(false)
   })
 })

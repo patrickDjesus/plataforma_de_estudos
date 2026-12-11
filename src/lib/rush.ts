@@ -305,6 +305,14 @@ export interface PlanSlot {
   d: number
   boss: boolean
   focus: FocusPart | null
+  /** Tipo pedido para esta questão, pela mistura escolhida (contas × teoria). */
+  tipo?: 'conta' | 'teoria'
+}
+
+/** Distribui contas e teoria na leva conforme a mistura (0% = só teoria, 100% = só conta). */
+export function tiposFor(mix: number, n: number, done = 0): ('conta' | 'teoria')[] {
+  const m = Math.max(0, Math.min(100, mix)) / 100
+  return Array.from({ length: n }, (_, i) => (Math.floor((done + i + 1) * m) > Math.floor((done + i) * m) ? 'conta' : 'teoria'))
 }
 
 export function planBatch(S: RushState, n: number, topicName: (id: string) => string | undefined): PlanSlot[] {
@@ -319,7 +327,8 @@ export function planBatch(S: RushState, n: number, topicName: (id: string) => st
     targets[boss] = Math.max(7, Math.min(10, Math.round(L) + 3))
   }
   const slots = subjSlots(S, n)
-  return targets.map((d, i) => ({ s: slots[i], d, boss: i === boss, focus: nextFocus(S, slots[i], topicName) }))
+  const tipos = shuffle(tiposFor(S.cfg.mix, n, S.stats.done))
+  return targets.map((d, i) => ({ s: slots[i], d, boss: i === boss, focus: nextFocus(S, slots[i], topicName), tipo: tipos[i] }))
 }
 
 // ---------- Prompts ----------
@@ -335,6 +344,11 @@ function schema(names: string) {
   return `Responda SOMENTE com um array JSON, sem texto fora dele. Cada item:
 {"materia": um de [${names}], "topico": assunto curto (ex.: "Genética"), "conceito": rótulo específico (ex.: "1ª Lei de Mendel – Aa x Aa"), "tipo": "conta"|"teoria", "formato": "aberta"|"multipla", "enunciado": string, "alternativas": 5 strings se multipla (sem letra na frente) senão [], "correta": índice 0–4 ou null, "gabarito": resposta final curta com unidade, "unidade": unidade pra digitar ou "", "valor": número da resposta nessa unidade ou null, "tolerancia": erro relativo aceito (ex.: 0.02), "resolucao": passos numerados separados por \\n, "erros": 5 strings se multipla (erro que leva a cada alternativa; "" na correta) senão [], "ideia": ideia-chave numa frase, "dica": dica curta sem entregar a resposta, "dificuldade": inteiro 0–10}`
 }
+
+const TIPO_RULE = `O que é cada TIPO:
+- CONTA: para chegar na resposta é preciso calcular (fórmula com números, regra de três, proporção, probabilidade, conversão de unidades). Em Biologia: genética (cruzamentos, probabilidade), pirâmides, populações, diluições.
+- TEORIA: a resposta sai de entender o conceito, sem fazer nenhuma operação com números: definições, leis e princípios explicados, causa e efeito, classificar, comparar, interpretar situação, gráfico ou experimento de forma qualitativa ("o que acontece com a velocidade se...", "qual grandeza...", "por que..."). Pode citar números no texto, mas a resposta NÃO pode depender de calcular com eles, e as alternativas não podem ser valores numéricos calculados. "Um ciclista percorre 30 km em 2 h, qual a velocidade média?" é CONTA, nunca teoria.
+- O campo "tipo" tem que dizer a verdade sobre a questão.`
 
 const DIF_SCALE = `Escala 0–10: 0 trivial; 2 fácil, uma ideia direta; 4 fácil do ENEM; 5 média do ENEM; 7 difícil do ENEM (vários passos ou pegadinha); 8 das mais difíceis do ENEM; 9 nível IME/ITA; 10 quase impossível.`
 
@@ -366,7 +380,7 @@ export function genPrompt(S: RushState, plan: PlanSlot[], name: (id: string) => 
   const lines = plan
     .map(
       (p, i) =>
-        `${i + 1}. MATÉRIA: ${name(p.s.id)}${p.focus ? ` | ASSUNTO: ${p.focus.label}` : ''} | dificuldade ${p.d} (${difDesc(p.d)})${p.boss ? ' | QUESTÃO CHEFÃO: a mais difícil e marcante da leva, com contexto de prova de verdade' : ''}`,
+        `${i + 1}. MATÉRIA: ${name(p.s.id)}${p.focus ? ` | ASSUNTO: ${p.focus.label}` : ''} | dificuldade ${p.d} (${difDesc(p.d)})${p.tipo ? ` | TIPO: ${p.tipo === 'conta' ? 'CONTA' : 'TEORIA (nenhum cálculo)'}` : ''}${p.boss ? ' | QUESTÃO CHEFÃO: a mais difícil e marcante da leva, com contexto de prova de verdade' : ''}`,
     )
     .join('\n')
   const mats = uniq(plan.map((p) => name(p.s.id)))
@@ -378,7 +392,8 @@ ${mats.length > 1 ? `Esta leva tem ${mats.length} matérias diferentes (${mats.j
 ${DIF_SCALE}
 Respeite a dificuldade pedida de verdade: uma questão de dificuldade 1 tem que ser muito mais simples que uma de dificuldade 7.
 Nível: ${c.level || 'ensino médio, estilo ENEM/vestibular (reforço: comece fácil e suba com a dificuldade pedida)'}
-Mistura: em torno de ${c.mix}% de questões de CONTA (exigem cálculo numérico) quando a matéria permitir. Em Biologia, conta é genética (probabilidade, cruzamentos), ecologia (pirâmides, populações), proporções, diluições etc. Em matérias sem conta (História, Português, Filosofia…), faça só teoria/interpretação.
+${TIPO_RULE}
+Cada linha diz o TIPO. ${c.mix <= 0 ? 'Esta pessoa pediu SÓ TEORIA: nenhuma questão desta leva pode ter conta, nem uma divisão simples.' : c.mix >= 100 ? 'Esta pessoa pediu SÓ CONTAS: toda questão exige cálculo (em matérias sem conta, faça interpretação).' : 'Em matérias sem conta (História, Português, Filosofia…), faça teoria/interpretação mesmo se a linha pedir conta.'}
 Formato: ${fmtRule(c.format)}
 Varie subtópicos, contextos e o que é pedido. Evite repetir estes conceitos que já caíram: ${recent}
 
@@ -543,6 +558,16 @@ export function rawList(v: unknown): Record<string, unknown>[] {
 }
 
 // ---------- Normalização ----------
+const NUM_UNIT = /^\s*[-−]?\d[\d.,]*\s*(%|°\s*C|[a-zA-Zµ]{1,4}(\s*\/\s*[a-zA-Z]{1,3}[²³2]?)?[²³]?)\s*$/
+/** A questão exige cálculo? (alternativas são números com unidade, resposta numérica com unidade, ou resolução com operações). */
+export function looksLikeCalc(x: { alternativas?: unknown; valor?: unknown; unidade?: unknown; resolucao?: unknown }): boolean {
+  const alts = Array.isArray(x.alternativas) ? x.alternativas.map(String) : []
+  if (alts.length >= 3 && alts.filter((a) => NUM_UNIT.test(a)).length >= alts.length - 1) return true
+  const valor = x.valor === null || x.valor === undefined || x.valor === '' ? NaN : Number(x.valor)
+  if (Number.isFinite(valor) && String(x.unidade ?? '').trim()) return true
+  const res = String(x.resolucao ?? '')
+  return /\d\s*[×x*÷/·]\s*\d|=\s*[-−]?\d|\\frac\{\s*\d/.test(res)
+}
 export function normQ(S: RushState, x: Record<string, unknown>, materia: string): RushQ | null {
   if (!x || typeof x !== 'object' || !x.enunciado) return null
   const alts = Array.isArray(x.alternativas) ? x.alternativas.map((a) => String(a).replace(/^\s*[A-Ea-e][).]\s+/, '')).filter((a) => a.trim()) : []
@@ -558,7 +583,7 @@ export function normQ(S: RushState, x: Record<string, unknown>, materia: string)
     materia,
     topico: String(x.topico || ''),
     conceito: String(x.conceito || x.topico || 'Questão'),
-    tipo: x.tipo === 'conta' ? 'conta' : 'teoria',
+    tipo: x.tipo === 'conta' || looksLikeCalc(x) ? 'conta' : 'teoria',
     formato: mc ? 'multipla' : 'aberta',
     enunciado: String(x.enunciado),
     alternativas: mc ? alts : [],
@@ -612,6 +637,8 @@ export function addBatch(S: RushState, plan: PlanSlot[], raw: Record<string, unk
       const p = plan[k] ?? plan[0]
       const q = normQ(S, x, p.s.id)
       if (!q) return null
+      // Pediu só teoria: questão com conta não entra (a próxima leva repõe)
+      if (S.cfg.mix <= 0 && q.tipo === 'conta') return null
       if (plan[k] && !subjectOnly) {
         q.dificuldade = Math.abs(q.dificuldade - p.d) <= 1 ? q.dificuldade : p.d
         q.boss = p.boss
