@@ -702,3 +702,121 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 .slip-in { animation: slip-in .55s cubic-bezier(.2,.9,.3,1.2) both; }
 @keyframes slip-in { 0% { transform: translateY(40px) scale(.96); opacity: 0 } 100% { transform: none; opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .shop-sway, .shop-steam, .shop-glow, .shop-blink, .shop-drift, .shop-rgb, .mendi-cape, .mendi-scarf, .mendi-shine, .coin-fall { animation: none !important; } }
+
+/* ---------- Loja: personalização ---------- */
+.shop-press { animation: shop-press 1.6s ease-in-out infinite; }
+@keyframes shop-press { 0%, 55%, 100% { transform: translateY(0) } 65% { transform: translateY(3px) } }
+.shop-float { animation: shop-float 3.2s ease-in-out infinite; }
+@keyframes shop-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
+.shop-twinkle { animation: shop-twinkle 1.8s ease-in-out infinite; }
+@keyframes shop-twinkle { 0%, 100% { transform: scale(.75); opacity: .7 } 50% { transform: scale(1.1); opacity: 1 } }
+.shop-pop { animation: shop-pop 2.2s ease-out infinite; }
+@keyframes shop-pop { 0% { transform: scale(.3); opacity: 0 } 15% { opacity: 1 } 60% { transform: scale(1); opacity: 1 } 100% { transform: scale(1.1); opacity: 0 } }
+.shop-rain { animation: shop-rain 1.8s linear infinite; }
+@keyframes shop-rain { 0% { transform: translateY(-6px); opacity: .4 } 50% { opacity: 1 } 100% { transform: translateY(8px); opacity: .4 } }
+.shop-ring { animation: shop-ring 1.4s ease-in-out infinite; }
+@keyframes shop-ring { 0%, 100% { transform: rotate(-8deg) } 50% { transform: rotate(8deg) } }
+.shop-joy { animation: shop-joy 1.6s ease-in-out infinite; }
+@keyframes shop-joy { 0%, 100% { transform: rotate(-14deg) } 50% { transform: rotate(12deg) } }
+.shop-ripple { animation: shop-ripple 1.2s ease-out infinite; }
+@keyframes shop-ripple { 0% { transform: scale(.2); opacity: 1 } 100% { transform: scale(1.3); opacity: 0 } }
+.shop-tilt { animation: shop-tilt 2.4s ease-in-out infinite; }
+@keyframes shop-tilt { 0%, 100% { transform: rotate(-3deg) } 50% { transform: rotate(3deg) } }
+.shop-globe { animation: shop-globe 14s linear infinite; }
+@keyframes shop-globe { from { transform: translateX(0) } to { transform: translateX(-120px) } }
+.shop-lava { transform-box: fill-box; transform-origin: center; animation: shop-lava 7s ease-in-out infinite alternate; }
+@keyframes shop-lava { 0% { transform: translateY(6px) scale(1, 1) } 50% { transform: translateY(-14px) scale(.85, 1.15) } 100% { transform: translateY(-34px) scale(1.05, .9) } }
+.shop-swim { transform-box: fill-box; transform-origin: center; animation: shop-swim 7s ease-in-out infinite; }
+@keyframes shop-swim { 0% { transform: translateX(-12px) scaleX(1) } 45% { transform: translateX(14px) scaleX(1) } 50% { transform: translateX(14px) scaleX(-1) } 95% { transform: translateX(-12px) scaleX(-1) } 100% { transform: translateX(-12px) scaleX(1) } }
+.shop-bubble { animation: shop-bubble 2.2s ease-in infinite; }
+@keyframes shop-bubble { 0% { transform: translateY(0); opacity: 0 } 20% { opacity: .9 } 100% { transform: translateY(-40px); opacity: 0 } }
+.shop-glint { animation: shop-glow 2.4s ease-in-out infinite; }
+.shop-breathe { animation: shop-breathe 3.4s ease-in-out infinite; }
+@keyframes shop-breathe { 0%, 100% { transform: scaleY(1) } 50% { transform: scaleY(1.05) } }
+.shop-spin { animation: shop-spin 2.2s linear infinite; }
+@keyframes shop-spin { to { transform: rotate(360deg) } }
+.shop-note { animation: shop-note 2.6s ease-out infinite; }
+@keyframes shop-note { 0% { transform: translateY(6px); opacity: 0 } 25% { opacity: 1 } 100% { transform: translate(6px, -12px); opacity: 0 } }
+.mendi-halo { animation: mendi-halo 3s ease-in-out infinite; }
+@keyframes mendi-halo { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+.mendi-wing { animation: mendi-wing 2.6s ease-in-out infinite; }
+@keyframes mendi-wing { 0%, 100% { transform: rotate(0deg) } 50% { transform: rotate(8deg) } }
+
+/* Caixa surpresa */
+.box-wobble { animation: box-wobble 2.6s ease-in-out infinite; }
+@keyframes box-wobble { 0%, 70%, 100% { transform: rotate(0) } 75% { transform: rotate(-5deg) } 80% { transform: rotate(5deg) } 85% { transform: rotate(-4deg) } 90% { transform: rotate(3deg) } }
+.box-shake { animation: box-shake .5s ease-in-out infinite; }
+@keyframes box-shake { 0%, 100% { transform: rotate(0) scale(1) } 25% { transform: rotate(-7deg) scale(1.03) } 75% { transform: rotate(7deg) scale(1.03) } }
+.box-rays { animation: shop-spin 14s linear infinite; }
+.box-lid-open { animation: box-lid-open .5s cubic-bezier(.2,.9,.3,1.3) forwards; }
+@keyframes box-lid-open { to { transform: translate(-18px, -46px) rotate(-28deg) } }
+.box-reveal { animation: box-reveal .7s cubic-bezier(.2,.9,.3,1.35) both; }
+@keyframes box-reveal { 0% { transform: translateY(30px) scale(.4); opacity: 0 } 100% { transform: none; opacity: 1 } }
+
+/* Prévias do editor na loja */
+.demo-shake { animation: demo-shake 1.4s ease-in-out infinite; }
+@keyframes demo-shake { 0%, 60%, 100% { transform: translate(0, 0) } 64% { transform: translate(-2px, 1px) } 68% { transform: translate(2px, -1px) } 72% { transform: translate(-1px, 0) } 76% { transform: translate(1px, 1px) } }
+.demo-type { display: inline-block; max-width: 0; animation: demo-type 2.8s steps(8) infinite; }
+@keyframes demo-type { 0% { max-width: 0 } 70%, 100% { max-width: 8ch } }
+.demo-spark { transform-origin: 0 50%; animation: demo-spark .9s ease-out infinite; }
+@keyframes demo-spark { 0% { transform: rotate(var(--a)) translateX(0) scaleX(.4); opacity: 1 } 100% { transform: rotate(var(--a)) translateX(12px) scaleX(1); opacity: 0 } }
+.demo-starfloat { animation: demo-starfloat 1.4s ease-out infinite; }
+@keyframes demo-starfloat { 0% { transform: translate(0, 0) scale(.5); opacity: 0 } 25% { opacity: 1 } 100% { transform: translate(var(--dx), -20px) scale(1); opacity: 0 } }
+.demo-combo { animation: demo-combo 1s ease-in-out infinite; transform-origin: right center; }
+@keyframes demo-combo { 0%, 100% { transform: scale(1) } 12% { transform: scale(1.18) rotate(-3deg) } 30% { transform: scale(1) } }
+
+/* Cursor do editor */
+.cur-demo { display: inline-block; height: 14px; margin-left: 1px; border-left: 2px solid var(--cm-caret, #7ef0b5); animation: shop-blink 1.1s steps(1) infinite; }
+html[data-cursor="cur-bloco"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-bloco"] { border-left-width: .6em !important; border-left-color: color-mix(in srgb, var(--cm-caret, #7ef0b5) 60%, transparent) !important; }
+html[data-cursor="cur-neon"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-neon"] { border-left-width: 3px !important; box-shadow: 0 0 6px var(--cm-caret, #7ef0b5), 0 0 14px var(--cm-caret, #7ef0b5); animation: cur-neon 1.2s ease-in-out infinite; }
+@keyframes cur-neon { 0%, 100% { opacity: 1 } 50% { opacity: .55 } }
+html[data-cursor="cur-arco"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-arco"] { border-left-width: 3px !important; animation: cur-arco 1.6s linear infinite; }
+@keyframes cur-arco { 0% { border-left-color: #ff5d6c } 20% { border-left-color: #ffb02e } 40% { border-left-color: #ffe14f } 60% { border-left-color: #4fd38a } 80% { border-left-color: #4fb3ff } 100% { border-left-color: #b38cff } }
+html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo"] { border-left-width: 3px !important; border-left-color: #ffb02e !important; animation: cur-fogo .35s ease-in-out infinite alternate; }
+@keyframes cur-fogo { 0% { box-shadow: 0 0 5px #ff7a1a, 0 -3px 9px #ff3d00 } 100% { box-shadow: 0 0 9px #ffb02e, 0 -6px 14px #ff5a00 } }
+
+.cm-shake { animation: cm-shake .12s linear; }
+@keyframes cm-shake { 25% { transform: translate(-1.5px, .5px) } 50% { transform: translate(1.5px, -.5px) } 75% { transform: translate(-1px, 0) } }
+
+.combo-badge { position: fixed; z-index: 81; pointer-events: none; transform: translateX(-100%); display: flex; flex-direction: column; align-items: flex-end; line-height: 1; font-family: var(--font-display); color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.35); transition: opacity .3s; }
+.combo-badge span { font-size: 10px; font-weight: 800; letter-spacing: .2em; color: #ffd34d; }
+.combo-badge b { font-size: 30px; font-weight: 800; }
+.combo-badge.cb-bump b { animation: cb-bump .18s ease-out; }
+@keyframes cb-bump { 0% { transform: scale(1.35) } 100% { transform: scale(1) } }
+.combo-badge.cb-2 b { color: #ffe14f; }
+.combo-badge.cb-3 b { color: #ffa53d; }
+.combo-badge.cb-4 b { color: #ff5d8f; font-size: 36px; }
+.combo-badge.cb-5 b { font-size: 40px; background: linear-gradient(90deg, #ff5d6c, #ffd34d, #4fd38a, #4fb3ff, #b38cff); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+.combo-badge.cb-out { opacity: 0; }
+
+/* Títulos e raridade */
+.title-epic { background: linear-gradient(100deg, #b46bff, #7a2bd6 55%, #b46bff); background-size: 200% 100%; animation: title-shine 3s linear infinite; }
+.title-legend { background: linear-gradient(100deg, #ffe27a, #ffc23d 30%, #fff1b8 50%, #ffc23d 70%, #ffe27a); background-size: 220% 100%; animation: title-shine 2.6s linear infinite; }
+@keyframes title-shine { from { background-position: 0% 0 } to { background-position: -220% 0 } }
+.rar-chip-legend { background: linear-gradient(100deg, #ffe27a, #ffc23d, #fff1b8, #ffc23d); background-size: 220% 100%; animation: title-shine 2.6s linear infinite; }
+.rar-frame { padding: 2px; border-radius: 22px; }
+.rar-frame-comum { background: var(--color-line); }
+.rar-frame-raro { background: linear-gradient(160deg, #8cc0ff, #3e8bff); }
+.rar-frame-epico { background: linear-gradient(130deg, #d9b3ff, #a24dff, #6d28d9, #d9b3ff); background-size: 300% 300%; animation: rar-flow 5s ease infinite; }
+.rar-frame-lendario { background: linear-gradient(130deg, #fff1b8, #ffc23d, #ff9b3d, #ffe27a, #fff1b8); background-size: 300% 300%; animation: rar-flow 3.2s ease infinite; box-shadow: 0 10px 28px -14px #f5a312; }
+@keyframes rar-flow { 0%, 100% { background-position: 0% 50% } 50% { background-position: 100% 50% } }
+.vitrine-sky { background: radial-gradient(120% 90% at 10% 0%, #3b2a7a 0%, #1a1446 55%, #120e33 100%); }
+
+/* Fundos do site */
+.bg-dots { background-image: radial-gradient(color-mix(in srgb, var(--color-brand) 22%, #c9cfdc) 1.3px, transparent 1.7px); background-size: 22px 22px; }
+.bg-grid { background-image: linear-gradient(color-mix(in srgb, var(--color-brand) 9%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-brand) 9%, transparent) 1px, transparent 1px); background-size: 26px 26px; }
+.bg-waves { animation: bg-waves 18s linear infinite; }
+@keyframes bg-waves { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+.bg-bubble { background: radial-gradient(circle at 32% 30%, #fff 0 12%, color-mix(in srgb, var(--color-brand) 10%, transparent) 40%, color-mix(in srgb, var(--color-brand) 4%, transparent) 70%); border: 1px solid color-mix(in srgb, var(--color-brand) 16%, transparent); animation: bg-rise linear infinite; }
+@keyframes bg-rise { 0% { transform: translate(0, 0) } 50% { transform: translate(14px, calc(var(--fall) / 2)) } 100% { transform: translate(-6px, var(--fall)) } }
+.bg-snowsky { background: linear-gradient(#e2ecfa, transparent 70%); }
+.bg-flake { background: #fff; box-shadow: 0 0 3px rgba(110, 140, 200, .6); animation: bg-fall linear infinite; }
+@keyframes bg-fall { 0% { transform: translate(0, -12px) } 100% { transform: translate(var(--dx), var(--fall)) } }
+.bg-aurora { opacity: .28; animation: bg-aurora 22s ease-in-out infinite alternate; }
+@keyframes bg-aurora { 0% { transform: translate(0, 0) scale(1) } 50% { transform: translate(8%, 6%) scale(1.15) } 100% { transform: translate(-6%, 10%) scale(.95) } }
+.bg-sakurasky { background: linear-gradient(#ffeaf2, transparent 65%); }
+.bg-petal-wrap { animation: bg-fall linear infinite; }
+.bg-petal { border-radius: 80% 0 80% 0; background: linear-gradient(135deg, #ffd1e3, #ff9ec4); animation: bg-petal ease-in-out infinite alternate; }
+@keyframes bg-petal { 0% { transform: rotate(0deg) rotateX(0deg) } 100% { transform: rotate(160deg) rotateX(60deg) } }
+.pill-legend { animation: pill-legend 1.6s ease-in-out infinite; }
+@keyframes pill-legend { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 176, 46, .7) } 50% { box-shadow: 0 0 0 5px rgba(255, 176, 46, 0) } }

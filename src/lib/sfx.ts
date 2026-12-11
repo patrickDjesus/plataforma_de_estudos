@@ -1,4 +1,6 @@
-/** Sons curtinhos (Web Audio) e confete em canvas, usados no Rush. */
+/** Sons curtinhos (Web Audio) e confete em canvas. O som de vitória e o efeito podem ser trocados na loja. */
+import { burst } from './particles'
+
 type Note = [freq: number, at: number, dur: number, type: OscillatorType]
 const SEQS: Record<string, Note[]> = {
   ok: [[660, 0, 0.12, 'triangle'], [880, 0.09, 0.14, 'triangle'], [1320, 0.18, 0.22, 'triangle']],
@@ -17,18 +19,72 @@ const SEQS: Record<string, Note[]> = {
 }
 export type Sfx = keyof typeof SEQS
 
+/** Pacotes de som de vitória da loja: trocam os sons de acerto, conquista e presente. */
+const PACKS: Record<string, { vol: number; seqs: Partial<Record<Sfx, Note[]>> }> = {
+  'som-sinos': {
+    vol: 0.9,
+    seqs: {
+      ok: [[1319, 0, 0.5, 'sine'], [2637, 0, 0.25, 'sine'], [1760, 0.11, 0.7, 'sine'], [3520, 0.11, 0.3, 'sine']],
+      big: [[1319, 0, 0.6, 'sine'], [1661, 0.1, 0.6, 'sine'], [1976, 0.2, 0.6, 'sine'], [2637, 0.3, 1.1, 'sine'], [5274, 0.3, 0.4, 'sine']],
+      badge: [[1976, 0, 0.6, 'sine'], [2637, 0.14, 0.9, 'sine'], [3951, 0.14, 0.4, 'sine']],
+      gift: [[1568, 0, 0.5, 'sine'], [2093, 0.12, 0.8, 'sine']],
+    },
+  },
+  'som-arcade': {
+    vol: 0.45,
+    seqs: {
+      ok: [[523, 0, 0.06, 'square'], [659, 0.06, 0.06, 'square'], [784, 0.12, 0.06, 'square'], [1047, 0.18, 0.18, 'square']],
+      big: [[392, 0, 0.06, 'square'], [523, 0.06, 0.06, 'square'], [659, 0.12, 0.06, 'square'], [784, 0.18, 0.06, 'square'], [1047, 0.24, 0.06, 'square'], [1319, 0.3, 0.06, 'square'], [1568, 0.36, 0.3, 'square']],
+      badge: [[988, 0, 0.07, 'square'], [1319, 0.07, 0.35, 'square']],
+      gift: [[784, 0, 0.06, 'square'], [1047, 0.07, 0.06, 'square'], [1568, 0.14, 0.2, 'square']],
+    },
+  },
+  'som-fanfarra': {
+    vol: 0.42,
+    seqs: {
+      ok: [[392, 0, 0.12, 'sawtooth'], [523, 0.12, 0.12, 'sawtooth'], [659, 0.24, 0.35, 'sawtooth'], [523, 0.24, 0.35, 'triangle']],
+      big: [[523, 0, 0.1, 'sawtooth'], [523, 0.13, 0.1, 'sawtooth'], [523, 0.26, 0.1, 'sawtooth'], [698, 0.4, 0.3, 'sawtooth'], [784, 0.72, 0.7, 'sawtooth'], [659, 0.72, 0.7, 'triangle'], [523, 0.72, 0.7, 'triangle']],
+      badge: [[659, 0, 0.12, 'sawtooth'], [784, 0.12, 0.12, 'sawtooth'], [1047, 0.24, 0.5, 'sawtooth'], [784, 0.24, 0.5, 'triangle']],
+      gift: [[784, 0, 0.1, 'sawtooth'], [1047, 0.1, 0.3, 'sawtooth']],
+    },
+  },
+  'som-orquestra': {
+    vol: 0.5,
+    seqs: {
+      ok: [[523, 0, 0.7, 'triangle'], [659, 0, 0.7, 'triangle'], [784, 0, 0.7, 'triangle'], [1047, 0.12, 0.8, 'sine'], [1568, 0.24, 0.8, 'sine']],
+      big: [[349, 0, 0.5, 'triangle'], [440, 0, 0.5, 'triangle'], [523, 0, 0.5, 'triangle'], [392, 0.45, 0.5, 'triangle'], [494, 0.45, 0.5, 'triangle'], [587, 0.45, 0.5, 'triangle'], [523, 0.9, 1.3, 'triangle'], [659, 0.9, 1.3, 'triangle'], [784, 0.9, 1.3, 'triangle'], [1047, 0.9, 1.3, 'sine'], [2093, 1, 1, 'sine']],
+      badge: [[784, 0, 0.5, 'triangle'], [988, 0, 0.5, 'triangle'], [1175, 0, 0.5, 'triangle'], [1568, 0.2, 0.9, 'sine'], [1047, 0.2, 0.9, 'triangle']],
+      gift: [[659, 0, 0.4, 'triangle'], [784, 0, 0.4, 'triangle'], [1047, 0.15, 0.7, 'sine']],
+    },
+  },
+}
+let victoryPack = ''
+export function setVictoryPack(id?: string) {
+  victoryPack = id && PACKS[id] ? id : ''
+}
+/** Toca um som de um pacote (prévia na loja). */
+export function previewPack(id: string) {
+  const prev = victoryPack
+  victoryPack = id
+  playSfx('big')
+  victoryPack = prev
+}
+
 let actx: AudioContext | null = null
 export function playSfx(kind: Sfx) {
   try {
     actx ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
     const now = actx.currentTime
-    for (const [f, t, d, type] of SEQS[kind] ?? []) {
+    const pack = victoryPack ? PACKS[victoryPack] : undefined
+    const seq = pack?.seqs[kind] ?? SEQS[kind] ?? []
+    const vol = pack?.seqs[kind] ? pack.vol : 1
+    for (const [f, t, d, type] of seq) {
       const o = actx.createOscillator()
       const g = actx.createGain()
       o.type = type
       o.frequency.value = f
       g.gain.setValueAtTime(0, now + t)
-      g.gain.linearRampToValueAtTime(kind === 'blip' ? 0.05 : kind === 'boss' ? 0.3 : 0.16, now + t + 0.01)
+      g.gain.linearRampToValueAtTime((kind === 'blip' ? 0.05 : kind === 'boss' ? 0.3 : 0.16) * vol, now + t + 0.01)
       g.gain.exponentialRampToValueAtTime(0.001, now + t + d)
       o.connect(g).connect(actx.destination)
       o.start(now + t)
@@ -39,83 +95,84 @@ export function playSfx(kind: Sfx) {
   }
 }
 
-// ---------- Confete ----------
-interface P {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  r: number
-  rot: number
-  vr: number
-  c: string
-  life: number
-  star: boolean
-}
-let canvas: HTMLCanvasElement | null = null
-let ctx: CanvasRenderingContext2D | null = null
-let parts: P[] = []
-let raf = 0
-const COLORS = ['#3e63f2', '#22b573', '#ffc93c', '#ffffff', '#7c8cff']
-
-function ensureCanvas() {
-  if (canvas) return
-  canvas = document.createElement('canvas')
-  canvas.setAttribute('aria-hidden', 'true')
-  Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '80' })
-  document.body.appendChild(canvas)
-  ctx = canvas.getContext('2d')
-  const size = () => {
-    const d = window.devicePixelRatio || 1
-    canvas!.width = innerWidth * d
-    canvas!.height = innerHeight * d
-    ctx!.setTransform(d, 0, 0, d, 0, 0)
-  }
-  size()
-  addEventListener('resize', size)
+// ---------- Confete (vira o efeito de vitória comprado na loja) ----------
+let victoryStyle = 'confete'
+export function setVictoryStyle(style?: string) {
+  victoryStyle = style || 'confete'
 }
 
-function tick() {
-  if (!ctx) return
-  ctx.clearRect(0, 0, innerWidth, innerHeight)
-  parts = parts.filter((p) => p.life > 0 && p.y < innerHeight + 40)
-  for (const p of parts) {
-    p.vy += 0.25
-    p.vx *= 0.99
-    p.x += p.vx
-    p.y += p.vy
-    p.rot += p.vr
-    p.life--
-    ctx.save()
-    ctx.translate(p.x, p.y)
-    ctx.rotate(p.rot)
-    ctx.globalAlpha = Math.min(1, p.life / 30)
-    ctx.fillStyle = p.c
-    if (p.star) {
-      ctx.beginPath()
-      for (let i = 0; i < 10; i++) {
-        const rr = i % 2 ? p.r * 0.45 : p.r
-        const a = (i * Math.PI) / 5 - Math.PI / 2
-        ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr)
+/** Estoura a comemoração a partir de um ponto da tela (no estilo que estiver em uso). */
+export function confetti(x: number, y: number, n = 50, colors?: string[]) {
+  burst(victoryStyle, x, y, n, colors)
+}
+
+// ---------- Teclas do editor ----------
+let noiseBuf: AudioBuffer | null = null
+function noise(a: AudioContext) {
+  if (noiseBuf) return noiseBuf
+  noiseBuf = a.createBuffer(1, a.sampleRate * 0.2, a.sampleRate)
+  const d = noiseBuf.getChannelData(0)
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  return noiseBuf
+}
+function ctxAudio() {
+  actx ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
+  return actx
+}
+function tone(a: AudioContext, f: number, at: number, dur: number, type: OscillatorType, vol: number, to?: number) {
+  const o = a.createOscillator()
+  const g = a.createGain()
+  o.type = type
+  o.frequency.setValueAtTime(f, at)
+  if (to) o.frequency.exponentialRampToValueAtTime(to, at + dur)
+  g.gain.setValueAtTime(vol, at)
+  g.gain.exponentialRampToValueAtTime(0.001, at + dur)
+  o.connect(g).connect(a.destination)
+  o.start(at)
+  o.stop(at + dur + 0.02)
+}
+function click(a: AudioContext, at: number, dur: number, freq: number, q: number, vol: number, type: BiquadFilterType = 'bandpass') {
+  const s = a.createBufferSource()
+  s.buffer = noise(a)
+  const f = a.createBiquadFilter()
+  f.type = type
+  f.frequency.value = freq
+  f.Q.value = q
+  const g = a.createGain()
+  g.gain.setValueAtTime(vol, at)
+  g.gain.exponentialRampToValueAtTime(0.001, at + dur)
+  s.connect(f).connect(g).connect(a.destination)
+  s.start(at, Math.random() * 0.1, dur + 0.02)
+}
+const PENTA = [523, 587, 659, 784, 880, 1047, 1175]
+
+/** Som de uma tecla no editor, no estilo comprado. */
+export function keySound(style: string, key: string) {
+  try {
+    const a = ctxAudio()
+    const t = a.currentTime
+    const enter = key === 'Enter'
+    const back = key === 'Backspace'
+    if (style === 'tec-mecanico') {
+      click(a, t, 0.03, 2600 + Math.random() * 900, 1.4, enter ? 0.32 : 0.22)
+      tone(a, enter ? 110 : back ? 130 : 150 + Math.random() * 20, t, 0.05, 'sine', 0.14)
+    } else if (style === 'tec-bolha') {
+      const f = (back ? 300 : 420) + Math.random() * 160
+      tone(a, f, t, 0.05, 'sine', 0.13, f * 2.4)
+    } else if (style === 'tec-maquina') {
+      click(a, t, 0.018, 3800, 0.8, 0.3, 'highpass')
+      tone(a, 1700, t, 0.012, 'square', 0.03)
+      if (enter) {
+        tone(a, 2093, t + 0.05, 0.9, 'sine', 0.09)
+        tone(a, 4186, t + 0.05, 0.4, 'sine', 0.03)
       }
-      ctx.closePath()
-      ctx.fill()
-    } else ctx.fillRect(-p.r / 2, -p.r / 3, p.r, p.r * 0.66)
-    ctx.restore()
+    } else if (style === 'tec-8bit') {
+      const f = back ? 330 : enter ? 1568 : PENTA[Math.floor(Math.random() * PENTA.length)]
+      tone(a, f, t, 0.05, 'square', 0.045)
+    }
+  } catch {
+    /* sem som */
   }
-  raf = parts.length ? requestAnimationFrame(tick) : 0
-}
-
-/** Estoura confete a partir de um ponto da tela. */
-export function confetti(x: number, y: number, n = 50, colors = COLORS) {
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) n = Math.min(n, 12)
-  ensureCanvas()
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2
-    const sp = 3 + Math.random() * 7
-    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 4, r: 6 + Math.random() * 6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, c: colors[i % colors.length], life: 70 + Math.random() * 40, star: Math.random() < 0.3 })
-  }
-  if (!raf) raf = requestAnimationFrame(tick)
 }
 
 export function centerOf(el: Element | null): [number, number] {

@@ -69,6 +69,28 @@ const useOutfit = () =>
   )
 
 /** Chapéus (na cabeça, acompanham a inclinação). */
+const starD = (cx: number, cy: number, r: number) => {
+  let d = ''
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 ? r * 0.45 : r
+    const a = (i * Math.PI) / 5 - Math.PI / 2
+    d += `${i ? 'L' : 'M'}${(cx + Math.cos(a) * rr).toFixed(1)} ${(cy + Math.sin(a) * rr).toFixed(1)} `
+  }
+  return d + 'Z'
+}
+const heartD = (cx: number, cy: number, s: number) =>
+  `M${cx} ${cy + s * 0.9} C${cx - s * 1.4} ${cy + s * 0.1} ${cx - s * 0.9} ${cy - s * 0.95} ${cx} ${cy - s * 0.35} C${cx + s * 0.9} ${cy - s * 0.95} ${cx + s * 1.4} ${cy + s * 0.1} ${cx} ${cy + s * 0.9} Z`
+
+const FLOWERS: [number, number, string][] = [
+  [48, 55, '#ff8fc0'],
+  [65.6, 39, '#ffffff'],
+  [84.5, 31.7, '#c9a6ff'],
+  [100, 29, '#ff8fc0'],
+  [115.5, 31.7, '#ffe27a'],
+  [134.4, 39, '#ffffff'],
+  [152, 55, '#c9a6ff'],
+]
+
 function Hat({ id }: { id: string }) {
   if (id === 'bone')
     return (
@@ -112,6 +134,60 @@ function Hat({ id }: { id: string }) {
         <path d="M64 36 L62 14" stroke="#fff" strokeOpacity=".55" strokeWidth="3" strokeLinecap="round" />
       </g>
     )
+  if (id === 'mago')
+    return (
+      <g>
+        <ellipse cx="100" cy="48" rx="70" ry="11" fill="#432aa8" />
+        <path d="M60 47 Q78 24 90 4 Q100 -10 128 -8 Q114 -2 112 10 Q120 28 140 47 Z" fill="#5b3fd6" />
+        <path d="M90 4 Q100 -10 128 -8 Q114 -2 112 10 Q104 4 90 4 Z" fill="#4a30b8" />
+        <path d="M61 42 Q100 52 139 42 L141 49 Q100 60 59 49 Z" fill="#ffcf4d" />
+        <path d={starD(84, 30, 5.5)} fill="#ffe27a" />
+        <path d={starD(114, 20, 4)} fill="#ffe27a" />
+        <path d={starD(104, 36, 3)} fill="#fff" />
+        <path d="M74 18 A7 7 0 1 0 80 28 A5.5 5.5 0 1 1 74 18 Z" fill="#ffe27a" />
+        <circle className="mendi-shine" cx="128" cy="-8" r="5.5" fill="#ffd34d" />
+        <path d="M70 40 Q80 24 90 12" fill="none" stroke="#fff" strokeOpacity=".3" strokeWidth="3" strokeLinecap="round" />
+      </g>
+    )
+  if (id === 'fone')
+    return (
+      <g>
+        <path d="M34 84 Q32 14 100 12 Q168 14 166 84" fill="none" stroke="#23263a" strokeWidth="9" strokeLinecap="round" />
+        <path d="M48 38 Q70 20 100 18" fill="none" stroke="#fff" strokeOpacity=".22" strokeWidth="3" strokeLinecap="round" />
+        <rect x="18" y="60" width="28" height="46" rx="13" fill="#2b2f3a" />
+        <rect x="154" y="60" width="28" height="46" rx="13" fill="#2b2f3a" />
+        <rect className="shop-rgb" x="23" y="67" width="7" height="32" rx="3.5" fill="#ff4fd8" />
+        <rect className="shop-rgb" x="170" y="67" width="7" height="32" rx="3.5" fill="#ff4fd8" />
+        <path d="M30 102 Q40 124 72 120" fill="none" stroke="#23263a" strokeWidth="4.4" strokeLinecap="round" />
+        <ellipse cx="76" cy="119" rx="6.5" ry="5.5" fill="#3a3f4d" />
+        <circle cx="76" cy="119" r="2.4" fill="#ff4fd8" className="shop-rgb" />
+      </g>
+    )
+  if (id === 'aureola')
+    return (
+      <g className="mendi-halo">
+        <ellipse cx="100" cy="4" rx="37" ry="10" fill="none" stroke="#ffe27a" strokeWidth="9" opacity=".3" />
+        <ellipse cx="100" cy="4" rx="34" ry="8" fill="none" stroke="#ffcf4d" strokeWidth="5" />
+        <path d="M70 1 Q84 -4 100 -4" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" opacity=".75" />
+      </g>
+    )
+  if (id === 'flores')
+    return (
+      <g>
+        <path d="M44 60 Q60 34 100 28 Q140 34 156 60" fill="none" stroke="#2fbf71" strokeWidth="3.4" strokeLinecap="round" />
+        {FLOWERS.slice(0, -1).map(([x, y], i) => (
+          <ellipse key={i} cx={(x + FLOWERS[i + 1][0]) / 2} cy={(y + FLOWERS[i + 1][1]) / 2 - 3} rx="5" ry="2.6" fill="#27ad65" transform={`rotate(${-30 + i * 10} ${(x + FLOWERS[i + 1][0]) / 2} ${(y + FLOWERS[i + 1][1]) / 2 - 3})`} />
+        ))}
+        {FLOWERS.map(([x, y, c], i) => (
+          <g key={i}>
+            {[0, 72, 144, 216, 288].map((a) => (
+              <circle key={a} cx={x + Math.cos((a * Math.PI) / 180 - 1.57) * 5} cy={y + Math.sin((a * Math.PI) / 180 - 1.57) * 5} r="4.6" fill={c} stroke={c === '#ffffff' ? '#f2d9e6' : 'none'} strokeWidth="1" />
+            ))}
+            <circle cx={x} cy={y} r="3.4" fill={c === '#ffe27a' ? '#ff9b3d' : '#ffcf4d'} />
+          </g>
+        ))}
+      </g>
+    )
   return null
 }
 
@@ -136,6 +212,29 @@ function Glasses({ id }: { id: string }) {
         <path d="M48 66 L38 62 M152 66 L162 62" stroke="#1c2030" strokeWidth="4" strokeLinecap="round" />
         <path d="M58 70 L70 70 L60 86 Z M112 70 L124 70 L114 86 Z" fill="#fff" opacity=".22" />
         <path d="M54 66 L92 66 M108 66 L146 66" stroke="#5b7cff" strokeOpacity=".5" strokeWidth="2" strokeLinecap="round" />
+      </g>
+    )
+  if (id === 'coracao')
+    return (
+      <g>
+        {EX.map((x) => (
+          <g key={x}>
+            <path d={heartD(x, 80, 21)} fill="#ff5d8f" fillOpacity=".32" stroke="#e8336d" strokeWidth="4" strokeLinejoin="round" />
+            <path d={`M${x - 14} ${72} Q${x - 10} ${66} ${x - 4} ${68}`} fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="2.4" strokeLinecap="round" />
+          </g>
+        ))}
+        <path d="M96 74 Q100 70 104 74" fill="none" stroke="#e8336d" strokeWidth="4" />
+        <path d="M48 72 L38 66 M152 72 L162 66" stroke="#e8336d" strokeWidth="3.4" strokeLinecap="round" />
+      </g>
+    )
+  if (id === 'monoculo')
+    return (
+      <g>
+        <path d="M144 96 Q160 118 150 146 Q146 158 152 170" fill="none" stroke="#d4a017" strokeWidth="2.2" strokeDasharray="2.5 2.5" strokeLinecap="round" />
+        <circle cx={EX[1]} cy={EY} r="23" fill="#fff" fillOpacity=".14" stroke="#d4a017" strokeWidth="4.4" />
+        <circle cx={EX[1]} cy={EY} r="23" fill="none" stroke="#ffe27a" strokeWidth="1.4" strokeDasharray="3 5" />
+        <circle cx="143" cy="96" r="3" fill="#d4a017" />
+        <path d="M112 70 Q118 63 126 63" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="2.4" strokeLinecap="round" />
       </g>
     )
   return null
@@ -171,7 +270,53 @@ function Neck({ id }: { id: string }) {
         <path d="M97 148 L93 172" stroke="#fff" strokeOpacity=".3" strokeWidth="2" strokeLinecap="round" />
       </g>
     )
+  if (id === 'borboleta')
+    return (
+      <g>
+        <path d="M100 126 L78 114 Q70 126 78 138 Z" fill="#e24f55" />
+        <path d="M100 126 L122 114 Q130 126 122 138 Z" fill="#e24f55" />
+        {[
+          [84, 122],
+          [82, 131],
+          [116, 122],
+          [118, 131],
+        ].map(([x, y]) => (
+          <circle key={`${x}${y}`} cx={x} cy={y} r="2" fill="#fff" opacity=".85" />
+        ))}
+        <rect x="94" y="119" width="12" height="14" rx="4" fill="#c9383f" />
+        <path d="M80 117 Q82 116 86 118" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="2" strokeLinecap="round" />
+      </g>
+    )
+  if (id === 'colar')
+    return (
+      <g>
+        <path d="M62 116 Q100 150 138 116" fill="none" stroke="#f0a91c" strokeWidth="4" strokeDasharray="4 2.4" strokeLinecap="round" />
+        <g className="mendi-shine">
+          <circle cx="100" cy="142" r="11" fill="#f0a91c" />
+          <circle cx="100" cy="140" r="11" fill="#ffcf4d" />
+          <path d="M94 145 L95 135 L100 140 L105 135 L106 145" fill="none" stroke="#b56d06" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M93 134 Q96 131 100 131" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity=".8" />
+        </g>
+      </g>
+    )
   return null
+}
+
+/** Asas de anjo: atrás de tudo, batendo devagar. */
+function WingsBack() {
+  const wing = (
+    <g className="mendi-wing" style={{ transformOrigin: '68px 130px' }}>
+      <path d="M70 124 Q36 92 8 98 Q-2 110 12 118 Q0 126 12 134 Q4 146 20 150 Q16 162 34 162 Q58 160 72 146 Z" fill="#ffffff" stroke="#c9d6ee" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M64 130 Q40 112 22 112 M62 138 Q42 130 26 134 M62 144 Q46 146 34 152" fill="none" stroke="#dfe7f6" strokeWidth="3" strokeLinecap="round" />
+      <path d="M58 118 Q40 104 22 104" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
+    </g>
+  )
+  return (
+    <g>
+      {wing}
+      <g transform="translate(200 0) scale(-1 1)">{wing}</g>
+    </g>
+  )
 }
 
 /** Moletom: por cima do corpo (as asas ficam por fora). */
@@ -417,6 +562,7 @@ export function Capybara({ pose = 'acenando', size = 120, className = '', alive 
       <g className="capi-bob">
         <g className="owl-sway">
         {wear.roupa === 'capa' && <CapeBack />}
+        {wear.roupa === 'asas' && <WingsBack />}
         {/* pernas compridas (marca da buraqueira) */}
         <g stroke={C.leg} strokeWidth="6" strokeLinecap="round" fill="none">
           <path d="M84 184 V198 M78 201 L84 197 L90 201 M84 197 V202" />

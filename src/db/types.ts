@@ -147,6 +147,8 @@ export interface Settings {
   editorTheme?: string
   /** Itens da mesa guardados (comprados mas escondidos). */
   deskHidden?: string[]
+  /** Loja: o que está em uso em cada slot (cursor, efeito de vitória, cor do site...). */
+  equip?: Record<string, string>
   /** Duração de um bloco de revisão (min). */
   reviewMinutes?: number
   /** Fatia máxima da semana para revisões (0–1). */

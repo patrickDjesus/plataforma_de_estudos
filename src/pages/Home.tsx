@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { TitleBadge } from '../components/CosmeticArt'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Crown, Layers, Settings, ArrowRight, BarChart3, BookOpen, RotateCcw, CalendarCheck2, Check, ChevronRight, Clock3, Flame, Globe2, Play, Target, Trophy, Zap } from 'lucide-react'
@@ -98,6 +99,11 @@ export function HomePage() {
           </button>
           <div className="min-w-0">
             <h1 className="truncate text-xl font-bold">Olá, {name}! <Fx name="wave" /></h1>
+            {settings.equip?.titulo && (
+              <div className="my-0.5">
+                <TitleBadge id={settings.equip.titulo} />
+              </div>
+            )}
             <p className="text-xs text-muted">{shownRank ? <RankLine rank={shownRank} /> : '…'}</p>
             <p className="text-[11px] text-muted first-letter:uppercase">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}</p>
           </div>

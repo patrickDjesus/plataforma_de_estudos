@@ -4,7 +4,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, uid } from '../db/db'
 import type { WalletEvent } from '../db/types'
 import { EARN_LABEL, HOME_NAMES, ITEM, brl, computeWallet, walletEarnings, type Payslip, type Wallet } from '../lib/wallet'
+import { BOX_PRICE, dailyShop, drawBox, onSaleToday, priceToday, type EquipSlot } from '../lib/shopCatalog'
 import { applyEditorTheme } from '../lib/editorThemes'
+import { applyCosmetics } from '../lib/cosmetics'
+import { toISODate } from '../lib/dates'
+import { SiteBg } from './CosmeticArt'
 import { playSfx } from '../lib/sfx'
 import { Capybara, setMendiOutfit } from './Capybara'
 import { Coin } from './ShopArt'
@@ -17,16 +21,52 @@ export function useWallet(): Wallet | undefined {
   }, [])
 }
 
-/** Compra (confere o saldo de novo na hora). Devolve false se não deu. */
+async function walletNow() {
+  const [code, sql, projects, sqlProjects, exams, events] = await Promise.all([db.code.toArray(), db.sql.toArray(), db.projects.toArray(), db.sqlProjects.toArray(), db.exams.toArray(), db.wallet.toArray()])
+  return computeWallet(walletEarnings(code, sql, projects, sqlProjects, exams), events)
+}
+
+/** Compra (confere saldo, preço do dia e vitrine de novo na hora). Devolve false se não deu. */
 export async function buy(itemId: string, extra: Partial<WalletEvent> = {}): Promise<boolean> {
   const it = ITEM[itemId]
-  if (!it) return false
-  const [code, sql, projects, sqlProjects, exams, events] = await Promise.all([db.code.toArray(), db.sql.toArray(), db.projects.toArray(), db.sqlProjects.toArray(), db.exams.toArray(), db.wallet.toArray()])
-  const w = computeWallet(walletEarnings(code, sql, projects, sqlProjects, exams), events)
-  if (w.saldo < it.price || (!it.use && w.owned.has(itemId))) return false
-  await db.wallet.add({ id: uid(), at: Date.now(), kind: 'compra', amount: it.price, item: itemId, ...extra })
+  const day = toISODate(new Date())
+  if (!it || !onSaleToday(itemId, day)) return false
+  const price = priceToday(itemId, day)
+  const w = await walletNow()
+  if (w.saldo < price || (!it.use && w.owned.has(itemId))) return false
+  await db.wallet.add({ id: uid(), at: Date.now(), kind: 'compra', amount: price, item: itemId, ...extra })
   playSfx('cash')
   return true
+}
+
+/** Caixa surpresa: sorteia um item que você ainda não tem. Devolve o id ou null. */
+export async function openBox(): Promise<string | null> {
+  const w = await walletNow()
+  if (w.saldo < BOX_PRICE) return null
+  const got = drawBox(w.owned)
+  if (!got) return null
+  await db.wallet.add({ id: uid(), at: Date.now(), kind: 'compra', amount: BOX_PRICE, item: 'caixa', ref: got })
+  return got
+}
+
+/** Põe um item em uso (ou tira, com id vazio). */
+export async function equip(slot: EquipSlot, id: string) {
+  const s = await db.settings.get('main')
+  const next = { ...(s?.equip ?? {}) }
+  if (id) next[slot] = id
+  else delete next[slot]
+  await db.settings.update('main', { equip: next })
+}
+
+/** Veste/usa um item recém-ganho conforme o tipo. */
+export async function useItem(id: string) {
+  const it = ITEM[id]
+  if (!it) return
+  const s = await db.settings.get('main')
+  if (it.slot) await db.settings.update('main', { outfit: { ...(s?.outfit ?? {}), [it.slot]: id } })
+  else if (it.equip) await equip(it.equip, id)
+  else if (it.cat === 'tema') await db.settings.update('main', { editorTheme: id })
+  else if (it.cat === 'mesa') await db.settings.update('main', { deskHidden: (s?.deskHidden ?? []).filter((x) => x !== id) })
 }
 
 export async function moveSavings(kind: 'deposito' | 'saque', amount: number) {
@@ -35,14 +75,18 @@ export async function moveSavings(kind: 'deposito' | 'saque', amount: number) {
   playSfx('pop')
 }
 
-/** Aplica a roupa da Mendi e o tema do editor em todo o site. */
+/** Aplica a roupa da Mendi, o tema do editor e tudo que está em uso (cor, fundo, efeitos) em todo o site. */
 export function WalletSync() {
   const s = useLiveQuery(() => db.settings.get('main'), [])
+  const eq = s?.equip
   useEffect(() => {
     setMendiOutfit(s?.outfit ?? {})
     applyEditorTheme(s?.editorTheme)
   }, [s?.outfit, s?.editorTheme])
-  return null
+  useEffect(() => {
+    applyCosmetics(eq ?? {})
+  }, [eq])
+  return <SiteBg id={eq?.fundo} />
 }
 
 /** Saldo no topo, ao lado do cronômetro. */
@@ -50,13 +94,15 @@ export function WalletSync() {
 export function WalletPill({ full = false }: { full?: boolean }) {
   const w = useWallet()
   if (!w) return null
+  const legend = dailyShop(toISODate(new Date())).picks.some((id) => ITEM[id]?.rarity === 'lendario' && !w.owned.has(id))
   return (
     <NavLink
       to="/carteira"
-      title={w.pending ? `${brl(w.pending)} caem na sexta` : 'Carteira'}
-      className={`act-btn flex h-10 items-center gap-1.5 rounded-full border border-[#f6dfa0] bg-[#fffaf0] ${full ? 'pr-3' : 'pr-1.5 lg:pr-3'} pl-1.5 font-display text-[13px] font-extrabold text-[#7a5200] tabular-nums transition hover:border-[#f0c75a]`}
+      title={legend ? 'Tem item lendário na vitrine hoje' : w.pending ? `${brl(w.pending)} caem na sexta` : 'Carteira'}
+      className={`act-btn relative flex h-10 items-center gap-1.5 rounded-full border border-[#f6dfa0] bg-[#fffaf0] ${full ? 'pr-3' : 'pr-1.5 lg:pr-3'} pl-1.5 font-display text-[13px] font-extrabold text-[#7a5200] tabular-nums transition hover:border-[#f0c75a]`}
     >
       <Coin size={24} />
+      {legend && <span className="pill-legend absolute -top-1 -right-1 h-3 w-3 rounded-full border-2 border-white bg-[#ffb02e]" />}
       <span className={full ? '' : 'hidden lg:inline'}>{brl(w.saldo)}</span>
       {w.pending > 0 && <span className={`${full ? '' : 'hidden xl:inline '}ml-0.5 rounded-full bg-[#e9f9f2] px-1.5 py-0.5 text-[10px] font-bold text-[#0f8a63]`}>+{Math.round(w.pending).toLocaleString('pt-BR')}</span>}
     </NavLink>

@@ -249,6 +249,193 @@ export function Cadeira() {
   )
 }
 
+/* ---------------- Exclusivos da vitrine ---------------- */
+
+export function Globo() {
+  return (
+    <g>
+      <ellipse cx="60" cy="107" rx="22" ry="3.5" fill="#0b1026" opacity=".14" />
+      <defs>
+        <clipPath id="glb-c">
+          <circle cx="60" cy="52" r="30" />
+        </clipPath>
+        <radialGradient id="glb-s" cx=".35" cy=".3" r=".75">
+          <stop offset="0" stopColor="#8fd3ff" />
+          <stop offset="1" stopColor="#2f7fd8" />
+        </radialGradient>
+      </defs>
+      <path d="M50 104 L70 104 L66 94 L54 94 Z" fill={S.woodDark} />
+      <rect x="40" y="102" width="40" height="6" rx="3" fill={S.wood} />
+      <rect x="58" y="82" width="4" height="14" fill="#c9a24d" />
+      <path d="M26 52 A34 34 0 0 0 94 52" fill="none" stroke="#c9a24d" strokeWidth="4" transform="rotate(-20 60 52)" />
+      <circle cx="60" cy="52" r="30" fill="url(#glb-s)" />
+      <g clipPath="url(#glb-c)">
+        <g className="shop-globe">
+          {[0, 120].map((dx) => (
+            <g key={dx} transform={`translate(${dx} 0)`} fill="#4fc77a">
+              <path d="M30 34 Q42 26 52 34 Q56 44 48 50 Q50 60 42 66 Q34 60 34 52 Q26 44 30 34 Z" />
+              <path d="M64 44 Q74 38 84 44 Q90 56 82 62 Q74 70 68 60 Q60 54 64 44 Z" />
+              <path d="M92 28 Q104 24 112 32 Q108 40 98 40 Q90 36 92 28 Z" />
+              <path d="M100 58 Q110 54 116 62 Q112 74 102 72 Q96 66 100 58 Z" />
+              <path d="M44 74 Q54 70 60 78 L50 82 Z" />
+            </g>
+          ))}
+        </g>
+      </g>
+      <ellipse cx="50" cy="40" rx="10" ry="6" fill="#fff" opacity=".3" transform="rotate(-30 50 40)" />
+    </g>
+  )
+}
+
+export function Lava() {
+  return (
+    <g>
+      <ellipse cx="60" cy="107" rx="18" ry="3" fill="#0b1026" opacity=".14" />
+      <defs>
+        <linearGradient id="lava-g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffb0d8" />
+          <stop offset="1" stopColor="#c86bff" />
+        </linearGradient>
+        <clipPath id="lava-c">
+          <path d="M50 30 L70 30 L78 82 L42 82 Z" />
+        </clipPath>
+      </defs>
+      <path d="M48 22 L72 22 L70 30 L50 30 Z" fill="#b9c0ce" />
+      <path d="M50 30 L70 30 L78 82 L42 82 Z" fill="url(#lava-g)" />
+      <g clipPath="url(#lava-c)">
+        <ellipse className="shop-lava" cx="58" cy="70" rx="9" ry="11" fill="#ff7a3d" />
+        <ellipse className="shop-lava" style={{ animationDelay: '-2.4s', animationDuration: '6.5s' }} cx="64" cy="60" rx="6" ry="7" fill="#ffb02e" />
+        <ellipse className="shop-lava" style={{ animationDelay: '-4s', animationDuration: '7.5s' }} cx="54" cy="76" rx="5" ry="5" fill="#ff5d6c" />
+      </g>
+      <path d="M53 34 L48 78" stroke="#fff" strokeOpacity=".35" strokeWidth="3" strokeLinecap="round" />
+      <path d="M42 82 L78 82 L84 106 L36 106 Z" fill="#9aa3b5" />
+      <path d="M42 82 L78 82 L79 88 L41 88 Z" fill="#c9ced8" />
+    </g>
+  )
+}
+
+export function Aquario() {
+  return (
+    <g>
+      <ellipse cx="60" cy="108" rx="48" ry="3.5" fill="#0b1026" opacity=".14" />
+      <defs>
+        <linearGradient id="aq-w" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#7fd8ff" />
+          <stop offset="1" stopColor="#2f9fd8" />
+        </linearGradient>
+        <clipPath id="aq-c">
+          <rect x="14" y="40" width="92" height="64" rx="4" />
+        </clipPath>
+      </defs>
+      <rect x="14" y="40" width="92" height="64" rx="4" fill="#e6f6ff" />
+      <g clipPath="url(#aq-c)">
+        <rect x="14" y="48" width="92" height="56" fill="url(#aq-w)" />
+        <path d="M14 96 Q40 88 60 94 Q84 100 106 92 L106 104 L14 104 Z" fill="#f2d49a" />
+        <path className="shop-sway" d="M30 96 Q26 82 32 72 Q36 82 32 96" fill="#2fbf71" />
+        <path className="shop-sway" style={{ animationDelay: '-1s' }} d="M90 96 Q86 78 94 66 Q98 80 94 96" fill="#27ad65" />
+        <g className="shop-swim">
+          <path d="M44 66 Q52 58 62 66 Q52 74 44 66 Z" fill="#ff8a3d" />
+          <path d="M62 66 L70 60 L70 72 Z" fill="#ff8a3d" />
+          <circle cx="49" cy="65" r="1.4" fill="#23263a" />
+        </g>
+        <g className="shop-swim" style={{ animationDelay: '-3s', animationDirection: 'reverse' }}>
+          <path d="M70 82 Q76 76 84 82 Q76 88 70 82 Z" fill="#ffd34d" />
+          <path d="M70 82 L64 78 L64 86 Z" fill="#ffd34d" />
+          <circle cx="80" cy="81" r="1.2" fill="#23263a" />
+        </g>
+        {[0, 1, 2].map((i) => (
+          <circle key={i} className="shop-bubble" style={{ animationDelay: `${i * 0.7}s` }} cx={36 + i * 3} cy="90" r={1.6 + i * 0.4} fill="#fff" opacity=".8" />
+        ))}
+      </g>
+      <rect x="14" y="40" width="92" height="64" rx="4" fill="none" stroke="#bfe6ff" strokeWidth="2" />
+      <rect x="10" y="36" width="100" height="7" rx="3" fill="#3a3f4d" />
+      <path d="M20 50 L20 96" stroke="#fff" strokeOpacity=".4" strokeWidth="3" strokeLinecap="round" />
+    </g>
+  )
+}
+
+export function Trofeu() {
+  return (
+    <g>
+      <ellipse cx="60" cy="107" rx="24" ry="3.5" fill="#0b1026" opacity=".14" />
+      <defs>
+        <linearGradient id="tr-g" x1="0" x2="1">
+          <stop offset="0" stopColor="#ffe27a" />
+          <stop offset="1" stopColor="#f0a91c" />
+        </linearGradient>
+      </defs>
+      <rect x="38" y="92" width="44" height="14" rx="3" fill={S.woodDark} />
+      <rect x="46" y="95" width="28" height="7" rx="1.5" fill="#ffe27a" opacity=".8" />
+      <path d="M54 78 L66 78 L70 92 L50 92 Z" fill="#f0a91c" />
+      <path d="M30 26 Q22 26 22 38 Q22 52 40 58" fill="none" stroke="#f0a91c" strokeWidth="5" />
+      <path d="M90 26 Q98 26 98 38 Q98 52 80 58" fill="none" stroke="#f0a91c" strokeWidth="5" />
+      <path d="M32 18 L88 18 Q88 64 60 74 Q32 64 32 18 Z" fill="url(#tr-g)" />
+      <rect x="30" y="14" width="60" height="8" rx="3" fill="#ffcf4d" />
+      <path d={`M60 30 L63.5 38 L72 38.6 L65.4 44 L67.6 52.4 L60 47.6 L52.4 52.4 L54.6 44 L48 38.6 L56.5 38 Z`} fill="#fff8dc" />
+      <path className="shop-glint" d="M40 24 Q40 48 50 62" fill="none" stroke="#fff" strokeOpacity=".6" strokeWidth="3.4" strokeLinecap="round" />
+    </g>
+  )
+}
+
+export function Gato() {
+  return (
+    <g>
+      <ellipse cx="60" cy="108" rx="44" ry="4" fill="#0b1026" opacity=".12" />
+      <ellipse cx="60" cy="100" rx="46" ry="10" fill="#7c6bff" />
+      <ellipse cx="60" cy="97" rx="42" ry="8" fill="#9d90ff" />
+      <g className="shop-breathe" style={{ transformOrigin: '60px 96px' }}>
+        <path d="M86 92 Q104 96 100 80 Q96 72 88 78" fill="none" stroke="#f08a3c" strokeWidth="7" strokeLinecap="round" />
+        <ellipse cx="62" cy="80" rx="30" ry="16" fill="#ffa552" />
+        <path d="M44 72 Q48 82 44 92 M58 66 Q62 78 58 94 M72 68 Q76 80 72 94" fill="none" stroke="#e0782e" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="36" cy="82" r="14" fill="#ffa552" />
+        <path d="M26 74 L24 62 L34 70 Z M40 70 L46 60 L48 72 Z" fill="#ffa552" />
+        <path d="M27 72 L26 65 L32 70 Z" fill="#ffc6d8" />
+        <path d="M28 84 Q31 86 34 84 M38 84 Q41 86 44 84" fill="none" stroke="#5a3214" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M34 88 L36 90 L38 88" fill="none" stroke="#5a3214" strokeWidth="1.4" strokeLinecap="round" />
+        <ellipse cx="40" cy="94" rx="6" ry="3.4" fill="#fff1e2" />
+      </g>
+      <g className="capi-z" fill="#7c6bff" fontFamily="Sora, sans-serif" fontWeight="800">
+        <text x="20" y="54" fontSize="12">
+          z
+        </text>
+        <text x="12" y="42" fontSize="9">
+          z
+        </text>
+      </g>
+    </g>
+  )
+}
+
+export function Vinil() {
+  return (
+    <g>
+      <ellipse cx="60" cy="108" rx="50" ry="3.5" fill="#0b1026" opacity=".14" />
+      <rect x="8" y="64" width="104" height="40" rx="6" fill={S.woodDark} />
+      <rect x="8" y="60" width="104" height="12" rx="5" fill={S.wood} />
+      <ellipse cx="50" cy="63.5" rx="36" ry="9" fill="#0b0c10" />
+      <g transform="translate(50 62) scale(1 0.25)">
+        <g className="shop-spin" style={{ transformOrigin: '0px 0px' }}>
+          <circle r="36" fill="#14161d" />
+          <circle r="27" fill="none" stroke="#2b2f3a" strokeWidth="1.6" />
+          <circle r="19" fill="none" stroke="#2b2f3a" strokeWidth="1.6" />
+          <circle r="11" fill="#ff5d8f" />
+          <rect x="-3" y="-11" width="6" height="7" rx="2" fill="#fff" opacity=".7" />
+          <path d="M-30 -14 A33 33 0 0 1 -10 -31" fill="none" stroke="#fff" strokeOpacity=".22" strokeWidth="4" strokeLinecap="round" />
+        </g>
+      </g>
+      <circle cx="98" cy="62" r="5" fill="#c9ced8" />
+      <path d="M98 62 L80 52 L66 58" fill="none" stroke="#c9ced8" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="96" cy="86" r="4" fill="#ffd34d" />
+      <circle cx="84" cy="86" r="4" fill="#2fcf9b" />
+      <g className="shop-note" fill="#7c6bff">
+        <ellipse cx="100" cy="36" rx="4.4" ry="3.4" transform="rotate(-20 100 36)" />
+        <rect x="103" y="18" width="2" height="18" />
+        <path d="M103 18 Q112 20 110 28" fill="none" stroke="#7c6bff" strokeWidth="2" />
+      </g>
+    </g>
+  )
+}
+
 /** Notebook velho (já vem na mesa). */
 function Notebook() {
   return (
@@ -601,6 +788,53 @@ export function DeskScene({ items, home, mendi }: { items: Set<string>; home: nu
           </Place>
         )}
 
+        {/* prateleira (exclusivos) */}
+        {(has('trofeu') || has('globo') || has('lava')) && (
+          <g>
+            <rect x="612" y="150" width="172" height="9" rx="3" fill={S.woodDark} />
+            <rect x="612" y="148" width="172" height="5" rx="2.5" fill={S.woodLight} />
+            <path d="M630 159 L640 172 M766 159 L756 172" stroke={S.woodDark} strokeWidth="5" strokeLinecap="round" />
+          </g>
+        )}
+        {has('trofeu') && (
+          <Place x={616} bottom={149} w={66}>
+            <Trofeu />
+          </Place>
+        )}
+        {has('globo') && (
+          <Place x={672} bottom={149} w={66}>
+            <Globo />
+          </Place>
+        )}
+        {has('lava') && (
+          <Place x={728} bottom={149} w={58}>
+            <Lava />
+          </Place>
+        )}
+
+        {/* rack no chão (aquário e toca-discos) */}
+        {(has('aquario') || has('vinil')) && (
+          <g>
+            <ellipse cx="100" cy="414" rx="82" ry="6" fill="#0b1026" opacity=".1" />
+            <rect x="22" y="352" width="156" height="58" rx="5" fill={S.wood} />
+            <rect x="22" y="348" width="156" height="8" rx="3" fill={S.woodLight} />
+            <rect x="30" y="362" width="66" height="40" rx="3" fill={S.woodLight} />
+            <rect x="104" y="362" width="66" height="40" rx="3" fill={S.woodLight} />
+            <rect x="86" y="378" width="6" height="10" rx="3" fill={S.woodDark} />
+            <rect x="108" y="378" width="6" height="10" rx="3" fill={S.woodDark} />
+          </g>
+        )}
+        {has('aquario') && (
+          <Place x={18} bottom={350} w={86}>
+            <Aquario />
+          </Place>
+        )}
+        {has('vinil') && (
+          <Place x={has('aquario') ? 96 : 52} bottom={350} w={86}>
+            <Vinil />
+          </Place>
+        )}
+
         {/* luz da luminária na mesa */}
         {has('luminaria') && <ellipse cx="282" cy={DESK + 2} rx="80" ry="14" fill="url(#dk-lamp)" />}
 
@@ -649,6 +883,13 @@ export function DeskScene({ items, home, mendi }: { items: Set<string>; home: nu
           </Place>
         )}
 
+        {/* gato dormindo embaixo da mesa */}
+        {has('gato') && (
+          <Place x={250} bottom={412} w={112}>
+            <Gato />
+          </Place>
+        )}
+
         {/* tapete e cadeira */}
         <ellipse cx="690" cy="412" rx="98" ry="16" fill="#3e63f2" opacity=".18" />
         <ellipse cx="690" cy="412" rx="76" ry="11" fill="#3e63f2" opacity=".14" />
@@ -672,7 +913,7 @@ export function DeskScene({ items, home, mendi }: { items: Set<string>; home: nu
 
 /** Miniatura de um item da mesa (cartão da loja). */
 export function DeskItemArt({ id }: { id: string }) {
-  const map: Record<string, ReactNode> = { planta: <Planta />, poster: <Poster />, quadro: <Quadro />, luminaria: <Luminaria />, teclado: <Teclado />, cafeteira: <Cafeteira />, monitor: <Monitor />, cadeira: <Cadeira />, cafe: <CafeArt />, troca: <TrocaArt />, folga: <FolgaArt /> }
+  const map: Record<string, ReactNode> = { planta: <Planta />, poster: <Poster />, quadro: <Quadro />, luminaria: <Luminaria />, teclado: <Teclado />, cafeteira: <Cafeteira />, monitor: <Monitor />, cadeira: <Cadeira />, cafe: <CafeArt />, troca: <TrocaArt />, folga: <FolgaArt />, globo: <Globo />, lava: <Lava />, aquario: <Aquario />, trofeu: <Trofeu />, gato: <Gato />, vinil: <Vinil /> }
   return (
     <svg viewBox="0 0 120 120" className="h-full w-full" aria-hidden="true">
       {map[id]}

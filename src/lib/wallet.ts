@@ -1,5 +1,6 @@
 import type { CareerExam, CareerMark, CodeChallenge, OfficeProject, SqlChallenge, SqlProject, WalletEvent } from '../db/types'
 import { ROLES, type Role } from './career'
+import { ITEM } from './shopCatalog'
 
 /*
  * Salário do modo carreira. Dinheiro de mentira: não compra cargo, nota nem requisito.
@@ -65,57 +66,10 @@ export function walletEarnings(code: CodeChallenge[], sql: SqlChallenge[], proje
   return out.sort((a, b) => a.at - b.at)
 }
 
-/* ---------------- Loja ---------------- */
+/* ---------------- Loja (catálogo em shopCatalog.ts) ---------------- */
 
-export type ShopCat = 'mesa' | 'mendi' | 'casa' | 'tema' | 'conforto'
-export type OutfitSlot = 'chapeu' | 'oculos' | 'pescoco' | 'roupa'
-export interface ShopItem {
-  id: string
-  cat: ShopCat
-  name: string
-  price: number
-  slot?: OutfitSlot
-  /** Casa: 0 é a inicial. */
-  level?: number
-  rare?: boolean
-  /** Consumível: some quando usa. */
-  use?: 'folga' | 'cafe' | 'troca'
-}
+export { ITEM, SHOP, type ShopCat, type ShopItem, type OutfitSlot } from './shopCatalog'
 
-export const SHOP: ShopItem[] = [
-  { id: 'planta', cat: 'mesa', name: 'Plantinha', price: 150 },
-  { id: 'poster', cat: 'mesa', name: 'Pôster', price: 220 },
-  { id: 'quadro', cat: 'mesa', name: 'Quadro de post-its', price: 260 },
-  { id: 'luminaria', cat: 'mesa', name: 'Luminária', price: 320 },
-  { id: 'teclado', cat: 'mesa', name: 'Teclado mecânico', price: 480 },
-  { id: 'cafeteira', cat: 'mesa', name: 'Cafeteira', price: 620 },
-  { id: 'monitor', cat: 'mesa', name: 'Segundo monitor', price: 950 },
-  { id: 'cadeira', cat: 'mesa', name: 'Cadeira gamer', price: 1400 },
-
-  { id: 'bone', cat: 'mendi', slot: 'chapeu', name: 'Boné', price: 260 },
-  { id: 'gorro', cat: 'mendi', slot: 'chapeu', name: 'Gorro', price: 320 },
-  { id: 'coroa', cat: 'mendi', slot: 'chapeu', name: 'Coroa', price: 5000, rare: true },
-  { id: 'oculos', cat: 'mendi', slot: 'oculos', name: 'Óculos redondo', price: 360 },
-  { id: 'escuros', cat: 'mendi', slot: 'oculos', name: 'Óculos escuros', price: 520 },
-  { id: 'cachecol', cat: 'mendi', slot: 'pescoco', name: 'Cachecol', price: 290 },
-  { id: 'gravata', cat: 'mendi', slot: 'pescoco', name: 'Gravata', price: 420 },
-  { id: 'moletom', cat: 'mendi', slot: 'roupa', name: 'Moletom da empresa', price: 740 },
-  { id: 'capa', cat: 'mendi', slot: 'roupa', name: 'Capa de herói', price: 4200, rare: true },
-
-  { id: 'casa-1', cat: 'casa', level: 1, name: 'Quitinete', price: 3000 },
-  { id: 'casa-2', cat: 'casa', level: 2, name: 'Apartamento', price: 9000 },
-  { id: 'casa-3', cat: 'casa', level: 3, name: 'Apê com varanda', price: 20000 },
-  { id: 'casa-4', cat: 'casa', level: 4, name: 'Casa com quintal', price: 45000 },
-
-  { id: 'tema-neon', cat: 'tema', name: 'Neon', price: 600 },
-  { id: 'tema-floresta', cat: 'tema', name: 'Floresta', price: 600 },
-  { id: 'tema-retro', cat: 'tema', name: 'Retrô', price: 850 },
-
-  { id: 'cafe', cat: 'conforto', use: 'cafe', name: 'Café', price: 40 },
-  { id: 'troca', cat: 'conforto', use: 'troca', name: 'Trocar tarefa', price: 80 },
-  { id: 'folga', cat: 'conforto', use: 'folga', name: 'Dia de folga', price: 800 },
-]
-export const ITEM = Object.fromEntries(SHOP.map((i) => [i.id, i])) as Record<string, ShopItem>
 export const HOME_NAMES = ['Quarto na casa da família', 'Quitinete', 'Apartamento', 'Apê com varanda', 'Casa com quintal']
 /** Aluguel, luz e internet por semana trabalhada, por casa. */
 export const BILLS = [0, 120, 260, 480, 760]
@@ -203,7 +157,9 @@ export function computeWallet(earnings: Earning[], events: WalletEvent[], now = 
       if (w.kind === 'compra') {
         saldo -= w.amount
         const it = ITEM[w.item ?? '']
-        if (it?.use) used.push(w)
+        if (w.item === 'caixa') {
+          if (w.ref) owned.add(w.ref)
+        } else if (it?.use) used.push(w)
         else if (w.item) owned.add(w.item)
         if (it?.level) home = Math.max(home, it.level)
       } else if (w.kind === 'deposito') {
