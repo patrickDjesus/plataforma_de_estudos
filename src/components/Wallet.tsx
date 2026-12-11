@@ -113,14 +113,44 @@ export function WalletPill({ full = false }: { full?: boolean }) {
   return (
     <NavLink
       to="/carteira"
-      title={legend ? 'Tem item lendário na vitrine hoje' : w.pending ? `${brl(w.pending)} caem na sexta` : 'Carteira'}
+      title={legend ? 'Tem item lendário na vitrine hoje' : w.weekEarned ? `${brl(w.weekEarned)} ganhos nesta semana` : 'Carteira'}
       className={`act-btn relative flex h-10 items-center gap-1.5 rounded-full border border-[#f6dfa0] bg-[#fffaf0] ${full ? 'pr-3' : 'pr-1.5 lg:pr-3'} pl-1.5 font-display text-[13px] font-extrabold text-[#7a5200] tabular-nums transition hover:border-[#f0c75a]`}
     >
       <Coin size={24} />
       {legend && <span className="pill-legend absolute -top-1 -right-1 h-3 w-3 rounded-full border-2 border-white bg-[#ffb02e]" />}
       <span className={full ? '' : 'hidden lg:inline'}>{brl(w.saldo)}</span>
-      {w.pending > 0 && <span className={`${full ? '' : 'hidden xl:inline '}ml-0.5 rounded-full bg-[#e9f9f2] px-1.5 py-0.5 text-[10px] font-bold text-[#0f8a63]`}>+{Math.round(w.pending).toLocaleString('pt-BR')}</span>}
+      <EarnPop earned={w.earned} />
     </NavLink>
+  )
+}
+
+let lastEarnSound = 0
+
+/** Salário na hora: quando entra dinheiro de trabalho, sobe um "+R$" do selo do saldo. */
+function EarnPop({ earned }: { earned: number }) {
+  const prev = useRef<number | null>(null)
+  const [pops, setPops] = useState<{ id: number; amount: number }[]>([])
+  useEffect(() => {
+    const before = prev.current
+    prev.current = earned
+    if (before === null || earned <= before) return
+    const id = Date.now() + Math.random()
+    setPops((p) => [...p, { id, amount: earned - before }])
+    if (Date.now() - lastEarnSound > 800) {
+      lastEarnSound = Date.now()
+      playSfx('cash')
+    }
+    const t = window.setTimeout(() => setPops((p) => p.filter((x) => x.id !== id)), 2200)
+    return () => window.clearTimeout(t)
+  }, [earned])
+  return (
+    <>
+      {pops.map((p) => (
+        <span key={p.id} className="earn-pop pointer-events-none absolute top-full left-1/2 z-50 mt-1 rounded-full bg-[#0f8a63] px-2 py-0.5 text-[12px] font-extrabold whitespace-nowrap text-white shadow-md">
+          +{brl(p.amount)}
+        </span>
+      ))}
+    </>
   )
 }
 
@@ -218,7 +248,7 @@ export function Holerite({ slip, onClose, quiet = false }: { slip: Payslip; onCl
             {slip.bills > 0 && <Row label={`Contas · ${HOME_NAMES[slip.home]}`} value={`−${brl(slip.bills)}`} tone="text-rose-600" />}
           </div>
           <div className="mx-5 mt-4 border-t-2 border-dashed border-[#e3e6ee] pt-4">
-            <div className="text-[11px] font-bold tracking-wider text-muted uppercase">Caiu na conta</div>
+            <div className="text-[11px] font-bold tracking-wider text-muted uppercase">Resultado da semana</div>
             <div className="flex items-center gap-2 font-display text-[40px] leading-none font-extrabold text-ink tabular-nums">
               <Coin size={34} />
               {brl(total)}

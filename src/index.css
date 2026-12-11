@@ -956,3 +956,7 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 @keyframes dance-mortal { 0% { transform: none } 12% { transform: scale(1.1, .86) } 30% { transform: translateY(-42%) rotate(-140deg) } 55% { transform: translateY(-46%) rotate(-300deg) } 75% { transform: translateY(0) rotate(-360deg) scale(1.08, .9) } 100% { transform: rotate(-360deg) } }
 .dance-loop { animation-iteration-count: infinite; animation-delay: .4s; }
 @media (prefers-reduced-motion: reduce) { .mendi-dance-pulinho, .mendi-dance-giro, .mendi-dance-dab, .mendi-dance-mortal, .dog-wag, .hamster-run, .parrot-bob, .bulb, .flag-wave, .led-hue, .cloud-drift, .flame-flick, .tag-wrap { animation: none !important; } }
+
+/* +R$ que sobe do selo do saldo quando o salário cai */
+.earn-pop { animation: earn-pop 2.2s cubic-bezier(.2,.8,.3,1) forwards; }
+@keyframes earn-pop { 0% { transform: translate(-50%, 6px) scale(.7); opacity: 0 } 12% { transform: translate(-50%, 0) scale(1.08); opacity: 1 } 70% { transform: translate(-50%, 2px) scale(1); opacity: 1 } 100% { transform: translate(-50%, 10px); opacity: 0 } }

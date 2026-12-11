@@ -5,7 +5,7 @@ import { ITEM, SETS } from './shopCatalog'
 /*
  * Salário do modo carreira. Dinheiro de mentira: não compra cargo, nota nem requisito.
  * Ganha por entrega (cargo × nota), bônus de projeto, sequência limpa e promoção.
- * O que entra na semana fica "a receber" e cai na conta toda sexta (holerite).
+ * O salário cai na conta na hora da entrega. Na sexta sai o holerite (resumo da semana), a poupança rende e as contas da casa são pagas.
  */
 
 /** Valor de uma entrega nota 10, por cargo. */
@@ -103,8 +103,11 @@ export interface Payslip {
 
 export interface Wallet {
   saldo: number
-  pending: number
-  pendingLines: Payslip['lines']
+  /** Quanto entrou nesta semana (já está no saldo). */
+  weekEarned: number
+  weekLines: Payslip['lines']
+  /** Total já ganho com trabalho (para o aviso de +R$ na hora). */
+  earned: number
   savings: number
   owned: Set<string>
   home: number
@@ -141,13 +144,17 @@ export function computeWallet(earnings: Earning[], events: WalletEvent[], now = 
   const owned = new Set<string>()
   const used: WalletEvent[] = []
   const payslips: Payslip[] = []
+  let earned = 0
   for (const ev of evs) {
-    if (ev.t === 'ganho') week.push(ev.e)
+    if (ev.t === 'ganho') {
+      week.push(ev.e)
+      saldo += ev.e.amount
+      earned += ev.e.amount
+    }
     else if (ev.t === 'sexta') {
       const gross = week.reduce((a, e) => a + e.amount, 0)
       const interest = Math.floor(savings * SAVINGS_RATE)
       savings += interest
-      saldo += gross
       const bills = gross > 0 ? Math.min(saldo, BILLS[home] ?? 0) : 0
       saldo -= bills
       if (gross || interest) payslips.push({ at: ev.at, lines: group(week), gross, interest, bills, home, net: gross + interest - bills })
@@ -181,8 +188,9 @@ export function computeWallet(earnings: Earning[], events: WalletEvent[], now = 
   for (const set of SETS) if (set.items.every((i) => owned.has(i))) owned.add(set.reward)
   return {
     saldo,
-    pending: week.reduce((a, e) => a + e.amount, 0),
-    pendingLines: group(week),
+    weekEarned: week.reduce((a, e) => a + e.amount, 0),
+    weekLines: group(week),
+    earned,
     savings,
     owned,
     home,

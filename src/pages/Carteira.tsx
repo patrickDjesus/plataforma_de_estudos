@@ -285,7 +285,6 @@ export function CarteiraPage() {
   const eq = settings.equip ?? {}
   const hidden = new Set(settings.deskHidden ?? [])
   const onDesk = new Set([...w.owned].filter((i) => ITEM[i]?.cat === 'mesa' && !hidden.has(i)))
-  const daysLeft = Math.max(0, Math.ceil((w.nextPayday - now) / 86_400_000))
   const midnight = new Date(now)
   midnight.setHours(24, 0, 0, 0)
   const left = midnight.getTime() - now
@@ -535,8 +534,8 @@ export function CarteiraPage() {
           <Stat icon={<Coin size={22} />} label="Saldo" value={brl(w.saldo)} big />
           <Stat
             icon={<CalendarClock size={20} className="text-[#0f8a63]" />}
-            label={daysLeft <= 1 ? 'Cai amanhã' : `Cai na sexta · ${daysLeft} dias`}
-            value={`+${brl(w.pending)}`}
+            label="Ganho nesta semana"
+            value={`+${brl(w.weekEarned)}`}
             tone="text-[#0f8a63]"
             extra={
               <button onClick={() => setSlips(true)} className="ml-auto inline-flex items-center gap-1 rounded-lg bg-[#f3f4f7] px-2.5 py-1 text-xs font-bold text-slate-600 hover:bg-[#e8eaef]">

@@ -33,14 +33,15 @@ describe('carteira', () => {
     expect(e.filter((x) => x.kind === 'sequencia')).toHaveLength(1)
   })
 
-  it('o ganho da semana fica a receber até sexta', () => {
+  it('o salário cai na hora e a sexta só fecha o holerite', () => {
     const earn: Earning[] = [{ at: MON, amount: 100, kind: 'treino' }]
     const before = computeWallet(earn, [], MON + DAY)
-    expect(before.saldo).toBe(0)
-    expect(before.pending).toBe(100)
+    expect(before.saldo).toBe(100)
+    expect(before.weekEarned).toBe(100)
+    expect(before.earned).toBe(100)
     const after = computeWallet(earn, [], FRI + 1000)
     expect(after.saldo).toBe(100)
-    expect(after.pending).toBe(0)
+    expect(after.weekEarned).toBe(0)
     expect(after.payslips[0].gross).toBe(100)
   })
 
