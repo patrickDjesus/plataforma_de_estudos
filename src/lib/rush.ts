@@ -437,6 +437,8 @@ ${plano}
 - Mire no erro do aluno: quem repetir o mesmo erro tem que errar de novo. Na resolução, inclua um aviso curto sobre esse erro.
 - Se der, pelo menos uma das variações deve ser de resposta aberta curta, pra não dar pra acertar por eliminação.
 - Use "materia": "${name(q.materia)}" e mantenha "conceito": "${q.conceito}".
+- TIPO: ${S.cfg.mix <= 0 || q.tipo === 'teoria' ? 'todas as variações são TEORIA (nenhum cálculo: a resposta sai do conceito, sem operar com números; "um passo a mais" vira um raciocínio a mais, não uma conta). Se a original tinha conta, cobre a mesma ideia sem conta (ex.: "o que acontece com a potência se...").' : 'mantenha CONTA, como a original.'}
+${TIPO_RULE}
 - Dificuldade da original: ${q.dificuldade ?? 4} de 10. Mantenha as variações nessa dificuldade (a última pode ser 1 ponto acima). ${DIF_SCALE}
 
 ${RULES}
@@ -602,6 +604,12 @@ export function normQ(S: RushState, x: Record<string, unknown>, materia: string)
   }
 }
 
+/** Modo só teoria: tira da fila as questões com conta (inclusive as que vieram antes e com rótulo errado). */
+export function purgeCalc(S: RushState) {
+  if (S.cfg.mix > 0) return
+  S.queue = S.queue.filter((q) => q.tipo !== 'conta' && !looksLikeCalc(q))
+}
+
 /** Aplica uma leva gerada à fila. */
 const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 
@@ -610,6 +618,7 @@ const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
  * na questão (ela às vezes devolve em outra ordem); a posição na lista só vale como reserva.
  */
 export function addBatch(S: RushState, plan: PlanSlot[], raw: Record<string, unknown>[], name?: (id: string) => string): number {
+  purgeCalc(S)
   const used = new Set<number>()
   const slotFor = (x: Record<string, unknown>, i: number): number => {
     const said = typeof x.materia === 'string' ? plain(x.materia) : ''
@@ -664,9 +673,10 @@ export const pendingFor = (S: RushState, fam: string, generating = 0) => S.queue
 
 /** Coloca as variações na fila nas posições combinadas. */
 export function addVariants(S: RushState, q: RushQ, raw: Record<string, unknown>[], n: number, opt: { offs?: number[]; long?: boolean }): Spawn | null {
+  purgeCalc(S)
   const list = raw
     .map((x) => normQ(S, x, q.materia))
-    .filter((v): v is RushQ => !!v)
+    .filter((v): v is RushQ => !!v && !(S.cfg.mix <= 0 && v.tipo === 'conta'))
     .slice(0, n)
   if (!list.length) return null
   const offs = opt.offs ?? OFFSETS[list.length]
@@ -820,6 +830,7 @@ function missionEvent(S: RushState, ev: MissionEv): Mission[] {
 // ---------- Fluxo ----------
 /** Vai para a próxima questão da fila. */
 export function advance(S: RushState, name: (id: string) => string) {
+  purgeCalc(S)
   S.current = S.queue.shift() ?? null
   S.phase = 'answer'
   S.last = null

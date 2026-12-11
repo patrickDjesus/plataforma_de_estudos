@@ -142,3 +142,16 @@ describe('teoria × conta', () => {
     expect(looksLikeCalc({ alternativas: ['1889', '1822', '1888', '1930', '1964'], resolucao: '1. A República foi proclamada em 1889.' })).toBe(false)
   })
 })
+
+describe('só teoria na revisão', () => {
+  it('variação com conta não entra e a fila perde as contas antigas', () => {
+    const S = defaultRushState()
+    S.cfg.mix = 0
+    const q = { id: 'x', family: 'x', materia: 'fis', conceito: 'Circuitos', topico: 'Eletricidade', tipo: 'teoria', formato: 'aberta', alternativas: [], enunciado: 'a', gabarito: 'b', resolucao: '', dificuldade: 4 } as unknown as RushQ
+    S.queue.push({ ...q, id: 'velha', tipo: 'teoria', resolucao: '1. P = 12/20 = 0,6' } as RushQ)
+    const conta = { enunciado: 'Calcule a razão P2/P1', formato: 'aberta', tipo: 'conta', valor: 4, unidade: '', resolucao: '1. P1 = 36/40' }
+    const teoria = { enunciado: 'Em paralelo, o brilho de cada lâmpada aumenta ou diminui?', formato: 'aberta', tipo: 'teoria', gabarito: 'aumenta', resolucao: '1. Cada uma recebe a tensão toda.' }
+    addVariants(S, q, [conta, teoria], 2, { offs: [0, 1] })
+    expect(S.queue.map((x) => x.enunciado)).toEqual(['Em paralelo, o brilho de cada lâmpada aumenta ou diminui?'])
+  })
+})
