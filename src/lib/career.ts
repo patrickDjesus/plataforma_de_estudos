@@ -1,4 +1,4 @@
-import type { CareerExam, CareerMark, CodeChallenge, OfficeProject, SqlChallenge, SqlProject } from '../db/types'
+import type { CareerExam, CareerMark, CodeChallenge, OfficeProject, OfficeTask, SqlChallenge, SqlProject, SqlTask } from '../db/types'
 
 export type Track = 'codigo' | 'banco'
 export const ROLES = ['Estagiário', 'Júnior', 'Júnior+', 'Pleno'] as const
@@ -72,7 +72,7 @@ export function computeCareer(marks: CareerMark[], projects: { role: string; at:
   for (const ev of evs) {
     if (ev.t === 'mark') {
       if (ev.m.role !== ROLES[i]) continue
-      scores.push(ev.m.fail ? 0 : ev.m.score)
+      if (!ev.m.pending) scores.push(ev.m.fail ? 0 : ev.m.score)
       if (!ev.m.fail) {
         count++
         days.add(dayKey(ev.m.at))
@@ -114,15 +114,46 @@ export function computeCareer(marks: CareerMark[], projects: { role: string; at:
 /** Nota da entrega: começa em 10, perde 2 por entrega devolvida, 1,5 por dica e 1 se passou do dobro da estimativa; mínimo 2. */
 export const deliveryScore = (failed: number, hints: number, overtime = false) => Math.max(2, Math.round((10 - 2 * failed - 1.5 * hints - (overtime ? 1 : 0)) * 10) / 10)
 
+/** Tema de cada tipo de tarefa do Empresarial (conta para "temas diferentes"). */
+export const OFFICE_TOPIC: Record<OfficeTask['kind'], string> = {
+  nova: 'Funcionalidade nova',
+  bug: 'Corrigir bug',
+  melhoria: 'Melhoria',
+  refatorar: 'Refatorar',
+  testes: 'Escrever testes',
+  otimizar: 'Otimizar',
+  revisao: 'Revisar código',
+}
+export const SQL_OFFICE_TOPIC: Record<SqlTask['kind'], string> = {
+  relatorio: 'Relatórios',
+  correcao: 'Corrigir dados',
+  estrutura: 'Estrutura das tabelas',
+  incidente: 'Incidentes',
+}
+
+/**
+ * Marcas de carreira de uma trilha. No Empresarial de código a nota que vale é a da avaliação final do projeto
+ * (a mesma que aparece para ele): cada tarefa entra na média com o menor entre a nota da entrega e a do projeto,
+ * e só depois que o projeto é avaliado. As tarefas do Empresarial ganham o tema pelo tipo do pedido.
+ */
 export function careerMarks(track: Track, code: CodeChallenge[], sql: SqlChallenge[], projects: OfficeProject[], sqlProjects: SqlProject[]): CareerMark[] {
   const out: CareerMark[] = []
   if (track === 'codigo') {
     for (const c of code) if (c.career) out.push(c.career)
     for (const c of sql) if (c.pipeline && c.career) out.push(c.career)
-    for (const p of projects) for (const t of p.tasks) if (t.career) out.push(t.career)
+    for (const p of projects)
+      for (const t of p.tasks) {
+        if (!t.career) continue
+        const graded = !!p.finishedAt && typeof p.grade === 'number'
+        out.push({
+          ...t.career,
+          topic: t.career.topic ?? OFFICE_TOPIC[t.kind],
+          ...(graded ? { score: Math.min(t.career.score, p.grade!) } : { pending: true }),
+        })
+      }
   } else {
     for (const c of sql) if (!c.pipeline && c.career) out.push(c.career)
-    for (const p of sqlProjects) for (const t of p.tasks) if (t.career) out.push(t.career)
+    for (const p of sqlProjects) for (const t of p.tasks) if (t.career) out.push({ ...t.career, topic: t.career.topic ?? SQL_OFFICE_TOPIC[t.kind] })
   }
   return out
 }

@@ -316,6 +316,8 @@ export interface CareerMark {
   topic?: string
   /** Viu a solução: entra na média com 0 e não conta como entrega. */
   fail?: boolean
+  /** Calculado (não salvo): tarefa de projeto do Empresarial ainda sem nota final; conta como entrega mas fica fora da média. */
+  pending?: boolean
 }
 
 /** Prova de promoção: 3 tarefas do cargo de cima, 60 min, precisa resolver todas. */

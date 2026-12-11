@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { REQS, computeCareer, deliveryScore } from './career'
-import type { CareerExam, CareerMark } from '../db/types'
+import { REQS, careerMarks, computeCareer, deliveryScore } from './career'
+import type { CareerExam, CareerMark, OfficeProject, SqlProject } from '../db/types'
 
 const DAY = 86_400_000
 const T0 = new Date(2026, 0, 5, 10).getTime()
@@ -89,5 +89,19 @@ describe('carreira', () => {
     expect(deliveryScore(1, 1)).toBe(6.5)
     expect(deliveryScore(0, 0, true)).toBe(9)
     expect(deliveryScore(9, 9)).toBe(2)
+  })
+
+  it('Empresarial: média usa a nota do projeto e só depois da avaliação; tipo do pedido conta como tema', () => {
+    const task = (kind: string, at: number) => ({ id: String(at), kind, done: true, attempts: 1, career: { role: 'Estagiário', score: 10, at } })
+    const proj = (grade: number | undefined, at: number) =>
+      ({ id: String(at), level: 'Estagiário', tasks: [task('nova', at), task('bug', at + 1), task('testes', at + 2)], ...(grade === undefined ? {} : { finishedAt: at + 3, grade }) }) as unknown as OfficeProject
+    const ms = careerMarks('codigo', [], [], [proj(6, T0), proj(undefined, T0 + DAY)], [])
+    expect(ms.filter((m) => !m.pending).map((m) => m.score)).toEqual([6, 6, 6])
+    const c = computeCareer(ms)
+    expect(c.avg).toBe(6)
+    expect(c.reqs.find((r) => r.id === 'entregas')!.have).toBe(6)
+    expect(c.reqs.find((r) => r.id === 'temas')!.have).toBe(3)
+    const sq = careerMarks('banco', [], [], [], [{ level: 'Estagiário', tasks: [{ kind: 'relatorio', career: { role: 'Estagiário', score: 8, at: T0 } }, { kind: 'correcao', career: { role: 'Estagiário', score: 8, at: T0 + 1 } }] } as unknown as SqlProject])
+    expect(computeCareer(sq).reqs.find((r) => r.id === 'temas')!.have).toBe(2)
   })
 })
