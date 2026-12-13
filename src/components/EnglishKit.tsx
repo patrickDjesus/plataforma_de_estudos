@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { Check, Square, Volume2 } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { Check, Snail, Square, Volume2 } from 'lucide-react'
 import { getSpeaker, type Speaker } from '../lib/tts'
 import { CEFR, cefrOf, levelProgress, type Cefr } from '../lib/english'
 import { AIError, getAI, type AIProvider } from '../lib/ai'
@@ -38,8 +38,8 @@ export function useSpeaker(): Speaker | null {
   return sp
 }
 
-/** Ouvir a frase em inglês (some quando não há voz neste aparelho). */
-export function ListenButton({ text, small = false, className = '' }: { text: string; small?: boolean; className?: string }) {
+/** Ouvir a frase em inglês (some quando não há voz neste aparelho). `slow`: devagar. */
+export function ListenButton({ text, small = false, slow = false, className = '' }: { text: string; small?: boolean; slow?: boolean; className?: string }) {
   const sp = useSpeaker()
   const [on, setOn] = useState(false)
   if (!sp || !text.trim()) return null
@@ -50,19 +50,42 @@ export function ListenButton({ text, small = false, className = '' }: { text: st
       return
     }
     setOn(true)
-    sp.speak(text)
+    sp.speak(text, { slow })
       .catch(() => undefined)
       .finally(() => setOn(false))
   }
+  const name = on ? 'Parar' : slow ? 'Ouvir devagar' : 'Ouvir'
+  const Icon = slow ? Snail : Volume2
   return (
     <button
       type="button"
       onClick={click}
-      aria-label={on ? 'Parar' : 'Ouvir'}
-      title={on ? 'Parar' : 'Ouvir'}
-      className={`grid shrink-0 place-items-center rounded-full transition hover:scale-105 ${small ? 'h-7 w-7' : 'h-9 w-9'} ${on ? 'bg-[#6a3fd6] text-white' : 'bg-[#f3eeff] text-[#6a3fd6]'} ${className}`}
+      aria-label={name}
+      title={name}
+      className={`grid shrink-0 place-items-center rounded-full transition hover:scale-110 active:scale-95 ${small ? 'h-8 w-8' : 'h-9 w-9'} ${on ? 'bg-[#6a3fd6] text-white shadow-[0_6px_14px_-6px_#6a3fd6]' : 'bg-[#f3eeff] text-[#6a3fd6] hover:bg-[#e9e0ff]'} ${className}`}
     >
-      {on ? <Square size={small ? 11 : 13} fill="currentColor" /> : <Volume2 size={small ? 14 : 17} />}
+      {on ? <Square size={small ? 11 : 13} fill="currentColor" /> : <Icon size={small ? 15 : 17} />}
+    </button>
+  )
+}
+
+const TONES = {
+  violeta: ['#9b6bff', '#6a3fd6'],
+  ambar: ['#ffb547', '#e8930b'],
+  rosa: ['#f472b6', '#d6337f'],
+} as const
+
+/** Botão de ação do Inglês: degradê, brilho e sobe ao passar o mouse (como "Começar Rush"). */
+export function EnBtn({ tone = 'violeta', big = false, className = '', children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: keyof typeof TONES; big?: boolean }) {
+  const [from, to] = TONES[tone]
+  return (
+    <button
+      type="button"
+      {...rest}
+      className={`act-btn en-btn inline-flex items-center justify-center gap-2 rounded-2xl font-display font-bold text-white disabled:opacity-50 ${big ? 'px-6 py-3.5 text-base' : 'px-4 py-2.5 text-[15px]'} ${className}`}
+      style={{ background: `linear-gradient(145deg, ${from}, ${to})`, boxShadow: `0 12px 22px -12px ${to}`, ...rest.style }}
+    >
+      {children}
     </button>
   )
 }
@@ -124,19 +147,21 @@ const join = (cur: string, t: string) => cur + (cur && !/\s$/.test(cur) ? ' ' : 
  * Resposta em inglês: fale (microfone em inglês) ou digite.
  * Ao parar o microfone, confere sozinho. Enter também confere.
  */
-export function SayIt({ onSubmit, onSkip, onInput, disabled = false, placeholder = 'Say it in English…', lang = 'en-US', submitLabel = 'Conferir' }: { onSubmit: (text: string) => void; onSkip?: () => void; onInput?: (has: boolean) => void; disabled?: boolean; placeholder?: string; lang?: 'en-US' | 'pt-BR'; submitLabel?: string }) {
+export function SayIt({ onSubmit, onSkip, onInput, disabled = false, placeholder = 'Say it in English…', lang = 'en-US', submitLabel = 'Conferir' }: { onSubmit: (text: string, spoken: boolean) => void; onSkip?: () => void; onInput?: (has: boolean) => void; disabled?: boolean; placeholder?: string; lang?: 'en-US' | 'pt-BR'; submitLabel?: string }) {
   const [text, setText] = useState('')
   const [partial, setPartial] = useState('')
   const ref = useRef(text)
   ref.current = text
   const area = useRef<HTMLTextAreaElement>(null)
+  const viaMic = useRef(false)
   useEffect(() => {
     if (!disabled) area.current?.focus()
   }, [disabled])
   const submit = (t = ref.current) => {
     const v = t.trim()
     if (!v || disabled) return
-    onSubmit(v)
+    onSubmit(v, viaMic.current)
+    viaMic.current = false
     setText('')
     setPartial('')
     onInput?.(false)
@@ -171,7 +196,10 @@ export function SayIt({ onSubmit, onSkip, onInput, disabled = false, placeholder
           color={EN_COLOR}
           onPartial={setPartial}
           onLive={(on) => {
-            if (on) onInput?.(true)
+            if (on) {
+              viaMic.current = true
+              onInput?.(true)
+            }
             // parou de falar: confere sozinho
             else window.setTimeout(() => submit(), 250)
           }}
@@ -182,9 +210,9 @@ export function SayIt({ onSubmit, onSkip, onInput, disabled = false, placeholder
         />
       </div>
       <div className="mt-2.5 flex flex-wrap gap-2">
-        <Btn variant="primary" onClick={() => submit()} disabled={disabled || !text.trim()}>
-          <Check size={16} /> {submitLabel}
-        </Btn>
+        <EnBtn onClick={() => submit()} disabled={disabled || !text.trim()}>
+          <Check size={17} strokeWidth={3} className="act-ic act-wiggle" /> {submitLabel}
+        </EnBtn>
         {onSkip && (
           <Btn variant="muted" onClick={onSkip} disabled={disabled}>
             Não sei

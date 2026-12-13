@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowRight, BookOpen, Check, Gamepad2, Headphones, Languages, Layers3, LineChart, Mic, MonitorPlay, MessagesSquare, Plus, Repeat2, Search, Trash2, Tv, X, Zap } from 'lucide-react'
+import { ArrowRight, AudioLines, Check, Layers3, LineChart, Mic, Plus, Repeat2, Search, Trash2, X, Zap } from 'lucide-react'
 import type { EnLog, EnPhrase } from '../db/types'
 import { deletePhrase, duePhrases, logEnglish, saveEnglishLevel, useEnLogs, useEnglishState, useEnglishSubject, usePhrases } from '../db/english'
 import { useActivityClock } from '../db/activity'
@@ -10,7 +10,9 @@ import { CEFR, CEFR_NAME, MAX_ROUNDS, OUTSIDE, ROUND_PHRASES, ROUND_TRANSLATIONS
 import { SceneBanner, englishScene } from '../components/Scenes'
 import { Capybara } from '../components/Capybara'
 import { Btn, Card, Tabs, inputCls } from '../components/ui'
-import { CEFR_GRAD, EN_COLOR, LevelBadge, LevelBar, ListenButton, Tile } from '../components/EnglishKit'
+import { CEFR_GRAD, EN_COLOR, EnBtn, LevelBadge, LevelBar, ListenButton } from '../components/EnglishKit'
+import { FlashArt, OutsideArt, PhrasesArt, SpeakArt, TrainArt } from '../components/EnglishArt'
+import { HowItSounds } from '../components/EnglishSound'
 import { BridgeCard, PhraseDrill, SpeakDrill, TranslateDrill, fetchTranslations } from '../components/EnglishDrills'
 import { EnglishPlacement } from '../components/EnglishPlacement'
 
@@ -19,9 +21,9 @@ const TABS: EnTab[] = ['hoje', 'falar', 'frases', 'progresso']
 type Mode = null | { kind: 'treino'; round: number } | { kind: 'nivel' } | { kind: 'frases'; list: EnPhrase[] }
 
 const STAGE = {
-  frases: { label: 'Frases', icon: Repeat2, grad: ['#ffd36b', '#e8930b'] },
-  traducao: { label: 'Relâmpago', icon: Zap, grad: ['#8aa3ff', '#3e63f2'] },
-  fala: { label: 'Fala', icon: Mic, grad: ['#f59ac6', '#d6337f'] },
+  frases: { label: 'Frases para lembrar', Art: PhrasesArt },
+  traducao: { label: 'Tradução relâmpago', Art: FlashArt },
+  fala: { label: 'Fala de 1 minuto', Art: SpeakArt },
 } as const
 
 /** Inglês: treino de produção (pensar em português e dizer em inglês), fala, banco de frases e progresso. */
@@ -132,9 +134,9 @@ function PlacementCta({ onStart, onSkip }: { onStart: () => void; onSkip: () => 
           ))}
         </div>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <Btn variant="primary" className="!px-6 !py-3 !text-base" onClick={onStart}>
-            Descobrir (8 min) <ArrowRight size={18} />
-          </Btn>
+          <EnBtn big onClick={onStart}>
+            Descobrir (8 min) <ArrowRight size={18} className="act-ic act-go" />
+          </EnBtn>
           <Btn variant="muted" onClick={onSkip}>
             Pular
           </Btn>
@@ -159,66 +161,14 @@ function TodayTab({ level, logs, due, onStart, onPhrases }: { level: number; log
   const phrasesToday = sumBy(todays, ['traducao', 'frases'], 'items')
   const stuck = sumBy(todays, PRACTICE, 'stuck')
   const rows = [
-    { k: 'frases' as const, name: 'Frases para lembrar', right: `${Math.min(due, ROUND_PHRASES)}` },
-    { k: 'traducao' as const, name: 'Tradução relâmpago', right: `${ROUND_TRANSLATIONS}` },
-    { k: 'fala' as const, name: 'Fala de 1 minuto', right: '1 min' },
+    { k: 'frases' as const, right: `${Math.min(due, ROUND_PHRASES)}` },
+    { k: 'traducao' as const, right: `${ROUND_TRANSLATIONS}` },
+    { k: 'fala' as const, right: '1 min', sub: theme },
   ].filter((r) => r.k !== 'frases' || due > 0)
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.35fr_1fr]">
-      <Card className="p-5 sm:p-6">
-        <div className="mb-4 flex items-center gap-3">
-          <Tile from="#b38cff" to="#6a3fd6" size={44}>
-            <Languages size={22} />
-          </Tile>
-          <div className="min-w-0 flex-1">
-            <h2 className="font-display text-xl font-bold">Treino de hoje</h2>
-            <div className="text-xs font-bold text-muted">10 min</div>
-          </div>
-          <span className="flex items-center gap-1" aria-label={`${rounds} de ${MAX_ROUNDS}`}>
-            {Array.from({ length: MAX_ROUNDS }, (_, i) => (
-              <span key={i} className="h-2.5 w-6 rounded-full" style={{ background: i < rounds ? '#22b573' : '#e6e8ee' }} />
-            ))}
-          </span>
-        </div>
-        <div className="space-y-2">
-          {rows.map((r) => {
-            const s = STAGE[r.k]
-            const Icon = s.icon
-            return (
-              <div key={r.k} className="flex items-center gap-3 rounded-2xl border border-line p-3">
-                <Tile from={s.grad[0]} to={s.grad[1]} size={36}>
-                  <Icon size={18} />
-                </Tile>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-bold">{r.name}</div>
-                  {r.k === 'fala' && <div className="truncate text-xs text-muted">{theme}</div>}
-                </div>
-                <span className="rounded-full bg-[#f1f2f5] px-2.5 py-0.5 text-xs font-bold text-slate-600 tabular-nums">{r.right}</span>
-              </div>
-            )
-          })}
-        </div>
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          {rounds === 0 ? (
-            <Btn variant="primary" className="!px-6 !py-3 !text-base" onClick={() => onStart(1)}>
-              Começar <ArrowRight size={18} />
-            </Btn>
-          ) : (
-            <>
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#eafaf3] px-3 py-2 text-sm font-bold text-[#0f8a63]">
-                <Check size={16} strokeWidth={3} /> {rounds >= MAX_ROUNDS ? '30 min feitos' : 'Feito'}
-              </span>
-              {rounds < MAX_ROUNDS && (
-                <Btn variant="primary" onClick={() => onStart(rounds + 1)}>
-                  <Plus size={16} /> Mais 10 min
-                </Btn>
-              )}
-            </>
-          )}
-          {done && rounds === 0 && <span className="text-xs font-bold text-[#0f8a63]">Obrigatório feito</span>}
-        </div>
-      </Card>
+      <TrainHero rounds={rounds} rows={rows} done={done} onStart={() => onStart(rounds + 1)} />
 
       <div className="space-y-5">
         <Card className="p-5">
@@ -242,14 +192,126 @@ function TodayTab({ level, logs, due, onStart, onPhrases }: { level: number; log
             ))}
           </div>
           {due > 0 && (
-            <button onClick={onPhrases} className="mt-3 flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-bold text-[#6a3fd6] hover:bg-[#f6f3ff]">
-              <Layers3 size={16} /> {due} {due === 1 ? 'frase para revisar' : 'frases para revisar'} <ArrowRight size={14} className="ml-auto" />
+            <button onClick={onPhrases} className="en-hov mt-3 flex w-full items-center gap-3 rounded-2xl border border-line px-3 py-2 text-left transition hover:-translate-y-0.5 hover:border-[#f3c98a] hover:shadow-[0_10px_20px_-14px_#e8930b]">
+              <PhrasesArt size={36} />
+              <span className="flex-1 text-sm font-bold">{due} {due === 1 ? 'frase para revisar' : 'frases para revisar'}</span>
+              <ArrowRight size={16} className="text-[#e8930b]" />
             </button>
           )}
         </Card>
         <BridgeCard level={level} compact />
       </div>
     </div>
+  )
+}
+
+/** Cartão do treino de hoje: ilustrado com a Mendi, igual às portas das Questões. */
+function TrainHero({ rounds, rows, done, onStart }: { rounds: number; rows: { k: keyof typeof STAGE; right: string; sub?: string }[]; done: boolean; onStart: () => void }) {
+  const full = rounds >= MAX_ROUNDS
+  const cta = full ? '30 min feitos' : rounds ? '+10 min' : 'Começar'
+  return (
+    <button
+      onClick={() => {
+        if (full) return
+        playSfx('whoosh')
+        onStart()
+      }}
+      onMouseEnter={() => !full && playSfx('blip')}
+      aria-disabled={full}
+      className={`en-hero group relative block w-full overflow-hidden rounded-[26px] p-5 text-left text-white shadow-[0_18px_34px_-20px_rgba(45,20,120,0.7)] ring-1 ring-black/5 outline-none focus-visible:ring-4 focus-visible:ring-[#6a3fd6]/40 sm:p-6 ${full ? 'cursor-default' : ''}`}
+      style={{ background: 'linear-gradient(135deg, #3e63f2 0%, #6a4dff 52%, #9b5cf0 100%)' }}
+    >
+      <svg viewBox="0 0 260 300" preserveAspectRatio="xMaxYMax meet" className="essential-motion pointer-events-none absolute right-0 bottom-0 hidden h-full w-[44%] sm:block" aria-hidden>
+        <circle cx="168" cy="196" r="92" fill="#fff" opacity=".08" />
+        <circle cx="236" cy="40" r="46" fill="#fff" opacity=".06" />
+        {[
+          [36, 120, 4, 0],
+          [232, 120, 3, 0.7],
+          [120, 30, 3.5, 1.2],
+          [22, 236, 3, 1.6],
+        ].map(([x, y, r, d]) => (
+          <path key={`${x}-${y}`} className="rk-twinkle" style={{ animationDelay: `${d}s` }} d={`M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r}Z`} fill="#ffe27a" />
+        ))}
+        <g fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round">
+          <path className="en-wave" d="M78 150 a30 30 0 0 0 0 40" />
+          <path className="en-wave" style={{ animationDelay: '.3s' }} d="M64 140 a46 46 0 0 0 0 60" opacity=".6" />
+        </g>
+        <g className="en-float">
+          <rect x="14" y="56" width="74" height="34" rx="12" fill="#fff" />
+          <path d="M30 90 l-4 10 12 -10Z" fill="#fff" />
+          <text x="51" y="79" textAnchor="middle" fontFamily="Sora, sans-serif" fontSize="17" fontWeight="800" fill="#6a4dff">
+            Hey!
+          </text>
+        </g>
+        <g className="en-float" style={{ animationDelay: '-1.4s' }}>
+          <rect x="128" y="10" width="112" height="34" rx="12" fill="#ffd34d" />
+          <path d="M210 44 l6 10 4 -10Z" fill="#ffd34d" />
+          <text x="184" y="33" textAnchor="middle" fontFamily="Sora, sans-serif" fontSize="15" fontWeight="800" fill="#5a2a00">
+            What&apos;s up?
+          </text>
+        </g>
+        <ellipse cx="172" cy="292" rx="58" ry="7" fill="#000" opacity=".14" />
+        <g transform="translate(96 126)">
+          <g className="en-capi">
+            <Capybara pose="focado" size={160} />
+          </g>
+        </g>
+      </svg>
+      <span className="qm-shine pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+
+      <div className="relative z-10 sm:max-w-[58%]">
+        <div className="flex items-center gap-3">
+          <span className="rounded-[18px] bg-white/15 p-1">
+            <TrainArt size={46} live />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="font-display text-[23px] leading-none font-extrabold drop-shadow-[0_2px_4px_rgba(0,0,0,.18)] sm:text-[26px]">Treino de hoje</div>
+            <div className="mt-1.5 flex items-center gap-2">
+              <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">10 min</span>
+              <span className="flex items-center gap-1" aria-label={`${rounds} de ${MAX_ROUNDS}`}>
+                {Array.from({ length: MAX_ROUNDS }, (_, i) => (
+                  <span key={i} className="h-2 w-5 rounded-full" style={{ background: i < rounds ? '#7ef0b5' : 'rgba(255,255,255,.28)' }} />
+                ))}
+              </span>
+            </div>
+          </div>
+          <span className="sm:hidden">
+            <Capybara pose="focado" size={62} />
+          </span>
+        </div>
+        <div className="mt-4 space-y-2">
+          {rows.map((r) => {
+            const { Art, label } = STAGE[r.k]
+            return (
+              <div key={r.k} className="flex items-center gap-3 rounded-2xl bg-white/[.13] px-2.5 py-2 ring-1 ring-white/15 backdrop-blur-[2px]">
+                <Art size={38} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] leading-tight font-bold">{label}</div>
+                  {r.sub && <div className="truncate text-[11.5px] font-semibold text-white/75">{r.sub}</div>}
+                </div>
+                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold tabular-nums">{r.right}</span>
+              </div>
+            )
+          })}
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <span className={`inline-flex items-center gap-1.5 rounded-2xl bg-white px-6 py-2.5 text-[13px] font-extrabold tracking-wide uppercase shadow-[0_8px_16px_-8px_rgba(0,0,0,.4)] transition ${full ? 'text-[#0f8a63]' : 'text-[#5b3fd6] group-hover:-translate-y-0.5'}`}>
+            {full ? <Check size={15} strokeWidth={3} /> : rounds ? <Plus size={15} strokeWidth={3} /> : null}
+            {cta} {!full && '▸'}
+          </span>
+          {rounds > 0 && !full && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#7ef0b5] px-2.5 py-1 text-[11px] font-extrabold text-[#0b5c43]">
+              <Check size={12} strokeWidth={3.4} /> Feito
+            </span>
+          )}
+          {done && rounds === 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#7ef0b5] px-2.5 py-1 text-[11px] font-extrabold text-[#0b5c43]">
+              <Check size={12} strokeWidth={3.4} /> Obrigatório feito
+            </span>
+          )}
+        </div>
+      </div>
+    </button>
   )
 }
 
@@ -305,11 +367,15 @@ function Trainer({ level, round, onClose, onMore }: { level: number; round: numb
           <FocusHead title={round > 1 ? `Treino · ${round}ª rodada` : 'Treino de hoje'} onClose={onClose}>
             <span className="ml-2 flex items-center gap-1.5">
               {order.map((k, i) => {
-                const s = STAGE[k]
-                const Icon = s.icon
+                const { Art, label } = STAGE[k]
                 return (
-                  <span key={k} className={`grid h-7 w-7 place-items-center rounded-lg ${i === cur ? 'text-white' : i < cur ? 'bg-[#eafaf3] text-[#0f8a63]' : 'bg-[#f1f2f5] text-slate-400'}`} style={i === cur ? { background: `linear-gradient(135deg, ${s.grad[0]}, ${s.grad[1]})` } : undefined} title={s.label}>
-                    {i < cur ? <Check size={14} strokeWidth={3} /> : <Icon size={14} />}
+                  <span key={k} title={label} className={`relative transition ${i === cur ? 'scale-110' : i > cur ? 'opacity-35 grayscale' : ''}`}>
+                    <Art size={30} live={i === cur} />
+                    {i < cur && (
+                      <span className="absolute -right-1 -bottom-1 grid h-4 w-4 place-items-center rounded-full bg-[#22b573] text-white ring-2 ring-white">
+                        <Check size={10} strokeWidth={3.6} />
+                      </span>
+                    )}
                   </span>
                 )
               })}
@@ -361,13 +427,19 @@ function Trainer({ level, round, onClose, onMore }: { level: number; round: numb
             </div>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               {round < MAX_ROUNDS && (
-                <Btn variant="primary" onClick={onMore}>
-                  <Plus size={16} /> Mais 10 min
-                </Btn>
+                <EnBtn big onClick={onMore}>
+                  <Plus size={18} strokeWidth={2.6} className="act-ic act-plus" /> Mais 10 min
+                </EnBtn>
               )}
-              <Btn variant={round < MAX_ROUNDS ? 'muted' : 'primary'} onClick={onClose}>
-                Fechar
-              </Btn>
+              {round < MAX_ROUNDS ? (
+                <Btn variant="muted" onClick={onClose}>
+                  Fechar
+                </Btn>
+              ) : (
+                <EnBtn big onClick={onClose}>
+                  <Check size={18} strokeWidth={3} className="act-ic act-wiggle" /> Fechar
+                </EnBtn>
+              )}
             </div>
           </div>
         )}
@@ -383,10 +455,8 @@ function SpeakTab({ level }: { level: number }) {
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
       <Card className="p-5 sm:p-6">
-        <div className="mb-4 flex items-center gap-3">
-          <Tile from={STAGE.fala.grad[0]} to={STAGE.fala.grad[1]} size={40}>
-            <Mic size={20} />
-          </Tile>
+        <div className="en-hov mb-4 flex items-center gap-3">
+          <SpeakArt size={46} />
           <h2 className="font-display text-lg font-bold">Fala de 1 minuto</h2>
         </div>
         <SpeakDrill
@@ -409,6 +479,7 @@ function SpeakTab({ level }: { level: number }) {
 
 function PhrasesTab({ phrases, onReview }: { phrases: EnPhrase[]; onReview: (list: EnPhrase[]) => void }) {
   const [q, setQ] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
   const today = toISODate(new Date())
   const due = phrases.filter((p) => p.due <= today).sort((a, b) => a.due.localeCompare(b.due))
   const shown = q.trim() ? phrases.filter((p) => `${p.en} ${p.pt}`.toLowerCase().includes(q.trim().toLowerCase())) : phrases
@@ -428,9 +499,9 @@ function PhrasesTab({ phrases, onReview }: { phrases: EnPhrase[]; onReview: (lis
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Btn variant="primary" disabled={!due.length} onClick={() => onReview(due.slice(0, 20))}>
-          <Repeat2 size={16} /> Revisar {due.length ? `(${Math.min(20, due.length)})` : ''}
-        </Btn>
+        <EnBtn tone="ambar" disabled={!due.length} onClick={() => onReview(due.slice(0, 20))}>
+          <Repeat2 size={17} className="act-ic act-spin" /> Revisar {due.length ? `(${Math.min(20, due.length)})` : ''}
+        </EnBtn>
         <span className="text-sm font-bold text-muted">{phrases.length} frases</span>
         <label className="relative ml-auto w-full sm:w-64">
           <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
@@ -439,16 +510,28 @@ function PhrasesTab({ phrases, onReview }: { phrases: EnPhrase[]; onReview: (lis
       </div>
       <Card className="divide-y divide-line p-0">
         {shown.map((p) => (
-          <div key={p.id} className="group flex items-center gap-3 px-4 py-3">
-            <div className="min-w-0 flex-1">
-              <div className="font-semibold">{p.en}</div>
-              <div className="truncate text-xs text-muted">{p.pt}</div>
+          <div key={p.id} className="group px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold">{p.en}</div>
+                <div className="truncate text-xs text-muted">{p.pt}</div>
+              </div>
+              <span className={`shrink-0 text-[11px] font-bold ${p.due <= today ? 'text-[#6a3fd6]' : 'text-muted'}`}>{when(p.due)}</span>
+              <button
+                onClick={() => setOpen(open === p.id ? null : p.id)}
+                aria-pressed={open === p.id}
+                aria-label="Como se fala"
+                title="Como se fala"
+                className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition hover:scale-110 ${open === p.id ? 'bg-[#0e8fa3] text-white' : 'bg-[#e9f8f7] text-[#0e8fa3]'}`}
+              >
+                <AudioLines size={15} />
+              </button>
+              <ListenButton text={p.en} small />
+              <button onClick={() => void deletePhrase(p.id)} className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-slate-400 opacity-60 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100" aria-label="Apagar">
+                <Trash2 size={14} />
+              </button>
             </div>
-            <span className={`shrink-0 text-[11px] font-bold ${p.due <= today ? 'text-[#6a3fd6]' : 'text-muted'}`}>{when(p.due)}</span>
-            <ListenButton text={p.en} small />
-            <button onClick={() => void deletePhrase(p.id)} className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-slate-400 opacity-60 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100" aria-label="Apagar">
-              <Trash2 size={14} />
-            </button>
+            {open === p.id && <HowItSounds className="rk-pop-in mt-2.5 !bg-[#f3fbfb]" text={p.en} sound={p.say} phraseId={p.say ? undefined : p.id} />}
           </div>
         ))}
       </Card>
@@ -458,7 +541,6 @@ function PhrasesTab({ phrases, onReview }: { phrases: EnPhrase[]; onReview: (lis
 
 /* ---------------- Progresso ---------------- */
 
-const OUT_ICON: Record<OutsideKind, typeof Tv> = { serie: Tv, video: MonitorPlay, podcast: Headphones, jogo: Gamepad2, conversa: MessagesSquare, leitura: BookOpen }
 const APP_COLOR = EN_COLOR
 const OUT_COLOR = '#e8930b'
 
@@ -664,7 +746,7 @@ function OutsideCard({ logs }: { logs: EnLog[] }) {
   const [kind, setKind] = useState<OutsideKind>('serie')
   const [mins, setMins] = useState(30)
   const [ok, setOk] = useState(false)
-  const btn = useRef<HTMLButtonElement>(null)
+  const btn = useRef<HTMLSpanElement>(null)
   const today = toISODate(new Date())
   const weekOut = Math.round(sumBy(logs.filter((l) => l.date >= addDays(today, -6)), ['fora'], 'seconds') / 60)
   const register = async () => {
@@ -683,11 +765,10 @@ function OutsideCard({ logs }: { logs: EnLog[] }) {
       </div>
       <div className="grid grid-cols-3 gap-2">
         {OUTSIDE.map((o) => {
-          const Icon = OUT_ICON[o.id]
           const on = kind === o.id
           return (
-            <button key={o.id} onClick={() => setKind(o.id)} className={`flex flex-col items-center gap-1 rounded-2xl border p-2.5 text-[11px] font-bold transition ${on ? 'border-[#e8930b] bg-[#fff7e6] text-[#b45309]' : 'border-line bg-white text-slate-600 hover:border-[#f5c98a]'}`}>
-              <Icon size={20} />
+            <button key={o.id} onClick={() => setKind(o.id)} aria-pressed={on} className={`en-hov flex flex-col items-center gap-1.5 rounded-2xl border-2 p-2.5 text-[11px] font-bold transition hover:-translate-y-0.5 ${on ? 'border-[#e8930b] bg-[#fff7e6] text-[#b45309] shadow-[0_10px_18px_-14px_#e8930b]' : 'border-line bg-white text-slate-600 hover:border-[#f5c98a]'}`}>
+              <OutsideArt kind={o.id} size={34} />
               {o.label}
             </button>
           )
@@ -700,9 +781,11 @@ function OutsideCard({ logs }: { logs: EnLog[] }) {
           </button>
         ))}
       </div>
-      <button ref={btn} onClick={() => void register()} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#e8930b] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-105">
-        {ok ? <Check size={16} strokeWidth={3} /> : <Plus size={16} />} {ok ? 'Registrado' : 'Registrar'}
-      </button>
+      <span ref={btn} className="mt-4 inline-block">
+        <EnBtn tone="ambar" onClick={() => void register()}>
+          {ok ? <Check size={17} strokeWidth={3} /> : <Plus size={17} strokeWidth={2.6} className="act-ic act-plus" />} {ok ? 'Registrado' : 'Registrar'}
+        </EnBtn>
+      </span>
     </Card>
   )
 }

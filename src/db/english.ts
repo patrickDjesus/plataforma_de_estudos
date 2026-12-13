@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, uid } from './db'
 import { getKV, setKV, useKV } from './kv'
-import type { EnKind, EnLog, EnPhrase, ReviewRating, Subject } from './types'
+import type { EnKind, EnLog, EnPhrase, EnSound, ReviewRating, Subject } from './types'
 import { addDays, toISODate } from '../lib/dates'
 import { scheduleNext } from '../lib/review'
 import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, addToDay, englishDone, flattenDay, normalizeEn, type EnglishState } from '../lib/english'
@@ -69,17 +69,20 @@ export async function duePhrases(limit: number, today = toISODate(new Date())): 
 }
 
 /** Guarda a frase (sem repetir: se já existe, volta para amanhã). */
-export async function addPhrase(p: Pick<EnPhrase, 'pt' | 'en' | 'source'> & Partial<Pick<EnPhrase, 'alts' | 'tip'>>) {
+export async function addPhrase(p: Pick<EnPhrase, 'pt' | 'en' | 'source'> & Partial<Pick<EnPhrase, 'alts' | 'tip' | 'say'>>) {
   const en = p.en.trim()
   if (!en || !p.pt.trim()) return
   const today = toISODate(new Date())
   const key = normalizeEn(en)
   const same = (await db.enPhrases.toArray()).find((x) => normalizeEn(x.en) === key)
   if (same) {
-    if (same.due > addDays(today, 1)) await db.enPhrases.update(same.id, { due: addDays(today, 1) })
+    const patch: Partial<EnPhrase> = {}
+    if (same.due > addDays(today, 1)) patch.due = addDays(today, 1)
+    if (!same.say && p.say) patch.say = p.say
+    if (Object.keys(patch).length) await db.enPhrases.update(same.id, patch)
     return
   }
-  await db.enPhrases.add({ id: uid(), pt: p.pt.trim(), en, ...(p.alts?.length ? { alts: p.alts } : {}), ...(p.tip ? { tip: p.tip } : {}), source: p.source, createdAt: Date.now(), due: addDays(today, 1), intervalDays: 1, count: 0, history: [] })
+  await db.enPhrases.add({ id: uid(), pt: p.pt.trim(), en, ...(p.alts?.length ? { alts: p.alts } : {}), ...(p.tip ? { tip: p.tip } : {}), ...(p.say ? { say: p.say } : {}), source: p.source, createdAt: Date.now(), due: addDays(today, 1), intervalDays: 1, count: 0, history: [] })
   // Banco cheio: as frases já dominadas saem (a nuvem tem limite de registros)
   const n = await db.enPhrases.count()
   if (n > PHRASE_CAP) {
@@ -97,3 +100,6 @@ export async function ratePhrase(id: string, rating: ReviewRating) {
 }
 
 export const deletePhrase = (id: string) => db.enPhrases.delete(id)
+
+/** Guarda a pronúncia de uma frase antiga do banco (pedida depois). */
+export const setPhraseSound = (id: string, say: EnSound) => db.enPhrases.update(id, { say })

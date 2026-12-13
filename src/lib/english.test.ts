@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addToDay, flattenDay, cefrOf, cefrIndex, englishDone, englishMaestria, hoursTo, localCheck, monthsAtPace, nextLevel, normalizeEn, phraseRating, placementLevel, pullLevel, similarity, speakTheme, wpmOf } from './english'
+import { addToDay, flattenDay, cefrOf, cefrIndex, englishDone, englishMaestria, hoursTo, judgePrompt, localCheck, monthsAtPace, nextLevel, normalizeEn, parseMisheard, parseSound, phraseRating, placementLevel, pullLevel, similarity, speakPrompt, speakTheme, stressParts, wpmOf } from './english'
 
 describe('conferência local', () => {
   it('abre contrações e tira pontuação', () => {
@@ -80,5 +80,34 @@ describe('registro do dia', () => {
     const flat = flattenDay(d)
     expect(flat).toContainEqual({ date: '2026-12-14', kind: 'fora', what: 'serie', seconds: 2700 })
     expect(flat.find((l) => l.kind === 'traducao')?.items).toBe(2)
+  })
+})
+
+describe('pronúncia', () => {
+  it('lê o som da IA e descarta o que veio vazio', () => {
+    expect(parseSound({ fala: '  aim GÂ-nâ TCHÉ-ki-RÁUT ', juncoes: [{ escrito: 'going to', falado: 'gâ-nâ', dica: 'na fala vira gonna' }, { escrito: '', falado: 'x' }] })).toEqual({
+      say: 'aim GÂ-nâ TCHÉ-ki-RÁUT',
+      links: [{ written: 'going to', spoken: 'gâ-nâ', tip: 'na fala vira gonna' }],
+    })
+    expect(parseSound({ fala: '' })).toBeUndefined()
+    expect(parseSound(null)).toBeUndefined()
+    expect(parseSound({ fala: 'uóter' })).toEqual({ say: 'uóter' })
+  })
+  it('marca as sílabas fortes (maiúsculas, com acento)', () => {
+    const parts = stressParts('aim GÂ-nâ TCHÉ-ki-RÁUT')
+    expect(parts.filter((p) => p.strong).map((p) => p.t)).toEqual(['GÂ', 'TCHÉ', 'RÁUT'])
+    expect(parts.map((p) => p.t).join('')).toBe('aim GÂ-nâ TCHÉ-ki-RÁUT')
+    // uma letra só (ex.: "I") não conta como sílaba forte
+    expect(stressParts('ai NIID').filter((p) => p.strong).map((p) => p.t)).toEqual(['NIID'])
+  })
+  it('o que o ditado ouviu errado: ignora vazio e igual', () => {
+    expect(parseMisheard([{ ouviu: 'tree', era: 'three', dica: 'língua entre os dentes' }, { ouviu: 'ship', era: 'Ship' }, { ouviu: '', era: 'x' }])).toEqual([{ heard: 'tree', meant: 'three', tip: 'língua entre os dentes' }])
+    expect(parseMisheard('nada')).toEqual([])
+  })
+  it('só pede o que o ditado ouviu quando ele falou', () => {
+    expect(judgePrompt('a', 'b', 'c', 2, true)).toContain('"ouvido"')
+    expect(judgePrompt('a', 'b', 'c', 2, false)).not.toContain('"ouvido"')
+    expect(speakPrompt('t', 'hello', 2, 60, true)).not.toContain('"ouvido"')
+    expect(speakPrompt('t', 'hello', 2, 60, false)).toContain('"som"')
   })
 })

@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, BookmarkPlus, Check, Lightbulb, Loader2, Mic, RotateCcw, Shuffle, Square } from 'lucide-react'
-import type { EnPhrase } from '../db/types'
+import type { EnPhrase, EnSound } from '../db/types'
 import { addPhrase, logEnglish, ratePhrase } from '../db/english'
 import { getVoice, VOICE_ERRORS, type VoiceEngine } from '../lib/voice'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { LIFE_THEMES, STUCK_GAP_MS, TRANSLATE_SECONDS, bridgePrompt, cefrIndex, countWords, judgePrompt, localCheck, phraseRating, recallPrompt, speakPrompt, translatePrompt, wpmOf, type Verdict } from '../lib/english'
+import { LIFE_THEMES, STUCK_GAP_MS, TRANSLATE_SECONDS, bridgePrompt, cefrIndex, countWords, judgePrompt, localCheck, parseMisheard, parseSound, phraseRating, recallPrompt, speakPrompt, translatePrompt, wpmOf, type Misheard, type Verdict } from '../lib/english'
 import { Capybara } from './Capybara'
 import { Spinner, MicButton } from './Voice'
 import { Btn, Card, Ring } from './ui'
-import { EN_COLOR, ListenButton, MicBars, SayIt, aiMsg, needAI, strList } from './EnglishKit'
+import { EN_COLOR, EnBtn, ListenButton, MicBars, SayIt, aiMsg, needAI, strList } from './EnglishKit'
+import { BridgeArt } from './EnglishArt'
+import { HowItSounds, MisheardList, SaidLike, rememberSound } from './EnglishSound'
 
 /* ---------------- Frases da tradução relâmpago ---------------- */
 
@@ -17,6 +19,7 @@ export interface TItem {
   en: string
   alts: string[]
   tip?: string
+  sound?: EnSound
 }
 
 const SEEN_KEY = 'mendonca-en-vistas'
@@ -32,12 +35,13 @@ const seen = (): string[] => {
 export async function fetchTranslations(level: number, n: number): Promise<TItem[]> {
   const ai = await needAI()
   const pool = [...LIFE_THEMES].sort(() => Math.random() - 0.5).slice(0, 2)
-  const o = await ai.json<{ frases?: { pt?: unknown; en?: unknown; alts?: unknown; dica?: unknown }[] }>(translatePrompt(level, n, pool, seen()), { fresh: true })
+  const o = await ai.json<{ frases?: { pt?: unknown; en?: unknown; alts?: unknown; dica?: unknown; som?: unknown }[] }>(translatePrompt(level, n, pool, seen()), { fresh: true })
   const items = (Array.isArray(o?.frases) ? o.frases : [])
-    .map((f) => ({ pt: String(f?.pt ?? '').trim(), en: String(f?.en ?? '').trim(), alts: strList(f?.alts, 3), tip: String(f?.dica ?? '').trim() || undefined }))
+    .map((f) => ({ pt: String(f?.pt ?? '').trim(), en: String(f?.en ?? '').trim(), alts: strList(f?.alts, 3), tip: String(f?.dica ?? '').trim() || undefined, sound: parseSound(f?.som) }))
     .filter((f) => f.pt && f.en)
     .slice(0, n)
   if (!items.length) throw new Error('vazio')
+  for (const it of items) rememberSound(it.en, it.sound)
   try {
     localStorage.setItem(SEEN_KEY, JSON.stringify([...seen(), ...items.map((i) => i.pt)].slice(-60)))
   } catch {
@@ -70,6 +74,9 @@ interface Shown {
   natural: string
   points: string[]
   tip?: string
+  sound?: EnSound
+  misheard: Misheard[]
+  phraseId?: string
 }
 
 function ResultBox({ r, onNext, nextLabel = 'Próxima' }: { r: Shown; onNext: () => void; nextLabel?: string }) {
@@ -81,10 +88,7 @@ function ResultBox({ r, onNext, nextLabel = 'Próxima' }: { r: Shown; onNext: ()
           {r.verdict === 'ok' && <Check size={16} strokeWidth={3} />} {v.label}
         </div>
         {r.answer && r.verdict !== 'ok' && <p className="mb-2 text-sm text-slate-500 line-through decoration-slate-300">{r.answer}</p>}
-        <div className="flex items-start gap-2.5">
-          <p className="min-w-0 flex-1 font-display text-[19px] leading-snug font-bold text-ink">{r.natural}</p>
-          <ListenButton text={r.natural} />
-        </div>
+        <p className="font-display text-[19px] leading-snug font-bold text-ink">{r.natural}</p>
         {r.points.length > 0 && (
           <ul className="mt-2.5 space-y-1">
             {r.points.map((p, i) => (
@@ -100,10 +104,11 @@ function ResultBox({ r, onNext, nextLabel = 'Próxima' }: { r: Shown; onNext: ()
             <Lightbulb size={15} className="mt-0.5 shrink-0" /> {r.tip}
           </p>
         )}
+        <HowItSounds className="mt-3" text={r.natural} sound={r.sound} phraseId={r.phraseId} misheard={r.misheard} />
       </div>
-      <Btn autoFocus variant="primary" className="mt-3" onClick={onNext}>
-        {nextLabel} <ArrowRight size={16} />
-      </Btn>
+      <EnBtn autoFocus className="mt-3" onClick={onNext}>
+        {nextLabel} <ArrowRight size={17} className="act-ic act-go" />
+      </EnBtn>
     </div>
   )
 }
@@ -138,28 +143,31 @@ export function TranslateDrill({ level, batch, onDone }: { level: number; batch:
     }
   }, [batch, retry, level])
 
-  const finish = (v: Verdict, answer: string, natural: string, points: string[]) => {
+  const finish = (v: Verdict, answer: string, natural: string, points: string[], extra: { sound?: EnSound; misheard?: Misheard[] } = {}) => {
     const it = items![idx]
     const secs = Math.min(120, (Date.now() - started.current) / 1000)
     total.current += secs
-    setShown({ verdict: v, answer, natural, points, tip: v === 'ok' ? undefined : it.tip })
+    // a pronúncia é da frase mostrada: a do lote quando é a mesma, senão a que veio na correção
+    const sound = extra.sound ?? (natural === it.en ? it.sound : undefined)
+    setShown({ verdict: v, answer, natural, points, tip: v === 'ok' ? undefined : it.tip, sound, misheard: extra.misheard ?? [] })
     setVerdicts((vs) => [...vs, v])
     setPhase('result')
     playSfx(SFX[v])
     void logEnglish('traducao', { seconds: secs, items: 1, correct: v === 'ok' ? 1 : 0, stuck: v === 'travou' ? 1 : 0 })
-    if (v !== 'ok') void addPhrase({ pt: it.pt, en: natural, alts: [...new Set([it.en, ...it.alts])].filter((a) => a !== natural), tip: it.tip, source: 'traducao' })
+    if (v !== 'ok') void addPhrase({ pt: it.pt, en: natural, alts: [...new Set([it.en, ...it.alts])].filter((a) => a !== natural), tip: it.tip, say: sound, source: 'traducao' })
   }
 
-  const check = async (answer: string) => {
+  const check = async (answer: string, spoken = false) => {
     const it = items![idx]
     setPhase('checking')
     const local = localCheck(answer, [it.en, ...it.alts])
     if (local === 'ok') return finish('ok', answer, it.en, [])
     try {
       const ai = await needAI()
-      const o = await ai.json<{ veredito?: string; natural?: string; pontos?: unknown }>(judgePrompt(it.pt, it.en, answer, level), { tier: 'quick', fresh: true })
+      const o = await ai.json<{ veredito?: string; natural?: string; pontos?: unknown; som?: unknown; ouvido?: unknown }>(judgePrompt(it.pt, it.en, answer, level, spoken), { tier: 'quick', fresh: true })
       const v: Verdict = o?.veredito === 'ok' ? 'ok' : o?.veredito === 'quase' ? 'quase' : 'errou'
-      finish(v, answer, String(o?.natural || it.en), strList(o?.pontos, 2))
+      const natural = String(o?.natural || it.en).trim()
+      finish(v, answer, natural, strList(o?.pontos, 2), { sound: parseSound(o?.som), misheard: parseMisheard(o?.ouvido) })
     } catch {
       finish(local === 'errou' ? 'errou' : 'quase', answer, it.en, [])
     }
@@ -194,9 +202,9 @@ export function TranslateDrill({ level, batch, onDone }: { level: number; batch:
     return (
       <div className="py-6 text-center">
         <p className="mb-3 text-sm font-semibold text-rose-700">{error}</p>
-        <Btn variant="primary" onClick={() => setRetry((r) => r + 1)}>
-          <RotateCcw size={16} /> Tentar de novo
-        </Btn>
+        <EnBtn onClick={() => setRetry((r) => r + 1)}>
+          <RotateCcw size={16} className="act-ic act-spin" /> Tentar de novo
+        </EnBtn>
       </div>
     )
   if (!items)
@@ -246,24 +254,24 @@ export function PhraseDrill({ phrases, onDone }: { phrases: EnPhrase[]; onDone: 
   const total = useRef(0)
   const p = phrases[idx]
 
-  const finish = (v: Verdict, answer: string, point?: string) => {
+  const finish = (v: Verdict, answer: string, point?: string, misheard: Misheard[] = []) => {
     const secs = Math.min(90, (Date.now() - started.current) / 1000)
     total.current += secs
-    setShown({ verdict: v, answer, natural: p.en, points: point ? [point] : [], tip: v === 'ok' ? undefined : p.tip })
+    setShown({ verdict: v, answer, natural: p.en, points: point ? [point] : [], tip: v === 'ok' ? undefined : p.tip, sound: p.say, misheard, phraseId: p.say ? undefined : p.id })
     setVerdicts((vs) => [...vs, v])
     setPhase('result')
     playSfx(SFX[v])
     void ratePhrase(p.id, phraseRating(v, secs))
     void logEnglish('frases', { seconds: secs, items: 1, correct: v === 'ok' ? 1 : 0, stuck: v === 'travou' ? 1 : 0 })
   }
-  const check = async (answer: string) => {
+  const check = async (answer: string, spoken = false) => {
     setPhase('checking')
     const local = localCheck(answer, [p.en, ...(p.alts ?? [])])
     if (local !== 'duvida') return finish(local, answer)
     try {
       const ai = await needAI()
-      const o = await ai.json<{ veredito?: string; ponto?: string }>(recallPrompt(p.pt, p.en, answer), { tier: 'quick', fresh: true })
-      finish(o?.veredito === 'ok' ? 'ok' : o?.veredito === 'quase' ? 'quase' : 'errou', answer, String(o?.ponto ?? '').trim() || undefined)
+      const o = await ai.json<{ veredito?: string; ponto?: string; ouvido?: unknown }>(recallPrompt(p.pt, p.en, answer, spoken), { tier: 'quick', fresh: true })
+      finish(o?.veredito === 'ok' ? 'ok' : o?.veredito === 'quase' ? 'quase' : 'errou', answer, String(o?.ponto ?? '').trim() || undefined, parseMisheard(o?.ouvido))
     } catch {
       finish('quase', answer)
     }
@@ -286,6 +294,11 @@ export function PhraseDrill({ phrases, onDone }: { phrases: EnPhrase[]; onDone: 
         <ResultBox r={shown} onNext={next} nextLabel={idx + 1 >= phrases.length ? 'Continuar' : 'Próxima'} />
       ) : (
         <SayIt key={idx} disabled={phase === 'checking'} onSubmit={check} onSkip={() => finish('travou', '')} />
+      )}
+      {phase === 'checking' && (
+        <p className="mt-2 flex items-center gap-2 text-sm text-muted">
+          <Loader2 size={15} className="animate-spin" /> Conferindo…
+        </p>
       )}
     </div>
   )
@@ -444,9 +457,9 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
             <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
               <span>{countWords(finals)} palavras{stuck ? ` · travou ${stuck}x` : ''}</span>
               {state === 'rec' && (
-                <Btn variant="primary" onClick={end} disabled={countWords(finals) < 3}>
-                  <Check size={16} /> Terminar
-                </Btn>
+                <EnBtn tone="rosa" onClick={end} disabled={countWords(finals) < 3}>
+                  <Check size={16} strokeWidth={3} className="act-ic act-wiggle" /> Terminar
+                </EnBtn>
               )}
             </div>
           </div>
@@ -461,10 +474,10 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
         {ring}
         <div className="w-full min-w-0 flex-1">
           {state === 'idle' ? (
-            <div className="flex flex-col items-center gap-3 rounded-2xl bg-[#f6f3ff] p-5 sm:items-start">
-              <Btn variant="primary" onClick={startVoice} className="!px-5 !py-3 !text-base">
-                <Mic size={18} /> Começar a falar
-              </Btn>
+            <div className="flex flex-col items-center gap-3 rounded-2xl bg-[#fdf0f7] p-5 sm:items-start">
+              <EnBtn tone="rosa" big onClick={startVoice}>
+                <Mic size={19} className="act-ic act-wiggle" /> Começar a falar
+              </EnBtn>
               {msg && <p className="text-xs font-semibold text-rose-600">{msg}</p>}
             </div>
           ) : (
@@ -498,9 +511,11 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
 export interface SpeakFeedback {
   corrigido: string
   erros: { de: string; para: string; porque: string }[]
-  frases: { pt: string; en: string }[]
+  frases: { pt: string; en: string; say?: EnSound }[]
   nivel: number | null
   comentario: string
+  sound?: EnSound
+  misheard: Misheard[]
 }
 
 /** Fala de 1 minuto completa: grava, a Mendi corrige, as frases que faltaram vão pro banco. */
@@ -510,6 +525,7 @@ export function SpeakDrill({ level, theme, onShuffle, onDone }: { level: number;
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [take, setTake] = useState(0)
+  const [view, setView] = useState<'escrito' | 'fala'>('escrito')
   const box = useRef<HTMLDivElement>(null)
 
   const grade = async (s: Spoken) => {
@@ -517,17 +533,26 @@ export function SpeakDrill({ level, theme, onShuffle, onDone }: { level: number;
     setError('')
     try {
       const ai = await needAI()
-      const o = await ai.json<{ corrigido?: string; erros?: { de?: unknown; para?: unknown; porque?: unknown }[]; frases?: { pt?: unknown; en?: unknown }[]; nivel?: string; comentario?: string }>(speakPrompt(theme, s.text, level, s.seconds, s.typed), { fresh: true })
+      const o = await ai.json<{ corrigido?: string; erros?: { de?: unknown; para?: unknown; porque?: unknown }[]; frases?: { pt?: unknown; en?: unknown; fala?: unknown }[]; nivel?: string; comentario?: string; som?: unknown; ouvido?: unknown }>(speakPrompt(theme, s.text, level, s.seconds, s.typed), { fresh: true })
       const f: SpeakFeedback = {
         corrigido: String(o?.corrigido ?? '').trim(),
         erros: (Array.isArray(o?.erros) ? o.erros : []).map((e) => ({ de: String(e?.de ?? ''), para: String(e?.para ?? ''), porque: String(e?.porque ?? '') })).filter((e) => e.para).slice(0, 3),
-        frases: (Array.isArray(o?.frases) ? o.frases : []).map((e) => ({ pt: String(e?.pt ?? '').trim(), en: String(e?.en ?? '').trim() })).filter((e) => e.pt && e.en).slice(0, 3),
+        frases: (Array.isArray(o?.frases) ? o.frases : [])
+          .map((e) => ({ pt: String(e?.pt ?? '').trim(), en: String(e?.en ?? '').trim(), say: parseSound({ fala: e?.fala }) }))
+          .filter((e) => e.pt && e.en)
+          .slice(0, 3),
         nivel: cefrIndex(String(o?.nivel ?? '')),
         comentario: String(o?.comentario ?? '').trim(),
+        sound: parseSound(o?.som),
+        misheard: s.typed ? [] : parseMisheard(o?.ouvido),
       }
       if (!f.corrigido) throw new Error('vazio')
       setFb(f)
-      for (const p of f.frases) void addPhrase({ ...p, source: 'fala' })
+      setView('escrito')
+      for (const p of f.frases) {
+        rememberSound(p.en, p.say)
+        void addPhrase({ pt: p.pt, en: p.en, say: p.say, source: 'fala' })
+      }
       const words = countWords(s.text)
       void logEnglish('fala', { seconds: s.seconds, items: 1, words, speakSeconds: s.seconds, stuck: s.stuck })
       playSfx('ok')
@@ -578,9 +603,9 @@ export function SpeakDrill({ level, theme, onShuffle, onDone }: { level: number;
       {words < 5 ? (
         <div className="py-2 text-center">
           <p className="mb-3 text-sm text-muted">Quase nada foi captado.</p>
-          <Btn variant="primary" onClick={again}>
-            <RotateCcw size={16} /> De novo
-          </Btn>
+          <EnBtn tone="rosa" onClick={again}>
+            <RotateCcw size={16} className="act-ic act-spin" /> De novo
+          </EnBtn>
         </div>
       ) : busy ? (
         <div className="flex flex-col items-center py-4">
@@ -590,21 +615,63 @@ export function SpeakDrill({ level, theme, onShuffle, onDone }: { level: number;
       ) : error ? (
         <div className="py-2 text-center">
           <p className="mb-3 text-sm font-semibold text-rose-700">{error}</p>
-          <Btn variant="primary" onClick={() => grade(spoken)}>
-            <RotateCcw size={16} /> Tentar de novo
-          </Btn>
+          <EnBtn onClick={() => grade(spoken)}>
+            <RotateCcw size={16} className="act-ic act-spin" /> Tentar de novo
+          </EnBtn>
         </div>
       ) : (
         fb && (
           <div className="rk-pop-in space-y-4">
             {fb.comentario && <p className="text-sm font-semibold text-slate-700">{fb.comentario}</p>}
             <div className="rounded-2xl bg-[#eafaf3] p-4">
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <span className="text-xs font-bold tracking-wider text-[#0f8a63] uppercase">Natural</span>
-                <ListenButton text={fb.corrigido} small />
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                {fb.sound ? (
+                  <div className="flex rounded-xl bg-white/80 p-0.5" role="tablist">
+                    {(
+                      [
+                        ['escrito', 'Natural'],
+                        ['fala', 'Como se fala'],
+                      ] as const
+                    ).map(([k, l]) => (
+                      <button key={k} role="tab" aria-selected={view === k} onClick={() => setView(k)} className={`rounded-[10px] px-3 py-1 text-xs font-extrabold transition ${view === k ? (k === 'fala' ? 'bg-[#0e8fa3] text-white' : 'bg-[#0f8a63] text-white') : 'text-slate-500 hover:text-ink'}`}>
+                        {l}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-xs font-bold tracking-wider text-[#0f8a63] uppercase">Natural</span>
+                )}
+                <span className="ml-auto flex items-center gap-1.5">
+                  <ListenButton text={fb.corrigido} small />
+                  <ListenButton text={fb.corrigido} small slow />
+                </span>
               </div>
-              <p className="text-[15px] leading-relaxed text-ink">{fb.corrigido}</p>
+              {view === 'fala' && fb.sound ? (
+                <p className="font-display text-[16px] leading-relaxed text-slate-700">
+                  <SaidLike say={fb.sound.say} />
+                </p>
+              ) : (
+                <p className="text-[15px] leading-relaxed text-ink">{fb.corrigido}</p>
+              )}
+              {view === 'fala' && !!fb.sound?.links?.length && (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {fb.sound.links.map((l, i) => (
+                    <span key={i} className="inline-flex flex-wrap items-center gap-x-1.5 rounded-xl bg-white/80 px-2.5 py-1 text-[12.5px]">
+                      <span className="font-semibold text-slate-500">{l.written}</span>
+                      <ArrowRight size={12} className="text-[#0e8fa3]" />
+                      <b className="text-[#0b6b7a]">{l.spoken}</b>
+                      {l.tip && <span className="text-[11.5px] text-slate-500">{l.tip}</span>}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
+            {fb.misheard.length > 0 && (
+              <div>
+                <div className="mb-2 text-xs font-bold tracking-wider text-rose-600 uppercase">Pronúncia</div>
+                <MisheardList items={fb.misheard} />
+              </div>
+            )}
             {fb.erros.length > 0 && (
               <div className="space-y-2">
                 {fb.erros.map((e, i) => (
@@ -629,6 +696,11 @@ export function SpeakDrill({ level, theme, onShuffle, onDone }: { level: number;
                     <div key={i} className="flex items-center gap-3 rounded-2xl bg-[#f6f3ff] p-3">
                       <div className="min-w-0 flex-1">
                         <div className="font-bold">{f.en}</div>
+                        {f.say && (
+                          <div className="text-[13px] text-slate-600">
+                            <SaidLike say={f.say.say} />
+                          </div>
+                        )}
                         <div className="text-xs text-muted">{f.pt}</div>
                       </div>
                       <ListenButton text={f.en} small />
@@ -638,9 +710,9 @@ export function SpeakDrill({ level, theme, onShuffle, onDone }: { level: number;
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              <Btn variant="primary" onClick={() => onDone({ seconds: spoken.seconds, heard: fb.nivel })}>
-                Continuar <ArrowRight size={16} />
-              </Btn>
+              <EnBtn onClick={() => onDone({ seconds: spoken.seconds, heard: fb.nivel })}>
+                Continuar <ArrowRight size={17} className="act-ic act-go" />
+              </EnBtn>
               <Btn variant="muted" onClick={again}>
                 <RotateCcw size={16} /> Falar de novo
               </Btn>
@@ -660,6 +732,7 @@ interface Bridge {
   natural: string
   formal: string
   pedacos: { en: string; pt: string }[]
+  som?: EnSound
 }
 const BRIDGE_KEY = 'mendonca-ponte'
 const loadBridges = (): Bridge[] => {
@@ -687,13 +760,14 @@ export function BridgeCard({ level, compact = false }: { level: number; compact?
     setError('')
     try {
       const ai = await needAI()
-      const o = await ai.json<{ simples?: string; natural?: string; formal?: string; pedacos?: { en?: unknown; pt?: unknown }[] }>(bridgePrompt(q, level), { tier: 'quick', fresh: true })
+      const o = await ai.json<{ simples?: string; natural?: string; formal?: string; pedacos?: { en?: unknown; pt?: unknown }[]; som?: unknown }>(bridgePrompt(q, level), { tier: 'quick', fresh: true })
       const b: Bridge = {
         pt: q,
         simples: String(o?.simples ?? '').trim(),
         natural: String(o?.natural ?? '').trim(),
         formal: String(o?.formal ?? '').trim(),
         pedacos: (Array.isArray(o?.pedacos) ? o.pedacos : []).map((p) => ({ en: String(p?.en ?? '').trim(), pt: String(p?.pt ?? '').trim() })).filter((p) => p.en).slice(0, 3),
+        som: parseSound(o?.som),
       }
       if (!b.natural) throw new Error('vazio')
       setCur(b)
@@ -714,7 +788,7 @@ export function BridgeCard({ level, compact = false }: { level: number; compact?
     }
   }
   const save = (pt: string, en: string) => {
-    void addPhrase({ pt, en, source: 'ponte' })
+    void addPhrase({ pt, en, say: en === cur?.natural ? cur.som : undefined, source: 'ponte' })
     setSaved((s) => new Set(s).add(en))
     playSfx('pop')
   }
@@ -734,7 +808,10 @@ export function BridgeCard({ level, compact = false }: { level: number; compact?
 
   return (
     <Card className={compact ? 'p-5' : 'p-6'}>
-      <h2 className="mb-3 font-display text-lg font-bold">Como eu digo isso?</h2>
+      <div className="en-hov mb-3 flex items-center gap-3">
+        <BridgeArt size={compact ? 40 : 46} />
+        <h2 className="font-display text-lg font-bold">Como eu digo isso?</h2>
+      </div>
       <div className="flex items-start gap-2">
         <textarea
           rows={2}
@@ -761,9 +838,9 @@ export function BridgeCard({ level, compact = false }: { level: number; compact?
         />
       </div>
       {partial && <p className="mt-1 text-xs text-muted italic">{partial}…</p>}
-      <Btn variant="primary" className="mt-2.5" onClick={() => ask()} disabled={busy || !text.trim()}>
-        {busy ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={16} />} Traduzir
-      </Btn>
+      <EnBtn className="mt-2.5" onClick={() => ask()} disabled={busy || !text.trim()}>
+        {busy ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={17} className="act-ic act-go" />} Traduzir
+      </EnBtn>
       {error && <p className="mt-2 text-sm font-semibold text-rose-700">{error}</p>}
       {cur && (
         <div className="rk-pop-in mt-4 space-y-2">
@@ -771,6 +848,7 @@ export function BridgeCard({ level, compact = false }: { level: number; compact?
           {row('Simples', cur.simples, '#e8930b')}
           {row('Natural', cur.natural, '#0f8a63')}
           {row('Formal', cur.formal, '#3e63f2')}
+          <HowItSounds text={cur.natural} sound={cur.som} className="!bg-[#f3fbfb]" />
           {cur.pedacos.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-1">
               {cur.pedacos.map((p, i) => (

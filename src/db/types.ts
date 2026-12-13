@@ -561,6 +561,14 @@ export interface WalletEvent {
 }
 
 /** Inglês: frase que você não soube dizer (ou errou) e volta para lembrar, na agenda das revisões. */
+/** Como uma frase em inglês soa na fala real, escrito para um brasileiro ler em voz alta. */
+export interface EnSound {
+  /** Escrita aproximada com letras do português; sílaba forte em MAIÚSCULAS. */
+  say: string
+  /** Onde a fala real foge da escrita (reduções, ligações, letra muda). */
+  links?: { written: string; spoken: string; tip?: string }[]
+}
+
 export interface EnPhrase {
   id: string
   /** O que você queria dizer (português). */
@@ -572,6 +580,8 @@ export interface EnPhrase {
   /** Pedaço útil ou dica curta. */
   tip?: string
   source: 'traducao' | 'fala' | 'ponte' | 'nivel' | 'manual'
+  /** Como se fala de verdade (vem da IA junto com a correção). */
+  say?: EnSound
   createdAt: number
   due: string
   intervalDays: number

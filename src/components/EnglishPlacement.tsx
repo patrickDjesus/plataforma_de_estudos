@@ -5,8 +5,9 @@ import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { CEFR_NAME, PLACEMENT_READING, PLACEMENT_SPEAK, PLACEMENT_TRANSLATE, cefrIndex, cefrOf, placementLevel, placementPrompt, similarity } from '../lib/english'
 import { Capybara } from './Capybara'
 import { Spinner } from './Voice'
-import { Btn, Card } from './ui'
-import { EN_COLOR, LevelBadge, SayIt, Tile, needAI } from './EnglishKit'
+import { Card } from './ui'
+import { EN_COLOR, EnBtn, LevelBadge, SayIt, needAI } from './EnglishKit'
+import { FlashArt, OutsideArt, SpeakArt } from './EnglishArt'
 import { SpeakRecorder, type Spoken } from './EnglishDrills'
 
 type Step = 'leitura' | 'traducao' | 'fala' | 'avaliando' | 'resultado'
@@ -124,9 +125,9 @@ export function EnglishPlacement({ onDone, onCancel }: { onDone: (level: number)
                 </div>
               ))}
             </div>
-            <Btn variant="primary" className="mt-5" disabled={picks.some((p) => p === null)} onClick={nextPassage}>
-              Continuar <ArrowRight size={16} />
-            </Btn>
+            <EnBtn className="mt-5" disabled={picks.some((p) => p === null)} onClick={nextPassage}>
+              Continuar <ArrowRight size={17} className="act-ic act-go" />
+            </EnBtn>
           </div>
         )}
         {step === 'traducao' && (
@@ -158,22 +159,20 @@ export function EnglishPlacement({ onDone, onCancel }: { onDone: (level: number)
             <h2 className="mt-3 font-display text-2xl font-extrabold">{CEFR_NAME[cefrOf(result.level)]}</h2>
             <div className="mt-4 grid w-full max-w-md grid-cols-3 gap-2">
               {[
-                { icon: BookOpen, v: `${result.reading}/6`, l: 'Leitura' },
-                { icon: Languages, v: `${result.translate}/12`, l: 'Tradução' },
-                { icon: Mic, v: result.speak ? cefrOf(result.speak) : '–', l: 'Fala' },
-              ].map(({ icon: Icon, v, l }) => (
-                <div key={l} className="flex flex-col items-center gap-1 rounded-2xl bg-[#f6f3ff] p-3">
-                  <Tile from="#b38cff" to="#6a3fd6" size={32}>
-                    <Icon size={16} />
-                  </Tile>
+                { art: <OutsideArt kind="leitura" size={38} />, v: `${result.reading}/6`, l: 'Leitura' },
+                { art: <FlashArt size={38} />, v: `${result.translate}/12`, l: 'Tradução' },
+                { art: <SpeakArt size={38} />, v: result.speak ? cefrOf(result.speak) : '–', l: 'Fala' },
+              ].map(({ art, v, l }) => (
+                <div key={l} className="en-hov flex flex-col items-center gap-1 rounded-2xl bg-[#f6f3ff] p-3">
+                  {art}
                   <b className="font-display text-lg tabular-nums">{v}</b>
                   <span className="text-[11px] font-bold text-muted">{l}</span>
                 </div>
               ))}
             </div>
-            <Btn variant="primary" className="mt-6 !px-6 !py-3 !text-base" onClick={() => onDone(result.level)}>
-              Começar o treino <ArrowRight size={18} />
-            </Btn>
+            <EnBtn big className="mt-6" onClick={() => onDone(result.level)}>
+              Começar o treino <ArrowRight size={18} className="act-ic act-go" />
+            </EnBtn>
           </div>
         )}
       </div>

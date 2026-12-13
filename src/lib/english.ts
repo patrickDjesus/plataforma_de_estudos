@@ -2,7 +2,7 @@
  * Inglês: nível (A1 → C1), conferência local das respostas, nivelamento, temas e textos para a IA.
  * Foco em produzir: você pensa em português e diz em inglês, com correção na hora.
  */
-import type { EnDay, EnLog, ReviewRating } from '../db/types'
+import type { EnDay, EnLog, EnSound, ReviewRating } from '../db/types'
 
 /* ---------------- Nível ---------------- */
 
@@ -315,6 +315,63 @@ const LEVEL_HINT: Record<Cefr, string> = {
 
 const ENGLISH_RULE = 'Use inglês americano natural, do jeito que um nativo falaria (contrações são bem-vindas).'
 
+/* ---------------- Pronúncia ---------------- */
+
+/** O que a IA devolve como "som" de uma frase. */
+const SOUND_RULE = `"som" é como um americano fala essa frase DE VERDADE, em ritmo normal de conversa (não palavra por palavra):
+  "fala": a frase escrita do jeito que soa, com letras do português para um brasileiro ler em voz alta. Sílaba forte em MAIÚSCULAS. Palavras que se emendam na fala ficam unidas por hífen. Mostre o t que vira r (better = BÉ-rer, get it = GUÉ-rit), letras mudas, reduções (gonna, wanna, gotta, kinda), o -ed (t, d ou id) e o som fraco das palavras pequenas (to = tâ, for = fâr, and = ân, of = âv). Ex.: "I'm going to check it out" = "aim GÂ-nâ TCHÉ-ki-RÁUT".
+  "juncoes": até 3 pontos em que a fala real foge da escrita e um brasileiro erraria: {"escrito":"going to","falado":"gâ-nâ","dica":"curta, em português"}.`
+const SOUND_JSON = '{"fala":"...","juncoes":[{"escrito":"...","falado":"...","dica":"..."}]}'
+
+/** Quando ele falou pelo microfone: palavras que o ditado entendeu errado por causa da pronúncia. */
+const HEARD_RULE = `Ele FALOU pelo microfone: o texto acima é o que o ditado entendeu. Se alguma palavra parece ter sido entendida errado por causa da pronúncia (ex.: o ditado escreveu "tree" e pelo contexto era "three"; "sheep" no lugar de "ship"; "work" no lugar de "walk"; "think" virou "sink"), aponte em "ouvido": até 2 {"ouviu":"tree","era":"three","dica":"como acertar o som, curta, em português"}. Se nada indica erro de pronúncia, "ouvido": [].`
+
+export interface Misheard {
+  heard: string
+  meant: string
+  tip: string
+}
+
+const str = (x: unknown) => String(x ?? '').trim()
+
+/** Lê o "som" da resposta da IA. */
+export function parseSound(x: unknown): EnSound | undefined {
+  const o = (x ?? {}) as { fala?: unknown; juncoes?: unknown }
+  const say = str(o.fala)
+  if (!say) return undefined
+  const links = (Array.isArray(o.juncoes) ? o.juncoes : [])
+    .map((j: { escrito?: unknown; falado?: unknown; dica?: unknown }) => ({ written: str(j?.escrito), spoken: str(j?.falado), tip: str(j?.dica) || undefined }))
+    .filter((j) => j.written && j.spoken)
+    .slice(0, 3)
+  return { say: say.slice(0, 900), ...(links.length ? { links } : {}) }
+}
+
+export function parseMisheard(x: unknown): Misheard[] {
+  return (Array.isArray(x) ? x : [])
+    .map((m: { ouviu?: unknown; era?: unknown; dica?: unknown }) => ({ heard: str(m?.ouviu), meant: str(m?.era), tip: str(m?.dica) }))
+    .filter((m) => m.heard && m.meant && m.heard.toLowerCase() !== m.meant.toLowerCase())
+    .slice(0, 3)
+}
+
+/** Separa a escrita da pronúncia em pedaços, marcando as sílabas fortes (MAIÚSCULAS). */
+export function stressParts(say: string): { t: string; strong: boolean }[] {
+  return say
+    .split(/([\s-]+)/)
+    .filter(Boolean)
+    .map((t) => {
+      const letters = t.replace(/[^\p{L}]/gu, '')
+      return { t, strong: letters.length >= 2 && letters === letters.toUpperCase() && letters !== letters.toLowerCase() }
+    })
+}
+
+/** Só a pronúncia de frases que ainda não têm (banco antigo, versões do "Como eu digo isso?"). */
+export function soundPrompt(texts: string[]): string {
+  return `Um brasileiro está aprendendo inglês americano. Mostre como estas frases soam faladas por um nativo:
+${texts.map((t, i) => `${i + 1}. "${t}"`).join('\n')}
+${SOUND_RULE}
+Responda só JSON, na mesma ordem: {"sons":[${SOUND_JSON}]}`
+}
+
 export function translatePrompt(level: number, n: number, themes: string[], avoid: string[]): string {
   const c = cefrOf(level)
   return `Você cria frases para um brasileiro treinar FALAR inglês (tradução relâmpago: ele vê a frase em português e diz em inglês).
@@ -323,10 +380,12 @@ Crie ${n} frases em português do Brasil, do jeito que ele realmente falaria no 
 Cada frase deve exigir algo útil do nível ${c}. Nada de frases de livro didático ("o livro está na mesa").
 ${ENGLISH_RULE}
 ${avoid.length ? `Não repita estas: ${avoid.slice(-30).join(' | ')}` : ''}
-Responda só JSON: {"frases":[{"pt":"frase em português","en":"a forma mais natural em inglês","alts":["outra forma correta","mais uma"],"dica":"o pedaço que costuma travar, curto (ex.: 'stay up late = ficar acordado até tarde')"}]}`
+Para cada frase, "som" é a pronúncia real da forma "en".
+${SOUND_RULE}
+Responda só JSON: {"frases":[{"pt":"frase em português","en":"a forma mais natural em inglês","alts":["outra forma correta","mais uma"],"dica":"o pedaço que costuma travar, curto (ex.: 'stay up late = ficar acordado até tarde')","som":${SOUND_JSON}}]}`
 }
 
-export function judgePrompt(pt: string, expected: string, answer: string, level: number): string {
+export function judgePrompt(pt: string, expected: string, answer: string, level: number, spoken = false): string {
   return `Um brasileiro (nível ${cefrOf(level)}) tentou dizer em inglês a frase abaixo. Corrija como um professor direto.
 Português: "${pt}"
 Uma forma natural: "${expected}"
@@ -338,15 +397,19 @@ Regras:
 - "errou": não passa a ideia ou está muito errado.
 - "natural": a versão natural mais próxima do que ELE disse (aproveite as palavras dele quando der). ${ENGLISH_RULE}
 - "pontos": no máximo 2 correções curtas em português (ex.: "depois de 'should have' vem particípio: asked"). Vazio se "ok".
-Responda só JSON: {"veredito":"ok|quase|errou","natural":"...","pontos":["..."]}`
+- "som": a pronúncia real da frase "natural".
+${SOUND_RULE}
+${spoken ? HEARD_RULE : ''}
+Responda só JSON: {"veredito":"ok|quase|errou","natural":"...","pontos":["..."],"som":${SOUND_JSON}${spoken ? ',"ouvido":[]' : ''}}`
 }
 
-export function recallPrompt(pt: string, expected: string, answer: string): string {
+export function recallPrompt(pt: string, expected: string, answer: string, spoken = false): string {
   return `Um brasileiro está revisando uma frase em inglês. Diga se o que ele disse passa a mesma ideia de forma correta (outra forma natural também vale; ignore pontuação e erros de ditado por voz).
 Português: "${pt}"
 Forma guardada: "${expected}"
 O que ele disse: "${answer}"
-Responda só JSON: {"veredito":"ok|quase|errou","ponto":"1 correção curta em português, ou vazio"}`
+${spoken ? HEARD_RULE : ''}
+Responda só JSON: {"veredito":"ok|quase|errou","ponto":"1 correção curta em português, ou vazio"${spoken ? ',"ouvido":[]' : ''}}`
 }
 
 export function bridgePrompt(pt: string, level: number): string {
@@ -354,7 +417,9 @@ export function bridgePrompt(pt: string, level: number): string {
 Dê 3 formas: "simples" (fácil de lembrar, do nível dele), "natural" (como um americano diria numa conversa) e "formal" (trabalho, e-mail).
 ${ENGLISH_RULE}
 "pedacos": até 3 pedaços reutilizáveis da forma natural (expressões, phrasal verbs, estruturas) com o sentido em português.
-Responda só JSON: {"simples":"...","natural":"...","formal":"...","pedacos":[{"en":"...","pt":"..."}]}`
+"som": a pronúncia real da forma "natural".
+${SOUND_RULE}
+Responda só JSON: {"simples":"...","natural":"...","formal":"...","pedacos":[{"en":"...","pt":"..."}],"som":${SOUND_JSON}}`
 }
 
 export function speakPrompt(theme: string, transcript: string, level: number, seconds: number, typed: boolean): string {
@@ -364,10 +429,13 @@ ${typed ? 'Texto' : 'Transcrição do ditado (pode ter erros de reconhecimento d
 Você é a Mendi, professora direta e animada. Devolva:
 - "corrigido": o mesmo conteúdo reescrito em inglês natural e correto, mantendo as ideias dele (sem inventar coisas novas). ${ENGLISH_RULE}
 - "erros": até 3 erros mais importantes: {"de":"o que ele disse","para":"como fica","porque":"motivo curto em português"}.
-- "frases": 3 frases úteis que fariam a fala dele soar mais natural ou que ele claramente quis dizer e não soube: {"pt":"em português","en":"em inglês"}.
+- "frases": 3 frases úteis que fariam a fala dele soar mais natural ou que ele claramente quis dizer e não soube: {"pt":"em português","en":"em inglês","fala":"como soa, no mesmo jeito do som"}.
 - "nivel": o nível CEFR que essa fala mostra (A1, A2, B1, B2 ou C1).
 - "comentario": 1 frase curta em português sobre o ponto mais forte ou o que treinar.
-Responda só JSON: {"corrigido":"...","erros":[...],"frases":[...],"nivel":"B1","comentario":"..."}`
+- "som": a pronúncia real do texto "corrigido" inteiro.
+${SOUND_RULE}
+${typed ? '' : HEARD_RULE.replace('o texto acima', 'a transcrição')}
+Responda só JSON: {"corrigido":"...","erros":[...],"frases":[...],"nivel":"B1","comentario":"...","som":${SOUND_JSON}${typed ? '' : ',"ouvido":[]'}}`
 }
 
 export function placementPrompt(items: { pt: string; answer: string }[], speech: string, typed: boolean): string {

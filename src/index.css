@@ -996,3 +996,25 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 @keyframes sc-plane { 0% { transform: translate(-140px, 26px); opacity: 0 } 8% { opacity: 1 } 85% { opacity: 1 } 100% { transform: translate(420px, -22px); opacity: 0 } }
 .en-bar { animation: en-bar 1s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes en-bar { 0%, 100% { transform: scaleY(.35) } 50% { transform: scaleY(1) } }
+
+/* ===== Inglês: desenhos animam ao passar o mouse (pai .en-hov) ===== */
+.en-art { transition: transform .35s cubic-bezier(.2,.9,.3,1.5); }
+.en-art * { animation-play-state: paused !important; }
+.en-hov:hover .en-art, .en-hov:focus-visible .en-art { transform: scale(1.08) rotate(-4deg); }
+.en-hov:hover .en-art *, .en-hov:focus-visible .en-art *, .en-art.en-live * { animation-play-state: running !important; }
+.en-spin { animation: en-spin 1.8s linear infinite; transform-box: view-box; }
+@keyframes en-spin { to { transform: rotate(360deg) } }
+.en-wave { animation: en-wave 1.3s ease-in-out infinite; }
+@keyframes en-wave { 0%, 100% { opacity: .3 } 50% { opacity: 1 } }
+.en-wbar { animation: en-wbar .9s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes en-wbar { 0%, 100% { transform: scaleY(.45) } 50% { transform: scaleY(1.1) } }
+.act-btn .act-go { transition: transform .3s cubic-bezier(.2,.9,.3,1.4); }
+.act-btn:hover .act-go { transform: translateX(3px); }
+.en-btn:disabled { pointer-events: none; }
+/* Cartão do treino: Mendi sobe e brilho passa ao passar o mouse */
+.en-hero { transition: transform .25s cubic-bezier(.2,.9,.3,1.4), box-shadow .25s; }
+.en-hero:hover { transform: translateY(-3px); box-shadow: 0 26px 40px -22px rgba(45, 20, 120, .75); }
+.en-hero:hover .qm-shine { animation: lv-shine 1s ease; }
+.en-hero .en-capi { transition: transform .3s cubic-bezier(.2,.9,.3,1.4); transform-origin: 50% 100%; }
+.en-hero:hover .en-capi { transform: translateY(-6px) scale(1.04); }
+.en-float { animation: mb-bub 3.2s ease-in-out infinite; }

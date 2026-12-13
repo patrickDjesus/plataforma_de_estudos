@@ -18,7 +18,7 @@ type ClaudeTTS = {
 
 function claudeSpeaker(t: ClaudeTTS): Speaker {
   return {
-    speak: (text, o) => t.speak(text.slice(0, 2000), { language: 'en', rate: o?.slow ? 0.8 : 1 }),
+    speak: (text, o) => t.speak(text.slice(0, 2000), { language: 'en', rate: o?.slow ? 0.72 : 1 }),
     stop: () => t.stop(),
     onState: (h) => t.onState(({ state }) => h(state === 'speaking')),
   }
@@ -41,7 +41,7 @@ function browserSpeaker(): Speaker | null {
         u.lang = 'en-US'
         const v = voice()
         if (v) u.voice = v
-        u.rate = o?.slow ? 0.8 : 1
+        u.rate = o?.slow ? 0.72 : 1
         u.onstart = () => emit(true)
         u.onend = u.onerror = () => {
           emit(false)
