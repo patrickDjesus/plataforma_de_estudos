@@ -6,7 +6,7 @@ import { db } from '../db/db'
 import { useSubjectMap } from '../db/hooks'
 import { deleteErrorEntry, reviewErrorEntry, setErrorReason } from '../db/repo'
 import type { ErrorEntry, ErrorReason } from '../db/types'
-import { CATEGORY_LABEL, REASON_LABEL } from '../lib/errors'
+import { CATEGORY_LABEL, REASON_LABEL, groupErrors, type ErrorGroup } from '../lib/errors'
 import { toISODate } from '../lib/dates'
 import { Capybara } from '../components/Capybara'
 import { SubjectIcon } from '../components/SubjectIcon'
@@ -21,7 +21,9 @@ export function ErrorsPage({ embedded = false }: { embedded?: boolean }) {
   const today = toISODate(new Date())
   const all = useLiveQuery(() => db.errors.orderBy('createdAt').reverse().toArray(), [], [])
   const subjects = useSubjectMap()
-  const [tab, setTab] = useState<'revisar' | 'todos'>('revisar')
+  const [tab, setTab] = useState<'revisar' | 'conceitos' | 'todos'>('revisar')
+  const topicNames = useLiveQuery(async () => new Map((await db.topics.toArray()).map((t) => [t.id, t.name])), [], new Map<string, string>())
+  const groups = useMemo(() => groupErrors(all, (id) => topicNames.get(id), (id) => subjects.get(id)?.name), [all, topicNames, subjects])
   const [i, setI] = useState(0)
   const due = useMemo(() => all.filter((e) => !e.resolved && e.due <= today), [all, today])
   const open = all.filter((e) => !e.resolved)
@@ -65,6 +67,7 @@ export function ErrorsPage({ embedded = false }: { embedded?: boolean }) {
           }}
           items={[
             { id: 'revisar', label: `Revisar (${due.length})` },
+            { id: 'conceitos', label: 'Por conceito' },
             { id: 'todos', label: `Todos (${all.length})` },
           ]}
         />
@@ -79,6 +82,8 @@ export function ErrorsPage({ embedded = false }: { embedded?: boolean }) {
         ) : (
           <ReviewCard key={due[Math.min(i, due.length - 1)].id} e={due[Math.min(i, due.length - 1)]} subjects={subjects} position={`${Math.min(i, due.length - 1) + 1} de ${due.length}`} onNext={() => setI((x) => x)} />
         )
+      ) : tab === 'conceitos' ? (
+        <ConceptGroups groups={groups} subjects={subjects} />
       ) : (
         <Card className="p-2">
           {all.length === 0 && <p className="p-4 text-sm text-muted">Nada por aqui ainda.</p>}
@@ -106,6 +111,50 @@ export function ErrorsPage({ embedded = false }: { embedded?: boolean }) {
         </Card>
       )}
     </>
+  )
+}
+
+function ConceptGroups({ groups, subjects }: { groups: ErrorGroup[]; subjects: ReturnType<typeof useSubjectMap> }) {
+  if (!groups.length) return <Card className="p-6 text-center text-sm text-muted">Nada por aqui ainda.</Card>
+  const top = groups[0]
+  const max = top.count
+  return (
+    <div className="space-y-3">
+      {top.count >= 2 && (
+        <Card className="flex items-center gap-4 p-4">
+          <Capybara pose="pensando" size={70} />
+          <div className="min-w-0">
+            <div className="text-xs font-bold tracking-wider text-rose-600 uppercase">Erro mais repetido</div>
+            <div className="font-display text-lg font-extrabold">{top.label}</div>
+            <div className="text-sm text-muted">
+              {top.count} vezes{top.topReason ? <> · quase sempre por <FxText text={REASON_LABEL[top.topReason].emoji} /> {REASON_LABEL[top.topReason].label.toLowerCase()}</> : ''}
+            </div>
+          </div>
+        </Card>
+      )}
+      <Card className="p-2">
+        <div className="divide-y divide-line">
+          {groups.map((g) => {
+            const s = g.subjectId ? subjects.get(g.subjectId) : undefined
+            return (
+              <div key={g.key} className="flex items-center gap-3 px-3 py-2.5">
+                {s ? <SubjectIcon subject={s} size={30} /> : <span className="grid h-[30px] w-[30px] place-items-center rounded-xl bg-sky-50 text-sm"><Fx name="write" /></span>}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold">{g.label}</div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#f1f2f5]">
+                    <div className="h-full rounded-full" style={{ width: `${Math.max(6, (g.count / max) * 100)}%`, background: g.open ? '#ef4444' : '#10b981' }} />
+                  </div>
+                </div>
+                <div className="shrink-0 text-right text-xs">
+                  <div className="font-display text-base font-extrabold">{g.count}×</div>
+                  <div className="text-muted">{g.open ? `${g.open} em aberto` : 'resolvido'}</div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </Card>
+    </div>
   )
 }
 

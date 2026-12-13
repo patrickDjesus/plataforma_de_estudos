@@ -282,6 +282,10 @@ export interface ErrorEntry {
   /** Só no treino de escrita. */
   category?: WritingCategory
   reason?: ErrorReason
+  /** Conceito da questão (Rush, Simulado), para agrupar os erros. */
+  concept?: string
+  /** Quantas vezes errou esse mesmo conceito (o Rush junta numa entrada só). */
+  misses?: number
   createdAt: number
   due: string // YYYY-MM-DD
   /** Acertos seguidos; com 2, o erro é resolvido. */

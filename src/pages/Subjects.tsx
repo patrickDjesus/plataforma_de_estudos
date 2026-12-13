@@ -7,8 +7,9 @@ import type { AreaId, Subject, Topic } from '../db/types'
 import { AREA_COLOR, tint } from '../lib/colors'
 import { daysUntil, fmtDuration } from '../lib/dates'
 import { askConfirm } from '../components/confirm'
-import { useMastery } from '../db/mastery'
-import { masteryColor, masteryLabel } from '../lib/mastery'
+import { useMastery, useMemory } from '../db/mastery'
+import { masteryColor } from '../lib/mastery'
+import { strengthLabel, topicStrength } from '../lib/strength'
 import { SUBJECT_ICONS, SubjectIcon, guessIcon } from '../components/SubjectIcon'
 import { Btn, Card, Field, Modal, PageHeader, inputCls } from '../components/ui'
 
@@ -123,6 +124,7 @@ function SubjectCard({ subject: s, topics, mastery, onOpen }: { subject: Subject
 
 function SubjectModal({ subject: s, topics, onClose }: { subject: Subject; topics: Topic[]; onClose: () => void }) {
   const mastery = useMastery()
+  const memory = useMemory()
   const [topicName, setTopicName] = useState('')
   const [dragId, setDragId] = useState<string | null>(null)
   const addT = async () => {
@@ -254,11 +256,14 @@ function SubjectModal({ subject: s, topics, onClose }: { subject: Subject; topic
                   onBlur={(e) => e.target.value.trim() && e.target.value !== t.name && updateTopic(t.id, { name: e.target.value.trim() })}
                 />
                 {t.studiedSeconds > 0 && <span className="text-xs text-muted">{fmtDuration(t.studiedSeconds)}</span>}
-                {mastery.topics.has(t.id) && (
-                  <span className="rounded-full px-1.5 py-0.5 text-[10px] font-extrabold text-white" style={{ background: masteryColor(mastery.topics.get(t.id)!.value) }} title={`Domínio: ${masteryLabel(mastery.topics.get(t.id)!.value)}`}>
-                    {mastery.topics.get(t.id)!.value}%
-                  </span>
-                )}
+                {(() => {
+                  const f = topicStrength(mastery.topics.get(t.id)?.value, memory.get(t.id)?.value)
+                  return f === undefined ? null : (
+                    <span className="rounded-full px-1.5 py-0.5 text-[10px] font-extrabold text-white" style={{ background: masteryColor(f) }} title={`Força: ${strengthLabel(f)} (domínio e memória)`}>
+                      {f}%
+                    </span>
+                  )
+                })()}
                 <button onClick={() => deleteTopic(t.id)} className="text-slate-300 opacity-0 group-hover:opacity-100 hover:text-rose-600" title="Excluir tópico">
                   <Trash2 size={14} />
                 </button>

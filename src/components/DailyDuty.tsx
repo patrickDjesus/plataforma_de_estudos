@@ -95,12 +95,13 @@ export function DailyDuty({ compact = false }: { compact?: boolean }) {
           <b className="ml-1.5 font-display text-sm tabular-nums">{duty.count}/3</b>
         </span>
       </div>
-      <div className="grid gap-2.5 sm:grid-cols-3">
+      {/* No celular: três quadradinhos lado a lado */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
         {items.map((it) => (
           <button
             key={it.id}
             onClick={() => navigate(`/questoes?aba=${it.id}`)}
-            className={`duty-item group flex items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition ${it.ok ? 'border-[#c9f0de] bg-[#f1fbf6]' : 'border-line bg-white hover:-translate-y-0.5 hover:shadow-[0_10px_20px_-14px_rgba(16,24,40,.45)]'}`}
+            className={`duty-item group flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center transition sm:flex-row sm:gap-3 sm:px-3 sm:text-left ${it.ok ? 'border-[#c9f0de] bg-[#f1fbf6]' : 'border-line bg-white hover:-translate-y-0.5 hover:shadow-[0_10px_20px_-14px_rgba(16,24,40,.45)]'}`}
           >
             <span className="relative">
               {it.art}
@@ -110,16 +111,16 @@ export function DailyDuty({ compact = false }: { compact?: boolean }) {
                 </span>
               )}
             </span>
-            <span className="min-w-0 flex-1">
-              <span className={`block text-sm font-bold ${it.ok ? 'text-[#0f8a63]' : ''}`}>{it.title}</span>
-              <span className="block text-xs text-muted">{it.sub}</span>
+            <span className="w-full min-w-0 flex-1">
+              <span className={`block text-xs leading-tight font-bold sm:text-sm ${it.ok ? 'text-[#0f8a63]' : ''}`}>{it.title}</span>
+              <span className="hidden text-xs text-muted sm:block">{it.sub}</span>
               {it.progress !== undefined && !it.ok && (
                 <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[#f1f2f5]">
                   <span className="essential-motion block h-full rounded-full transition-[width] duration-700" style={{ width: `${it.progress * 100}%`, background: it.color }} />
                 </span>
               )}
             </span>
-            {!it.ok && <ChevronRight size={16} className="shrink-0 text-muted transition group-hover:translate-x-0.5" style={{ color: it.color }} />}
+            {!it.ok && <ChevronRight size={16} className="hidden shrink-0 text-muted transition sm:block group-hover:translate-x-0.5" style={{ color: it.color }} />}
           </button>
         ))}
       </div>

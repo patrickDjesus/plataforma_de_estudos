@@ -14,7 +14,7 @@ import { CodeEditor, IdeWindow } from './CodeEditor'
 import { Fx } from './Fx'
 import { Countdown, RichText, TimeLimitPicker, WeakChips } from './CodeLab'
 import { CareerCard, useCareer } from './CareerCard'
-import { ROLES, SQL_LEVEL, deliveryScore } from '../lib/career'
+import { ROLES, SQL_LEVEL, deliveryScore, type Role } from '../lib/career'
 import { SqlOffice } from './SqlOffice'
 
 const TOPIC_GROUPS: { label: string; items: string[] }[] = [
@@ -260,6 +260,8 @@ export function useLiveDb(makeDb: () => Promise<Database>, key: string) {
 /* ---------------- Tela principal ---------------- */
 
 export function SqlLab() {
+  // Motor de SQL carregado antes do primeiro Rodar
+  useEffect(() => void loadSql().catch(() => {}), [])
   const [view, setViewState] = useState<'desafios' | 'empresa' | 'livre'>(() => {
     try {
       const v = localStorage.getItem('mendonca-sql-aba')
@@ -278,7 +280,7 @@ export function SqlLab() {
   }
   return (
     <div className="space-y-5">
-      <CareerCard track="banco" color="#0b5cad" />
+      <CareerCard track="banco" color="#0b5cad" themes={TOPIC_GROUPS.flatMap((g) => g.items)} onGo={(w) => setView(w === 'empresa' ? 'empresa' : 'desafios')} />
       <div className="flex rounded-2xl bg-[#f1f3f8] p-1" role="tablist" style={{ width: 'fit-content' }}>
         {(
           [
@@ -309,6 +311,59 @@ export function SqlLab() {
 
 /* ---------------- Desafios ---------------- */
 
+/** Monta um desafio de banco (a própria solução tem que passar na conferência). */
+async function buildSql(level: string, topic: string): Promise<SqlChallenge | null> {
+  const ai = await getAI()
+  if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
+  await loadSql()
+  const titles = (await db.sql.toArray()).map((h) => h.title)
+  // A IA às vezes erra o SQL de montagem: confere rodando de verdade e tenta de novo uma vez
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const o = await ai.json<{ titulo?: string; enunciado?: string; tipo?: string; montagem?: string; solucao?: string; conferencia?: string; dica?: string; dicas?: string[]; codigoInicial?: string }>(
+      sqlChallengePrompt(SQL_LEVEL[level as Role] ?? SQL_LEVEL.Estagiário, topic, titles),
+      { tier: attempt ? 'complex' : 'quick', fresh: true },
+    )
+    if (!o?.titulo || !o.enunciado || !o.montagem || !o.solucao) continue
+    const c: SqlChallenge = {
+      id: uid(),
+      createdAt: Date.now(),
+      level,
+      topic,
+      title: String(o.titulo),
+      statement: String(o.enunciado),
+      kind: o.tipo === 'alteracao' ? 'alteracao' : 'consulta',
+      setup: String(o.montagem),
+      solution: String(o.solucao),
+      check: o.conferencia ? String(o.conferencia) : undefined,
+      hint: o.dicas?.[0] ? String(o.dicas[0]) : o.dica ? String(o.dica) : undefined,
+      hints: Array.isArray(o.dicas) ? o.dicas.map(String).filter(Boolean).slice(0, 3) : undefined,
+      code: String(o.codigoInicial || '-- Escreva seu SQL aqui\n'),
+      solved: false,
+      attempts: 0,
+    }
+    const v = await checkSql(c, c.solution).catch(() => ({ ok: false }) as Verdict)
+    if (v.ok) return c
+  }
+  return null
+}
+
+/** Próximo desafio de banco já montado em segundo plano. */
+const prefetched = new Map<string, Promise<SqlChallenge | null>>()
+export function prefetchSql(level: string, topic: string) {
+  const k = `${level}|${topic}`
+  if (prefetched.has(k)) return
+  const p = buildSql(level, topic).catch(() => null)
+  prefetched.set(k, p)
+  void p.then((c) => !c && prefetched.delete(k))
+}
+async function takeSql(level: string, topic: string) {
+  const k = `${level}|${topic}`
+  const p = prefetched.get(k)
+  prefetched.delete(k)
+  const ready = p ? await p : null
+  return ready ? { ...ready, id: uid(), createdAt: Date.now() } : buildSql(level, topic)
+}
+
 function Challenges() {
   const history = useLiveQuery(() => db.sql.orderBy('createdAt').reverse().toArray(), [], [])
   const career = useCareer('banco')
@@ -324,42 +379,11 @@ function Challenges() {
     setLoading(true)
     setError('')
     try {
-      const ai = await getAI()
-      if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
-      await loadSql()
-      // A IA às vezes erra o SQL de montagem: confere rodando de verdade e tenta de novo uma vez
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const o = await ai.json<{ titulo?: string; enunciado?: string; tipo?: string; montagem?: string; solucao?: string; conferencia?: string; dica?: string; dicas?: string[]; codigoInicial?: string }>(
-          sqlChallengePrompt(SQL_LEVEL[level], topic, history.map((h) => h.title)),
-          { tier: attempt ? 'complex' : 'quick', fresh: true },
-        )
-        if (!o?.titulo || !o.enunciado || !o.montagem || !o.solucao) continue
-        const c: SqlChallenge = {
-          id: uid(),
-          createdAt: Date.now(),
-          level,
-          topic,
-          title: String(o.titulo),
-          statement: String(o.enunciado),
-          kind: o.tipo === 'alteracao' ? 'alteracao' : 'consulta',
-          setup: String(o.montagem),
-          solution: String(o.solucao),
-          check: o.conferencia ? String(o.conferencia) : undefined,
-          hint: o.dicas?.[0] ? String(o.dicas[0]) : o.dica ? String(o.dica) : undefined,
-          hints: Array.isArray(o.dicas) ? o.dicas.map(String).filter(Boolean).slice(0, 3) : undefined,
-          code: String(o.codigoInicial || '-- Escreva seu SQL aqui\n'),
-          solved: false,
-          attempts: 0,
-        }
-        // A própria solução tem que passar na conferência
-        const v = await checkSql(c, c.solution).catch(() => ({ ok: false }) as Verdict)
-        if (!v.ok) continue
-        await db.sql.add(c)
-        setCur(c)
-        playSfx('pop')
-        return
-      }
-      throw new Error()
+      const c = await takeSql(level, topic)
+      if (!c) throw new Error()
+      await db.sql.add(c)
+      setCur(c)
+      playSfx('pop')
     } catch (e) {
       setError(e instanceof AIError ? e.message : 'Não consegui montar um desafio que funcione agora. Tente de novo.')
     } finally {
@@ -488,6 +512,7 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
       const first = v.ok && !cur.solved
       const mark = first && !cur.sawSolution && (ROLES as readonly string[]).includes(cur.level) ? { career: { role: cur.level, score: deliveryScore(cur.attempts, cur.usedHints ?? 0), at: Date.now(), topic: cur.topic } } : {}
       persist({ attempts: cur.attempts + 1, ...(first ? { solved: true, solvedAt: Date.now(), ...mark } : {}) })
+      if (first && !cur.pipeline && cur.topic) prefetchSql(cur.level, cur.topic)
       if (v.ok) {
         playSfx('ok')
         const [x, y] = centerOf(box.current)

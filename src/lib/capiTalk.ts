@@ -23,6 +23,8 @@ export interface CapiContext {
   /** Revisões vencidas até hoje (nomes dos tópicos). */
   reviewsDue: string[]
   streak: number
+  /** Números de verdade: minutos e questões de ontem, minutos desta semana e da passada até o mesmo dia. */
+  numbers?: { yMin: number; yQ: number; yAcc: number | null; weekMin: number; lastWeekMin: number }
   timerRunning: boolean
   startBlock: (id: string) => void
   markDone: (id: string) => void
@@ -50,8 +52,32 @@ export const CAPI_TIPS = [
   'Dica: beba água e levante um pouco entre os blocos. Seu foco agradece.',
 ]
 
+const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}` : `${min} min`)
+
+/** Uma frase com os números reais (ontem e semana contra a passada). */
+export function numbersLine(n: CapiContext['numbers']): string {
+  if (!n) return ''
+  const parts: string[] = []
+  if (n.yMin >= 5 || n.yQ > 0) {
+    const what = [n.yMin >= 5 && `${hm(n.yMin)} de estudo`, n.yQ > 0 && `${n.yQ} ${n.yQ === 1 ? 'questão' : 'questões'}${n.yAcc !== null ? ` (${n.yAcc}% de acerto)` : ''}`].filter(Boolean).join(' e ')
+    parts.push(`Ontem: ${what}.`)
+  }
+  if (n.lastWeekMin >= 30 && n.weekMin > 0) {
+    const diff = Math.round(((n.weekMin - n.lastWeekMin) / n.lastWeekMin) * 100)
+    if (diff >= 10) parts.push(`A semana está ${diff}% acima da passada.`)
+    else if (diff <= -10) parts.push(`A semana está ${-diff}% abaixo da passada até aqui.`)
+  }
+  return parts.length ? ` ${parts.join(' ')}` : ''
+}
+
 /** Mensagem de boas-vindas ao abrir o site. */
 export function capiWelcome(ctx: CapiContext): MascotMessage {
+  const m = capiWelcomeBase(ctx)
+  const line = numbersLine(ctx.numbers)
+  return line && ctx.hasWeek && m.text ? { ...m, text: `${m.text}${line}` } : m
+}
+
+function capiWelcomeBase(ctx: CapiContext): MascotMessage {
   const h = ctx.now.getHours()
   const late = h < 5 || h >= 23
   const greeting = late ? 'Olá' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'

@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { X } from 'lucide-react'
 import { db } from '../db/db'
 import { currentWeekId, replanMissed, setBlockDone } from '../db/repo'
-import { addDays, minutesNow, toISODate } from '../lib/dates'
+import { addDays, minutesNow, toISODate, weekIdOf } from '../lib/dates'
 import { capiQuestion, capiWelcome, type CapiContext } from '../lib/capiTalk'
 import { onCapiMood, onMascot, showMascot, type MascotMessage } from '../lib/mascotBus'
 import { useLocation } from 'react-router-dom'
@@ -81,7 +81,8 @@ export function MascotHost() {
       db.topics.toArray(),
       db.subjects.toArray(),
     ])
-    return { unlocked, cards, allBlocks, notes, reviews, settings, subjectsCount, week, todayBlocks, notesCount, timer, sessions, doneBlocks, topics, subjects, todayIso }
+    const practice = await db.practice.where('date').aboveOrEqual(addDays(todayIso, -8)).toArray().catch(() => [])
+    return { unlocked, cards, allBlocks, notes, reviews, settings, subjectsCount, week, todayBlocks, notesCount, timer, sessions, doneBlocks, topics, subjects, todayIso, practice }
   }, [])
 
   const say = useCallback((m: MascotMessage) => {
@@ -147,6 +148,25 @@ export function MascotHost() {
       notesCount: data.notesCount,
       reviewsDue: data.reviews.filter((r) => r.due <= data.todayIso).map((r) => data.topics.find((t) => t.id === r.topicId)?.name).filter((x): x is string => !!x),
       streak,
+      numbers: (() => {
+        const y = addDays(data.todayIso, -1)
+        const dayOf = (ms: number) => toISODate(new Date(ms))
+        const minOn = (pred: (d: string) => boolean) => Math.round(data.sessions.filter((s) => pred(dayOf(s.startedAt))).reduce((a, s) => a + s.seconds, 0) / 60)
+        const yp = data.practice.filter((p) => p.date === y)
+        const yQ = yp.reduce((a, p) => a + p.done, 0)
+        const withAcc = yp.filter((p) => p.correct !== undefined)
+        const accDone = withAcc.reduce((a, p) => a + p.done, 0)
+        const monday = weekIdOf(now)
+        const lastMonday = addDays(monday, -7)
+        const lastSame = addDays(data.todayIso, -7)
+        return {
+          yMin: minOn((d) => d === y),
+          yQ,
+          yAcc: accDone ? Math.round((100 * withAcc.reduce((a, p) => a + (p.correct ?? 0), 0)) / accDone) : null,
+          weekMin: minOn((d) => d >= monday && d <= data.todayIso),
+          lastWeekMin: minOn((d) => d >= lastMonday && d <= lastSame),
+        }
+      })(),
       timerRunning: !!data.timer,
       startBlock: (id: string) => {
         // Abre a sessão guiada (modo foco) do bloco

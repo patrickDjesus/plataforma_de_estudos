@@ -13,9 +13,9 @@ import { Card } from './ui'
 import { Fx } from './Fx'
 import { Office } from './CodeOffice'
 import { MockInterview, Pipeline } from './CodeExtras'
-import { PY_NOTE, runPython } from '../lib/pyRun'
+import { PY_NOTE, runPython, warmPython } from '../lib/pyRun'
 import { weakTopics } from '../lib/weakness'
-import { ROLES, SITUATIONS, TREINO_LEVEL, deliveryScore } from '../lib/career'
+import { ROLES, SITUATIONS, TREINO_LEVEL, deliveryScore, type Role } from '../lib/career'
 import { CareerCard, useCareer } from './CareerCard'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 import { buy, useWallet } from './Wallet'
@@ -289,6 +289,10 @@ export function CodeLab() {
     setModeState(m)
     save(MODE_KEY, m)
   }
+  // Python pronto antes do primeiro Rodar
+  useEffect(() => {
+    if (lang === 'python') warmPython()
+  }, [lang])
   const doors: { id: typeof tab; title: string; text: string; art: ReactNode; ring: string }[] = [
     { id: 'desafio', title: 'Desafios', text: 'Problemas de lógica ou um projeto de empresa com tarefas do gerente.', art: <DoorChallenge />, ring: '#0f8a63' },
     { id: 'pipeline', title: 'Pipeline', text: 'Extrai com SQL, transforma em Python. Engenharia de dados.', art: <DoorPipeline />, ring: '#0e8fa3' },
@@ -297,7 +301,15 @@ export function CodeLab() {
   ]
   return (
     <div className="space-y-5">
-      <CareerCard track="codigo" color="#0f8a63" />
+      <CareerCard
+        track="codigo"
+        color="#0f8a63"
+        themes={TOPICS}
+        onGo={(w) => {
+          setTab('desafio')
+          setMode(w)
+        }}
+      />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {doors.map((d) => {
           const on = tab === d.id
@@ -582,6 +594,89 @@ Casos que você vai conferir (não liste): ${[...(c.changed && c.change ? [...c.
 ${(c.qa ?? []).length ? `Já conversaram:\n${c.qa!.map((x) => `- ${x.q} → ${x.a}`).join('\n')}\n` : ''}A pessoa perguntou: "${q}"
 Responda como colega de trabalho num chat, em 1 a 3 frases, português informal. Responda só o que foi perguntado. Se a pergunta tocar na regra que você não escreveu, conte a regra com clareza. Não escreva código e não dê a solução.`
 
+/** Monta um pedido do Treino (a solução da IA tem que passar nos próprios testes). */
+async function buildTreino(lang: Lang, role: Role, topic: string, titles: string[]): Promise<CodeChallenge | null> {
+  const ai = await getAI()
+  if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
+  const chance = SITUATIONS[role]
+  const debug = topic === 'Debug: ache o erro'
+  const sit = { incompleto: !debug && roll(chance.incompleto), muda: roll(chance.muda), biblioteca: !debug && roll(chance.biblioteca) }
+  // A solução da IA tem que passar nos próprios testes (rodando de verdade); senão, pede outro
+  let c: CodeChallenge | null = null
+  for (let attempt = 0; attempt < 3 && !c; attempt++) {
+    const o = await ai.json<{
+      titulo?: string
+      enunciado?: string
+      funcao?: string
+      exemplos?: { entrada?: string; saida?: string }[]
+      dica?: string
+      codigoInicial?: string
+      solucao?: string
+      testes?: Raw[]
+      testesOcultos?: Raw[]
+      solicitante?: { nome?: string; cargo?: string }
+      regraOculta?: string
+      mudanca?: { mensagem?: string; testes?: Raw[]; testesOcultos?: Raw[]; solucao?: string }
+      biblioteca?: { codigo?: string; funcoes?: { assinatura?: string; descricao?: string }[] }
+    }>(challengePrompt(lang, TREINO_LEVEL[role], topic, titles, sit), { tier: 'complex', fresh: true })
+    if (!o?.titulo || !o.enunciado || !o.funcao || !o.solucao) continue
+    const cand: CodeChallenge = {
+      id: uid(),
+      createdAt: Date.now(),
+      lang,
+      level: role,
+      topic,
+      title: String(o.titulo),
+      statement: String(o.enunciado),
+      examples: (o.exemplos ?? []).filter((e) => e?.entrada).map((e) => ({ input: String(e.entrada), output: String(e.saida ?? '') })),
+      hint: o.dica ? String(o.dica) : undefined,
+      solution: String(o.solucao),
+      fn: String(o.funcao),
+      tests: toTests(o.testes),
+      hidden: toTests(o.testesOcultos),
+      code: debug ? String(o.codigoInicial ?? '') : blankStart(lang),
+      solved: false,
+      attempts: 0,
+      requester: o.solicitante?.nome ? { name: String(o.solicitante.nome), role: String(o.solicitante.cargo ?? '') } : undefined,
+      hiddenRule: sit.incompleto && o.regraOculta ? String(o.regraOculta) : undefined,
+      library:
+        sit.biblioteca && o.biblioteca?.codigo
+          ? { code: String(o.biblioteca.codigo), docs: (o.biblioteca.funcoes ?? []).filter((f) => f?.assinatura).map((f) => ({ sig: String(f.assinatura), doc: String(f.descricao ?? '') })) }
+          : undefined,
+    }
+    if (!cand.tests!.length) continue
+    const r = await runCode(lang, withLib(cand, cand.solution!), cand.fn, [...cand.tests!, ...cand.hidden!])
+    if (r.error || !r.results.every((x) => x.ok)) continue
+    const m = o.mudanca
+    if (sit.muda && m?.mensagem && m.solucao) {
+      const change = { message: String(m.mensagem), tests: toTests(m.testes), hidden: toTests(m.testesOcultos), solution: String(m.solucao) }
+      const rc = change.tests.length ? await runCode(lang, withLib(cand, change.solution), cand.fn, [...change.tests, ...change.hidden]) : null
+      if (rc && !rc.error && rc.results.every((x) => x.ok)) cand.change = change
+    }
+    c = cand
+  }
+  return c
+}
+
+/** Próximo pedido já pedido em segundo plano (abre na hora ao clicar). */
+const prefetched = new Map<string, Promise<CodeChallenge | null>>()
+const prefetchKey = (lang: Lang, role: Role, topic: string) => `${lang}|${role}|${topic}`
+export function prefetchTreino(lang: Lang, role: Role, topic: string, titles: string[]) {
+  const k = prefetchKey(lang, role, topic)
+  if (prefetched.has(k)) return
+  const p = buildTreino(lang, role, topic, titles).catch(() => null)
+  prefetched.set(k, p)
+  void p.then((c) => !c && prefetched.delete(k))
+}
+async function takeTreino(lang: Lang, role: Role, topic: string, titles: string[]) {
+  const k = prefetchKey(lang, role, topic)
+  const p = prefetched.get(k)
+  prefetched.delete(k)
+  const ready = p ? await p : null
+  if (ready) return { ...ready, id: uid(), createdAt: Date.now() }
+  return buildTreino(lang, role, topic, titles)
+}
+
 function Challenges({ lang }: { lang: Lang }) {
   const history = useLiveQuery(() => db.code.orderBy('createdAt').reverse().toArray(), [], [])
   const career = useCareer('codigo')
@@ -620,65 +715,7 @@ function Challenges({ lang }: { lang: Lang }) {
     setLoading('novo')
     setError('')
     try {
-      const ai = await getAI()
-      if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
-      const chance = SITUATIONS[role]
-      const debug = topic === 'Debug: ache o erro'
-      const sit = { incompleto: !debug && roll(chance.incompleto), muda: roll(chance.muda), biblioteca: !debug && roll(chance.biblioteca) }
-      // A solução da IA tem que passar nos próprios testes (rodando de verdade); senão, pede outro
-      let c: CodeChallenge | null = null
-      for (let attempt = 0; attempt < 3 && !c; attempt++) {
-        const o = await ai.json<{
-          titulo?: string
-          enunciado?: string
-          funcao?: string
-          exemplos?: { entrada?: string; saida?: string }[]
-          dica?: string
-          codigoInicial?: string
-          solucao?: string
-          testes?: Raw[]
-          testesOcultos?: Raw[]
-          solicitante?: { nome?: string; cargo?: string }
-          regraOculta?: string
-          mudanca?: { mensagem?: string; testes?: Raw[]; testesOcultos?: Raw[]; solucao?: string }
-          biblioteca?: { codigo?: string; funcoes?: { assinatura?: string; descricao?: string }[] }
-        }>(challengePrompt(lang, TREINO_LEVEL[role], topic, history.filter((h) => h.lang === lang).map((h) => h.title), sit), { tier: 'complex', fresh: true })
-        if (!o?.titulo || !o.enunciado || !o.funcao || !o.solucao) continue
-        const cand: CodeChallenge = {
-          id: uid(),
-          createdAt: Date.now(),
-          lang,
-          level: role,
-          topic,
-          title: String(o.titulo),
-          statement: String(o.enunciado),
-          examples: (o.exemplos ?? []).filter((e) => e?.entrada).map((e) => ({ input: String(e.entrada), output: String(e.saida ?? '') })),
-          hint: o.dica ? String(o.dica) : undefined,
-          solution: String(o.solucao),
-          fn: String(o.funcao),
-          tests: toTests(o.testes),
-          hidden: toTests(o.testesOcultos),
-          code: debug ? String(o.codigoInicial ?? '') : blankStart(lang),
-          solved: false,
-          attempts: 0,
-          requester: o.solicitante?.nome ? { name: String(o.solicitante.nome), role: String(o.solicitante.cargo ?? '') } : undefined,
-          hiddenRule: sit.incompleto && o.regraOculta ? String(o.regraOculta) : undefined,
-          library:
-            sit.biblioteca && o.biblioteca?.codigo
-              ? { code: String(o.biblioteca.codigo), docs: (o.biblioteca.funcoes ?? []).filter((f) => f?.assinatura).map((f) => ({ sig: String(f.assinatura), doc: String(f.descricao ?? '') })) }
-              : undefined,
-        }
-        if (!cand.tests!.length) continue
-        const r = await runCode(lang, withLib(cand, cand.solution!), cand.fn, [...cand.tests!, ...cand.hidden!])
-        if (r.error || !r.results.every((x) => x.ok)) continue
-        const m = o.mudanca
-        if (sit.muda && m?.mensagem && m.solucao) {
-          const change = { message: String(m.mensagem), tests: toTests(m.testes), hidden: toTests(m.testesOcultos), solution: String(m.solucao) }
-          const rc = change.tests.length ? await runCode(lang, withLib(cand, change.solution), cand.fn, [...change.tests, ...change.hidden]) : null
-          if (rc && !rc.error && rc.results.every((x) => x.ok)) cand.change = change
-        }
-        c = cand
-      }
+      const c = await takeTreino(lang, role, topic, history.filter((h) => h.lang === lang).map((h) => h.title))
       if (!c) throw new Error()
       await db.code.add(c)
       open(c)
@@ -747,6 +784,8 @@ function Challenges({ lang }: { lang: Lang }) {
     const wasSolved = cur.solved
     persist({ code, attempts: cur.attempts + 1, solved: true, ...(wasSolved ? {} : { solvedAt: Date.now() }), ...mark })
     if (!wasSolved) celebrate(mark.career ? `Nota ${String(mark.career.score).replace('.', ',')} na entrega.` : 'Passou em todos os testes do QA.')
+    // Já pede o próximo do mesmo tema em segundo plano
+    if (!wasSolved && cur.topic && TOPICS.includes(cur.topic)) prefetchTreino(cur.lang, role, cur.topic, history.filter((h) => h.lang === cur.lang).map((h) => h.title))
   }
 
   const ask = async () => {

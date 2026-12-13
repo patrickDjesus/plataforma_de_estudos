@@ -1,5 +1,23 @@
 import PyWorker from '../workers/python.worker.ts?worker&inline'
 
+/** Um worker de reserva, já com o Python carregado (cada execução usa um novo, limpo). */
+let spare: Worker | null = null
+function takeWorker(): Worker {
+  const w = spare ?? new PyWorker()
+  spare = null
+  window.setTimeout(warmPython, 400)
+  return w
+}
+/** Deixa um Python pronto (chame ao abrir o Código). */
+export function warmPython() {
+  if (spare) return
+  try {
+    spare = new PyWorker()
+  } catch {
+    spare = null
+  }
+}
+
 export type PyResult = { logs: string[]; results: { label: string; ok: boolean; got: string; expected: string }[]; error?: string; value?: unknown }
 
 /**
@@ -12,7 +30,7 @@ export function runPython(code: string, fn?: string, tests?: { args: unknown[]; 
   return new Promise((resolve) => {
     let w: Worker
     try {
-      w = new PyWorker()
+      w = takeWorker()
     } catch {
       resolve({ logs: [], results: [], error: 'Não consegui iniciar o Python aqui.' })
       return

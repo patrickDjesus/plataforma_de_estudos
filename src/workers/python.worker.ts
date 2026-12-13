@@ -89,17 +89,22 @@ function explain(raw: string): string {
   return `${lineNo ? `Linha ${lineNo}: ` : ''}${nice}${msg && pt[kind] ? ` (${msg})` : ''}`
 }
 
+// Já liga o MicroPython ao nascer: o worker de reserva fica pronto antes de você clicar em Rodar
+let sink: (s: string) => void = () => {}
+const ready = loadMicroPython({ url: WASM_URL, stdout: (s: string) => sink(s), stderr: (s: string) => sink(s), heapsize: 16 * 1024 * 1024 })
+ready.catch(() => {})
+
 ;(self as unknown as { onmessage: (e: MessageEvent<Msg>) => void }).onmessage = async (e: MessageEvent<Msg>) => {
   const { code, fn, tests, data } = e.data
   const logs: string[] = []
   const results: { label: string; ok: boolean; got: string; expected: string }[] = []
   let error: string | undefined
   let value: unknown
-  const push = (s: string) => {
+  sink = (s: string) => {
     if (logs.length < 300) logs.push(s)
   }
   try {
-    const mp = await loadMicroPython({ url: WASM_URL, stdout: push, stderr: push, heapsize: 16 * 1024 * 1024 })
+    const mp = await ready
     try {
       if (data !== undefined) mp.globals.set('__mx_data', JSON.stringify(data))
       mp.runPython(code)

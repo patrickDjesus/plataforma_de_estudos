@@ -90,7 +90,7 @@ export function HomePage() {
   return (
     <div className="space-y-5">
       {/* Cabeçalho */}
-      <Card className="flex flex-wrap items-center gap-x-6 gap-y-5 px-6 py-5">
+      <Card className="flex flex-wrap items-center gap-x-6 gap-y-4 px-4 py-4 sm:gap-y-5 sm:px-6 sm:py-5">
         <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
           <button onClick={() => setSection('rank')} title="Ver seu rank" className="transition hover:-translate-y-0.5 hover:scale-105">
             <RankMoldura id={settings.equip?.moldura} size={74}>
@@ -111,8 +111,11 @@ export function HomePage() {
           </div>
         </div>
 
-        <Stat tile={<StudyDaysIcon count={studyDays.size} />} value={`${studyDays.size}`} accent="#3e63f2" label={studyDays.size === 1 ? 'dia estudado' : 'dias estudados'} />
-        <Stat tile={<StreakIcon streak={streak} />} value={`${streak}`} accent="#ff8a1f" label={streak === 1 ? 'dia fechado' : 'dias fechados'} caption="obrigatório em sequência" />
+        {/* No celular os dois números ficam lado a lado */}
+        <div className="flex w-full gap-4 sm:contents">
+          <Stat tile={<StudyDaysIcon count={studyDays.size} />} value={`${studyDays.size}`} accent="#3e63f2" label={studyDays.size === 1 ? 'dia estudado' : 'dias estudados'} />
+          <Stat tile={<StreakIcon streak={streak} />} value={`${streak}`} accent="#ff8a1f" label={streak === 1 ? 'dia fechado' : 'dias fechados'} caption={phone ? undefined : 'obrigatório em sequência'} />
+        </div>
         <button onClick={() => startBlock(nextBlock)} className="group hidden items-center gap-3 text-left sm:flex">
           <TileIcon color="#ef2b3f">
             <span className="h-5 w-5 rounded-full bg-gradient-to-b from-white/90 to-white/40 shadow transition group-hover:scale-110" />
@@ -195,7 +198,8 @@ export function HomePage() {
               )}
               <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
                 <NextBlockCard block={nextBlock} running={!!timer} subjects={subjects} onStart={() => startBlock(nextBlock)} done={scoped.filter((b) => b.done).length} total={scoped.length} seconds={scopeSeconds} scope={scope} />
-                {/* Tarefas */}
+                {/* Tarefas (no celular, dia sem blocos não mostra o quadro vazio) */}
+                {!(phone && scoped.length === 0) && (
                 <Panel title={scope === 'hoje' ? 'Tarefas do dia' : 'Tarefas da semana'} icon={<CalendarCheck2 size={18} />}>
                   <div className="thin-scroll -mx-1 max-h-[300px] flex-1 divide-y divide-line overflow-y-auto px-1">
                     {scoped.length === 0 && (
@@ -238,6 +242,7 @@ export function HomePage() {
                   </div>
                   <ActionBox label="Ir para a semana" onClick={() => navigate('/calendario')} />
                 </Panel>
+                )}
 
               </div>
             </>

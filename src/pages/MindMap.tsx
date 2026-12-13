@@ -27,6 +27,7 @@ import type { AreaId } from '../db/types'
 import { AREA_COLOR, tint } from '../lib/colors'
 import { buildGraph, islandRadii, topicWidth, type GNode } from '../lib/graph'
 import { masteryColor, masteryLabel } from '../lib/mastery'
+import { strengthLabel, topicStrength } from '../lib/strength'
 import { MEMORY_LABEL, agoLabel, daysUntilReview, memoryColor, memoryState, type MemoryState } from '../lib/memory'
 import { useMastery, useMemory } from '../db/mastery'
 import { createNote, startTimer } from '../db/repo'
@@ -38,7 +39,7 @@ import { SubjectsPage } from './Subjects'
 
 type NodeData = GNode & Record<string, unknown>
 type IslandData = { color: string; rx: number; ry: number; label: string } & Record<string, unknown>
-type Mode = 'memoria' | 'dominio'
+type Mode = 'forca' | 'memoria' | 'dominio'
 type Filter = MemoryState | 'nunca' | null
 
 /** Posições arrastadas à mão (o prefixo separa do layout antigo, que espalhava tudo). */
@@ -50,7 +51,7 @@ interface Ctx {
   filter: Filter
   related: Set<string> | null
 }
-const MapCtx = createContext<Ctx>({ mode: 'memoria', selected: null, filter: null, related: null })
+const MapCtx = createContext<Ctx>({ mode: 'forca', selected: null, filter: null, related: null })
 
 const handleCls = '!h-2.5 !w-2.5 !border-2 !border-white !bg-brand opacity-0 transition group-hover:opacity-100'
 const centerStyle = { left: '50%', top: '50%', opacity: 0, pointerEvents: 'none' as const, transform: 'translate(-50%,-50%)' }
@@ -112,7 +113,10 @@ function SubjectNode({ data }: NodeProps<Node<NodeData>>) {
   const { mode, selected } = useContext(MapCtx)
   const dim = useDim(data)
   const s = subjects.find((x) => x.id === data.refId)
-  const colors = (data.ring as { memory?: number; mastery?: number }[] | undefined)?.map((t) => (mode === 'memoria' ? (t.memory === undefined ? '#d5d9e3' : memoryColor(t.memory)) : t.mastery === undefined ? '#d5d9e3' : masteryColor(t.mastery))) ?? []
+  const colors =
+    (data.ring as { memory?: number; mastery?: number; strength?: number }[] | undefined)?.map((t) =>
+      mode === 'memoria' ? (t.memory === undefined ? '#d5d9e3' : memoryColor(t.memory)) : mode === 'forca' ? (t.strength === undefined ? '#d5d9e3' : masteryColor(t.strength)) : t.mastery === undefined ? '#d5d9e3' : masteryColor(t.mastery),
+    ) ?? []
   const on = selected === data.id
   // Com o mapa afastado, a matéria cresce para continuar legível
   const zoom = useStore((st) => st.transform[2])
@@ -133,9 +137,10 @@ function TopicNode({ data }: NodeProps<Node<NodeData>>) {
   const { mode, selected } = useContext(MapCtx)
   const dim = useDim(data)
   const on = selected === data.id
-  const has = mode === 'memoria' ? data.memory !== undefined : data.mastery !== undefined
-  const c = mode === 'memoria' ? memoryColor(data.memory) : masteryColor(data.mastery)
-  const late = mode === 'memoria' && data.memory !== undefined && data.memory < 0.25
+  const shown = mode === 'memoria' ? data.memory : mode === 'forca' ? data.strength : data.mastery
+  const has = shown !== undefined
+  const c = mode === 'memoria' ? memoryColor(data.memory) : masteryColor(shown)
+  const late = (mode === 'memoria' && data.memory !== undefined && data.memory < 0.25) || (mode === 'forca' && data.strength !== undefined && data.strength < 40)
   return (
     <div
       className={`map-node group flex items-center gap-2 rounded-full border-[1.5px] bg-white py-1.5 pr-3 pl-2 text-[12.5px] font-semibold whitespace-nowrap transition ${dim ? 'map-dim' : ''} ${has ? 'text-ink' : 'border-dashed text-slate-500'}`}
@@ -149,7 +154,7 @@ function TopicNode({ data }: NodeProps<Node<NodeData>>) {
       <Handles />
       <span className={`relative h-2.5 w-2.5 shrink-0 rounded-full ${late ? 'map-late' : ''}`} style={{ background: has ? c : '#cbd5e1', ['--late' as string]: tint(c, 0.5) }} />
       <span className="truncate">{data.label}</span>
-      {mode === 'dominio' && data.mastery !== undefined && <span className="text-[10.5px] font-extrabold" style={{ color: c }}>{data.mastery}%</span>}
+      {mode !== 'memoria' && shown !== undefined && <span className="text-[10.5px] font-extrabold" style={{ color: c }}>{shown}%</span>}
     </div>
   )
 }
@@ -185,7 +190,7 @@ export function MindMapPage({ tab = 'mapa' }: { tab?: 'mapa' | 'materias' }) {
       <PageHeader
         icon={tab === 'mapa' ? <Waypoints size={24} /> : <Layers size={24} />}
         title="Mapa e matérias"
-        subtitle={tab === 'mapa' ? 'Cada matéria é uma ilha. A cor do tópico mostra se ele ainda está fresco ou se já está na hora de revisar.' : 'Áreas, matérias e tópicos. O planejador usa peso, obrigatoriedade e prazo.'}
+        subtitle={tab === 'mapa' ? 'Cada matéria é uma ilha. A cor do tópico mostra a força dele: o quanto você domina e ainda lembra.' : 'Áreas, matérias e tópicos. O planejador usa peso, obrigatoriedade e prazo.'}
         actions={
           <Tabs
             value={tab}
@@ -225,7 +230,7 @@ function MindMap() {
   const focus = params.get('nota') ?? undefined
   const view: 'global' | 'local' = focus ? 'local' : 'global'
   const [query, setQuery] = useState('')
-  const [mode, setMode] = useState<Mode>('memoria')
+  const [mode, setMode] = useState<Mode>('forca')
   const [filter, setFilter] = useState<Filter>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const mastery = useMastery()
@@ -243,8 +248,8 @@ function MindMap() {
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
 
   useEffect(() => {
-    const ring = new Map<string, { memory?: number; mastery?: number }[]>()
-    for (const n of graph.nodes) if (n.kind === 'topic') ring.set(n.subjectId, [...(ring.get(n.subjectId) ?? []), { memory: n.memory, mastery: n.mastery }])
+    const ring = new Map<string, { memory?: number; mastery?: number; strength?: number }[]>()
+    for (const n of graph.nodes) if (n.kind === 'topic') ring.set(n.subjectId, [...(ring.get(n.subjectId) ?? []), { memory: n.memory, mastery: n.mastery, strength: n.strength }])
     // Nota acima do tópico mostra o nome para cima, para não cobrir o tópico
     const byId = new Map(graph.nodes.map((n) => [n.id, n]))
     const parent = new Map(graph.edges.filter((e) => e.kind === 'hierarquia').map((e) => [e.target, byId.get(e.source)]))
@@ -467,6 +472,7 @@ function MindMap() {
           <div className="flex rounded-xl bg-[#f1f2f5] p-1" role="tablist" aria-label="Cor dos tópicos">
             {(
               [
+                ['forca', 'Força'],
                 ['memoria', 'Memória'],
                 ['dominio', 'Domínio'],
               ] as const
@@ -480,7 +486,7 @@ function MindMap() {
                   setFilter(null)
                 }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${mode === id ? 'bg-white text-ink shadow-sm' : 'text-slate-500 hover:text-ink'}`}
-                title={id === 'memoria' ? 'Verde quando você estudou faz pouco tempo, vermelho quando já está esquecendo' : 'Quanto você domina o tópico pelas questões, revisões e tempo de estudo'}
+                title={id === 'forca' ? 'Domínio e memória juntos: vermelho é onde você está mais fraco agora' : id === 'memoria' ? 'Verde quando você estudou faz pouco tempo, vermelho quando já está esquecendo' : 'Quanto você domina o tópico pelas questões, revisões e tempo de estudo'}
               >
                 {label}
               </button>
@@ -615,7 +621,7 @@ function MindMap() {
             </>
           ) : (
             <span className="flex items-center gap-2 text-muted">
-              <span className="h-2 w-16 rounded-full" style={{ background: 'linear-gradient(90deg,#ef4444,#f97316,#eab308,#84cc16,#10b981)' }} /> domínio do tópico (fraco → dominado)
+              <span className="h-2 w-16 rounded-full" style={{ background: 'linear-gradient(90deg,#ef4444,#f97316,#eab308,#84cc16,#10b981)' }} /> {mode === 'forca' ? 'força do tópico (fraco → forte)' : 'domínio do tópico (fraco → dominado)'}
             </span>
           )}
           <span className="ml-auto hidden text-muted xl:block">Arraste a matéria para levar a ilha junto · puxe da bolinha lateral até outro ponto para ligar · duplo clique abre a nota</span>
@@ -673,8 +679,16 @@ function SidePanel({
             )}
           </p>
         </div>
-        {mv !== undefined && (
+        {(mv !== undefined || m) && (
           <div className="mt-3 flex items-center justify-between rounded-xl border border-line px-3 py-2 text-xs">
+            <span className="text-muted">Força</span>
+            <span className="font-bold" style={{ color: masteryColor(topicStrength(mv, m?.value)) }}>
+              {topicStrength(mv, m?.value)}% · {strengthLabel(topicStrength(mv, m?.value))}
+            </span>
+          </div>
+        )}
+        {mv !== undefined && (
+          <div className="mt-2 flex items-center justify-between rounded-xl border border-line px-3 py-2 text-xs">
             <span className="text-muted">Domínio</span>
             <span className="font-bold" style={{ color: masteryColor(mv) }}>
               {mv}% · {masteryLabel(mv)}

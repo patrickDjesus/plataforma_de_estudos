@@ -36,6 +36,10 @@ export interface Career {
   promotions: { role: Role; at: number }[]
   exams: CareerExam[]
   total: number
+  /** Temas já entregues no cargo atual. */
+  topicsDone: string[]
+  /** Entregas do cargo atual esperando a nota final do projeto. */
+  pending: number
 }
 
 type Ev = { at: number; t: 'mark'; m: CareerMark } | { at: number; t: 'projeto'; role: string } | { at: number; t: 'exame'; e: CareerExam }
@@ -54,6 +58,7 @@ export function computeCareer(marks: CareerMark[], projects: { role: string; at:
   let days = new Set<string>()
   let topics = new Set<string>()
   let projs = 0
+  let pending = 0
   let lastFail: number | null = null
   const promotions: Career['promotions'] = []
   const reqsNow = (): Req[] => {
@@ -73,6 +78,7 @@ export function computeCareer(marks: CareerMark[], projects: { role: string; at:
     if (ev.t === 'mark') {
       if (ev.m.role !== ROLES[i]) continue
       if (!ev.m.pending) scores.push(ev.m.fail ? 0 : ev.m.score)
+      else pending++
       if (!ev.m.fail) {
         count++
         days.add(dayKey(ev.m.at))
@@ -90,6 +96,7 @@ export function computeCareer(marks: CareerMark[], projects: { role: string; at:
         days = new Set()
         topics = new Set()
         projs = 0
+        pending = 0
         lastFail = null
       } else if (!ev.e.passed) lastFail = ev.at
     }
@@ -108,6 +115,8 @@ export function computeCareer(marks: CareerMark[], projects: { role: string; at:
     promotions,
     exams: exams.filter((e) => e.role === ROLES[i]),
     total: marks.length,
+    topicsDone: [...topics],
+    pending,
   }
 }
 

@@ -66,3 +66,31 @@ export function errorsFromChallenge(c: Challenge, today: string): ErrorEntry[] {
   })
   return out
 }
+
+export interface ErrorGroup {
+  key: string
+  label: string
+  subjectId?: string
+  /** Vezes que errou (somando as repetições do Rush). */
+  count: number
+  open: number
+  topReason?: ErrorReason
+}
+
+/** Erros agrupados por conceito (ou tópico, ou matéria), do mais repetido para o menos. */
+export function groupErrors(errors: ErrorEntry[], topicName: (id: string) => string | undefined, subjectName: (id: string) => string | undefined): ErrorGroup[] {
+  const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim()
+  const groups = new Map<string, ErrorGroup & { reasons: Map<ErrorReason, number> }>()
+  for (const e of errors) {
+    const label = e.concept?.trim() || (e.topicId && topicName(e.topicId)) || (e.subjectId && subjectName(e.subjectId)) || (e.category ? CATEGORY_LABEL[e.category] : 'Outros')
+    const key = `${e.subjectId ?? ''}|${norm(label)}`
+    const g = groups.get(key) ?? { key, label, subjectId: e.subjectId, count: 0, open: 0, reasons: new Map() }
+    g.count += Math.max(1, e.misses ?? 1)
+    if (!e.resolved) g.open++
+    if (e.reason) g.reasons.set(e.reason, (g.reasons.get(e.reason) ?? 0) + 1)
+    groups.set(key, g)
+  }
+  return [...groups.values()]
+    .map(({ reasons, ...g }) => ({ ...g, topReason: [...reasons].sort((a, b) => b[1] - a[1])[0]?.[0] }))
+    .sort((a, b) => b.count - a.count || b.open - a.open)
+}

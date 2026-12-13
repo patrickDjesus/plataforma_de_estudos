@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Check, ChevronDown, Rocket, Save, Search } from 'lucide-react'
+import { Check, ChevronDown, Rocket, Save, Search, Target } from 'lucide-react'
+import { useMastery, useMemory } from '../../db/mastery'
+import { topicStrength } from '../../lib/strength'
 import { AREAS, useSettings, useSubjects, useTopics } from '../../db/hooks'
 import type { RushCfg, RushSubjectCfg } from '../../lib/rush'
 import { tint } from '../../lib/colors'
@@ -25,6 +27,14 @@ export function RushSetup() {
   const [err, setErr] = useState('')
   const [openTopics, setOpenTopics] = useState<string | null>(null)
   const [q, setQ] = useState('')
+  const mastery = useMastery()
+  const memory = useMemory()
+  /** Tópicos já estudados com a força mais baixa (domínio e memória juntos). */
+  const weak = topics
+    .map((t) => ({ ...t, f: topicStrength(mastery.topics.get(t.id)?.value, memory.get(t.id)?.value) }))
+    .filter((t): t is typeof t & { f: number } => t.f !== undefined && t.f < 50 && subjects.some((s) => s.id === t.subjectId))
+    .sort((a, b) => a.f - b.f)
+    .slice(0, 8)
 
   const isOn = (id: string) => d.subjects.some((x) => x.id === id)
   const toggle = (id: string, el: HTMLElement) => {
@@ -127,6 +137,28 @@ export function RushSetup() {
       {/* 1. Matérias */}
       <StepCard n={1} title="Quais matérias?" color={OR} right={names.length ? `${names.length} escolhida${names.length > 1 ? 's' : ''}` : undefined}>
         {!subjects.length && <p className="text-sm text-muted">Cadastre matérias em Matérias para começar.</p>}
+        {weak.length > 0 && (
+          <button
+            type="button"
+            onClick={(e) => {
+              const by = new Map<string, string[]>()
+              for (const w of weak) by.set(w.subjectId, [...(by.get(w.subjectId) ?? []), w.id])
+              setD({ ...d, subjects: [...by].map(([id, topicIds]) => ({ id, focus: '', topicIds })) })
+              sfx('pop')
+              confetti(...centerOf(e.currentTarget), 20, ['#ef4444', '#ffc93c', '#ffffff'])
+              setErr('')
+            }}
+            className="mb-4 flex w-full items-center gap-3 rounded-2xl border-2 border-[#fecaca] bg-[#fff5f5] px-4 py-3 text-left transition hover:border-[#f87171]"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white" style={{ background: 'linear-gradient(135deg,#f87171,#b91c1c)' }}>
+              <Target size={20} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display font-bold text-[#991b1b]">Pontos fracos</span>
+              <span className="block truncate text-xs text-[#b45454]">{weak.slice(0, 4).map((w) => w.name).join(' · ')}{weak.length > 4 ? ` +${weak.length - 4}` : ''}</span>
+            </span>
+          </button>
+        )}
         <div className="space-y-4">
           {byArea.map(({ a, list }) => (
             <div key={a.id}>

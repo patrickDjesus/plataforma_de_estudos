@@ -24,7 +24,25 @@ const SEEN = (t: Track) => `mendonca-cargo-${t}`
 const NAME: Record<Track, string> = { codigo: 'Código', banco: 'Banco de dados' }
 const fmt = (n: number) => String(n).replace('.', ',')
 
-export function CareerCard({ track, color }: { track: Track; color: string }) {
+/** O que falta para a prova, em frases curtas, e para onde ir. */
+function missing(c: Career, themes: string[] = []) {
+  const out: { text: string; go?: 'treino' | 'empresa' }[] = []
+  for (const r of c.reqs) {
+    if (r.ok) continue
+    const n = Math.max(0, Math.ceil(r.need - r.have))
+    if (r.id === 'entregas') out.push({ text: `${n} ${n === 1 ? 'entrega' : 'entregas'}`, go: 'treino' })
+    if (r.id === 'media') out.push({ text: `média ${fmt(r.need)} (está ${fmt(r.have)}): entregue sem dica e sem devolução`, go: 'treino' })
+    if (r.id === 'dias') out.push({ text: `${n} ${n === 1 ? 'dia' : 'dias'} diferentes` })
+    if (r.id === 'temas') {
+      const left = themes.filter((t) => t !== 'Qualquer' && !c.topicsDone.includes(t)).slice(0, 3)
+      out.push({ text: `${n} ${n === 1 ? 'tema novo' : 'temas novos'}${left.length ? ` (ex.: ${left.join(', ')})` : ''}`, go: 'treino' })
+    }
+    if (r.id === 'projetos') out.push({ text: `${n} ${n === 1 ? 'projeto' : 'projetos'} no Empresarial`, go: 'empresa' })
+  }
+  return out
+}
+
+export function CareerCard({ track, color, themes, onGo }: { track: Track; color: string; themes?: string[]; onGo?: (where: 'treino' | 'empresa') => void }) {
   const c = useCareer(track)
   const [exam, setExam] = useState<Career | null>(null)
 
@@ -104,6 +122,21 @@ export function CareerCard({ track, color }: { track: Track; color: string }) {
           })}
         </div>
       )}
+      {c.next && !c.ready && (() => {
+        const list = missing(c, themes)
+        const go = list.find((x) => x.go)?.go
+        return (
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12.5px] text-slate-600">
+            <span className="font-bold text-ink">Falta:</span>
+            <span className="min-w-0 flex-1">{list.map((x) => x.text).join(' · ')}{c.pending ? ` · ${c.pending} ${c.pending === 1 ? 'entrega espera' : 'entregas esperam'} a nota do projeto` : ''}</span>
+            {go && onGo && (
+              <button onClick={() => onGo(go)} className="rounded-lg px-2.5 py-1 text-xs font-bold text-white hover:brightness-110" style={{ background: color }}>
+                {go === 'empresa' ? 'Ir ao Empresarial' : 'Ir ao Treino'}
+              </button>
+            )}
+          </div>
+        )
+      })()}
       {exam && <PromotionExam track={track} career={exam} color={color} onClose={() => setExam(null)} />}
     </div>
   )

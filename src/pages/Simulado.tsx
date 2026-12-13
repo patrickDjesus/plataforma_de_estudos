@@ -338,6 +338,70 @@ export function Simulado() {
   return <Result qs={qs} answers={answers} subjects={subjects} onAgain={() => setPhase('config')} onHome={() => navigate('/')} />
 }
 
+/** Onde os pontos foram embora: por assunto, por tipo e pelo tempo de cada questão. */
+function LostPoints({ qs, answers, avg }: { qs: RushQ[]; answers: Answer[]; avg: number }) {
+  const wrong = qs.map((q, k) => ({ q, a: answers[k], k })).filter((x) => x.a?.choice !== x.q.correta)
+  if (!wrong.length) return null
+  const byTopic = new Map<string, number>()
+  for (const w of wrong) {
+    const t = w.q.topico || w.q.conceito || 'Outros'
+    byTopic.set(t, (byTopic.get(t) ?? 0) + 1)
+  }
+  const topics = [...byTopic].sort((a, b) => b[1] - a[1]).slice(0, 4)
+  const rushed = wrong.filter((w) => w.a && w.a.choice != null && w.a.ms < avg * 0.5).length
+  const slow = wrong.filter((w) => w.a && w.a.ms > avg * 1.5).length
+  const tipo = (t: 'conta' | 'teoria') => {
+    const list = qs.map((q, k) => ({ q, a: answers[k] })).filter((x) => x.q.tipo === t)
+    return list.length ? { n: list.length, ok: list.filter((x) => x.a?.choice === x.q.correta).length } : null
+  }
+  const conta = tipo('conta')
+  const teoria = tipo('teoria')
+  const maxMs = Math.max(1, ...answers.map((a) => a.ms))
+  return (
+    <Card className="p-5">
+      <h3 className="mb-3 text-sm font-semibold">Onde você perdeu pontos</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl bg-[#fff5f5] p-3.5">
+          <div className="mb-1.5 text-[11px] font-bold tracking-wider text-rose-600 uppercase">Assuntos</div>
+          {topics.map(([t, n]) => (
+            <div key={t} className="flex justify-between gap-2 text-sm">
+              <span className="truncate">{t}</span>
+              <b className="shrink-0">−{n}</b>
+            </div>
+          ))}
+        </div>
+        <div className="space-y-1.5 rounded-2xl bg-[#f6f7f9] p-3.5 text-sm">
+          <div className="mb-0.5 text-[11px] font-bold tracking-wider text-muted uppercase">Como errou</div>
+          {rushed > 0 && <p><b>{rushed}</b> {rushed === 1 ? 'errada' : 'erradas'} com pressa (menos da metade do seu tempo médio)</p>}
+          {slow > 0 && <p><b>{slow}</b> {slow === 1 ? 'errada' : 'erradas'} depois de pensar muito: assunto para estudar</p>}
+          {conta && teoria && (
+            <p>
+              Contas {conta.ok}/{conta.n} · Teoria {teoria.ok}/{teoria.n}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className="mt-4">
+        <div className="mb-1 text-[11px] font-bold tracking-wider text-muted uppercase">Tempo por questão</div>
+        <div className="flex h-16 items-end gap-[3px]">
+          {qs.map((q, k) => {
+            const a = answers[k]
+            const ok = a?.choice === q.correta
+            return (
+              <span
+                key={q.id}
+                title={`${k + 1}: ${a ? Math.round(a.ms / 1000) : 0}s · ${ok ? 'certa' : 'errada'}`}
+                className="min-w-[4px] flex-1 rounded-t"
+                style={{ height: `${Math.max(6, ((a?.ms ?? 0) / maxMs) * 100)}%`, background: ok ? '#34d399' : a?.choice == null ? '#94a3b8' : '#f87171' }}
+              />
+            )
+          })}
+        </div>
+      </div>
+    </Card>
+  )
+}
+
 function Result({ qs, answers, subjects, onAgain, onHome }: { qs: RushQ[]; answers: Answer[]; subjects: ReturnType<typeof useSubjects>; onAgain: () => void; onHome: () => void }) {
   const correct = qs.filter((q, k) => answers[k]?.choice === q.correta).length
   const blank = answers.filter((a) => a.choice == null).length
@@ -394,6 +458,7 @@ function Result({ qs, answers, subjects, onAgain, onHome }: { qs: RushQ[]; answe
           </button>
         </div>
       </Card>
+      <LostPoints qs={qs} answers={answers} avg={avg} />
       <Card className="p-5">
         <h3 className="mb-3 text-sm font-semibold">Gabarito e resoluções</h3>
         <div className="divide-y divide-line">
@@ -407,7 +472,7 @@ function Result({ qs, answers, subjects, onAgain, onHome }: { qs: RushQ[]; answe
                   <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-extrabold text-white ${ok ? 'bg-emerald-500' : a?.choice == null ? 'bg-slate-400' : 'bg-rose-500'}`}>{k + 1}</span>
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">{q.enunciado}</span>
                   <span className="shrink-0 text-xs text-muted">
-                    {s?.name} · {ok ? 'certa' : a?.choice == null ? 'em branco' : `marcou ${'ABCDE'[a.choice]}, era ${'ABCDE'[q.correta ?? 0]}`}
+                    {a ? `${Math.round(a.ms / 1000)}s · ` : ''}{s?.name} · {ok ? 'certa' : a?.choice == null ? 'em branco' : `marcou ${'ABCDE'[a.choice]}, era ${'ABCDE'[q.correta ?? 0]}`}
                   </span>
                 </button>
                 {open === k && (

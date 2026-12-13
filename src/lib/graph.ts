@@ -1,3 +1,4 @@
+import { topicStrength } from './strength'
 import type { AreaId, MapLink, Note, Subject, Topic } from '../db/types'
 import { linkedTitles } from './wikilink'
 
@@ -17,6 +18,8 @@ export interface GNode {
   mastery?: number
   /** Memória 0–1 (tópicos com algum contato). */
   memory?: number
+  /** Força: domínio e memória juntos (0–100). */
+  strength?: number
   focus?: boolean
 }
 
@@ -233,7 +236,7 @@ export function buildGraph(input: GraphInput): { nodes: GNode[]; edges: GEdge[] 
 
   const nodes: GNode[] = [
     ...subjects.map((s) => ({ id: sid(s.id), kind: 'subject' as const, refId: s.id, label: s.name, color: s.color, subjectId: s.id, ...at(sid(s.id)) })),
-    ...topics.map((t) => ({ id: tid(t.id), kind: 'topic' as const, refId: t.id, label: t.name, color: color.get(t.subjectId) ?? '#3e63f2', subjectId: t.subjectId, done: t.done, mastery: input.mastery?.get(t.id), memory: input.memory?.get(t.id), ...at(tid(t.id)) })),
+    ...topics.map((t) => ({ id: tid(t.id), kind: 'topic' as const, refId: t.id, label: t.name, color: color.get(t.subjectId) ?? '#3e63f2', subjectId: t.subjectId, done: t.done, mastery: input.mastery?.get(t.id), memory: input.memory?.get(t.id), strength: topicStrength(input.mastery?.get(t.id), input.memory?.get(t.id)), ...at(tid(t.id)) })),
     ...notes.map((n) => ({
       id: nid(n.id),
       kind: 'note' as const,

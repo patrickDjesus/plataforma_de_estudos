@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Challenge, ErrorEntry } from '../db/types'
-import { errorsFromChallenge, reviewError } from './errors'
+import { errorsFromChallenge, reviewError, groupErrors } from './errors'
 
 const base: ErrorEntry = { id: 'e', source: 'desafio', question: 'Q', yourAnswer: 'a', correctAnswer: 'b', createdAt: 0, due: '2026-11-11', streak: 0, resolved: false, history: [] }
 
@@ -36,5 +36,14 @@ describe('caderno de erros', () => {
     const errs = errorsFromChallenge(c, '2026-11-10')
     expect(errs).toHaveLength(1)
     expect(errs[0]).toMatchObject({ id: 'c-0', yourAnswer: 'a', correctAnswer: 'b', due: '2026-11-11' })
+  })
+})
+
+describe('groupErrors', () => {
+  it('junta pelo conceito e ordena pelo mais repetido', () => {
+    const e = (id: string, concept: string | undefined, misses = 1, resolved = false, topicId?: string) => ({ ...base, id, concept, misses, resolved, topicId, subjectId: 's1' })
+    const g = groupErrors([e('a', 'Lei de Ohm', 3), e('b', 'lei de  ohm', 1, true), e('c', undefined, 1, false, 't1'), e('d', 'Força')], (id) => (id === 't1' ? 'Circuitos' : undefined), () => 'Física')
+    expect(g[0]).toMatchObject({ label: 'Lei de Ohm', count: 4, open: 1 })
+    expect(g.map((x) => x.label)).toEqual(['Lei de Ohm', 'Circuitos', 'Força'])
   })
 })

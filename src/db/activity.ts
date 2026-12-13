@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { db } from './db'
 import type { ActivitySource, Subject } from './types'
 import { toISODate } from '../lib/dates'
+import { showMascot } from '../lib/mascotBus'
 
 /*
  * Tempo de estudo contado sozinho: enquanto você usa o Rush, o Código, o Banco, o Simulado ou a
@@ -21,14 +22,36 @@ export function trackSubject(subjects: Subject[], track: 'codigo' | 'banco', cho
 
 export const activityId = (source: ActivitySource, subjectId: string | undefined, day: string) => `auto-${source}-${day}-${subjectId ?? 'geral'}`
 
+const SOURCE_NAME: Record<ActivitySource, string> = { rush: 'no Rush', simulado: 'no Simulado', codigo: 'no Código', banco: 'no Banco', recuperacao: 'na Recuperação' }
+
 export async function addActivity(source: ActivitySource, subjectId: string | undefined, seconds: number, now = new Date()) {
   if (seconds < 1) return
-  const id = activityId(source, subjectId, toISODate(now))
-  await db.transaction('rw', db.sessions, async () => {
+  const sec = Math.round(seconds)
+  const day = toISODate(now)
+  const id = activityId(source, subjectId, day)
+  const closed = await db.transaction('rw', db.sessions, db.blocks, async () => {
     const cur = await db.sessions.get(id)
-    if (cur) await db.sessions.update(id, { seconds: cur.seconds + Math.round(seconds) })
-    else await db.sessions.add({ id, source, subjectId, startedAt: now.getTime() - Math.round(seconds) * 1000, seconds: Math.round(seconds) })
+    if (cur) await db.sessions.update(id, { seconds: cur.seconds + sec })
+    else await db.sessions.add({ id, source, subjectId, startedAt: now.getTime() - sec * 1000, seconds: sec })
+    return subjectId ? creditBlock(subjectId, day, sec) : undefined
   })
+  if (closed) {
+    const subject = await db.subjects.get(closed.subjectId!)
+    showMascot({ pose: 'comemorando', title: 'Bloco completo', text: `O tempo ${SOURCE_NAME[source]} fechou o bloco de ${subject?.name ?? 'estudo'} de hoje.`, autoHideMs: 5000 })
+  }
+}
+
+/** O tempo da matéria conta no bloco de estudo dela de hoje; quando enche, o bloco se completa sozinho. */
+async function creditBlock(subjectId: string, day: string, seconds: number) {
+  const blocks = (await db.blocks.where('date').equals(day).toArray())
+    .filter((b) => b.subjectId === subjectId && b.kind === 'study' && !b.done && !b.missed)
+    .sort((a, b) => a.start - b.start)
+  const b = blocks[0]
+  if (!b) return undefined
+  const studied = b.studiedSeconds + seconds
+  const full = studied >= Math.max(10, b.end - b.start) * 60
+  await db.blocks.update(b.id, { studiedSeconds: studied, ...(full ? { done: true } : {}) })
+  return full ? b : undefined
 }
 
 /** Liga o relógio automático enquanto o componente está na tela. */

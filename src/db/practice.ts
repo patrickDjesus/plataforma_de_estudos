@@ -43,14 +43,21 @@ export const deleteExtraQuestions = (id: string) => db.practice.delete(id)
 /** Questão errada no Rush vira entrada do caderno de erros (uma por conceito). */
 export async function logRushError(q: RushQ, last: LastInfo | null) {
   const id = `rush-${q.family}`
-  if (await db.errors.get(id)) return
   const today = toISODate(new Date())
+  const old = await db.errors.get(id)
+  if (old) {
+    // Errou de novo o mesmo conceito: conta e volta para a revisão
+    await db.errors.update(id, { misses: (old.misses ?? 1) + 1, ...(old.resolved ? { resolved: false, streak: 0, due: addDays(today, 1) } : {}) })
+    return
+  }
   const question = q.formato === 'multipla' ? `${q.enunciado}\n${q.alternativas.map((a, i) => `${'ABCDE'[i]}) ${a}`).join('\n')}` : q.enunciado
   const e: ErrorEntry = {
     id,
     source: 'rush',
     subjectId: q.materia,
     topicId: q.topicId,
+    concept: q.conceito || q.topico || undefined,
+    misses: 1,
     question,
     yourAnswer: userAnswerText(q, last),
     correctAnswer: q.gabarito,
@@ -81,6 +88,7 @@ export async function logSimuladoError(q: RushQ, choice: number | null) {
     source: 'simulado',
     subjectId: q.materia,
     topicId: q.topicId,
+    concept: q.conceito || q.topico || undefined,
     question: `${q.enunciado}\n${q.alternativas.map((a, i) => `${'ABCDE'[i]}) ${a}`).join('\n')}`,
     yourAnswer: choice == null ? '(em branco)' : `${'ABCDE'[choice]}) ${q.alternativas[choice]}`,
     correctAnswer: q.gabarito,
