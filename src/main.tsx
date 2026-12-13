@@ -21,6 +21,9 @@ import { FocusPage } from './pages/Focus'
 import { RecoveryPage } from './pages/Recovery'
 import { QuestionsPage } from './pages/Questions'
 import { ReviewTodayPage } from './pages/ReviewToday'
+import { SundayBossPage } from './components/SundayBoss'
+import { PlacementPage } from './components/Maestria'
+import { DuvidaPage } from './pages/Duvida'
 
 startCloudSync()
 // Pede ao navegador para não apagar o banco local quando faltar espaço
@@ -52,6 +55,9 @@ createRoot(document.getElementById('root')!).render(
           <Route path="questoes" element={<QuestionsPage />} />
           <Route path="erros" element={<Navigate to="/recuperacao?aba=erros" replace />} />
           <Route path="revisar" element={<ReviewTodayPage />} />
+          <Route path="chefao" element={<SundayBossPage />} />
+          <Route path="nivelamento/:id" element={<PlacementPage />} />
+          <Route path="duvida" element={<DuvidaPage />} />
           <Route path="config" element={<SettingsPage />} />
         </Route>
       </Routes>

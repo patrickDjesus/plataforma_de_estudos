@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, Briefcase, Store, Brain, ChevronDown, FileQuestion, CalendarRange, House, LayoutGrid, Settings, Waypoints } from 'lucide-react'
+import { BookOpen, Briefcase, MessageCircleQuestion, Store, Brain, ChevronDown, FileQuestion, CalendarRange, House, LayoutGrid, Settings, Waypoints } from 'lucide-react'
 import { db } from '../db/db'
 import { clearPlannedTopics, currentWeekId, removeEmptySeedNotes } from '../db/repo'
 import { addDays } from '../lib/dates'
@@ -13,6 +13,7 @@ import { cloudLoaded, useSyncStatus } from '../lib/cloud'
 import { useTimer } from '../db/hooks'
 import { MascotHost } from './MascotHost'
 import { PaydayHost, WalletPill, WalletSync } from './Wallet'
+import { SearchButton } from './Search'
 
 /** Nome da aba: com o cronômetro ligado (ou sem espaço) fica só o ícone e o nome abre ao passar o mouse.
  * A coluna da grade vai de 0fr a 1fr, então a abertura acompanha a largura exata do nome.
@@ -37,6 +38,7 @@ const NAV = [
 /** Itens secundários: ficam no menu "Mais" para o topo nunca precisar de rolagem. */
 const MORE = [
   { to: '/mapa', label: 'Mapa e matérias', hint: 'Memória de cada tópico, matérias e ajustes', icon: Waypoints },
+  { to: '/duvida', label: 'Tirar dúvida', hint: 'Pergunte à Mendi sobre qualquer matéria', icon: MessageCircleQuestion },
   { to: '/portfolio', label: 'Portfólio', hint: 'Os projetos que você entregou', icon: Briefcase },
   { to: '/carteira', label: 'Carteira e loja', hint: 'Salário, mesa, casa e a Mendi', icon: Store },
   { to: '/config', label: 'Ajustes', hint: 'Perfil, planejador e backup', icon: Settings },
@@ -85,7 +87,8 @@ export function Layout() {
               <Logo />
             </NavLink>
             
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <SearchButton compact />
               <SyncBadge />
               <WalletPill full />
             </div>
@@ -136,6 +139,7 @@ export function Layout() {
             <MoreMenu compact={timing} />
           </nav>
           <div className="flex shrink-0 items-center gap-2">
+            <SearchButton />
             <SyncBadge />
             <WalletPill />
             <TimerPill />

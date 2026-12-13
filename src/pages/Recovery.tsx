@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookX, Layers3, PenLine, RotateCcw, Sparkles, Swords } from 'lucide-react'
+import { BookX, Layers3, Mic, PenLine, RotateCcw, Sparkles, Swords } from 'lucide-react'
 import { db } from '../db/db'
 import { useActivityClock } from '../db/activity'
 import { useSubjectMap, useTopics } from '../db/hooks'
@@ -18,12 +18,13 @@ import { SubjectIcon } from '../components/SubjectIcon'
 import { Btn, Card, Tabs } from '../components/ui'
 import { ErrorsPage } from './Errors'
 import { NoteRecall, useRecallQueue } from '../components/NoteRecall'
+import { ExplainMendi } from '../components/ExplainMendi'
 import { useMemory } from '../db/mastery'
 import { agoLabel, memoryColor } from '../lib/memory'
 import { SceneBanner, recoveryScene } from '../components/Scenes'
 import { FxText, Fx } from '../components/Fx'
 
-type RecTab = 'hoje' | 'lembrar' | 'erros' | 'cartoes'
+type RecTab = 'hoje' | 'lembrar' | 'explicar' | 'erros' | 'cartoes'
 
 /** Recuperação: revisões de hoje, o que está esquecendo, caderno de erros e cartões. */
 export function RecoveryPage() {
@@ -37,8 +38,12 @@ export function RecoveryPage() {
   const [params] = useSearchParams()
   const [tab, setTab] = useState<RecTab>(() => {
     const a = params.get('aba')
-    return a === 'erros' || a === 'cartoes' || a === 'lembrar' ? a : 'hoje'
+    return a === 'erros' || a === 'cartoes' || a === 'lembrar' || a === 'explicar' ? a : 'hoje'
   })
+  const aba = params.get('aba')
+  useEffect(() => {
+    if (aba === 'erros' || aba === 'cartoes' || aba === 'lembrar' || aba === 'explicar' || aba === 'hoje') setTab(aba)
+  }, [aba])
   const recall = useRecallQueue()
   const errorsDue = useLiveQuery(() => db.errors.filter((e) => !e.resolved && e.due <= today).count(), [today], 0)
   const [modal, setModal] = useState<{ subjectId: string; topicId?: string; origin: 'revisao' | 'demanda' } | null>(null)
@@ -112,6 +117,7 @@ export function RecoveryPage() {
           items={[
             { id: 'hoje', label: 'Hoje', icon: <RotateCcw size={15} /> },
             { id: 'lembrar', label: recall.length ? `Lembrar · ${recall.length}` : 'Lembrar', icon: <PenLine size={15} /> },
+            { id: 'explicar', label: 'Explicar', icon: <Mic size={15} /> },
             { id: 'erros', label: errorsDue ? `Erros · ${errorsDue}` : 'Erros', icon: <BookX size={15} /> },
             { id: 'cartoes', label: due.length ? `Cartões · ${due.length}` : 'Cartões', icon: <Layers3 size={15} /> },
           ]}
@@ -147,6 +153,7 @@ export function RecoveryPage() {
           </div>
         )}
         {tab === 'lembrar' && <NoteRecall />}
+        {tab === 'explicar' && <ExplainMendi />}
         {tab === 'erros' && <ErrorsPage embedded />}
         {tab === 'cartoes' && (
           <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">

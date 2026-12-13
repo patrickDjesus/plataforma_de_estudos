@@ -8,6 +8,9 @@ import { AREA_COLOR, tint } from '../lib/colors'
 import { daysUntil, fmtDuration } from '../lib/dates'
 import { askConfirm } from '../components/confirm'
 import { useMastery, useMemory } from '../db/mastery'
+import { useMaestria } from '../db/maestria'
+import { MaestriaChip } from '../components/Maestria'
+import type { MaestriaState } from '../lib/maestria'
 import { masteryColor } from '../lib/mastery'
 import { strengthLabel, topicStrength } from '../lib/strength'
 import { SUBJECT_ICONS, SubjectIcon, guessIcon } from '../components/SubjectIcon'
@@ -16,6 +19,7 @@ import { Btn, Card, Field, Modal, PageHeader, inputCls } from '../components/ui'
 export function SubjectsPage({ embedded = false }: { embedded?: boolean }) {
   const subjects = useSubjects()
   const topics = useTopics()
+  const maestria = useMaestria()
   const [params] = useSearchParams()
   const [openId, setOpenId] = useState<string | null>(() => params.get('m'))
   const open = subjects.find((s) => s.id === openId)
@@ -30,6 +34,7 @@ export function SubjectsPage({ embedded = false }: { embedded?: boolean }) {
             name={area.name}
             subjects={subjects.filter((s) => s.areaId === area.id)}
             topics={topics}
+            maestria={maestria}
             onOpen={setOpenId}
           />
         ))}
@@ -39,7 +44,7 @@ export function SubjectsPage({ embedded = false }: { embedded?: boolean }) {
   )
 }
 
-function AreaSection({ areaId, name, subjects, topics, onOpen }: { areaId: AreaId; name: string; subjects: Subject[]; topics: Topic[]; onOpen: (id: string) => void }) {
+function AreaSection({ areaId, name, subjects, topics, maestria, onOpen }: { areaId: AreaId; name: string; subjects: Subject[]; topics: Topic[]; maestria?: Map<string, MaestriaState>; onOpen: (id: string) => void }) {
   const mastery = useMastery()
   const [newName, setNewName] = useState('')
   const add = async () => {
@@ -74,7 +79,7 @@ function AreaSection({ areaId, name, subjects, topics, onOpen }: { areaId: AreaI
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-4">
           {subjects.map((s) => (
-            <SubjectCard key={s.id} subject={s} topics={topics.filter((t) => t.subjectId === s.id)} mastery={mastery.subjects.get(s.id)} onOpen={() => onOpen(s.id)} />
+            <SubjectCard key={s.id} subject={s} topics={topics.filter((t) => t.subjectId === s.id)} mastery={mastery.subjects.get(s.id)} maestria={maestria?.get(s.id)} onOpen={() => onOpen(s.id)} />
           ))}
         </div>
       )}
@@ -82,7 +87,7 @@ function AreaSection({ areaId, name, subjects, topics, onOpen }: { areaId: AreaI
   )
 }
 
-function SubjectCard({ subject: s, topics, mastery, onOpen }: { subject: Subject; topics: Topic[]; mastery?: number; onOpen: () => void }) {
+function SubjectCard({ subject: s, topics, mastery, maestria, onOpen }: { subject: Subject; topics: Topic[]; mastery?: number; maestria?: MaestriaState; onOpen: () => void }) {
   const done = topics.filter((t) => t.done).length
   const pct = topics.length ? Math.round((done / topics.length) * 100) : 0
   const deadline = s.deadline ? daysUntil(s.deadline) : null
@@ -92,6 +97,9 @@ function SubjectCard({ subject: s, topics, mastery, onOpen }: { subject: Subject
         <span className="absolute -top-6 -right-6 h-20 w-20 rounded-full" style={{ background: tint(s.color, 0.12) }} />
         <span className="absolute bottom-3 left-4 h-2.5 w-2.5 rotate-45 rounded-[3px]" style={{ background: tint(s.color, 0.45) }} />
         <span className="absolute top-5 left-8 h-1.5 w-1.5 rounded-full" style={{ background: s.color }} />
+        <span className="absolute top-2.5 left-2.5">
+          <MaestriaChip state={maestria} />
+        </span>
         <span className="transition group-hover:scale-105 group-hover:-rotate-3">
           <SubjectIcon subject={s} size={70} />
         </span>

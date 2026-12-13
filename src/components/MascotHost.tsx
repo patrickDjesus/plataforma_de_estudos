@@ -4,6 +4,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { X } from 'lucide-react'
 import { db } from '../db/db'
 import { loadAchievementExtras } from '../db/achievements'
+import { loadMaestria } from '../db/maestria'
+import { MAESTRIA } from '../lib/maestria'
 import { currentWeekId, replanMissed, setBlockDone } from '../db/repo'
 import { addDays, minutesNow, toISODate, weekIdOf } from '../lib/dates'
 import { capiQuestion, capiWelcome, type CapiContext } from '../lib/capiTalk'
@@ -245,6 +247,41 @@ export function MascotHost() {
     return () => {
       alive = false
     }
+  }, [data])
+
+  // Matéria subiu de maestria: a Mendi avisa (na primeira vez, só registra)
+  useEffect(() => {
+    if (!data) return
+    const t = window.setTimeout(() => {
+      void loadMaestria().then((states) => {
+        const key = 'mendonca-maestria-visto'
+        let seen: Record<string, number> | null = null
+        try {
+          seen = JSON.parse(localStorage.getItem(key) ?? 'null')
+        } catch {
+          seen = null
+        }
+        const now: Record<string, number> = {}
+        states.forEach((st, id) => (now[id] = st.tier))
+        try {
+          localStorage.setItem(key, JSON.stringify(now))
+        } catch {
+          return
+        }
+        if (!seen) return
+        const ups = [...states].filter(([id, st]) => seen![id] !== undefined && st.tier > seen![id])
+        if (!ups.length || ups.length > 2) return
+        const [id, st] = ups[0]
+        const name = data.subjects.find((s) => s.id === id)?.name ?? 'Uma matéria'
+        showMascot({
+          pose: 'comemorando',
+          title: `Maestria: ${MAESTRIA[st.tier].name}!`,
+          text: `${name} subiu para ${MAESTRIA[st.tier].name}.${ups.length > 1 ? ' E mais uma matéria subiu.' : ''}`,
+          actions: [{ label: 'Ver maestria', primary: true, to: '/?secao=maestria' }, { label: 'Uhuul!' }],
+        })
+      })
+    }, 9000)
+    return () => window.clearTimeout(t)
   }, [data])
 
   const ask = () => {

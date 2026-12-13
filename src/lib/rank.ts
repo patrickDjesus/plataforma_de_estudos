@@ -35,6 +35,8 @@ export const POINTS = {
   deliveryMax: 10,
   /** Passou na prova de promoção. */
   promotion: 30,
+  /** Derrotou o chefão de domingo (uma vez por semana). */
+  boss: 20,
 }
 
 /** Pontos de uma entrega de código ou banco pela nota (0–10). */

@@ -7,6 +7,9 @@ import { EARN_LABEL, HOME_NAMES, ITEM, brl, computeWallet, walletEarnings, type 
 import { nextMonthStart, seasons } from '../lib/rank'
 import { loadRankEvents } from '../db/rank'
 import { loadDutyDays } from '../db/daily'
+import { loadDuelInput } from '../db/duel'
+import { duelPrizes } from '../lib/duel'
+import { bossPrizes, loadBosses } from '../lib/boss'
 import { BOX_PRICE, dailyShop, drawBox, onSaleToday, priceToday, resalePrice, type EquipSlot } from '../lib/shopCatalog'
 import { applyEditorTheme } from '../lib/editorThemes'
 import { applyCosmetics } from '../lib/cosmetics'
@@ -19,8 +22,14 @@ import { Coin } from './ShopArt'
 /** Carteira lida das entregas e dos movimentos. */
 /** Prêmios de fora das entregas: temporadas do rank fechadas (o resto entra aqui também). */
 async function loadPrizes(): Promise<Prize[]> {
-  const list = seasons(await loadRankEvents())
-  return list.filter((x) => x.done && x.prize > 0).map((x) => ({ at: nextMonthStart(x.month), amount: x.prize, kind: 'temporada' as const }))
+  const [events, duel, bosses] = await Promise.all([loadRankEvents(), loadDuelInput(), loadBosses()])
+  return [
+    ...seasons(events)
+      .filter((x) => x.done && x.prize > 0)
+      .map((x) => ({ at: nextMonthStart(x.month), amount: x.prize, kind: 'temporada' as const })),
+    ...duelPrizes(duel).map((p) => ({ ...p, kind: 'duelo' as const })),
+    ...bossPrizes(bosses).map((p) => ({ ...p, kind: 'chefao' as const })),
+  ]
 }
 
 export function useWallet(): Wallet | undefined {

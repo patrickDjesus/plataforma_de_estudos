@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { RankMoldura, TitleBadge } from '../components/CosmeticArt'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Crown, Layers, Settings, ArrowRight, BarChart3, BookOpen, RotateCcw, CalendarCheck2, Check, ChevronRight, Clock3, Flame, Globe2, Play, Target, Trophy, Zap } from 'lucide-react'
+import { Crown, Gem, Layers, Settings, ArrowRight, BarChart3, BookOpen, RotateCcw, CalendarCheck2, Check, ChevronRight, Clock3, Flame, Globe2, Play, Target, Trophy, Zap } from 'lucide-react'
 import { db } from '../db/db'
 import { noteText } from '../lib/ai'
 import { AREAS, useSessions, useSettings, useSubjectMap, useTimer, useTopics, useWeekBlocks } from '../db/hooks'
@@ -16,6 +16,9 @@ import { DAY_SHORT, addDays, daysUntil, fmtDuration, fmtTime, minutesNow, toISOD
 import { SubjectIcon } from '../components/SubjectIcon'
 import { Capybara } from '../components/Capybara'
 import { AchievementsSection } from '../components/Achievements'
+import { DuelCard } from '../components/Duel'
+import { SundayBossCard } from '../components/SundayBoss'
+import { MaestriaSection } from '../components/Maestria'
 import { QuestionsSummary } from '../components/QuestionStats'
 import { ReviewTodayButton } from './ReviewToday'
 import { useIsPhone } from '../lib/phone'
@@ -32,7 +35,8 @@ import { DailyDuty } from '../components/DailyDuty'
 import { useDutyDays } from '../db/daily'
 import { dutyStreak } from '../lib/dailyDuty'
 
-type Section = 'geral' | 'resultados' | 'metas' | 'conquistas' | 'rank'
+type Section = 'geral' | 'resultados' | 'metas' | 'conquistas' | 'rank' | 'maestria'
+const SECTIONS: Section[] = ['geral', 'resultados', 'metas', 'conquistas', 'rank', 'maestria']
 type Scope = 'hoje' | 'semana'
 
 export function HomePage() {
@@ -46,7 +50,15 @@ export function HomePage() {
   const timer = useTimer()
   const doneBlocksAll = useLiveQuery(() => db.blocks.filter((b) => b.done).toArray(), [], [])
   const reviews = useLiveQuery(() => db.reviews.toArray(), [], [])
-  const [section, setSection] = useState<Section>('geral')
+  const [params] = useSearchParams()
+  const [section, setSection] = useState<Section>(() => {
+    const p = params.get('secao') as Section | null
+    return p && SECTIONS.includes(p) ? p : 'geral'
+  })
+  const secao = params.get('secao') as Section | null
+  useEffect(() => {
+    if (secao && SECTIONS.includes(secao)) setSection(secao)
+  }, [secao])
   const phone = useIsPhone()
   const [scope, setScope] = useState<Scope>('hoje')
   const rankState = useLiveQuery(() => loadRank(), [])
@@ -149,6 +161,7 @@ export function HomePage() {
               ['metas', 'Metas'],
               ['conquistas', 'Conquistas'],
               ['rank', 'Rank'],
+              ['maestria', 'Maestria'],
             ] as [Section, string][]
           ).map(([id, label]) => (
             <button key={id} onClick={() => setSection(id)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold ${section === id ? 'bg-brand text-white' : 'bg-white text-slate-600'}`}>
@@ -167,6 +180,7 @@ export function HomePage() {
           <SideItem active={section === 'metas'} onClick={() => setSection('metas')} icon={<Target size={22} />} label="Metas" />
           <SideItem active={section === 'conquistas'} onClick={() => setSection('conquistas')} icon={<Trophy size={22} />} label="Conquistas" />
           <SideItem active={section === 'rank'} onClick={() => setSection('rank')} icon={<Crown size={22} />} label="Rank" />
+          <SideItem active={section === 'maestria'} onClick={() => setSection('maestria')} icon={<Gem size={22} />} label="Maestria" />
           {/* Atalhos para páginas que saíram do topo */}
           <div className="mt-auto flex w-full flex-col items-center gap-1 border-t border-white/10 pt-3">
             <SideItem active={false} onClick={() => navigate('/materias')} icon={<Layers size={20} />} label="Matérias" />
@@ -245,6 +259,10 @@ export function HomePage() {
                 )}
 
               </div>
+              <div className="mt-5 grid gap-5 lg:grid-cols-2">
+                <DuelCard />
+                <SundayBossCard />
+              </div>
             </>
           )}
 
@@ -259,6 +277,7 @@ export function HomePage() {
           {section === 'metas' && <WeekGoals weekId={weekId} />}
           {section === 'conquistas' && <AchievementsSection />}
           {section === 'rank' && <RankSection />}
+          {section === 'maestria' && <MaestriaSection />}
         </div>
       </div>
     </div>
