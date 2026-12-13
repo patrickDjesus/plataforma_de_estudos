@@ -142,7 +142,7 @@ export function ExplainMendi() {
 
   if (stage === 'escolher')
     return (
-      <div className="grid items-start gap-5 lg:grid-cols-[1.2fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.2fr_1fr]">
         <Card className="p-6">
           <div className="flex items-center gap-4">
             <Capybara pose="estudando" size={86} />

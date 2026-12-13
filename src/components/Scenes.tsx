@@ -38,20 +38,32 @@ export function SceneBanner({ title, subtitle, from, to, pose, scene, front, chi
   return (
     <div className="page-in relative mb-6 h-[190px] overflow-hidden rounded-[26px] text-white shadow-[0_18px_34px_-22px_rgba(16,24,40,0.6)]" style={{ background: `linear-gradient(100deg, ${from}, ${to})` }}>
       <svg viewBox={`0 0 ${BW} ${BH}`} preserveAspectRatio="xMaxYMax slice" className="essential-motion pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
-        {/* bolhas suaves ao fundo */}
-        <circle cx="520" cy="-10" r="90" fill="#fff" opacity=".07" />
-        <circle cx="660" cy="200" r="70" fill="#fff" opacity=".06" />
-        {scene}
-        <ellipse cx="1052" cy="184" rx="62" ry="8" fill="#000" opacity=".12" />
-        <g transform="translate(978 24)">
-          <g className="sc-capi">
-            <Capybara pose={pose} size={150} />
+        {/* Celular: o cenário inteiro não cabe e cobria o título; fica só a Mendi menor no canto */}
+        <g className="max-sm:hidden">
+          {/* bolhas suaves ao fundo */}
+          <circle cx="520" cy="-10" r="90" fill="#fff" opacity=".07" />
+          <circle cx="660" cy="200" r="70" fill="#fff" opacity=".06" />
+          {scene}
+          <ellipse cx="1052" cy="184" rx="62" ry="8" fill="#000" opacity=".12" />
+          <g transform="translate(978 24)">
+            <g className="sc-capi">
+              <Capybara pose={pose} size={150} />
+            </g>
+          </g>
+          {front}
+        </g>
+        <g className="sm:hidden">
+          <circle cx="1150" cy="20" r="70" fill="#fff" opacity=".08" />
+          <ellipse cx="1137" cy="178" rx="46" ry="6" fill="#000" opacity=".12" />
+          <g transform="translate(1082 60)">
+            <g className="sc-capi">
+              <Capybara pose={pose} size={110} />
+            </g>
           </g>
         </g>
-        {front}
       </svg>
-      <div className="relative z-10 flex h-full max-w-[56%] flex-col justify-center px-7">
-        <h1 className="font-display text-[30px] leading-none font-extrabold drop-shadow-[0_2px_4px_rgba(0,0,0,.15)]">{title}</h1>
+      <div className="relative z-10 flex h-full max-w-[70%] flex-col justify-center px-5 sm:max-w-[56%] sm:px-7">
+        <h1 className="font-display text-[26px] leading-none font-extrabold drop-shadow-[0_2px_4px_rgba(0,0,0,.15)] sm:text-[30px]">{title}</h1>
         {subtitle && <p className="mt-2.5 text-sm leading-snug font-semibold text-white/90">{subtitle}</p>}
         {children}
       </div>
