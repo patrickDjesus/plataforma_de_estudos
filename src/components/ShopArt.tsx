@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Abobora, Arvore, BandeirinhasArt, BandeirinhasWall, Beta, Cachorro, Caneca, Hamster, LedArt, Mural, Papagaio, PiscaArt, PiscaWall, PlantaViva } from './ShopPets'
+import { Abobora, Arvore, BandeirinhasArt, BandeirinhasWall, Beta, Cachorro, Caneca, Hamster, LedArt, Mascara, Mochila, Mural, OvoPascoa, Papagaio, PiscaArt, PiscaWall, PlantaViva } from './ShopPets'
 
 /*
  * Desenhos da carteira: itens da mesa (cada um numa caixa 120×120, apoiado em y=108),
@@ -868,6 +868,21 @@ export function DeskScene({ items, home, mendi, plant = 1, promos = [] }: { item
           </Place>
         )}
 
+        {has('mascara') && (
+          <Place x={640} bottom={100} w={64}>
+            <Mascara hang />
+          </Place>
+        )}
+        {has('ovo-pascoa') && (
+          <Place x={312} bottom={434} w={54}>
+            <OvoPascoa />
+          </Place>
+        )}
+        {has('mochila') && (
+          <Place x={462} bottom={432} w={70}>
+            <Mochila />
+          </Place>
+        )}
         {has('arvore') && (
           <Place x={132} bottom={426} w={116}>
             <Arvore />
@@ -993,7 +1008,7 @@ export function DeskItemArt({ id, plant = 3, promos }: { id: string; plant?: num
     pisca: <PiscaArt />,
     arvore: <Arvore />,
     bandeirinhas: <BandeirinhasArt />,
-    abobora: <Abobora />, planta: <Planta />, poster: <Poster />, quadro: <Quadro />, luminaria: <Luminaria />, teclado: <Teclado />, cafeteira: <Cafeteira />, monitor: <Monitor />, cadeira: <Cadeira />, cafe: <CafeArt />, troca: <TrocaArt />, folga: <FolgaArt />, globo: <Globo />, lava: <Lava />, aquario: <Aquario />, trofeu: <Trofeu />, gato: <Gato />, vinil: <Vinil /> }
+    abobora: <Abobora />, mascara: <Mascara />, 'ovo-pascoa': <OvoPascoa />, mochila: <Mochila />, planta: <Planta />, poster: <Poster />, quadro: <Quadro />, luminaria: <Luminaria />, teclado: <Teclado />, cafeteira: <Cafeteira />, monitor: <Monitor />, cadeira: <Cadeira />, cafe: <CafeArt />, troca: <TrocaArt />, folga: <FolgaArt />, globo: <Globo />, lava: <Lava />, aquario: <Aquario />, trofeu: <Trofeu />, gato: <Gato />, vinil: <Vinil /> }
   return (
     <svg viewBox="0 0 120 120" className="h-full w-full" aria-hidden="true">
       {map[id]}

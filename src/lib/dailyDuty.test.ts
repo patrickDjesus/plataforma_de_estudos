@@ -33,3 +33,13 @@ describe('folga comprada', () => {
     expect(dutyStreak(new Set(['2026-12-09', '2026-12-07']), '2026-12-09', new Set(['2026-12-08']))).toBe(2)
   })
 })
+
+describe('maior sequência do obrigatório', () => {
+  it('domingo não quebra, dia útil vazio quebra', async () => {
+    const { longestDutyRun } = await import('./dailyDuty')
+    // 2026-12-12 é sábado, 13 domingo, 14 segunda
+    expect(longestDutyRun(new Set(['2026-12-10', '2026-12-11', '2026-12-12', '2026-12-14']))).toBe(4)
+    expect(longestDutyRun(new Set(['2026-12-08', '2026-12-10', '2026-12-11']))).toBe(2)
+    expect(longestDutyRun(new Set())).toBe(0)
+  })
+})

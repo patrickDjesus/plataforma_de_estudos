@@ -221,6 +221,51 @@ function Hat({ id }: { id: string }) {
         ))}
       </g>
     )
+  if (id === 'cartola')
+    return (
+      <g>
+        <ellipse cx="100" cy="54" rx="62" ry="10" fill="#4b23b8" />
+        <path d="M66 52 L70 8 Q100 0 130 8 L134 52 Q100 60 66 52 Z" fill="#6233d6" />
+        <path d="M67 40 Q100 48 133 40 L134 50 Q100 58 66 50 Z" fill="#ffcf4d" />
+        <path d="M78 14 Q80 28 78 40" fill="none" stroke="#fff" strokeOpacity=".3" strokeWidth="3" strokeLinecap="round" />
+        <path d="M126 44 Q146 12 166 2 Q158 24 132 46 Z" fill="#ff5d8f" />
+        <path d="M128 44 Q146 18 164 4" fill="none" stroke="#c9306a" strokeWidth="1.6" />
+        <path d="M122 44 Q134 18 150 6 Q146 26 128 46 Z" fill="#2fbf71" />
+        {[
+          [86, 20, '#2fbf71', 20],
+          [104, 14, '#ff9b3d', -30],
+          [118, 26, '#2fb5d6', 45],
+          [94, 32, '#ff5d8f', -10],
+        ].map(([x, y, c, a]) => (
+          <rect key={`${x}`} x={Number(x) - 3} y={Number(y) - 1.6} width="6" height="3.2" rx="1" fill={String(c)} transform={`rotate(${a} ${x} ${y})`} />
+        ))}
+      </g>
+    )
+  if (id === 'orelhas')
+    return (
+      <g>
+        <g transform="rotate(-14 76 52)">
+          <ellipse cx="76" cy="18" rx="14" ry="32" fill="#fbf7fb" stroke="#e8dce9" strokeWidth="2" />
+          <ellipse cx="76" cy="22" rx="7" ry="22" fill="#ffc2d6" />
+        </g>
+        <g transform="rotate(20 124 52)">
+          <ellipse cx="124" cy="18" rx="14" ry="32" fill="#fbf7fb" stroke="#e8dce9" strokeWidth="2" />
+          <ellipse cx="124" cy="22" rx="7" ry="22" fill="#ffc2d6" />
+        </g>
+        <path d="M46 60 Q100 30 154 60" fill="none" stroke="#f490b5" strokeWidth="7" strokeLinecap="round" />
+      </g>
+    )
+  if (id === 'capelo')
+    return (
+      <g>
+        <path d="M64 34 L64 54 Q100 64 136 54 L136 34 Q100 46 64 34 Z" fill="#2a2f42" />
+        <path d="M100 8 L170 28 L100 46 L30 28 Z" fill="#1c2030" />
+        <path d="M100 8 L170 28 L100 22 L30 28 Z" fill="#fff" opacity=".08" />
+        <path d="M100 27 L152 34 L154 58" fill="none" stroke="#ffcf4d" strokeWidth="2.4" strokeLinecap="round" />
+        <rect x="149" y="56" width="10" height="14" rx="3" fill="#ffcf4d" />
+        <circle cx="100" cy="27" r="4" fill="#ffcf4d" />
+      </g>
+    )
   return null
 }
 

@@ -53,6 +53,22 @@ const LEVELS: { id: string; bars: number; text: string; tasks: number; lines: st
     lines: '160 a 230',
     rules: 'Código LEGADO de verdade: funções longas, nomes ruins, regra de negócio escondida em if aninhado, duplicação. Tarefas obrigatórias: 2 "bug" sutis (um deles só aparece com dado sujo ou caso de borda, e a mensagem nem diz qual função), 1 "refatorar", 1 "testes", 1 "otimizar" (uma função com laço dentro de laço que fica lenta com muitos itens; a solução usa dicionário/conjunto; os critérios exigem isso), 1 "revisao" (no "codigoExtra" vem a função que um colega escreveu, com 3 problemas plantados: um bug, um caso de borda esquecido e uma má prática; ele escreve a revisão como comentários "# REVISÃO:" acima da função). Pelo menos 1 tarefa tem a mensagem VAGA de propósito ("deixa o relatório mais justo", "arruma aquilo do desconto"): os critérios só ficam claros se ele perguntar; responda bem se ele perguntar. Pode usar classes simples se fizer sentido.',
   },
+  {
+    id: 'Sênior',
+    bars: 5,
+    text: 'sistema grande, desempenho e decisões',
+    tasks: 7,
+    lines: '220 a 300',
+    rules: 'Arquivo grande, com classes simples e várias partes que conversam. Tarefas obrigatórias: 2 "bug" sutis (um que só aparece com várias chamadas seguidas, como estado que vaza entre chamadas ou cache que não invalida), 1 "refatorar" (separar uma função gigante em partes sem mudar o resultado), 1 "testes" (casos de borda difíceis), 1 "otimizar" (laço dentro de laço sobre milhares de itens; os critérios exigem dicionário/conjunto ou ordenar uma vez), 1 "revisao" (código de um colega com 4 problemas plantados, um deles de segurança ou de dado sensível em log). Pelo menos 2 tarefas com mensagem VAGA. Critérios rígidos.',
+  },
+  {
+    id: 'Tech Lead',
+    bars: 6,
+    text: 'arquitetura, revisão do time e prazos',
+    tasks: 7,
+    lines: '240 a 320',
+    rules: 'Ele lidera o time. Tudo do Sênior e mais: 2 tarefas "revisao" (pull requests de colegas diferentes, cada um com 3 ou 4 problemas plantados; ele escreve a revisão como comentários "# REVISÃO:" e diz se aprova), 1 "refatorar" de arquitetura (separar responsabilidades em funções ou classes, sem mudar o resultado), 1 "otimizar", 1 "bug" de produção com sintoma vago (o cliente só diz que "às vezes dá errado"), 1 "testes" e 1 "nova" com requisitos conflitantes que ele precisa perguntar para resolver. Mensagens de diretor, curtas e sem detalhe técnico.',
+  },
 ]
 
 const SECTORS: { id: string; icon: ReactNode; from: string; to: string }[] = [

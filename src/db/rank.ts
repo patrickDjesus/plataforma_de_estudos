@@ -1,13 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import { addDays, fromISODate, weekIdOf } from '../lib/dates'
-import { POINTS, challengePoints, questionPoints, rankFromEvents, rushPoints, simuladoPoints, weekPoints, type RankEvent, type RankState } from '../lib/rank'
+import { POINTS, challengePoints, deliveryPoints, questionPoints, rankFromEvents, rushPoints, seasons, simuladoPoints, weekPoints, type RankEvent, type RankState, type Season } from '../lib/rank'
+import { careerMarks } from '../lib/career'
+import { loadDutyDays } from './daily'
 
 const at = (date: string, minutes = 12 * 60) => fromISODate(date).getTime() + minutes * 60000
 
 /** Monta todos os eventos de pontuação a partir do histórico (funciona em qualquer dispositivo). */
-export async function loadRank(now = new Date()): Promise<RankState> {
-  const [blocks, reviews, challenges, cards, topics, subjects, practice] = await Promise.all([
+export async function loadRankEvents(now = new Date()): Promise<RankEvent[]> {
+  const [blocks, reviews, challenges, cards, topics, subjects, practice, code, sql, projects, sqlProjects, exams, dutyDays] = await Promise.all([
     db.blocks.toArray(),
     db.reviews.toArray(),
     db.challenges.toArray(),
@@ -15,6 +17,12 @@ export async function loadRank(now = new Date()): Promise<RankState> {
     db.topics.toArray(),
     db.subjects.toArray(),
     db.practice.toArray(),
+    db.code.toArray(),
+    db.sql.toArray(),
+    db.projects.toArray(),
+    db.sqlProjects.toArray(),
+    db.exams.toArray(),
+    loadDutyDays(),
   ] as const)
   const tName = new Map(topics.map((t) => [t.id, t.name]))
   const sName = new Map(subjects.map((s) => [s.id, s.name]))
@@ -60,7 +68,23 @@ export async function loadRank(now = new Date()): Promise<RankState> {
     const delta = weekPoints(rate)
     if (delta) events.push({ at: at(addDays(weekId, 7), 0), delta, label: `Semana com ${Math.round(rate * 100)}% do plano` })
   }
-  return rankFromEvents(events)
+  // Obrigatório do dia fechado
+  for (const d of dutyDays) events.push({ at: at(d, 23 * 60 + 50), delta: POINTS.duty, label: 'Obrigatório do dia fechado' })
+  // Entregas de código e de banco (a nota vira pontos; Empresarial espera a nota do projeto)
+  for (const track of ['codigo', 'banco'] as const)
+    for (const m of careerMarks(track, code, sql, projects, sqlProjects))
+      if (!m.fail && !m.pending) events.push({ at: m.at, delta: deliveryPoints(m.score), label: `Entrega de ${track === 'codigo' ? 'código' : 'banco'} (nota ${String(m.score).replace('.', ',')})` })
+  for (const e of exams) if (e.passed) events.push({ at: e.at + e.seconds * 1000, delta: POINTS.promotion, label: `Promoção a ${e.next}` })
+  return events
+}
+
+export async function loadRank(now = new Date()): Promise<RankState> {
+  return rankFromEvents(await loadRankEvents(now))
+}
+
+/** Temporadas mensais (a atual e as que já fecharam, com prêmio). */
+export function useSeasons(): Season[] {
+  return useLiveQuery(async () => seasons(await loadRankEvents()), [], [])
 }
 
 const EMPTY: RankState = { pos: 0, points: 0, best: { pos: 0, points: 0 }, log: [] }

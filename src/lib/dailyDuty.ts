@@ -40,3 +40,31 @@ export function dutyStreak(days: Set<string>, today: string, folgas: Set<string>
   }
   return n
 }
+
+/** Maior sequência de dias fechando o obrigatório (domingo e folga não quebram). */
+export function longestDutyRun(days: Set<string>, folgas: Set<string> = new Set()): number {
+  const list = [...days].sort()
+  let best = 0
+  let run = 0
+  let prev: string | null = null
+  for (const d of list) {
+    let ok = !!prev
+    if (prev) {
+      // entre um dia e o outro só pode haver domingo ou folga
+      const gap = new Date(prev + 'T12:00:00')
+      for (let g = 0; g < 400; g++) {
+        gap.setDate(gap.getDate() + 1)
+        const iso = toISODate(gap)
+        if (iso >= d) break
+        if (gap.getDay() !== 0 && !folgas.has(iso)) {
+          ok = false
+          break
+        }
+      }
+    }
+    run = ok ? run + 1 : 1
+    best = Math.max(best, run)
+    prev = d
+  }
+  return best
+}

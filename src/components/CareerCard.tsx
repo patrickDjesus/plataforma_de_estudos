@@ -76,7 +76,7 @@ export function CareerCard({ track, color, themes, onGo }: { track: Track; color
           <div className="text-[11px] font-bold tracking-wider text-muted uppercase">Seu cargo · {NAME[track]}</div>
           <div className="font-display text-xl font-extrabold">{c.role}</div>
         </div>
-        <div className="flex items-center gap-1" aria-label="Plano de carreira">
+        <div className="flex flex-wrap items-center gap-1" aria-label="Plano de carreira">
           {ROLES.map((r, i) => (
             <span key={r} className="flex items-center gap-1">
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${i === c.index ? 'text-white' : i < c.index ? 'bg-[#eef2f7] text-slate-500' : 'bg-[#f3f4f7] text-slate-400'}`} style={i === c.index ? { background: color } : undefined}>

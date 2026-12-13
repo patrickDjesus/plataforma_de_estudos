@@ -29,6 +29,62 @@ export const POINTS = {
   missed: -6,
   goodWeek: 25,
   badWeek: -15,
+  /** Dia com o obrigatório fechado (código, banco e 10 questões). */
+  duty: 15,
+  /** Entrega de código ou banco: a nota (0–10) vira pontos. */
+  deliveryMax: 10,
+  /** Passou na prova de promoção. */
+  promotion: 30,
+}
+
+/** Pontos de uma entrega de código ou banco pela nota (0–10). */
+export const deliveryPoints = (score: number) => Math.round(Math.max(0, Math.min(10, score)) * (POINTS.deliveryMax / 10))
+
+/* ---------------- Temporada do mês ---------------- */
+
+/** Mês de um instante (AAAA-MM, hora local). */
+export const monthOf = (ms: number) => {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+/** Primeiro instante do mês seguinte. */
+export const nextMonthStart = (month: string) => {
+  const [y, m] = month.split('-').map(Number)
+  return new Date(y, m, 1).getTime()
+}
+/** Prêmio em R$ pelo rank em que a temporada acabou (por tier: Ferro … Mestre). */
+export const SEASON_PRIZE = [0, 60, 120, 200, 320, 480, 700]
+/** Temporadas pagam prêmio a partir deste mês (as antigas só aparecem no histórico). */
+export const SEASON_SINCE = '2026-12'
+export const seasonPrize = (pos: number) => SEASON_PRIZE[Math.min(SEASON_PRIZE.length - 1, Math.floor(pos / 3))]
+
+export interface Season {
+  month: string
+  pos: number
+  points: number
+  /** Temporada já fechada (mês passado). */
+  done: boolean
+  prize: number
+}
+
+/** Cada mês é uma temporada: começa do Ferro III e sobe só com o que foi feito no mês. */
+export function seasons(events: RankEvent[], now = Date.now()): Season[] {
+  const byMonth = new Map<string, RankEvent[]>()
+  for (const e of events) {
+    const m = monthOf(e.at)
+    byMonth.set(m, [...(byMonth.get(m) ?? []), e])
+  }
+  const cur = monthOf(now)
+  if (!byMonth.has(cur)) byMonth.set(cur, [])
+  return [...byMonth]
+    .filter(([m]) => m <= cur)
+    .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+    .map(([month, list]) => {
+      const r = rankFromEvents(list)
+      // r.best não importa aqui: a temporada vale o rank em que o mês terminou
+      const done = month < cur
+      return { month, pos: r.pos, points: r.points, done, prize: done && month >= SEASON_SINCE ? seasonPrize(r.pos) : 0 }
+    })
 }
 
 export interface RankPos {

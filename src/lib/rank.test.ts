@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MASTER_POS, applyDelta, challengePoints, questionPoints, rankFromEvents, rankName, weekPoints } from './rank'
+import { MASTER_POS, applyDelta, challengePoints, deliveryPoints, nextMonthStart, questionPoints, rankFromEvents, rankName, seasonPrize, seasons, weekPoints } from './rank'
 
 describe('rank', () => {
   it('nomes e divisões', () => {
@@ -46,5 +46,43 @@ describe('rank', () => {
     expect(weekPoints(0.9)).toBe(25)
     expect(weekPoints(0.5)).toBe(0)
     expect(weekPoints(0.1)).toBe(-15)
+  })
+})
+
+describe('temporada do mês', () => {
+  const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime()
+  it('cada mês recomeça do zero e só o mês fechado paga', () => {
+    const ev = [
+      { at: at(2026, 12, 2), delta: 10, label: 'a' },
+      { at: at(2026, 12, 20), delta: 60, label: 'b' },
+      { at: at(2027, 1, 3), delta: 10, label: 'c' },
+    ]
+    const list = seasons(ev, at(2027, 1, 10))
+    expect(list.map((s) => s.month)).toEqual(['2026-12', '2027-01'])
+    expect(list[0].done).toBe(true)
+    expect(list[0].prize).toBe(seasonPrize(list[0].pos))
+    expect(list[1].done).toBe(false)
+    expect(list[1].prize).toBe(0)
+    expect(list[1].points).toBe(10)
+  })
+  it('meses antes do lançamento não pagam', () => {
+    const list = seasons([{ at: at(2026, 11, 5), delta: 500, label: 'x' }], at(2026, 12, 13))
+    expect(list[0].month).toBe('2026-11')
+    expect(list[0].prize).toBe(0)
+    expect(list[1].month).toBe('2026-12')
+  })
+  it('mês corrente aparece mesmo sem eventos', () => {
+    expect(seasons([], at(2026, 12, 13))).toHaveLength(1)
+  })
+  it('prêmio cresce com o tier e vira o mês certo', () => {
+    expect(seasonPrize(0)).toBe(0)
+    expect(seasonPrize(3)).toBeGreaterThan(0)
+    expect(seasonPrize(MASTER_POS)).toBeGreaterThan(seasonPrize(MASTER_POS - 1))
+    expect(new Date(nextMonthStart('2026-12')).getMonth()).toBe(0)
+  })
+  it('entrega vira pontos pela nota', () => {
+    expect(deliveryPoints(10)).toBe(10)
+    expect(deliveryPoints(7.5)).toBe(8)
+    expect(deliveryPoints(-1)).toBe(0)
   })
 })

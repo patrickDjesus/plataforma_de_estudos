@@ -16,6 +16,7 @@ import { showMascot } from '../lib/mascotBus'
 import { useCountUp } from './rush/RushFx'
 import { Fx } from '../components/Fx'
 import { ChoiceTile, RuleCard, SetupLayout, StepCard, SummaryCard } from '../components/SetupKit'
+import { likelyGuesses, triScore } from '../lib/tri'
 
 const SIZES = [10, 20, 45]
 const PER_Q = [2, 3, 4]
@@ -420,6 +421,10 @@ function Result({ qs, answers, subjects, onAgain, onHome }: { qs: RushQ[]; answe
   }, [qs, answers])
   const [open, setOpen] = useState<number | null>(null)
   const color = pct >= 70 ? '#10b981' : pct >= 50 ? '#f59e0b' : '#ef4444'
+  const tri = useMemo(() => {
+    const items = qs.map((q, k) => ({ dificuldade: q.dificuldade ?? 5, correct: answers[k]?.choice === q.correta }))
+    return { score: triScore(items), guesses: likelyGuesses(items) }
+  }, [qs, answers])
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <Card className="p-6 text-center sm:p-8">
@@ -430,6 +435,13 @@ function Result({ qs, answers, subjects, onAgain, onHome }: { qs: RushQ[]; answe
         <p className="text-muted">
           {correct} de {qs.length} certas{blank ? ` · ${blank} em branco` : ''} · média de {Math.round(avg / 1000)}s por questão
         </p>
+        {qs.length >= 5 && (
+          <div className="mx-auto mt-3 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl bg-[#f6f7f9] px-4 py-2 text-sm">
+            <span className="text-muted">Nota estimada (TRI)</span>
+            <b className="font-display text-xl tabular-nums">{tri.score}</b>
+            {tri.guesses > 0 && <span className="text-xs font-semibold text-amber-700">{tri.guesses} {tri.guesses === 1 ? 'acerto parece chute' : 'acertos parecem chute'}</span>}
+          </div>
+        )}
         <div className="mx-auto mt-5 grid max-w-md gap-2">
           {bySub.map(([id, r]) => {
             const s = subjects.find((x) => x.id === id)

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Brain, CalendarCheck2, Flame, Footprints, GraduationCap, Languages, Link2, Lock, Moon, Mountain, PenLine, Sunrise, Timer, Trophy, type LucideIcon } from 'lucide-react'
+import { Brain, Briefcase, CalendarCheck2, CircleCheckBig, Code2, Database, Flame, Footprints, GraduationCap, Languages, Link2, Lock, Moon, Mountain, PenLine, Sunrise, Target, Timer, Trophy, Wrench, Zap, type LucideIcon } from 'lucide-react'
+import { loadAchievementExtras } from '../db/achievements'
 import { db } from '../db/db'
 import { achievements, computeStats, type AchievementIcon } from '../lib/achievements'
 import { tint } from '../lib/colors'
@@ -20,12 +21,19 @@ export const ACHIEVEMENT_ICONS: Record<AchievementIcon, LucideIcon> = {
   sunrise: Sunrise,
   moon: Moon,
   trophy: Trophy,
+  zap: Zap,
+  code: Code2,
+  database: Database,
+  briefcase: Briefcase,
+  check: CircleCheckBig,
+  target: Target,
+  wrench: Wrench,
 }
 
 /** Lê tudo que a gamificação precisa. */
 export function useStats() {
   return useLiveQuery(async () => {
-    const [cards, sessions, blocks, reviews, notes, subjects, unlocked] = await Promise.all([
+    const [cards, sessions, blocks, reviews, notes, subjects, unlocked, extra] = await Promise.all([
       db.cards.toArray(),
       db.sessions.toArray(),
       db.blocks.toArray(),
@@ -33,8 +41,9 @@ export function useStats() {
       db.notes.toArray(),
       db.subjects.toArray(),
       db.achievements.toArray(),
+      loadAchievementExtras(),
     ])
-    return { stats: computeStats({ sessions, blocks, reviews, notes, subjects, cards }), unlocked: new Map(unlocked.map((u) => [u.id, u.unlockedAt])) }
+    return { stats: computeStats({ sessions, blocks, reviews, notes, subjects, cards, extra }), unlocked: new Map(unlocked.map((u) => [u.id, u.unlockedAt])) }
   }, [])
 }
 

@@ -100,6 +100,15 @@ const WINDOW: Partial<Record<StoreId, string[]>> = {
   brecho: ['vinil', 'globo'],
   estacao: ['arvore', 'pisca'],
 }
+/** Vitrine da lojinha de época, pela época aberta. */
+const SEASON_WINDOW: Record<NonNullable<ReturnType<typeof seasonOf>>, string[]> = {
+  natal: ['arvore', 'pisca'],
+  junina: ['bandeirinhas', 'palha'],
+  halloween: ['abobora'],
+  carnaval: ['mascara', 'cartola'],
+  pascoa: ['ovo-pascoa', 'orelhas'],
+  aulas: ['mochila', 'capelo'],
+}
 
 /* ---------------- Desenho de qualquer item ---------------- */
 
@@ -506,7 +515,7 @@ export function CarteiraPage() {
   for (let i = 0; i < streetStores.length; i += cols) rows.push(Array.from({ length: cols }, (_, k) => streetStores[i + k] ?? null))
   const windowFor = (id: StoreId) => {
     if (id === 'tintas') return <PaintCans />
-    const ids = id === 'brecho' ? [...w.owned].filter((x) => resalePrice(x) > 0).slice(-2) : (WINDOW[id] ?? [])
+    const ids = id === 'brecho' ? [...w.owned].filter((x) => resalePrice(x) > 0).slice(-2) : id === 'estacao' && season ? SEASON_WINDOW[season] : (WINDOW[id] ?? [])
     const list = ids.length ? ids : (WINDOW[id] ?? [])
     return list.map((x) =>
       ITEM[x] || x === 'casa-2' ? (

@@ -52,11 +52,25 @@ export const SQL_OFFICE: Record<string, { tasks: number; tables: string; rows: s
     concepts: false,
     rules: `Tudo vale: funções de janela, CTE, CASE WHEN, subconsulta correlacionada, datas com strftime, índice, correção de dados, estrutura e limpeza. Exatamente 1 pedido "incidente" (veja abaixo). No máximo 3 pedidos com "mudanca". "mensagem" de 2 a 4 frases, com personalidade.`,
   },
+  Sênior: {
+    tasks: 7,
+    tables: '4 a 6 tabelas',
+    rows: '10 a 25',
+    concepts: false,
+    rules: `Banco de empresa madura, com legado: nomes ruins em colunas antigas, dados duplicados e uma tabela de log grande (gerada com WITH RECURSIVE). Tudo do Pleno e mais: deduplicar mantendo a linha mais recente, carga incremental (upsert com ON CONFLICT), relatório com várias CTEs encadeadas e funções de janela (LAG, ranking, média móvel), e 1 pedido de desempenho (criar o índice certo; a "conferencia" é EXPLAIN QUERY PLAN da consulta lenta). Exatamente 1 "incidente". Pelo menos 1 pedido VAGO de propósito ("o número de clientes ativos tá estranho"): a regra certa está escondida nos dados. No máximo 3 com "mudanca".`,
+  },
+  'Tech Lead': {
+    tasks: 7,
+    tables: '5 ou 6 tabelas',
+    rows: '10 a 25',
+    concepts: false,
+    rules: `Ele lidera o time de dados. Tudo do Sênior e mais: 1 pedido de modelagem (criar tabelas novas com chaves e restrições para uma necessidade de negócio e migrar os dados das antigas), 1 pedido de qualidade (consulta que lista as linhas que quebram regras: chave órfã, valor fora da faixa, data no futuro), 1 relatório executivo (crescimento mês a mês, retenção ou funil) e 1 "incidente" grave (dois problemas juntos). Mensagens curtas, de diretor, sem detalhe técnico: ele decide como fazer. No máximo 3 com "mudanca".`,
+  },
 }
 
 export const projectPrompt = (role: string, avoid: string[]) => {
   const lv = SQL_OFFICE[role] ?? SQL_OFFICE.Estagiário
-  const incidente = role === 'Júnior+' || role === 'Pleno'
+  const incidente = role !== 'Estagiário' && role !== 'Júnior'
   return `Você cria um projeto de TREINO DE BANCO DE DADOS no estilo "primeiro emprego": uma empresa brasileira inventada e um(a) gerente que faz pedidos em SQL para quem trabalha com dados lá.
 O banco é SQLite (sem SHOW, AUTO_INCREMENT, NOW(); datas como texto 'AAAA-MM-DD'; use INTEGER PRIMARY KEY).
 Cargo de quem recebe os pedidos: ${role}. ${avoid.length ? `Não repita estas empresas: ${avoid.slice(0, 10).join(', ')}.` : ''}

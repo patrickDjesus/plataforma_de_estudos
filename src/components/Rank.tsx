@@ -1,8 +1,8 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { RankEmblem, RankFrame } from './RankArt'
 import { ChevronsDown, ChevronsUp, Crown, Shield } from 'lucide-react'
-import { MASTER_POS, POINTS, TIERS, rankName, sizeOf, tierOf, type RankState } from '../lib/rank'
-import { useRank } from '../db/rank'
+import { MASTER_POS, POINTS, SEASON_PRIZE, TIERS, rankName, seasonPrize, sizeOf, tierOf, type RankState, type Season } from '../lib/rank'
+import { useRank, useSeasons } from '../db/rank'
 import { showMascot } from '../lib/mascotBus'
 import { Fx } from './Fx'
 
@@ -76,6 +76,62 @@ export function RankLine({ rank }: { rank: RankState }) {
   )
 }
 
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+const monthName = (m: string) => MONTHS[Number(m.slice(5, 7)) - 1] ?? m
+const brl = (n: number) => `R$ ${n.toLocaleString('pt-BR')}`
+
+/** Temporada do mês: rank que começa do zero todo dia 1º e paga prêmio na Carteira quando o mês fecha. */
+function SeasonCard() {
+  const list = useSeasons()
+  const cur: Season | undefined = list[list.length - 1]
+  if (!cur) return null
+  const past = list.slice(0, -1).reverse().slice(0, 6)
+  const t = tierOf(cur.pos)
+  const isMaster = cur.pos >= MASTER_POS
+  const size = sizeOf(cur.pos)
+  const now = new Date()
+  const left = Math.max(0, Math.ceil((new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime() - now.getTime()) / 86400000))
+  return (
+    <div className="rounded-[18px] border border-line p-5">
+      <div className="flex flex-wrap items-center gap-4">
+        <RankEmblem pos={cur.pos} size={84} />
+        <div className="min-w-[180px] flex-1">
+          <div className="text-xs font-bold tracking-wider text-muted uppercase">Temporada de {monthName(cur.month)}</div>
+          <div className="font-display text-2xl font-extrabold" style={{ color: t.dark }}>{rankName(cur.pos)}</div>
+          <div className="mt-1.5 h-2 max-w-sm overflow-hidden rounded-full bg-[#eef0f4]">
+            <div className="h-full rounded-full transition-all" style={{ width: `${isMaster ? 100 : Math.max(3, (cur.points / size) * 100)}%`, background: t.dark }} />
+          </div>
+          <div className="mt-1 text-xs text-muted">
+            {left} {left === 1 ? 'dia' : 'dias'} para fechar · prêmio agora: <b className="text-emerald-700">{brl(seasonPrize(cur.pos))}</b>
+          </div>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-4 gap-1 text-center sm:grid-cols-7">
+        {SEASON_PRIZE.map((v, i) => (
+          <div key={i} className={`rounded-lg px-1 py-1.5 ${Math.floor(cur.pos / 3) === i ? 'bg-brand-soft ring-1 ring-brand' : 'bg-[#f6f7f9]'}`}>
+            <div className="truncate text-[10px] font-bold">{TIERS[i].name}</div>
+            <div className="text-[10px] text-muted tabular-nums">{v ? `R$ ${v}` : '—'}</div>
+          </div>
+        ))}
+      </div>
+      {past.length > 0 && (
+        <div className="mt-4 flex flex-wrap gap-3">
+          {past.map((s) => (
+            <div key={s.month} className="flex items-center gap-2 rounded-xl bg-[#f6f7f9] py-1 pr-3 pl-1">
+              <RankEmblem pos={s.pos} size={34} showDivision={false} animated={false} />
+              <div className="text-xs leading-tight">
+                <div className="font-bold capitalize">{monthName(s.month)}</div>
+                <div className="text-muted">{rankName(s.pos)}{s.prize ? ` · ${brl(s.prize)}` : ''}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="mt-3 text-xs text-muted">Todo dia 1º a temporada recomeça do Ferro III. O prêmio cai na Carteira quando o mês fecha. Seu rank geral não muda.</p>
+    </div>
+  )
+}
+
 const fmtWhen = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
 
 export function RankSection() {
@@ -93,6 +149,9 @@ export function RankSection() {
     ['Flashcards', `+1 por cartão (até ${POINTS.cardPerDay}/dia)`],
     ['Simulado', '+1 por acerto (até +40; +10 com 70%+)'],
     ['Questões feitas (livro, lista)', `+1 a cada 2 (até +${POINTS.questionsMax}; +${POINTS.questionsBonus} com 80%+)`],
+    ['Obrigatório do dia fechado', `+${POINTS.duty}`],
+    ['Entrega de código ou banco', `até +${POINTS.deliveryMax} (pela nota)`],
+    ['Prova de promoção aprovada', `+${POINTS.promotion}`],
     ['Semana com 80%+ do plano', `+${POINTS.goodWeek}`],
     ['Bloco perdido', `${POINTS.missed}`],
     ['Semana com menos de 30%', `${POINTS.badWeek}`],
@@ -130,7 +189,7 @@ export function RankSection() {
           <RankFrame pos={rank.pos} size={190}>
             <RankEmblem pos={rank.pos} size={160} />
           </RankFrame>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[220px] flex-1">
             <div className="text-xs font-bold tracking-wider text-white/70 uppercase">Seu rank</div>
             <div className="font-display text-4xl font-extrabold">{rankName(rank.pos)}</div>
             <div className="mt-3 max-w-md">
@@ -153,6 +212,8 @@ export function RankSection() {
           </div>
         </div>
       </div>
+
+      <SeasonCard />
 
       {/* Escada */}
       <div className="rounded-[18px] border border-line p-5">

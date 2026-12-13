@@ -4,7 +4,7 @@ import type { CareerExam, CareerMark, OfficeProject, SqlProject } from '../db/ty
 
 const DAY = 86_400_000
 const T0 = new Date(2026, 0, 5, 10).getTime()
-const TOPICS = ['Listas', 'Textos', 'Dicionários', 'Recursão', 'Algoritmos', 'Ordenar e buscar', 'Dados (tabelas)', 'Classes e objetos', 'Erros (try/except)', 'Pipeline']
+const TOPICS = ['Listas', 'Textos', 'Dicionários', 'Recursão', 'Algoritmos', 'Ordenar e buscar', 'Dados (tabelas)', 'Classes e objetos', 'Erros (try/except)', 'Pipeline', 'Debug: ache o erro']
 
 /** n entregas no cargo, espalhadas em `days` dias e `topics` temas. */
 const marks = (role: string, n: number, score = 9, days = 30, topics = 10, from = T0): CareerMark[] =>
@@ -65,20 +65,20 @@ describe('carreira', () => {
     expect(c.role).toBe('Estagiário')
   })
 
-  it('chega a Pleno e para', () => {
+  it('chega a Tech Lead e para', () => {
     let at = T0
     const all: CareerMark[] = []
     const ps: { role: string; at: number }[] = []
     const ex: CareerExam[] = []
-    ;(['Estagiário', 'Júnior', 'Júnior+'] as const).forEach((role, i) => {
-      all.push(...marks(role, REQS[i].entregas, 9.5, 40, 10, at))
+    ;(['Estagiário', 'Júnior', 'Júnior+', 'Pleno', 'Sênior'] as const).forEach((role, i) => {
+      all.push(...marks(role, REQS[i].entregas, 9.5, 50, 12, at))
       ps.push(...proj(role, REQS[i].projetos, at))
       at += 60 * DAY
-      ex.push(exam(role, ['Júnior', 'Júnior+', 'Pleno'][i], at, true))
+      ex.push(exam(role, ['Júnior', 'Júnior+', 'Pleno', 'Sênior', 'Tech Lead'][i], at, true))
       at += DAY
     })
     const c = computeCareer(all, ps, ex)
-    expect(c.role).toBe('Pleno')
+    expect(c.role).toBe('Tech Lead')
     expect(c.next).toBeUndefined()
     expect(c.ready).toBe(false)
   })

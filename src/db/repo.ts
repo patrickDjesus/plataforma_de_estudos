@@ -2,13 +2,13 @@ import { db, uid } from './db'
 import type { AreaId, AreaPercents, Availability, Block, Challenge, ErrorReason, Flashcard, Writing, Note, ReviewRating, Session, Settings, Subject, TimerState, Topic, Week } from './types'
 import { autoColor, mutedVersion } from '../lib/colors'
 import { addDays, fromISODate, minutesNow, toISODate, weekIdOf } from '../lib/dates'
-import { applyRating, newReview, nextInterval, RATING_LABEL } from '../lib/review'
+import { applyRating, newReview, scheduleNext, RATING_LABEL } from '../lib/review'
+import { POINTS } from '../lib/rank'
 import { errorsFromChallenge, reviewError } from '../lib/errors'
 import { planWeek } from '../lib/planner'
 import { themedSubjects, type Themes } from '../lib/themes'
 import { loadMastery } from './mastery'
 import { askBlockQuestions, capiMood, showMascot } from '../lib/mascotBus'
-import { XP_PER_BLOCK } from '../lib/xp'
 import { SEED_SUBJECTS, SEED_VERSION } from '../data/seedContent'
 import { clearLocalKeys, cloudReset, withoutSync } from '../lib/cloud'
 
@@ -395,17 +395,17 @@ export async function deleteBlock(id: string) {
 export async function setBlockDone(id: string, done: boolean) {
   const b = await db.blocks.get(id)
   await db.blocks.update(id, { done })
-  if (done && b && !b.done) celebrateBlock(b, 0)
+  if (done && b && !b.done) celebrateBlock(b)
   // Um bloco perdido que na verdade foi feito libera o horário remarcado
   if (b?.missed) await regeneratePlan(b.weekId)
 }
 
 const CHEERS = ['Mandou bem!', 'Isso aí!', 'Mais um pra conta!', 'Que orgulho!', 'Arrasou!', 'Capivarístico!']
 
-async function celebrateBlock(b: Pick<Block, 'id' | 'kind' | 'topicId' | 'subjectId'>, seconds: number) {
+async function celebrateBlock(b: Pick<Block, 'id' | 'kind' | 'topicId' | 'subjectId'>) {
   const [topic, subject] = await Promise.all([b.topicId ? db.topics.get(b.topicId) : undefined, b.subjectId ? db.subjects.get(b.subjectId) : undefined])
   const what = topic?.name ?? subject?.name ?? 'o bloco'
-  const xp = Math.floor(seconds / 60) + XP_PER_BLOCK
+  const pts = `+${POINTS.block} no rank`
   const title = CHEERS[Math.floor(Math.random() * CHEERS.length)]
   // Pergunta se fez questões (uma vez por bloco)
   if (b.kind === 'study' || b.kind === 'revisao') {
@@ -417,7 +417,7 @@ async function celebrateBlock(b: Pick<Block, 'id' | 'kind' | 'topicId' | 'subjec
   if (b.kind === 'revisao' && topic && (await db.reviews.get(topic.id))) {
     showMascot({
       pose: 'pensando',
-      title: `Revisão feita! +${xp} XP`,
+      title: `Revisão feita! ${pts}`,
       text: `Como foi revisar ${topic.name}?`,
       actions: (['dificil', 'ok', 'facil'] as ReviewRating[]).map((r) => ({
         label: `${RATING_LABEL[r].emoji} ${RATING_LABEL[r].label}`,
@@ -432,7 +432,7 @@ async function celebrateBlock(b: Pick<Block, 'id' | 'kind' | 'topicId' | 'subjec
     showMascot({
       pose: 'comemorando',
       title,
-      text: `+${xp} XP! Você terminou o tópico ${topic.name}?`,
+      text: `${pts}. Você terminou o tópico ${topic.name}?`,
       actions: [
         {
           label: 'Sim, concluí',
@@ -447,7 +447,7 @@ async function celebrateBlock(b: Pick<Block, 'id' | 'kind' | 'topicId' | 'subjec
     })
     return
   }
-  showMascot({ pose: 'comemorando', title, text: `Você concluiu ${what}. +${xp} XP pra você! 🎉`, autoHideMs: 6000 })
+  showMascot({ pose: 'comemorando', title, text: `Você concluiu ${what}. ${pts}!`, autoHideMs: 6000 })
 }
 
 // ---------- Cronômetro ----------
@@ -509,9 +509,9 @@ export async function stopTimer(markDone = false, quiet = false, maxSeconds?: nu
   })
   if (quiet) return sessionId
   const finished = markDone && t.blockId ? await db.blocks.get(t.blockId) : undefined
-  if (finished) celebrateBlock(finished, seconds)
+  if (finished) celebrateBlock(finished)
   else if (seconds >= 60)
-    showMascot({ pose: 'focado', title: 'Sessão salva', text: `Foram ${Math.round(seconds / 60)} minutos de foco. +${Math.floor(seconds / 60)} XP!`, autoHideMs: 5000 })
+    showMascot({ pose: 'focado', title: 'Sessão salva', text: `Foram ${Math.round(seconds / 60)} minutos de foco.`, autoHideMs: 5000 })
   return sessionId
 }
 
@@ -581,12 +581,12 @@ export async function addCards(cards: Pick<Flashcard, 'subjectId' | 'topicId' | 
 export const updateCard = (id: string, patch: Partial<Flashcard>) => db.cards.update(id, patch)
 export const deleteCard = (id: string) => db.cards.delete(id)
 
-/** Avalia um flashcard e agenda a próxima vez, com a mesma escada das revisões. */
+/** Avalia um flashcard e agenda a próxima vez (mesma memória das revisões, sem o estudo inicial). */
 export async function rateCard(id: string, rating: ReviewRating) {
   const c = await db.cards.get(id)
   if (!c) return
   const today = toISODate(new Date())
-  const intervalDays = c.count === 0 ? (rating === 'dificil' ? 1 : rating === 'ok' ? 1 : 7) : nextInterval(c.intervalDays, rating)
+  const intervalDays = scheduleNext(c.history, rating, today)
   await db.cards.update(id, { intervalDays, due: addDays(today, intervalDays), count: c.count + 1, history: [...c.history, { date: today, rating }] })
   // Cartão difícil também entra no caderno de erros
   if (rating === 'dificil' && !(await db.errors.get(`card-${id}`)))

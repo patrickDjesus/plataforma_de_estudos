@@ -9,11 +9,11 @@ import { ITEM, SETS } from './shopCatalog'
  */
 
 /** Valor de uma entrega nota 10, por cargo. */
-export const RATE: Record<Role, number> = { Estagiário: 60, Júnior: 110, 'Júnior+': 160, Pleno: 240 }
+export const RATE: Record<Role, number> = { Estagiário: 60, Júnior: 110, 'Júnior+': 160, Pleno: 240, Sênior: 340, 'Tech Lead': 460 }
 export const SAVINGS_RATE = 0.01
 export const CLEAN_STREAK = 5
 
-export type EarnKind = 'treino' | 'pipeline' | 'desafio_sql' | 'empresarial' | 'projeto' | 'sequencia' | 'promocao'
+export type EarnKind = 'treino' | 'pipeline' | 'desafio_sql' | 'empresarial' | 'projeto' | 'sequencia' | 'promocao' | 'temporada' | 'chefao' | 'duelo'
 export const EARN_LABEL: Record<EarnKind, string> = {
   treino: 'Treino de código',
   pipeline: 'Pipelines',
@@ -22,7 +22,13 @@ export const EARN_LABEL: Record<EarnKind, string> = {
   projeto: 'Bônus de projeto entregue',
   sequencia: 'Bônus de sequência limpa',
   promocao: 'Bônus de promoção',
+  temporada: 'Prêmio da temporada do rank',
+  chefao: 'Chefão de domingo',
+  duelo: 'Duelo da semana',
 }
+
+/** Prêmios que não vêm das entregas (temporada do rank, chefão, duelo): já calculados fora. */
+export type Prize = { at: number; amount: number; kind: 'temporada' | 'chefao' | 'duelo' }
 
 export interface Earning {
   at: number
@@ -34,8 +40,8 @@ const isRole = (r: string): r is Role => (ROLES as readonly string[]).includes(r
 export const pay = (role: string, score: number) => (isRole(role) ? Math.round((RATE[role] * Math.max(0, Math.min(10, score))) / 10) : 0)
 
 /** Tudo o que você já ganhou, lido das entregas (vale também para o que foi feito antes da carteira existir). */
-export function walletEarnings(code: CodeChallenge[], sql: SqlChallenge[], projects: OfficeProject[], sqlProjects: SqlProject[], exams: CareerExam[]): Earning[] {
-  const out: Earning[] = []
+export function walletEarnings(code: CodeChallenge[], sql: SqlChallenge[], projects: OfficeProject[], sqlProjects: SqlProject[], exams: CareerExam[], prizes: Prize[] = []): Earning[] {
+  const out: Earning[] = prizes.filter((p) => p.amount > 0).map((p) => ({ ...p }))
   const tracks: Record<'codigo' | 'banco', CareerMark[]> = { codigo: [], banco: [] }
   const mark = (m: CareerMark | undefined, kind: EarnKind, track: 'codigo' | 'banco') => {
     if (!m) return

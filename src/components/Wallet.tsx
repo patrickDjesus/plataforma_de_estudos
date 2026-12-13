@@ -3,7 +3,10 @@ import { NavLink } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, uid } from '../db/db'
 import type { WalletEvent } from '../db/types'
-import { EARN_LABEL, HOME_NAMES, ITEM, brl, computeWallet, walletEarnings, type Payslip, type Wallet } from '../lib/wallet'
+import { EARN_LABEL, HOME_NAMES, ITEM, brl, computeWallet, walletEarnings, type Payslip, type Prize, type Wallet } from '../lib/wallet'
+import { nextMonthStart, seasons } from '../lib/rank'
+import { loadRankEvents } from '../db/rank'
+import { loadDutyDays } from '../db/daily'
 import { BOX_PRICE, dailyShop, drawBox, onSaleToday, priceToday, resalePrice, type EquipSlot } from '../lib/shopCatalog'
 import { applyEditorTheme } from '../lib/editorThemes'
 import { applyCosmetics } from '../lib/cosmetics'
@@ -14,16 +17,22 @@ import { Capybara, setMendiOutfit } from './Capybara'
 import { Coin } from './ShopArt'
 
 /** Carteira lida das entregas e dos movimentos. */
+/** Prêmios de fora das entregas: temporadas do rank fechadas (o resto entra aqui também). */
+async function loadPrizes(): Promise<Prize[]> {
+  const list = seasons(await loadRankEvents())
+  return list.filter((x) => x.done && x.prize > 0).map((x) => ({ at: nextMonthStart(x.month), amount: x.prize, kind: 'temporada' as const }))
+}
+
 export function useWallet(): Wallet | undefined {
   return useLiveQuery(async () => {
-    const [code, sql, projects, sqlProjects, exams, events] = await Promise.all([db.code.toArray(), db.sql.toArray(), db.projects.toArray(), db.sqlProjects.toArray(), db.exams.toArray(), db.wallet.toArray()])
-    return computeWallet(walletEarnings(code, sql, projects, sqlProjects, exams), events)
+    const [code, sql, projects, sqlProjects, exams, events, prizes] = await Promise.all([db.code.toArray(), db.sql.toArray(), db.projects.toArray(), db.sqlProjects.toArray(), db.exams.toArray(), db.wallet.toArray(), loadPrizes()])
+    return computeWallet(walletEarnings(code, sql, projects, sqlProjects, exams, prizes), events)
   }, [])
 }
 
 async function walletNow() {
-  const [code, sql, projects, sqlProjects, exams, events] = await Promise.all([db.code.toArray(), db.sql.toArray(), db.projects.toArray(), db.sqlProjects.toArray(), db.exams.toArray(), db.wallet.toArray()])
-  return computeWallet(walletEarnings(code, sql, projects, sqlProjects, exams), events)
+  const [code, sql, projects, sqlProjects, exams, events, prizes] = await Promise.all([db.code.toArray(), db.sql.toArray(), db.projects.toArray(), db.sqlProjects.toArray(), db.exams.toArray(), db.wallet.toArray(), loadPrizes()])
+  return computeWallet(walletEarnings(code, sql, projects, sqlProjects, exams, prizes), events)
 }
 
 /** Compra (confere saldo, preço do dia e vitrine de novo na hora). Devolve false se não deu. */
@@ -206,6 +215,56 @@ function useCountUp(to: number, ms = 1400, delay = 500) {
   return v
 }
 
+/** Resumo de estudo da semana do holerite (os 7 dias antes da sexta). */
+function useStudyWeek(end: number) {
+  return useLiveQuery(async () => {
+    const start = end - 7 * 86_400_000
+    const isoFrom = toISODate(new Date(start))
+    const isoTo = toISODate(new Date(end - 1))
+    const [sessions, blocks, practice, duty, events] = await Promise.all([
+      db.sessions.filter((x) => x.startedAt >= start && x.startedAt < end).toArray(),
+      db.blocks.filter((b) => b.done && b.date >= isoFrom && b.date <= isoTo && (b.kind === 'study' || b.kind === 'revisao')).count(),
+      db.practice.filter((p) => p.date >= isoFrom && p.date <= isoTo).toArray(),
+      loadDutyDays(),
+      loadRankEvents(),
+    ])
+    return {
+      seconds: sessions.reduce((a, x) => a + x.seconds, 0),
+      blocks,
+      questions: practice.reduce((a, p) => a + p.done, 0),
+      duty: [...duty].filter((d) => d >= isoFrom && d <= isoTo).length,
+      rank: events.filter((e) => e.at >= start && e.at < end).reduce((a, e) => a + e.delta, 0),
+    }
+  }, [end])
+}
+
+function StudyWeek({ end }: { end: number }) {
+  const w = useStudyWeek(end)
+  if (!w) return null
+  const h = Math.floor(w.seconds / 3600)
+  const m = Math.round((w.seconds % 3600) / 60)
+  const items: [string, string][] = [
+    [h ? `${h}h${m ? String(m).padStart(2, '0') : ''}` : `${m} min`, 'estudo'],
+    [String(w.blocks), 'blocos'],
+    [String(w.questions), 'questões'],
+    [`${w.duty}/6`, 'obrigatório'],
+    [`${w.rank >= 0 ? '+' : ''}${w.rank}`, 'rank'],
+  ]
+  return (
+    <div className="mx-5 mt-4 border-t-2 border-dashed border-[#e3e6ee] pt-3">
+      <div className="mb-2 text-[11px] font-bold tracking-wider text-muted uppercase">Sua semana de estudo</div>
+      <div className="grid grid-cols-5 gap-1 text-center">
+        {items.map(([v, l]) => (
+          <div key={l} className="rounded-lg bg-[#f6f7f9] px-1 py-1.5">
+            <div className="font-display text-sm font-extrabold tabular-nums">{v}</div>
+            <div className="text-[10px] text-muted">{l}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 const dateLong = (at: number) => new Date(at).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 
 /** Holerite em papel: entregas, bônus, rendimento, contas e o líquido contando. */
@@ -247,6 +306,7 @@ export function Holerite({ slip, onClose, quiet = false }: { slip: Payslip; onCl
             {slip.interest > 0 && <Row label="Rendimento da poupança" value={`+${brl(slip.interest)}`} tone="text-[#0f8a63]" />}
             {slip.bills > 0 && <Row label={`Contas · ${HOME_NAMES[slip.home]}`} value={`−${brl(slip.bills)}`} tone="text-rose-600" />}
           </div>
+          <StudyWeek end={slip.at} />
           <div className="mx-5 mt-4 border-t-2 border-dashed border-[#e3e6ee] pt-4">
             <div className="text-[11px] font-bold tracking-wider text-muted uppercase">Resultado da semana</div>
             <div className="flex items-center gap-2 font-display text-[40px] leading-none font-extrabold text-ink tabular-nums">

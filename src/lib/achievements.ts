@@ -1,7 +1,6 @@
 import type { AreaId, Block, Flashcard, Note, Review, Session, Subject } from '../db/types'
 import { addDays, toISODate } from './dates'
 import { linkedTitles } from './wikilink'
-import { XP_PER_BLOCK, XP_PER_REVIEW, levelInfo } from './xp'
 
 export interface StatsInput {
   sessions: Session[]
@@ -10,12 +9,31 @@ export interface StatsInput {
   notes: Note[]
   subjects: Subject[]
   cards?: Flashcard[]
+  extra?: Partial<ExtraStats>
 }
 
-export interface Stats {
+/** Números das outras partes do site (Rush, código, banco, carreira, obrigatório). */
+export interface ExtraStats {
+  rushQuestions: number
+  rushPerfect: number
+  questionsTotal: number
+  simuladoBest: number
+  codeSolved: number
+  sqlSolved: number
+  projectsDone: number
+  promotions: number
+  /** Cargo mais alto (0 = Estagiário) entre código e banco. */
+  bestRole: number
+  dutyDays: number
+  dutyBestRun: number
+  errorsResolved: number
+}
+
+const NO_EXTRA: ExtraStats = { rushQuestions: 0, rushPerfect: 0, questionsTotal: 0, simuladoBest: 0, codeSolved: 0, sqlSolved: 0, projectsDone: 0, promotions: 0, bestRole: 0, dutyDays: 0, dutyBestRun: 0, errorsResolved: 0 }
+
+export interface Stats extends ExtraStats {
   totalSeconds: number
   secondsByArea: Record<AreaId, number>
-  xpByArea: Record<AreaId, number>
   doneBlocks: number
   reviewsDone: number
   cardsDone: number
@@ -28,28 +46,14 @@ export interface Stats {
   perfectWeeks: number
 }
 
-const AREAS: AreaId[] = ['faculdade', 'ensino', 'idiomas']
-
-export function computeStats({ sessions, blocks, reviews, notes, subjects, cards = [] }: StatsInput): Stats {
+export function computeStats({ sessions, blocks, reviews, notes, subjects, cards = [], extra = {} }: StatsInput): Stats {
   const areaOf = new Map(subjects.map((s) => [s.id, s.areaId]))
   const secondsByArea = { faculdade: 0, ensino: 0, idiomas: 0 } as Record<AreaId, number>
-  const xpByArea = { faculdade: 0, ensino: 0, idiomas: 0 } as Record<AreaId, number>
   for (const s of sessions) {
     const a = s.subjectId ? areaOf.get(s.subjectId) : undefined
-    if (a) {
-      secondsByArea[a] += s.seconds
-      xpByArea[a] += Math.floor(s.seconds / 60)
-    }
+    if (a) secondsByArea[a] += s.seconds
   }
   const done = blocks.filter((b) => b.done && (b.kind === 'study' || b.kind === 'revisao'))
-  for (const b of done) {
-    const a = b.subjectId ? areaOf.get(b.subjectId) : undefined
-    if (a) xpByArea[a] += XP_PER_BLOCK
-  }
-  for (const r of reviews) {
-    const a = areaOf.get(r.subjectId)
-    if (a) xpByArea[a] += r.history.length * XP_PER_REVIEW
-  }
 
   // Maior sequência de dias
   const days = [...new Set([...sessions.map((s) => toISODate(new Date(s.startedAt))), ...done.map((b) => b.date), ...reviews.flatMap((r) => r.history.map((h) => h.date))])].sort()
@@ -69,9 +73,10 @@ export function computeStats({ sessions, blocks, reviews, notes, subjects, cards
   const citations = notes.reduce((acc, n) => acc + linkedTitles(n.content).filter((t) => titles.has(t.trim().toLowerCase())).length, 0)
 
   return {
+    ...NO_EXTRA,
+    ...extra,
     totalSeconds: sessions.reduce((a, s) => a + s.seconds, 0),
     secondsByArea,
-    xpByArea,
     doneBlocks: done.length,
     reviewsDone: reviews.reduce((a, r) => a + r.history.length, 0),
     cardsDone: cards.reduce((a, c) => a + c.history.length, 0),
@@ -85,11 +90,7 @@ export function computeStats({ sessions, blocks, reviews, notes, subjects, cards
   }
 }
 
-export function areaLevels(stats: Stats) {
-  return AREAS.map((id) => ({ id, ...levelInfo(stats.xpByArea[id]) }))
-}
-
-export type AchievementIcon = 'footprints' | 'timer' | 'flame' | 'calendar' | 'mountain' | 'graduation' | 'languages' | 'brain' | 'link' | 'pen' | 'sunrise' | 'moon' | 'trophy'
+export type AchievementIcon = 'footprints' | 'timer' | 'flame' | 'calendar' | 'mountain' | 'graduation' | 'languages' | 'brain' | 'link' | 'pen' | 'sunrise' | 'moon' | 'trophy' | 'zap' | 'code' | 'database' | 'briefcase' | 'check' | 'target' | 'wrench'
 
 export interface Achievement {
   id: string
@@ -119,6 +120,22 @@ export function achievements(s: Stats): Achievement[] {
     { id: 'escritor', title: 'Escritor', description: 'Escreva em 20 notas do caderno.', icon: 'pen', color: '#14b8a6', value: s.notesCount, target: 20 },
     { id: 'madrugador', title: 'Madrugador', description: 'Estude 15 min antes das 8h.', icon: 'sunrise', color: '#f59e0b', value: s.earlyBird ? 1 : 0, target: 1 },
     { id: 'coruja', title: 'Coruja', description: 'Estude 15 min depois das 22h.', icon: 'moon', color: '#6366f1', value: s.nightOwl ? 1 : 0, target: 1 },
+    { id: 'rush-50', title: 'Aquecendo', description: 'Responda 50 questões no Rush.', icon: 'zap', color: '#f59e0b', value: s.rushQuestions, target: 50 },
+    { id: 'rush-gabarito', title: 'Gabaritou', description: 'Acerte todas numa leva de 10+ do Rush.', icon: 'zap', color: '#eab308', value: s.rushPerfect, target: 1 },
+    { id: 'mil-questoes', title: 'Mil questões', description: 'Some 1000 questões respondidas.', icon: 'target', color: '#ef4444', value: s.questionsTotal, target: 1000 },
+    { id: 'simulado-70', title: 'Pronto pra prova', description: 'Faça 70%+ num Simulado de 10+ questões.', icon: 'target', color: '#0ea5e9', value: s.simuladoBest >= 70 ? 1 : 0, target: 1 },
+    { id: 'codigo-1', title: 'Hello, world', description: 'Resolva um desafio de código sem ver a solução.', icon: 'code', color: '#22c55e', value: s.codeSolved, target: 1 },
+    { id: 'codigo-50', title: 'Programador', description: 'Resolva 50 desafios de código.', icon: 'code', color: '#16a34a', value: s.codeSolved, target: 50 },
+    { id: 'banco-1', title: 'Primeira consulta', description: 'Resolva um desafio de banco sem ver a solução.', icon: 'database', color: '#06b6d4', value: s.sqlSolved, target: 1 },
+    { id: 'banco-50', title: 'Dono do banco', description: 'Resolva 50 desafios de banco.', icon: 'database', color: '#0891b2', value: s.sqlSolved, target: 50 },
+    { id: 'projeto-1', title: 'Projeto entregue', description: 'Termine um projeto do Empresarial.', icon: 'briefcase', color: '#8b5cf6', value: s.projectsDone, target: 1 },
+    { id: 'promovido', title: 'Promovido', description: 'Passe numa prova de promoção.', icon: 'briefcase', color: '#7c3aed', value: s.promotions, target: 1 },
+    { id: 'pleno', title: 'Pleno', description: 'Chegue a Pleno no código ou no banco.', icon: 'trophy', color: '#c026d3', value: s.bestRole, target: 3 },
+    { id: 'tech-lead', title: 'Tech Lead', description: 'Chegue a Tech Lead no código ou no banco.', icon: 'trophy', color: '#b45309', value: s.bestRole, target: 5 },
+    { id: 'dia-fechado', title: 'Dia fechado', description: 'Feche o obrigatório do dia.', icon: 'check', color: '#10b981', value: s.dutyDays, target: 1 },
+    { id: 'semana-obrigatoria', title: 'Semana sem falhar', description: 'Feche o obrigatório 6 dias seguidos.', icon: 'check', color: '#059669', value: s.dutyBestRun, target: 6 },
+    { id: 'mes-obrigatorio', title: 'Disciplina', description: 'Feche o obrigatório 25 dias seguidos.', icon: 'flame', color: '#dc2626', value: s.dutyBestRun, target: 25 },
+    { id: 'caca-erros', title: 'Caçador de erros', description: 'Resolva 20 erros do caderno.', icon: 'wrench', color: '#64748b', value: s.errorsResolved, target: 20 },
   ]
   return list.map((a) => ({ ...a, value: Math.min(a.value, a.target), unlocked: a.value >= a.target }))
 }

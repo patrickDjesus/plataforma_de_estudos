@@ -283,7 +283,7 @@ export function PlantaViva({ stage = 1 }: { stage?: number }) {
 
 /* ---------------- Mural das promoções ---------------- */
 
-const SHORT: Record<string, string> = { Júnior: 'Júnior', 'Júnior+': 'Júnior+', Pleno: 'Pleno' }
+const SHORT: Record<string, string> = { Júnior: 'Júnior', 'Júnior+': 'Júnior+', Pleno: 'Pleno', Sênior: 'Sênior', 'Tech Lead': 'Lead' }
 
 /** Quadro de cortiça com uma foto por promoção (track: c = código, b = banco). */
 export function Mural({ promos = [] }: { promos?: { role: string; track: 'codigo' | 'banco' }[] }) {
@@ -468,3 +468,78 @@ export function Abobora() {
 }
 
 export { WOOD, WOOD_L }
+
+/* ---------------- Épocas novas ---------------- */
+
+export function Mascara({ hang = false }: { hang?: boolean }) {
+  return (
+    <g>
+      {hang && (
+        <g>
+          <path d="M24 48 L60 14 L96 48" fill="none" stroke="#8a5a2b" strokeWidth="1.4" />
+          <circle cx="60" cy="13" r="3" fill="#8a93a8" />
+        </g>
+      )}
+      <path d="M84 42 Q96 18 104 4 Q100 26 90 44 Z" fill="#ff5d8f" />
+      <path d="M88 44 Q104 26 116 16 Q106 34 94 46 Z" fill="#2fbf71" />
+      <path d="M80 42 Q84 20 92 8 Q92 28 86 44 Z" fill="#ff9b3d" />
+      <path d="M86 42 Q96 22 102 8" fill="none" stroke="#c9306a" strokeWidth="1.2" />
+      <path d="M14 56 Q20 36 52 44 Q60 46 68 44 Q100 36 106 56 Q104 80 80 78 Q68 76 60 66 Q52 76 40 78 Q16 80 14 56 Z" fill="#6233d6" />
+      <path d="M14 56 Q20 36 52 44 Q60 46 68 44 Q100 36 106 56 Q104 80 80 78 Q68 76 60 66 Q52 76 40 78 Q16 80 14 56 Z" fill="none" stroke="#ffcf4d" strokeWidth="2.6" />
+      <ellipse cx="38" cy="58" rx="11" ry="7" fill="#24124f" />
+      <ellipse cx="82" cy="58" rx="11" ry="7" fill="#24124f" />
+      {[
+        [26, 48],
+        [50, 50],
+        [70, 50],
+        [94, 48],
+        [30, 70],
+        [90, 70],
+      ].map(([x, y]) => (
+        <circle key={`${x}-${y}`} className="mendi-shine" cx={x} cy={y} r="2.2" fill="#ffcf4d" />
+      ))}
+      <path d="M22 50 Q30 42 44 44" fill="none" stroke="#fff" strokeOpacity=".4" strokeWidth="2.4" strokeLinecap="round" />
+      {!hang && <rect x="100" y="66" width="4" height="40" rx="2" fill="#c08a4a" transform="rotate(-14 102 66)" />}
+    </g>
+  )
+}
+
+export function OvoPascoa() {
+  return (
+    <g>
+      <Shadow rx={26} />
+      <ellipse cx="60" cy="66" rx="27" ry="36" fill="#7a4520" />
+      <ellipse cx="60" cy="66" rx="27" ry="36" fill="none" stroke="#5c3214" strokeWidth="2" />
+      <path d="M44 44 Q50 34 60 32" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="3" strokeLinecap="round" />
+      <path d="M32 74 L36 104 Q60 110 84 104 L88 74 Q80 82 72 76 Q66 84 60 76 Q54 84 48 76 Q40 82 32 74 Z" fill="#3e63f2" />
+      {[
+        [44, 92],
+        [60, 98],
+        [76, 92],
+        [52, 86],
+        [68, 86],
+      ].map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r="2.4" fill="#ffcf4d" />
+      ))}
+      <path d="M60 30 Q46 18 44 28 Q46 36 60 30 Z M60 30 Q74 18 76 28 Q74 36 60 30 Z" fill="#ff5d8f" />
+      <circle cx="60" cy="30" r="4" fill="#e8336d" />
+    </g>
+  )
+}
+
+export function Mochila() {
+  return (
+    <g>
+      <Shadow rx={30} />
+      <path d="M48 36 Q60 18 72 36" fill="none" stroke="#c9383f" strokeWidth="5" strokeLinecap="round" />
+      <rect x="74" y="16" width="7" height="30" rx="1.5" fill="#ffcf4d" transform="rotate(10 77 30)" />
+      <path d="M74 16 L81 16 L77.5 8 Z" fill="#f2c59a" transform="rotate(10 77 30)" />
+      <rect x="30" y="32" width="60" height="74" rx="20" fill="#ff6b6b" />
+      <path d="M36 44 Q40 36 52 34" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="3" strokeLinecap="round" />
+      <rect x="38" y="68" width="44" height="32" rx="10" fill="#e24f55" />
+      <path d="M42 74 L78 74" stroke="#ffcf4d" strokeWidth="2.2" strokeLinecap="round" />
+      <rect x="70" y="72" width="5" height="8" rx="1.5" fill="#ffcf4d" />
+      <path d="M60 52 l3 6 6 1 -4.5 4 1 6 -5.5 -3 -5.5 3 1 -6 -4.5 -4 6 -1 Z" fill="#fff" opacity=".9" />
+    </g>
+  )
+}

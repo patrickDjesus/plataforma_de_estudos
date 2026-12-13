@@ -17,7 +17,7 @@ export type OutfitSlot = 'chapeu' | 'oculos' | 'pescoco' | 'roupa'
 /** O que fica "em uso" (um por vez). */
 export type EquipSlot = 'cursor' | 'digitar' | 'tecla' | 'fonte' | 'vitoria' | 'somVitoria' | 'danca' | 'cor' | 'fundo' | 'clique' | 'rastro' | 'titulo' | 'moldura'
 /** Itens de época: só se compram na temporada (ficam para sempre depois). */
-export type Season = 'natal' | 'junina' | 'halloween'
+export type Season = 'natal' | 'junina' | 'halloween' | 'carnaval' | 'pascoa' | 'aulas'
 
 export interface ShopItem {
   id: string
@@ -73,6 +73,9 @@ export const SHOP: ShopItem[] = [
   { id: 'arvore', cat: 'mesa', season: 'natal', name: 'Árvore de Natal', price: 1800, ...r('epico') },
   { id: 'bandeirinhas', cat: 'mesa', season: 'junina', name: 'Bandeirinhas', price: 350, ...r('comum') },
   { id: 'abobora', cat: 'mesa', season: 'halloween', name: 'Abóbora', price: 700, ...r('raro') },
+  { id: 'mascara', cat: 'mesa', season: 'carnaval', name: 'Máscara de carnaval', price: 650, ...r('raro') },
+  { id: 'ovo-pascoa', cat: 'mesa', season: 'pascoa', name: 'Ovo de Páscoa', price: 420, ...r('comum') },
+  { id: 'mochila', cat: 'mesa', season: 'aulas', name: 'Mochila', price: 380, ...r('comum') },
 
   // Mendi
   { id: 'bone', cat: 'mendi', slot: 'chapeu', name: 'Boné', price: 260, ...r('comum') },
@@ -95,6 +98,9 @@ export const SHOP: ShopItem[] = [
   { id: 'asas', cat: 'mendi', slot: 'roupa', name: 'Asas', price: 7500, ...r('lendario', true) },
   { id: 'gorro-natal', cat: 'mendi', slot: 'chapeu', season: 'natal', name: 'Gorro de Natal', price: 900, ...r('raro') },
   { id: 'palha', cat: 'mendi', slot: 'chapeu', season: 'junina', name: 'Chapéu de palha', price: 450, ...r('comum') },
+  { id: 'cartola', cat: 'mendi', slot: 'chapeu', season: 'carnaval', name: 'Cartola de carnaval', price: 900, ...r('raro') },
+  { id: 'orelhas', cat: 'mendi', slot: 'chapeu', season: 'pascoa', name: 'Orelhas de coelho', price: 500, ...r('comum') },
+  { id: 'capelo', cat: 'mendi', slot: 'chapeu', season: 'aulas', name: 'Capelo', price: 1100, ...r('raro') },
 
   // Casa
   { id: 'casa-1', cat: 'casa', level: 1, name: 'Quitinete', price: 3000 },
@@ -244,6 +250,9 @@ export const SEASONS: Record<Season, { name: string; from: string; to: string }>
   natal: { name: 'Natal', from: '12-01', to: '01-06' },
   junina: { name: 'Festa Junina', from: '06-01', to: '07-15' },
   halloween: { name: 'Halloween', from: '10-15', to: '11-02' },
+  carnaval: { name: 'Carnaval', from: '02-01', to: '03-08' },
+  pascoa: { name: 'Páscoa', from: '03-15', to: '04-25' },
+  aulas: { name: 'Volta às aulas', from: '07-25', to: '08-20' },
 }
 /** Temporada aberta no dia (AAAA-MM-DD), se houver. */
 export function seasonOf(day: string): Season | null {

@@ -25,7 +25,7 @@ Nível: ${level}. ${avoid.length ? `Não repita: ${avoid.slice(0, 10).join('; ')
 Regras:
 - Cenário realista (vendas de loja online, corridas de app, notas de alunos, logs de acesso, estoque...). "montagem": CREATE TABLE + INSERT com 12 a 30 linhas e dados um pouco sujos (espaços, caixa diferente, NULL, duplicado, número em texto).
 - "extracao": um SELECT simples que traz as linhas cruas (sem fazer a transformação no SQL).
-- A transformação é de verdade: limpar (strip, lower/title), converter tipos, descartar inválidos, deduplicar, calcular colunas novas, agrupar e somar, ou classificar em faixas. Fácil: 1 ou 2 passos. Médio: 3 passos. Difícil: 4+ passos, com agrupamento.
+- A transformação é de verdade: limpar (strip, lower/title), converter tipos, descartar inválidos, deduplicar, calcular colunas novas, agrupar e somar, ou classificar em faixas. Fácil: 1 ou 2 passos. Médio: 3 passos. Difícil: 4+ passos, com agrupamento. Sênior: 5+ passos, com deduplicação mantendo o mais recente, junção de duas extrações e linhas rejeitadas devolvidas à parte.
 - "enunciado": como uma tarefa do time de dados, pedindo para criar a função transformar(linhas) e dizendo exatamente as chaves de cada dicionário de saída e as regras (e se a ordem importa).
 - "solucao": código Python completo e simples com def transformar(linhas): ... return resultado.
 - "codigoInicial": vazio. O aluno escreve a função inteira sozinho; o enunciado diz que ela se chama transformar(linhas).
@@ -369,7 +369,14 @@ function History({ title, items, onOpen, onDelete }: { title: string; items: { i
 /* ======================= Entrevista simulada ======================= */
 
 type Q = { kind: 'code'; c: CodeChallenge } | { kind: 'sql'; c: SqlChallenge }
-type Mock = { at: number; solved: number; total: number; seconds: number; grade: number }
+type Mock = { at: number; solved: number; total: number; seconds: number; grade: number; mode?: InterviewMode }
+type InterviewMode = 'misto' | 'banco' | 'codigo'
+/** O que cai em cada tipo de entrevista. */
+const INTERVIEW_PLAN: Record<InterviewMode, { name: string; items: string[] }> = {
+  misto: { name: 'Misturada', items: ['Algoritmo em Python (nível entrevista)', 'Consulta SQL de entrevista de dados', 'Manipular dados em Python (tabela como lista de dicionários)'] },
+  banco: { name: 'Só banco', items: ['SQL: top N por grupo ou ranking (funções de janela)', 'SQL: várias tabelas, JOIN e subconsulta', 'SQL: datas, retenção ou crescimento mês a mês'] },
+  codigo: { name: 'Só código', items: ['Algoritmo em Python (nível entrevista)', 'Textos e dicionários em Python', 'Manipular dados em Python (tabela como lista de dicionários)'] },
+}
 const MOCK_KEY = 'mendonca-entrevistas'
 const INTERVIEW_MIN = 45
 
@@ -460,6 +467,7 @@ export function MockInterview() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<Mock | null>(null)
+  const [mode, setMode] = useState<InterviewMode>('misto')
   // Histórico das entrevistas: sincronizado entre aparelhos (antes ficava só neste navegador)
   const mocks = useKV<Mock[]>('entrevistas', readMocks()) ?? []
   const box = useRef<HTMLDivElement>(null)
@@ -470,15 +478,21 @@ export function MockInterview() {
     setResult(null)
     try {
       if (!(await getAI())) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
-      const [a, b, c] = await Promise.all([makeCode('Entrevista', 'Algoritmos'), makeSql(), makeCode('Difícil', 'Dados (tabelas)')])
-      if (!a || !b || !c) throw new Error()
-      await db.code.bulkAdd([a, c])
-      await db.sql.add(b)
-      setQs([
-        { kind: 'code', c: a },
-        { kind: 'sql', c: b },
-        { kind: 'code', c: c },
-      ])
+      const made: (Q | null)[] = await Promise.all(
+        (mode === 'banco'
+          ? [makeSql('Entrevista', 'Funções de janela'), makeSql('Entrevista', 'Subconsultas'), makeSql('Entrevista', 'Datas')]
+          : mode === 'codigo'
+            ? [makeCode('Entrevista', 'Algoritmos'), makeCode('Difícil', 'Dicionários'), makeCode('Difícil', 'Dados (tabelas)')]
+            : [makeCode('Entrevista', 'Algoritmos'), makeSql(), makeCode('Difícil', 'Dados (tabelas)')]
+        ).map((p) => (p as Promise<CodeChallenge | SqlChallenge | null>).then((c) => (!c ? null : 'fn' in c ? ({ kind: 'code', c } as Q) : ({ kind: 'sql', c } as Q)))),
+      )
+      if (made.some((x) => !x)) throw new Error()
+      const list = made as Q[]
+      const code = list.filter((x) => x.kind === 'code').map((x) => x.c as CodeChallenge)
+      const sql = list.filter((x) => x.kind === 'sql').map((x) => x.c as SqlChallenge)
+      if (code.length) await db.code.bulkAdd(code)
+      if (sql.length) await db.sql.bulkAdd(sql)
+      setQs(list)
       setDone([false, false, false])
       setStep(0)
       setStartedAt(Date.now())
@@ -493,7 +507,7 @@ export function MockInterview() {
     if (!qs) return
     const seconds = Math.round((Date.now() - startedAt) / 1000)
     const solved = d.filter(Boolean).length
-    const m: Mock = { at: Date.now(), solved, total: qs.length, seconds, grade: interviewGrade(solved, qs.length, seconds) }
+    const m: Mock = { at: Date.now(), solved, total: qs.length, seconds, grade: interviewGrade(solved, qs.length, seconds), mode }
     void setKV('entrevistas', [m, ...mocks].slice(0, 20))
     setResult(m)
     setQs(null)
@@ -522,7 +536,7 @@ export function MockInterview() {
             {qs.map((x, i) => (
               <button key={i} onClick={() => setStep(i)} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${i === step ? 'bg-white text-ink' : done[i] ? 'bg-[#2fcf9b]/25 text-[#7ef0b5]' : 'bg-white/10 text-white/80'}`}>
                 {done[i] && <CheckCircle2 size={12} />}
-                {i + 1}. {x.kind === 'sql' ? 'SQL' : x.c.topic === 'Algoritmos' ? 'Algoritmo' : 'Dados'}
+                {i + 1}. {x.kind === 'sql' ? 'SQL' : x.c.topic === 'Algoritmos' ? 'Algoritmo' : x.c.topic === 'Dicionários' ? 'Textos' : 'Dados'}
               </button>
             ))}
           </div>
@@ -550,11 +564,18 @@ export function MockInterview() {
           <Capybara pose="focado" size={70} />
           <div>
             <h2 className="text-xl font-bold">Entrevista simulada</h2>
-            <p className="text-sm text-muted">Como um processo seletivo de estágio em dados: 3 desafios misturados, {INTERVIEW_MIN} minutos, nota no final.</p>
+            <p className="text-sm text-muted">Como um processo seletivo em dados: 3 desafios, {INTERVIEW_MIN} minutos, nota no final.</p>
           </div>
         </div>
+        <div className="mb-3 inline-flex rounded-2xl bg-[#eef0f4] p-1" role="tablist">
+          {(Object.keys(INTERVIEW_PLAN) as InterviewMode[]).map((m) => (
+            <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)} disabled={loading} className={`rounded-xl px-3.5 py-1.5 text-sm font-bold transition ${mode === m ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>
+              {INTERVIEW_PLAN[m].name}
+            </button>
+          ))}
+        </div>
         <ol className="mb-6 space-y-2 text-sm">
-          {['Algoritmo em Python (nível entrevista)', 'Consulta SQL de entrevista de dados', 'Manipular dados em Python (tabela como lista de dicionários)'].map((t, i) => (
+          {INTERVIEW_PLAN[mode].items.map((t, i) => (
             <li key={t} className="flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-2">
               <span className="grid h-7 w-7 place-items-center rounded-full bg-[#121826] text-xs font-extrabold text-white">{i + 1}</span>
               {t}
@@ -589,7 +610,7 @@ export function MockInterview() {
               <div key={m.at} className="flex items-center gap-3 text-sm">
                 <b className="w-9 font-display tabular-nums">{m.grade.toString().replace('.', ',')}</b>
                 <span className="flex-1 text-muted">
-                  {m.solved}/{m.total} · {Math.floor(m.seconds / 60)} min
+                  {m.solved}/{m.total} · {Math.floor(m.seconds / 60)} min{m.mode && m.mode !== 'misto' ? ` · ${INTERVIEW_PLAN[m.mode].name.toLowerCase()}` : ''}
                 </span>
                 <span className="text-[11px] text-muted">{new Date(m.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>
               </div>

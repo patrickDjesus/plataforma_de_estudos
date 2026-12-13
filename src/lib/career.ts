@@ -1,13 +1,15 @@
 import type { CareerExam, CareerMark, CodeChallenge, OfficeProject, OfficeTask, SqlChallenge, SqlProject, SqlTask } from '../db/types'
 
 export type Track = 'codigo' | 'banco'
-export const ROLES = ['Estagiário', 'Júnior', 'Júnior+', 'Pleno'] as const
+export const ROLES = ['Estagiário', 'Júnior', 'Júnior+', 'Pleno', 'Sênior', 'Tech Lead'] as const
 export type Role = (typeof ROLES)[number]
 /** O que cada cargo precisa para fazer a prova de promoção (índice = cargo atual). */
 export const REQS = [
   { entregas: 25, media: 8, dias: 10, temas: 5, projetos: 1 },
   { entregas: 40, media: 8.3, dias: 15, temas: 7, projetos: 2 },
   { entregas: 60, media: 8.5, dias: 25, temas: 9, projetos: 3 },
+  { entregas: 80, media: 8.7, dias: 35, temas: 10, projetos: 4 },
+  { entregas: 100, media: 9, dias: 45, temas: 11, projetos: 5 },
 ]
 /** Média das últimas N entregas no cargo (as reprovadas por ver a solução entram com 0). */
 export const AVG_WINDOW = 20
@@ -188,9 +190,9 @@ export function careerProjects(track: Track, projects: OfficeProject[], sqlProje
 }
 
 /** Dificuldade de cada modo para o cargo. */
-export const TREINO_LEVEL: Record<Role, string> = { Estagiário: 'Fácil', Júnior: 'Médio', 'Júnior+': 'Difícil', Pleno: 'Pleno' }
-export const SQL_LEVEL: Record<Role, string> = { Estagiário: 'Fácil', Júnior: 'Médio', 'Júnior+': 'Difícil', Pleno: 'Entrevista' }
-export const PIPELINE_LEVEL: Record<Role, string> = { Estagiário: 'Fácil', Júnior: 'Médio', 'Júnior+': 'Difícil', Pleno: 'Difícil' }
+export const TREINO_LEVEL: Record<Role, string> = { Estagiário: 'Fácil', Júnior: 'Médio', 'Júnior+': 'Difícil', Pleno: 'Pleno', Sênior: 'Sênior', 'Tech Lead': 'Tech Lead' }
+export const SQL_LEVEL: Record<Role, string> = { Estagiário: 'Fácil', Júnior: 'Médio', 'Júnior+': 'Difícil', Pleno: 'Entrevista', Sênior: 'Sênior', 'Tech Lead': 'Tech Lead' }
+export const PIPELINE_LEVEL: Record<Role, string> = { Estagiário: 'Fácil', Júnior: 'Médio', 'Júnior+': 'Difícil', Pleno: 'Difícil', Sênior: 'Sênior', 'Tech Lead': 'Sênior' }
 
 /** Chance de cada situação de trabalho aparecer num desafio do Treino, por cargo. */
 export const SITUATIONS: Record<Role, { incompleto: number; muda: number; biblioteca: number }> = {
@@ -198,4 +200,6 @@ export const SITUATIONS: Record<Role, { incompleto: number; muda: number; biblio
   Júnior: { incompleto: 0.4, muda: 0.35, biblioteca: 0.35 },
   'Júnior+': { incompleto: 0.55, muda: 0.45, biblioteca: 0.45 },
   Pleno: { incompleto: 0.7, muda: 0.5, biblioteca: 0.5 },
+  Sênior: { incompleto: 0.8, muda: 0.55, biblioteca: 0.55 },
+  'Tech Lead': { incompleto: 0.85, muda: 0.6, biblioteca: 0.6 },
 }

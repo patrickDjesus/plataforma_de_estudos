@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { X } from 'lucide-react'
 import { db } from '../db/db'
+import { loadAchievementExtras } from '../db/achievements'
 import { currentWeekId, replanMissed, setBlockDone } from '../db/repo'
 import { addDays, minutesNow, toISODate, weekIdOf } from '../lib/dates'
 import { capiQuestion, capiWelcome, type CapiContext } from '../lib/capiTalk'
@@ -219,23 +220,31 @@ export function MascotHost() {
   // Conquistas novas: a Mendi comemora (na primeira vez, registra sem alarde)
   useEffect(() => {
     if (!data) return
-    const list = achievements(computeStats({ sessions: data.sessions, blocks: data.allBlocks, reviews: data.reviews, notes: data.notes, subjects: data.subjects }))
-    const known = new Set(data.unlocked.map((u) => u.id))
-    const fresh = list.filter((a) => a.unlocked && !known.has(a.id))
-    if (!fresh.length) return
-    db.achievements.bulkPut(fresh.map((a) => ({ id: a.id, unlockedAt: Date.now() })))
-    if (!data.unlocked.length && fresh.length > 1) return // estado já existente antes da V3
-    const a = fresh[0]
-    window.setTimeout(
-      () =>
-        showMascot({
-          pose: 'comemorando',
-          title: `🏆 Conquista: ${a.title}`,
-          text: `${a.description} Desbloqueada!${fresh.length > 1 ? ` E mais ${fresh.length - 1}.` : ''}`,
-          actions: [{ label: 'Ver conquistas', primary: true, to: '/' }, { label: 'Uhuul!' }],
-        }),
-      7000,
-    )
+    let alive = true
+    void loadAchievementExtras().then((extra) => {
+      if (!alive) return
+      const list = achievements(computeStats({ sessions: data.sessions, blocks: data.allBlocks, reviews: data.reviews, notes: data.notes, subjects: data.subjects, cards: data.cards, extra }))
+      const known = new Set(data.unlocked.map((u) => u.id))
+      const fresh = list.filter((a) => a.unlocked && !known.has(a.id))
+      if (!fresh.length) return
+      db.achievements.bulkPut(fresh.map((a) => ({ id: a.id, unlockedAt: Date.now() })))
+      // Estado já existente (primeira vez ou conquistas novas que já estavam batidas): registra sem alarde
+      if (fresh.length > 2) return
+      const a = fresh[0]
+      window.setTimeout(
+        () =>
+          showMascot({
+            pose: 'comemorando',
+            title: `Conquista: ${a.title}`,
+            text: `${a.description} Desbloqueada!${fresh.length > 1 ? ` E mais ${fresh.length - 1}.` : ''}`,
+            actions: [{ label: 'Ver conquistas', primary: true, to: '/' }, { label: 'Uhuul!' }],
+          }),
+        7000,
+      )
+    })
+    return () => {
+      alive = false
+    }
   }, [data])
 
   const ask = () => {
