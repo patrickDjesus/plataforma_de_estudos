@@ -33,7 +33,7 @@ export const GAIN = {
   dayClosed: 5,
 } as const
 
-export type GainKind = 'bloco' | 'tempo' | 'acertos' | 'revisao' | 'cartoes' | 'lembrar' | 'erros' | 'dia' | 'entregas' | 'desafios'
+export type GainKind = 'bloco' | 'tempo' | 'acertos' | 'revisao' | 'cartoes' | 'lembrar' | 'erros' | 'dia' | 'entregas' | 'desafios' | 'ingles'
 export const GAIN_LABEL: Record<GainKind, string> = {
   bloco: 'Blocos marcados',
   tempo: 'Tempo de estudo',
@@ -45,6 +45,7 @@ export const GAIN_LABEL: Record<GainKind, string> = {
   dia: 'Dias fechados',
   entregas: 'Entregas de código/banco',
   desafios: 'Desafios',
+  ingles: 'Treino de inglês',
 }
 
 type R = 'dificil' | 'ok' | 'facil'
@@ -58,6 +59,8 @@ export interface MaestriaInput {
   errors: { subjectId?: string; resolved: boolean; history: { date: string; ok: boolean }[] }[]
   challenges: { subjectId?: string; createdAt: number; score: number }[]
   deliveries: { subjectId: string; at: number; score: number }[]
+  /** Pontos do treino de inglês por dia (já com o teto). */
+  english?: { subjectId: string; date: string; pts: number }[]
 }
 
 export interface Gain {
@@ -105,6 +108,7 @@ export function maestriaGains(input: MaestriaInput, today = iso(Date.now())): Ga
   for (const e of input.errors) if (e.resolved && e.history.length) add(e.subjectId, e.history[e.history.length - 1].date, 'erros', GAIN.errorFixed)
   for (const c of input.challenges) add(c.subjectId, iso(c.createdAt), 'desafios', Math.round(c.score * 8))
   for (const d of input.deliveries) add(d.subjectId, iso(d.at), 'entregas', deliveryPoints(d.score))
+  for (const e of input.english ?? []) add(e.subjectId, e.date, 'ingles', e.pts)
   const cap: Partial<Record<GainKind, number>> = { tempo: GAIN.halfHourCapDay, acertos: GAIN.correctCapDay, cartoes: GAIN.cardCapDay }
   return [...raw.values()].map((g) => ({ ...g, pts: Math.floor(Math.min(g.pts, cap[g.kind] ?? Infinity)) })).filter((g) => g.pts > 0)
 }

@@ -22,7 +22,7 @@ export function trackSubject(subjects: Subject[], track: 'codigo' | 'banco', cho
 
 export const activityId = (source: ActivitySource, subjectId: string | undefined, day: string) => `auto-${source}-${day}-${subjectId ?? 'geral'}`
 
-const SOURCE_NAME: Record<ActivitySource, string> = { rush: 'no Rush', simulado: 'no Simulado', codigo: 'no Código', banco: 'no Banco', recuperacao: 'na Recuperação' }
+const SOURCE_NAME: Record<ActivitySource, string> = { rush: 'no Rush', simulado: 'no Simulado', codigo: 'no Código', banco: 'no Banco', recuperacao: 'na Recuperação', ingles: 'no Inglês' }
 
 export async function addActivity(source: ActivitySource, subjectId: string | undefined, seconds: number, now = new Date()) {
   if (seconds < 1) return

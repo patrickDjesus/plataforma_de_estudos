@@ -13,6 +13,11 @@ describe('computeDuty', () => {
   it('fecha o dia com os três', () => {
     expect(computeDuty({ codeAt: [today], sqlAt: [today], questionsToday: 10 }, now).done).toBe(true)
   })
+  it('com o inglês no obrigatório, são quatro', () => {
+    const d = computeDuty({ codeAt: [today], sqlAt: [today], questionsToday: 10, english: false }, now)
+    expect(d).toMatchObject({ done: false, count: 3, total: 4 })
+    expect(computeDuty({ codeAt: [today], sqlAt: [today], questionsToday: 10, english: true }, now).done).toBe(true)
+  })
 })
 
 describe('dutyStreak', () => {

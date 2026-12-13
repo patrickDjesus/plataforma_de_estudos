@@ -8,9 +8,10 @@ export interface VoiceHandlers {
   onFinal: (text: string) => void
   onEnd: (reason?: string) => void
 }
+export type VoiceLang = 'pt-BR' | 'en-US'
 export interface VoiceEngine {
-  /** Chame direto do clique (sem nada aguardado antes). */
-  start(h: VoiceHandlers): void
+  /** Chame direto do clique (sem nada aguardado antes). `lang`: 'pt-BR' (padrão) ou 'en-US'. */
+  start(h: VoiceHandlers, lang?: VoiceLang): void
   stop(): void
 }
 
@@ -29,7 +30,7 @@ function claudeEngine(d: ClaudeDictation): VoiceEngine {
     offs = []
   }
   return {
-    start(h) {
+    start(h, lang = 'pt-BR') {
       cleanup()
       let started = false
       offs.push(d.onPartial(({ text }) => h.onPartial(text)))
@@ -43,7 +44,7 @@ function claudeEngine(d: ClaudeDictation): VoiceEngine {
           }
         }),
       )
-      d.start({ language: 'pt-BR' }).catch((e: { code?: string }) => {
+      d.start({ language: lang }).catch((e: { code?: string }) => {
         cleanup()
         h.onEnd(e?.code)
       })
@@ -68,9 +69,9 @@ type SR = {
 function browserEngine(Ctor: new () => SR): VoiceEngine {
   let rec: SR | null = null
   return {
-    start(h) {
+    start(h, lang = 'pt-BR') {
       rec = new Ctor()
-      rec.lang = 'pt-BR'
+      rec.lang = lang
       rec.interimResults = true
       rec.continuous = true
       let err: string | undefined

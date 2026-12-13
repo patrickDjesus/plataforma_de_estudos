@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, Briefcase, MessageCircleQuestion, Store, Brain, ChevronDown, FileQuestion, CalendarRange, House, LayoutGrid, Settings, Waypoints } from 'lucide-react'
+import { BookOpen, Briefcase, MessageCircleQuestion, Store, Brain, ChevronDown, FileQuestion, CalendarRange, House, Languages, LayoutGrid, Settings, Waypoints } from 'lucide-react'
 import { db } from '../db/db'
 import { clearPlannedTopics, currentWeekId, removeEmptySeedNotes } from '../db/repo'
 import { addDays } from '../lib/dates'
@@ -20,7 +20,7 @@ import { SearchButton } from './Search'
  * essential-motion: anima mesmo com "reduzir animações" ligado no Windows (foi pedido). */
 function NavLabel({ text, compact }: { text: string; compact: boolean }) {
   const open = 'group-hover:ml-1.5 group-hover:grid-cols-[1fr] group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:ml-1.5 group-focus-visible:grid-cols-[1fr] group-focus-visible:opacity-100 group-focus-visible:translate-x-0'
-  const wide = compact ? '' : '@min-[600px]:ml-1.5 @min-[600px]:grid-cols-[1fr] @min-[600px]:opacity-100 @min-[600px]:translate-x-0'
+  const wide = compact ? '' : '@min-[680px]:ml-1.5 @min-[680px]:grid-cols-[1fr] @min-[680px]:opacity-100 @min-[680px]:translate-x-0'
   return (
     <span className={`nav-label essential-motion ml-0 grid -translate-x-1 grid-cols-[0fr] opacity-0 ${open} ${wide}`}>
       <span className="min-w-0 overflow-hidden whitespace-nowrap">{text}</span>
@@ -34,6 +34,7 @@ const NAV = [
   { to: '/recuperacao', label: 'Recuperação', icon: Brain },
   { to: '/questoes', label: 'Questões', icon: FileQuestion },
   { to: '/caderno', label: 'Caderno', icon: BookOpen },
+  { to: '/ingles', label: 'Inglês', icon: Languages },
 ]
 /** Itens secundários: ficam no menu "Mais" para o topo nunca precisar de rolagem. */
 const MORE = [
@@ -97,10 +98,10 @@ export function Layout() {
         <main key={`/${location.pathname.split('/')[1]}`} className="page-in px-3 py-4">
           <Outlet />
         </main>
-        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-white" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} aria-label="Navegação">
-          {NAV.filter((n) => ['/', '/calendario', '/recuperacao', '/questoes', '/caderno'].includes(n.to)).map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2.5 text-[10.5px] font-bold ${isActive ? 'text-brand' : 'text-slate-500'}`}>
-              <Icon size={22} strokeWidth={2} />
+        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-line bg-white" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} aria-label="Navegação">
+          {NAV.filter((n) => ['/', '/calendario', '/recuperacao', '/questoes', '/caderno', '/ingles'].includes(n.to)).map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex min-w-0 flex-col items-center gap-0.5 py-2.5 text-[10px] font-bold ${isActive ? 'text-brand' : 'text-slate-500'}`}>
+              <Icon size={21} strokeWidth={2} />
               {to === '/recuperacao' ? 'Revisar' : label}
             </NavLink>
           ))}

@@ -37,6 +37,8 @@ export const POINTS = {
   promotion: 30,
   /** Derrotou o chefão de domingo (uma vez por semana). */
   boss: 20,
+  /** Cada rodada de 10 min do treino de inglês (até 3 por dia). */
+  english: 6,
 }
 
 /** Pontos de uma entrega de código ou banco pela nota (0–10). */

@@ -10,7 +10,7 @@ const at = (date: string, minutes = 12 * 60) => fromISODate(date).getTime() + mi
 
 /** Monta todos os eventos de pontuação a partir do histórico (funciona em qualquer dispositivo). */
 export async function loadRankEvents(now = new Date()): Promise<RankEvent[]> {
-  const [blocks, reviews, challenges, cards, topics, subjects, practice, code, sql, projects, sqlProjects, exams, dutyDays, bosses] = await Promise.all([
+  const [blocks, reviews, challenges, cards, topics, subjects, practice, code, sql, projects, sqlProjects, exams, dutyDays, bosses, enRounds] = await Promise.all([
     db.blocks.toArray(),
     db.reviews.toArray(),
     db.challenges.toArray(),
@@ -25,6 +25,7 @@ export async function loadRankEvents(now = new Date()): Promise<RankEvent[]> {
     db.exams.toArray(),
     loadDutyDays(),
     loadBosses(),
+    db.enDays.toArray(),
   ] as const)
   const tName = new Map(topics.map((t) => [t.id, t.name]))
   const sName = new Map(subjects.map((s) => [s.id, s.name]))
@@ -78,6 +79,10 @@ export async function loadRankEvents(now = new Date()): Promise<RankEvent[]> {
       if (!m.fail && !m.pending) events.push({ at: m.at, delta: deliveryPoints(m.score), label: `Entrega de ${track === 'codigo' ? 'código' : 'banco'} (nota ${String(m.score).replace('.', ',')})` })
   for (const e of exams) if (e.passed) events.push({ at: e.at + e.seconds * 1000, delta: POINTS.promotion, label: `Promoção a ${e.next}` })
   for (const at of bossWins(bosses)) events.push({ at, delta: POINTS.boss, label: 'Chefão de domingo derrotado' })
+  for (const d of enRounds) {
+    const n = Math.min(3, d.k?.treino?.items ?? 0)
+    if (n > 0) events.push({ at: at(d.id, 21 * 60), delta: POINTS.english * n, label: n > 1 ? `Treino de inglês (${n} rodadas)` : 'Treino de inglês' })
+  }
   return events
 }
 

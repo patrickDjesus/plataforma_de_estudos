@@ -1,26 +1,31 @@
 import { toISODate } from './dates'
 
-/** Obrigatório de todo dia: 1 desafio de código, 1 de banco de dados e 10 questões. */
+/** Obrigatório de todo dia: 1 desafio de código, 1 de banco de dados, 10 questões e (desde ENGLISH_DUTY_SINCE) o treino de inglês. */
 export const DUTY_QUESTIONS = 10
 
 export interface Duty {
   code: boolean
   sql: boolean
   questions: number
-  /** Os três feitos. */
+  /** Treino de inglês feito (undefined = dia de antes de o inglês entrar no obrigatório). */
+  english?: boolean
+  /** Todos feitos. */
   done: boolean
-  /** Quantos dos três já foram. */
+  /** Quantos já foram. */
   count: number
+  /** Quantas missões o dia tem (3 ou 4). */
+  total: number
 }
 
-export function computeDuty(input: { codeAt: number[]; sqlAt: number[]; questionsToday: number }, now = new Date()): Duty {
+export function computeDuty(input: { codeAt: number[]; sqlAt: number[]; questionsToday: number; english?: boolean }, now = new Date()): Duty {
   const today = toISODate(now)
   const isToday = (ms: number) => toISODate(new Date(ms)) === today
   const code = input.codeAt.some(isToday)
   const sql = input.sqlAt.some(isToday)
   const q = input.questionsToday >= DUTY_QUESTIONS
-  const count = Number(code) + Number(sql) + Number(q)
-  return { code, sql, questions: input.questionsToday, done: count === 3, count }
+  const total = input.english === undefined ? 3 : 4
+  const count = Number(code) + Number(sql) + Number(q) + Number(!!input.english)
+  return { code, sql, questions: input.questionsToday, ...(input.english === undefined ? {} : { english: input.english }), done: count === total, count, total }
 }
 
 /** Dias seguidos fechando o obrigatório, até hoje (ou ontem, se hoje ainda não fechou). Domingo é folga. */

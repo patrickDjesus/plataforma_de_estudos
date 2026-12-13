@@ -18,5 +18,5 @@ export function useIsPhone(): boolean {
 }
 
 /** Rotas que o celular mostra; o resto volta para o Início. */
-export const PHONE_ROUTES = ['/', '/calendario', '/checkin', '/caderno', '/questoes', '/recuperacao', '/revisar', '/materias', '/carteira', '/chefao', '/duvida', '/nivelamento']
+export const PHONE_ROUTES = ['/', '/calendario', '/checkin', '/caderno', '/questoes', '/recuperacao', '/revisar', '/materias', '/carteira', '/chefao', '/duvida', '/nivelamento', '/ingles']
 export const isPhoneRoute = (path: string) => PHONE_ROUTES.some((r) => (r === '/' ? path === '/' : path.startsWith(r)))

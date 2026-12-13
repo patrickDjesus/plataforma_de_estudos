@@ -210,7 +210,7 @@ export function MascotHost() {
       } catch {
         return
       }
-      const falta = [!d.code && 'a missão de código', !d.sql && 'o desafio de banco', d.questions < DUTY_QUESTIONS && `${DUTY_QUESTIONS - d.questions} questões`].filter(Boolean) as string[]
+      const falta = [!d.code && 'a missão de código', !d.sql && 'o desafio de banco', d.questions < DUTY_QUESTIONS && `${DUTY_QUESTIONS - d.questions} questões`, d.english === false && 'o treino de inglês'].filter(Boolean) as string[]
       const list = falta.length > 1 ? `${falta.slice(0, -1).join(', ')} e ${falta.at(-1)}` : falta[0]
       window.setTimeout(() => showMascot({ pose: 'pensando', title: 'Falta pouco pra fechar o dia', text: `Ainda falta ${list}. Bora?`, autoHideMs: 9000 }), 4000)
     })

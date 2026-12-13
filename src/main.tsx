@@ -24,6 +24,7 @@ import { ReviewTodayPage } from './pages/ReviewToday'
 import { SundayBossPage } from './components/SundayBoss'
 import { PlacementPage } from './components/Maestria'
 import { DuvidaPage } from './pages/Duvida'
+import { EnglishPage } from './pages/English'
 
 startCloudSync()
 // Pede ao navegador para não apagar o banco local quando faltar espaço
@@ -58,6 +59,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="chefao" element={<SundayBossPage />} />
           <Route path="nivelamento/:id" element={<PlacementPage />} />
           <Route path="duvida" element={<DuvidaPage />} />
+          <Route path="ingles" element={<EnglishPage />} />
           <Route path="config" element={<SettingsPage />} />
         </Route>
       </Routes>

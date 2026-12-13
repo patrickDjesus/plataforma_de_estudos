@@ -1,0 +1,75 @@
+/**
+ * Ler em voz alta (inglês).
+ * - No claude.ai: capacidade `tts` (voz do Claude; não existe no Safari nem nos apps de celular).
+ * - Fora dele, ou se faltar: a voz do navegador (speechSynthesis), se tiver uma em inglês.
+ */
+export interface Speaker {
+  speak(text: string, opts?: { slow?: boolean }): Promise<void>
+  stop(): void
+  /** Avisa quando começa e termina de falar. */
+  onState(h: (speaking: boolean) => void): () => void
+}
+
+type ClaudeTTS = {
+  speak(text: string, o?: { language?: string; voice?: string; rate?: number }): Promise<void>
+  stop(): void
+  onState(h: (e: { state: string; reason?: string }) => void): () => void
+}
+
+function claudeSpeaker(t: ClaudeTTS): Speaker {
+  return {
+    speak: (text, o) => t.speak(text.slice(0, 2000), { language: 'en', rate: o?.slow ? 0.8 : 1 }),
+    stop: () => t.stop(),
+    onState: (h) => t.onState(({ state }) => h(state === 'speaking')),
+  }
+}
+
+function browserSpeaker(): Speaker | null {
+  const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined
+  if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return null
+  const subs = new Set<(s: boolean) => void>()
+  const emit = (s: boolean) => subs.forEach((h) => h(s))
+  const voice = () => {
+    const vs = synth.getVoices()
+    return vs.find((v) => v.lang === 'en-US' && /google|natural|samantha/i.test(v.name)) ?? vs.find((v) => v.lang === 'en-US') ?? vs.find((v) => v.lang.startsWith('en'))
+  }
+  return {
+    speak: (text, o) =>
+      new Promise<void>((resolve) => {
+        synth.cancel()
+        const u = new SpeechSynthesisUtterance(text)
+        u.lang = 'en-US'
+        const v = voice()
+        if (v) u.voice = v
+        u.rate = o?.slow ? 0.8 : 1
+        u.onstart = () => emit(true)
+        u.onend = u.onerror = () => {
+          emit(false)
+          resolve()
+        }
+        synth.speak(u)
+      }),
+    stop: () => {
+      synth.cancel()
+      emit(false)
+    },
+    onState: (h) => {
+      subs.add(h)
+      return () => subs.delete(h)
+    },
+  }
+}
+
+let cached: Promise<Speaker | null> | null = null
+export function getSpeaker(): Promise<Speaker | null> {
+  if (cached) return cached
+  cached = (async () => {
+    const claude = (window as unknown as { claude?: { use(n: string): Promise<unknown> } }).claude
+    if (claude?.use) {
+      const t = (await claude.use('tts').catch(() => null)) as ClaudeTTS | null
+      if (t) return claudeSpeaker(t)
+    }
+    return browserSpeaker()
+  })()
+  return cached
+}

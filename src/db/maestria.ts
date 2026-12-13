@@ -5,13 +5,15 @@ import { loadMastery, loadMemory } from './mastery'
 import { trackSubject } from './activity'
 import { careerMarks } from '../lib/career'
 import { topicStrength } from '../lib/strength'
+import { englishMaestria, levelStrength } from '../lib/english'
+import { englishSubjectId, getEnglishState, loadEnLogs } from './english'
 import { MAESTRIA_KEY, maestriaGains, maestriaOf, subjectStrength, type MaestriaState, type Placement } from '../lib/maestria'
 
 export type Placements = Record<string, Placement>
 
 /** Nível de maestria de cada matéria (id → estado). */
 export async function loadMaestria(now = Date.now()): Promise<Map<string, MaestriaState>> {
-  const [subjects, topics, blocks, sessions, practice, reviews, cards, notes, errors, challenges, code, sql, projects, sqlProjects, settings, mastery, memory, placements, explained] = await Promise.all([
+  const [subjects, topics, blocks, sessions, practice, reviews, cards, notes, errors, challenges, code, sql, projects, sqlProjects, settings, mastery, memory, placements, explained, enLogs, enState] = await Promise.all([
     db.subjects.toArray(),
     db.topics.toArray(),
     db.blocks.toArray(),
@@ -31,6 +33,8 @@ export async function loadMaestria(now = Date.now()): Promise<Map<string, Maestr
     loadMemory(now),
     getKV<Placements>(MAESTRIA_KEY, {}),
     getKV<{ subjectId: string; at: number; score: number; noted?: boolean }[]>('explicacoes', []),
+    loadEnLogs(),
+    getEnglishState(),
   ] as const)
   const subjOfTopic = new Map(topics.map((t) => [t.id, t.subjectId]))
   const sid = (subjectId?: string, topicId?: string) => subjectId ?? (topicId ? subjOfTopic.get(topicId) : undefined)
@@ -44,6 +48,11 @@ export async function loadMaestria(now = Date.now()): Promise<Map<string, Maestr
     if (!subjectId) continue
     for (const m of careerMarks(track, code, sql, projects, sqlProjects)) if (!m.fail && !m.pending) deliveries.push({ subjectId, at: m.at, score: m.score })
   }
+  // Inglês: o treino vale pontos (teto por dia) e o nível conta como força
+  const enSub = englishSubjectId(subjects)
+  const enByDay = new Map<string, typeof enLogs>()
+  for (const l of enLogs) enByDay.set(l.date, [...(enByDay.get(l.date) ?? []), l])
+  const english = enSub ? [...enByDay].map(([date, ls]) => ({ subjectId: enSub, date, pts: englishMaestria(ls) })) : []
   const gains = maestriaGains({
     blocks: blocks.map((b) => ({ ...b, subjectId: sid(b.subjectId, b.topicId) })),
     sessions: sessions.map((s) => ({ ...s, subjectId: sid(s.subjectId, s.topicId) })),
@@ -54,6 +63,7 @@ export async function loadMaestria(now = Date.now()): Promise<Map<string, Maestr
     errors: errors.map((e) => ({ ...e, subjectId: sid(e.subjectId, e.topicId) })),
     challenges: challenges.map((c) => ({ subjectId: sid(c.subjectId, c.topicId), createdAt: c.createdAt, score: c.score })),
     deliveries,
+    english,
   })
   const bySub = new Map<string, typeof gains>()
   for (const g of gains) {
@@ -64,7 +74,8 @@ export async function loadMaestria(now = Date.now()): Promise<Map<string, Maestr
   const out = new Map<string, MaestriaState>()
   for (const s of subjects) {
     const ts = topics.filter((t) => t.subjectId === s.id)
-    const strength = subjectStrength(ts.map((t) => topicStrength(mastery.topics.get(t.id)?.value, memory.get(t.id)?.value)))
+    let strength = subjectStrength(ts.map((t) => topicStrength(mastery.topics.get(t.id)?.value, memory.get(t.id)?.value)))
+    if (s.id === enSub && enState) strength = Math.max(strength ?? 0, levelStrength(enState.level))
     out.set(s.id, maestriaOf(bySub.get(s.id) ?? [], strength, placements[s.id]))
   }
   return out

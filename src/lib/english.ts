@@ -1,0 +1,395 @@
+/**
+ * Inglês: nível (A1 → C1), conferência local das respostas, nivelamento, temas e textos para a IA.
+ * Foco em produzir: você pensa em português e diz em inglês, com correção na hora.
+ */
+import type { EnDay, EnLog, ReviewRating } from '../db/types'
+
+/* ---------------- Nível ---------------- */
+
+export const CEFR = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
+export type Cefr = (typeof CEFR)[number]
+/** Nível guardado como número: 1 = A1 … 5 = C1 (a parte quebrada é o progresso dentro dele). */
+export const LEVEL_MIN = 1
+export const LEVEL_MAX = 5.95
+export const ENGLISH_KEY = 'ingles'
+
+export interface EnglishState {
+  level: number
+  placedAt?: number
+}
+
+export const clampLevel = (n: number) => Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.round(n * 1000) / 1000))
+export const cefrOf = (level: number): Cefr => CEFR[Math.min(5, Math.max(0, Math.floor(level) - 1))]
+export const levelProgress = (level: number) => level - Math.floor(level)
+export const cefrIndex = (c: string) => {
+  const i = CEFR.indexOf(c.trim().toUpperCase().slice(0, 2) as Cefr)
+  return i < 0 ? null : i + 1
+}
+
+export const CEFR_NAME: Record<Cefr, string> = { A1: 'Iniciante', A2: 'Básico', B1: 'Intermediário', B2: 'Independente', C1: 'Fluente', C2: 'Nativo' }
+export const CEFR_COLOR: Record<Cefr, string> = { A1: '#f59e0b', A2: '#f97316', B1: '#3e63f2', B2: '#7c4dff', C1: '#10b981', C2: '#0f8a63' }
+
+/** Força da matéria de Inglês pelo nível (A1 = 0 … C1 ≈ 89): segura a maestria do Ouro para cima. */
+export const levelStrength = (level: number) => Math.round(Math.min(100, Math.max(0, ((level - 1) / 4.5) * 100)))
+
+export type Verdict = 'ok' | 'quase' | 'errou' | 'travou'
+
+/** O nível anda com o desempenho, como no Rush: acerto sobe, erro e travada descem. */
+export const LEVEL_STEP: Record<Verdict, number> = { ok: 0.05, quase: 0.01, errou: -0.04, travou: -0.05 }
+export function nextLevel(level: number, verdicts: Verdict[]): number {
+  return clampLevel(verdicts.reduce((l, v) => l + LEVEL_STEP[v], level))
+}
+/** A fala de 1 minuto puxa o nível 10% na direção do que a Mendi ouviu. */
+export const pullLevel = (level: number, heard: number | null) => (heard === null ? level : clampLevel(level + (heard + 0.5 - level) * 0.1))
+
+/* ---------------- Conferência local ---------------- */
+
+const CONTRACTIONS: [RegExp, string][] = [
+  [/\bcan't\b/g, 'can not'],
+  [/\bcannot\b/g, 'can not'],
+  [/\bwon't\b/g, 'will not'],
+  [/\bshan't\b/g, 'shall not'],
+  [/\bain't\b/g, 'is not'],
+  [/\blet's\b/g, 'let us'],
+  [/\bi'm\b/g, 'i am'],
+  [/n't\b/g, ' not'],
+  [/'re\b/g, ' are'],
+  [/'ll\b/g, ' will'],
+  [/'ve\b/g, ' have'],
+  [/'d\b/g, ' would'],
+  [/\b(it|he|she|that|what|there|here|who|where|how)'s\b/g, '$1 is'],
+  [/\bgonna\b/g, 'going to'],
+  [/\bwanna\b/g, 'want to'],
+  [/\bgotta\b/g, 'got to'],
+]
+
+/** Minúsculas, contrações abertas, sem pontuação. */
+export function normalizeEn(s: string): string {
+  let t = s.toLowerCase().replace(/[’‘`´]/g, "'")
+  for (const [re, to] of CONTRACTIONS) t = t.replace(re, to)
+  return t
+    .replace(/[^a-z0-9' ]+/g, ' ')
+    .replace(/'/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Parecido de 0 a 1 por palavras (distância de edição entre as listas de palavras). */
+export function similarity(a: string, b: string): number {
+  const x = normalizeEn(a).split(' ').filter(Boolean)
+  const y = normalizeEn(b).split(' ').filter(Boolean)
+  if (!x.length && !y.length) return 1
+  if (!x.length || !y.length) return 0
+  const prev = Array.from({ length: y.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= x.length; i++) {
+    let diag = prev[0]
+    prev[0] = i
+    for (let j = 1; j <= y.length; j++) {
+      const tmp = prev[j]
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (x[i - 1] === y[j - 1] ? 0 : 1))
+      diag = tmp
+    }
+  }
+  return 1 - prev[y.length] / Math.max(x.length, y.length)
+}
+
+export const bestSimilarity = (answer: string, accepted: string[]) => Math.max(0, ...accepted.filter(Boolean).map((a) => similarity(answer, a)))
+
+/** Igual o bastante: certo sem gastar IA. Longe demais: errado. No meio: pergunta à IA. */
+export const SURE_OK = 0.9
+export const SURE_WRONG = 0.34
+export function localCheck(answer: string, accepted: string[]): 'ok' | 'errou' | 'duvida' {
+  if (!answer.trim()) return 'errou'
+  const s = bestSimilarity(answer, accepted)
+  if (s >= SURE_OK) return 'ok'
+  if (s < SURE_WRONG) return 'errou'
+  return 'duvida'
+}
+
+/** Nota da frase do banco: rápido e certo = fácil; certo = ok; errado ou travou = difícil. */
+export function phraseRating(v: Verdict, seconds: number): ReviewRating {
+  if (v === 'ok') return seconds <= 8 ? 'facil' : 'ok'
+  if (v === 'quase') return 'ok'
+  return 'dificil'
+}
+
+export const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0)
+export const wpmOf = (words: number, seconds: number) => (seconds >= 5 ? Math.round((words / seconds) * 60) : 0)
+/** Pausa sem nenhuma palavra nova que conta como "travou" na fala. */
+export const STUCK_GAP_MS = 3000
+
+/* ---------------- Registro do dia ---------------- */
+
+/** Um dia guardado vira uma lista por tipo (como o resto do app lê). */
+export function flattenDay(d: EnDay): EnLog[] {
+  const out: EnLog[] = []
+  for (const [kind, st] of Object.entries(d.k ?? {})) if (st) out.push({ ...st, date: d.id, kind: kind as EnLog['kind'] })
+  for (const [what, seconds] of Object.entries(d.fora ?? {})) out.push({ date: d.id, kind: 'fora', what, seconds })
+  return out
+}
+
+/** Soma números de um exercício no dia. */
+export function addToDay(d: EnDay | undefined, date: string, kind: EnLog['kind'], patch: Partial<Omit<EnLog, 'date' | 'kind' | 'what'>>, what?: string): EnDay {
+  const day: EnDay = d ? { ...d, k: { ...d.k }, ...(d.fora ? { fora: { ...d.fora } } : {}) } : { id: date, k: {} }
+  if (kind === 'fora') {
+    const w = what ?? 'outro'
+    day.fora = { ...day.fora, [w]: (day.fora?.[w] ?? 0) + Math.round(patch.seconds ?? 0) }
+    return day
+  }
+  const cur = day.k[kind] ?? { seconds: 0 }
+  const next = { ...cur }
+  for (const key of ['seconds', 'items', 'correct', 'stuck', 'words', 'speakSeconds'] as const) {
+    const v = patch[key]
+    if (v !== undefined) next[key] = (cur[key] ?? 0) + Math.round(v)
+  }
+  day.k[kind] = next
+  return day
+}
+
+/** Banco de frases: acima disso, as frases já dominadas (intervalo de 120+ dias) saem. */
+export const PHRASE_CAP = 800
+export const PHRASE_RETIRE_DAYS = 120
+
+/* ---------------- Treino do dia ---------------- */
+
+export const ENGLISH_DUTY_SINCE = '2026-12-14'
+/** Rodadas de 10 minutos por dia (o "mais 10" vai até 30 min). */
+export const MAX_ROUNDS = 3
+export const ROUND_PHRASES = 5
+export const ROUND_TRANSLATIONS = 5
+export const TRANSLATE_SECONDS = 45
+export const SPEAK_SECONDS = 60
+
+/** O treino de inglês do dia está feito: uma rodada completa ou 10 min praticando no app. */
+export function englishDone(logs: Pick<EnLog, 'kind' | 'items' | 'seconds'>[]): boolean {
+  const rounds = logs.filter((l) => l.kind === 'treino').reduce((s, l) => s + (l.items ?? 0), 0)
+  const practice = logs.filter((l) => l.kind !== 'fora' && l.kind !== 'treino').reduce((s, l) => s + l.seconds, 0)
+  return rounds >= 1 || practice >= 600
+}
+
+/** Pontos de maestria do inglês num dia (teto 40). */
+export function englishMaestria(logs: Pick<EnLog, 'kind' | 'items' | 'correct'>[]): number {
+  let p = 0
+  for (const l of logs) {
+    if (l.kind === 'treino') p += 5 * (l.items ?? 0)
+    if (l.kind === 'traducao' || l.kind === 'frases') p += l.correct ?? 0
+    if (l.kind === 'fala') p += 2 * (l.items ?? 0)
+  }
+  return Math.min(40, p)
+}
+
+/* ---------------- Horas até a fluência ---------------- */
+
+/** Horas de estudo acumuladas (aprox.) para chegar a cada nível, a partir do zero. */
+const HOURS_AT = [0, 0, 100, 300, 550, 800, 1100]
+export function hoursAt(level: number): number {
+  const f = Math.floor(level)
+  const a = HOURS_AT[Math.min(6, f)]
+  const b = HOURS_AT[Math.min(6, f + 1)]
+  return a + (b - a) * (level - f)
+}
+/** Horas que faltam do nível atual até o alvo (4 = B2, 5 = C1). */
+export const hoursTo = (level: number, target: number) => Math.max(0, Math.round(hoursAt(target) - hoursAt(level)))
+/** Meses no ritmo atual (horas por dia); null se não há ritmo. */
+export const monthsAtPace = (hoursLeft: number, perDay: number) => (perDay > 0.01 ? Math.ceil(hoursLeft / perDay / 30) : null)
+
+/* ---------------- Nivelamento ---------------- */
+
+export interface ReadingItem {
+  level: number
+  text: string
+  questions: { q: string; options: string[]; answer: number }[]
+}
+
+export const PLACEMENT_READING: ReadingItem[] = [
+  {
+    level: 2,
+    text: 'Maria works at a small bakery near the train station. She starts at six in the morning, so she wakes up very early. She likes her job because she meets many people, but she is always tired on Fridays. Next year she wants to open her own coffee shop.',
+    questions: [
+      { q: 'Why does Maria wake up early?', options: 'She starts work at six.|She lives far from the station.|She goes to the gym first.|She takes the train to school.'.split('|'), answer: 0 },
+      { q: 'What does she want to do next year?', options: 'Work only on Fridays.|Move to another city.|Open her own coffee shop.|Change to a bigger bakery.'.split('|'), answer: 2 },
+    ],
+  },
+  {
+    level: 3,
+    text: 'When Lucas moved to Toronto for an exchange program, he thought his English was good enough. In class, he understood almost everything. Outside, however, it was a different story: people spoke fast, used slang he had never heard, and he often froze before answering. After a month, he joined a weekly conversation club. Slowly, he stopped translating every sentence in his head and started reacting more naturally.',
+    questions: [
+      { q: "What was Lucas's main problem at first?", options: 'Understanding his teachers.|Speaking in real situations outside class.|Finding a place to live.|Paying for the program.'.split('|'), answer: 1 },
+      { q: 'What helped him improve?', options: 'Studying grammar books at night.|Watching movies with subtitles.|Moving to a different city.|Practicing conversation every week.'.split('|'), answer: 3 },
+    ],
+  },
+  {
+    level: 4,
+    text: "Remote work was once seen as a perk reserved for a lucky few. Today, many tech companies treat it as the default, arguing that it widens their talent pool and cuts office costs. Critics, however, point out that junior developers may lose out: without overhearing senior colleagues solve problems, they miss the informal mentoring that used to happen almost by accident. Some firms are now experimenting with 'anchor days', when entire teams are expected to be in the office together.",
+    questions: [
+      { q: 'According to critics, who loses the most with remote work?', options: 'Senior developers, who travel more.|Companies, because offices cost more.|Junior developers, who miss informal learning.|Recruiters, who find fewer candidates.'.split('|'), answer: 2 },
+      { q: "What is the idea behind 'anchor days'?", options: 'Bringing whole teams to the office on set days.|Letting people never come to the office.|Closing some office buildings.|Giving junior staff extra days off.'.split('|'), answer: 0 },
+    ],
+  },
+]
+
+export const PLACEMENT_TRANSLATE: { level: number; pt: string; en: string }[] = [
+  { level: 1, pt: 'Eu estudo programação na faculdade.', en: 'I study programming in college.' },
+  { level: 2, pt: 'Ontem eu fiquei acordado até tarde terminando um trabalho.', en: 'Yesterday I stayed up late finishing an assignment.' },
+  { level: 3, pt: 'Se eu tivesse mais tempo, eu viajaria para os Estados Unidos.', en: 'If I had more time, I would travel to the United States.' },
+  { level: 3.5, pt: 'Faz dois anos que eu tento melhorar meu inglês.', en: "I've been trying to improve my English for two years." },
+  { level: 4, pt: 'Eu deveria ter pedido ajuda antes de o prazo acabar.', en: 'I should have asked for help before the deadline.' },
+  { level: 5, pt: 'Por mais que eu entenda o que as pessoas dizem, ainda travo na hora de responder.', en: "Even though I understand what people say, I still freeze up when it's time to answer." },
+]
+
+export const PLACEMENT_SPEAK = 'Fale sobre você: o que estuda, como é seu dia e por que quer falar inglês.'
+
+/**
+ * Junta as três partes num nível.
+ * reading: acertos por texto (0–2); translate: nota por frase (0–2); speak: nível ouvido (1–5) ou null.
+ */
+export function placementLevel(reading: number[], translate: number[], speak: number | null): number {
+  let r = 1.3
+  for (let i = 0; i < PLACEMENT_READING.length; i++) {
+    const ok = reading[i] ?? 0
+    if (ok === 0) break
+    r = PLACEMENT_READING[i].level + (ok >= 2 ? 0.5 : 0)
+    if (ok < 2) break
+  }
+  let t = 1.2
+  for (let i = 0; i < PLACEMENT_TRANSLATE.length; i++) {
+    const n = translate[i] ?? 0
+    if (n === 0) break
+    t = PLACEMENT_TRANSLATE[i].level + (n >= 2 ? 0.6 : 0.2)
+  }
+  const s = speak === null ? null : speak + 0.3
+  const lvl = s === null ? 0.35 * r + 0.65 * t : 0.25 * r + 0.4 * t + 0.35 * s
+  return clampLevel(Math.min(5.6, lvl))
+}
+
+/* ---------------- Temas ---------------- */
+
+/** Assuntos da sua vida para as frases da tradução relâmpago. */
+export const LIFE_THEMES = ['faculdade e provas', 'programação e bugs', 'trabalho em equipe e reuniões', 'rotina do dia', 'viagem aos Estados Unidos (aeroporto, hotel, restaurante)', 'conversa com amigos', 'jogos, séries e filmes', 'planos e objetivos', 'opinião e concordar/discordar', 'pedir ajuda e explicar um problema', 'entrevista de emprego', 'compras e dinheiro']
+
+export const SPEAK_THEMES: { min: number; pt: string }[] = [
+  { min: 1, pt: 'Como é um dia normal seu' },
+  { min: 1, pt: 'Sua comida favorita e por quê' },
+  { min: 1, pt: 'O que você fez ontem' },
+  { min: 1, pt: 'Seu lugar favorito na sua cidade' },
+  { min: 1, pt: 'As pessoas da sua família' },
+  { min: 2, pt: 'Um jogo ou uma série que você curte' },
+  { min: 2, pt: 'Seu fim de semana ideal' },
+  { min: 2, pt: 'Por que você escolheu seu curso' },
+  { min: 2, pt: 'Uma viagem que você quer fazer' },
+  { min: 2, pt: 'O que você vai fazer nas férias' },
+  { min: 3, pt: 'Explique o que é uma variável para quem não programa' },
+  { min: 3, pt: 'Um problema que você resolveu há pouco tempo' },
+  { min: 3, pt: 'Como seria seu primeiro dia nos Estados Unidos' },
+  { min: 3, pt: 'Prós e contras de estudar à noite' },
+  { min: 3, pt: 'Conte uma situação engraçada que aconteceu com você' },
+  { min: 4, pt: 'Defenda: trabalho remoto é melhor que presencial' },
+  { min: 4, pt: 'Explique o que é um banco de dados para um cliente' },
+  { min: 4, pt: 'Uma vez em que você errou e o que aprendeu' },
+  { min: 4, pt: 'Apresente um projeto seu numa entrevista de emprego' },
+  { min: 5, pt: 'O impacto da IA no trabalho de programador' },
+  { min: 5, pt: 'Convença seu gerente a adotar uma tecnologia nova' },
+  { min: 5, pt: 'O que você mudaria na educação do Brasil' },
+]
+
+/** Tema da fala pelo nível (do seu nível e um abaixo), escolhido pela "semente". */
+export function speakTheme(level: number, seed: number): string {
+  const f = Math.floor(level)
+  const pool = SPEAK_THEMES.filter((t) => t.min <= f && t.min >= f - 1)
+  const list = pool.length ? pool : SPEAK_THEMES
+  return list[Math.abs(Math.floor(seed)) % list.length].pt
+}
+
+export const daySeed = (iso: string) => [...iso].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
+
+/* ---------------- Textos para a IA ---------------- */
+
+const LEVEL_HINT: Record<Cefr, string> = {
+  A1: 'frases curtas e diretas, presente simples, vocabulário do dia a dia',
+  A2: 'passado simples, futuro com going to, frases do cotidiano com 1 ideia',
+  B1: 'frases com 2 ideias, present perfect, condicionais simples, phrasal verbs comuns',
+  B2: 'frases naturais de conversa e trabalho, modais no passado, expressões idiomáticas comuns',
+  C1: 'frases longas e naturais, nuance, expressões idiomáticas, registro formal e informal',
+  C2: 'linguagem nativa, nuance fina, expressões idiomáticas',
+}
+
+const ENGLISH_RULE = 'Use inglês americano natural, do jeito que um nativo falaria (contrações são bem-vindas).'
+
+export function translatePrompt(level: number, n: number, themes: string[], avoid: string[]): string {
+  const c = cefrOf(level)
+  return `Você cria frases para um brasileiro treinar FALAR inglês (tradução relâmpago: ele vê a frase em português e diz em inglês).
+Nível dele: ${c} (${LEVEL_HINT[c]}).
+Crie ${n} frases em português do Brasil, do jeito que ele realmente falaria no dia a dia (informal, sem formalidade de livro), sobre: ${themes.join('; ')}.
+Cada frase deve exigir algo útil do nível ${c}. Nada de frases de livro didático ("o livro está na mesa").
+${ENGLISH_RULE}
+${avoid.length ? `Não repita estas: ${avoid.slice(-30).join(' | ')}` : ''}
+Responda só JSON: {"frases":[{"pt":"frase em português","en":"a forma mais natural em inglês","alts":["outra forma correta","mais uma"],"dica":"o pedaço que costuma travar, curto (ex.: 'stay up late = ficar acordado até tarde')"}]}`
+}
+
+export function judgePrompt(pt: string, expected: string, answer: string, level: number): string {
+  return `Um brasileiro (nível ${cefrOf(level)}) tentou dizer em inglês a frase abaixo. Corrija como um professor direto.
+Português: "${pt}"
+Uma forma natural: "${expected}"
+O que ele disse: "${answer}"
+(Pode ter vindo de ditado por voz: ignore maiúsculas, pontuação e pequenos erros de transcrição.)
+Regras:
+- "ok": passa a mesma ideia e está gramaticalmente certo e natural (outra forma correta também vale).
+- "quase": dá para entender, mas tem erro de gramática, palavra errada ou soa estranho.
+- "errou": não passa a ideia ou está muito errado.
+- "natural": a versão natural mais próxima do que ELE disse (aproveite as palavras dele quando der). ${ENGLISH_RULE}
+- "pontos": no máximo 2 correções curtas em português (ex.: "depois de 'should have' vem particípio: asked"). Vazio se "ok".
+Responda só JSON: {"veredito":"ok|quase|errou","natural":"...","pontos":["..."]}`
+}
+
+export function recallPrompt(pt: string, expected: string, answer: string): string {
+  return `Um brasileiro está revisando uma frase em inglês. Diga se o que ele disse passa a mesma ideia de forma correta (outra forma natural também vale; ignore pontuação e erros de ditado por voz).
+Português: "${pt}"
+Forma guardada: "${expected}"
+O que ele disse: "${answer}"
+Responda só JSON: {"veredito":"ok|quase|errou","ponto":"1 correção curta em português, ou vazio"}`
+}
+
+export function bridgePrompt(pt: string, level: number): string {
+  return `Um brasileiro (nível ${cefrOf(level)}) quer dizer isto em inglês: "${pt}"
+Dê 3 formas: "simples" (fácil de lembrar, do nível dele), "natural" (como um americano diria numa conversa) e "formal" (trabalho, e-mail).
+${ENGLISH_RULE}
+"pedacos": até 3 pedaços reutilizáveis da forma natural (expressões, phrasal verbs, estruturas) com o sentido em português.
+Responda só JSON: {"simples":"...","natural":"...","formal":"...","pedacos":[{"en":"...","pt":"..."}]}`
+}
+
+export function speakPrompt(theme: string, transcript: string, level: number, seconds: number, typed: boolean): string {
+  return `Um brasileiro (nível atual ${cefrOf(level)}) ${typed ? 'escreveu' : 'falou'} em inglês por ${Math.round(seconds)} segundos sobre: "${theme}".
+${typed ? 'Texto' : 'Transcrição do ditado (pode ter erros de reconhecimento de voz; ignore pontuação)'}:
+"""${transcript.slice(0, 4000)}"""
+Você é a Mendi, professora direta e animada. Devolva:
+- "corrigido": o mesmo conteúdo reescrito em inglês natural e correto, mantendo as ideias dele (sem inventar coisas novas). ${ENGLISH_RULE}
+- "erros": até 3 erros mais importantes: {"de":"o que ele disse","para":"como fica","porque":"motivo curto em português"}.
+- "frases": 3 frases úteis que fariam a fala dele soar mais natural ou que ele claramente quis dizer e não soube: {"pt":"em português","en":"em inglês"}.
+- "nivel": o nível CEFR que essa fala mostra (A1, A2, B1, B2 ou C1).
+- "comentario": 1 frase curta em português sobre o ponto mais forte ou o que treinar.
+Responda só JSON: {"corrigido":"...","erros":[...],"frases":[...],"nivel":"B1","comentario":"..."}`
+}
+
+export function placementPrompt(items: { pt: string; answer: string }[], speech: string, typed: boolean): string {
+  return `Avalie o nível de inglês de um brasileiro. Seja justo e criterioso.
+Parte 1, traduções (ele viu o português e escreveu ou falou em inglês; ignore pontuação e erros de ditado):
+${items.map((it, i) => `${i + 1}. PT: "${it.pt}" | Ele: "${it.answer || '(não respondeu)'}"`).join('\n')}
+Para cada uma, nota 0 (não passa a ideia), 1 (passa com erros) ou 2 (correta e natural), e a forma natural.
+Parte 2, ${typed ? 'texto escrito' : 'fala de 1 minuto'} sobre ele mesmo:
+"""${speech.slice(0, 3000) || '(nada)'}"""
+Diga o nível CEFR mostrado (A1, A2, B1, B2 ou C1) olhando vocabulário, gramática e fluidez.
+${ENGLISH_RULE}
+Responda só JSON: {"traducoes":[{"nota":0,"natural":"..."}],"fala":{"nivel":"A2","corrigido":"a fala reescrita em inglês natural"}}`
+}
+
+/* ---------------- Inglês de fora ---------------- */
+
+export const OUTSIDE = [
+  { id: 'serie', label: 'Série ou filme' },
+  { id: 'video', label: 'Vídeo' },
+  { id: 'podcast', label: 'Podcast' },
+  { id: 'jogo', label: 'Jogo' },
+  { id: 'conversa', label: 'Conversa' },
+  { id: 'leitura', label: 'Leitura' },
+] as const
+export type OutsideKind = (typeof OUTSIDE)[number]['id']

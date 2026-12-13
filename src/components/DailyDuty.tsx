@@ -44,10 +44,18 @@ const QuestionsArt = (
     <path d="M25 17.5 h6 M25 24.5 h6 M17 31 h14" stroke="#e2551b" strokeWidth="2.2" strokeLinecap="round" />
   </Badge>
 )
+const EnglishArt = (
+  <Badge from="#b38cff" to="#6a3fd6">
+    <path d="M10 13 a5 5 0 0 1 5 -5 h18 a5 5 0 0 1 5 5 v12 a5 5 0 0 1 -5 5 h-11 l-6 5.5 v-5.5 h-1 a5 5 0 0 1 -5 -5 z" fill="#fff" />
+    <text x="24" y="24.5" textAnchor="middle" fill="#6a3fd6" fontFamily="Sora, sans-serif" fontWeight="800" fontSize="11.5">EN</text>
+    <circle cx="36" cy="33" r="5.5" fill="#ffd34d" />
+    <path d="M33.6 33 l1.7 1.7 3.1 -3.2" fill="none" stroke="#6a3fd6" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+  </Badge>
+)
 
 /**
- * Missões obrigatórias do dia: 1 desafio de código, 1 de banco de dados e 10 questões.
- * O dia só fecha com as três.
+ * Missões obrigatórias do dia: 1 desafio de código, 1 de banco de dados, 10 questões e o treino de inglês.
+ * O dia só fecha com todas.
  */
 export function DailyDuty({ compact = false }: { compact?: boolean }) {
   const duty = useDuty()
@@ -70,15 +78,17 @@ export function DailyDuty({ compact = false }: { compact?: boolean }) {
     playSfx('ok')
     const [x, y] = centerOf(box.current)
     confetti(x, y, 90, ['#22b573', '#38bdf8', '#ffd34d', '#ffffff'])
-    showMascot({ pose: 'comemorando', title: 'Dia fechado!', text: 'Código, banco e questões: o obrigatório de hoje está feito.', autoHideMs: 7000 })
+    showMascot({ pose: 'comemorando', title: 'Dia fechado!', text: duty.english === undefined ? 'Código, banco e questões: o obrigatório de hoje está feito.' : 'Código, banco, questões e inglês: o obrigatório de hoje está feito.', autoHideMs: 7000 })
   }, [duty?.done])
 
   if (!duty) return null
   const items = [
-    { id: 'codigo', art: CodeArt, title: 'Missão de código', sub: duty.code ? 'Resolvida hoje' : '1 desafio ou tarefa da empresa', ok: duty.code, color: '#0f8a63' },
-    { id: 'banco', art: SqlArt, title: 'Banco de dados', sub: duty.sql ? 'Resolvido hoje' : '1 desafio de SQL', ok: duty.sql, color: '#0b5cad' },
+    { id: 'codigo', art: CodeArt, title: 'Missão de código', short: 'Código', sub: duty.code ? 'Resolvida hoje' : '1 desafio ou tarefa da empresa', ok: duty.code, color: '#0f8a63' },
+    { id: 'banco', art: SqlArt, title: 'Banco de dados', short: 'Banco', sub: duty.sql ? 'Resolvido hoje' : '1 desafio de SQL', ok: duty.sql, color: '#0b5cad' },
     { id: 'rush', art: QuestionsArt, title: `${DUTY_QUESTIONS} questões`, sub: `${Math.min(duty.questions, DUTY_QUESTIONS)}/${DUTY_QUESTIONS} feitas`, ok: duty.questions >= DUTY_QUESTIONS, color: '#e2551b', progress: Math.min(1, duty.questions / DUTY_QUESTIONS) },
-  ]
+    ...(duty.english === undefined ? [] : [{ id: 'ingles', art: EnglishArt, title: 'Inglês', sub: duty.english ? 'Treino feito' : 'Treino de 10 min', ok: duty.english, color: '#6a3fd6', to: '/ingles' }]),
+  ] as { id: string; art: ReactNode; title: string; short?: string; sub: string; ok: boolean; color: string; progress?: number; to?: string }[]
+  const words = ['', '', '', 'três', 'quatro']
 
   return (
     <div ref={box} className={`duty-card relative overflow-hidden rounded-[22px] border-2 bg-white ${compact ? 'p-3.5' : 'p-4 sm:p-5'} ${duty.done ? 'border-[#9fe6cb]' : 'border-[#ffd7a3]'}`}>
@@ -86,21 +96,21 @@ export function DailyDuty({ compact = false }: { compact?: boolean }) {
         <span className={`grid h-8 w-8 place-items-center rounded-xl text-white ${duty.done ? 'bg-[#22b573]' : 'bg-[#121826]'}`}>{duty.done ? <Check size={17} strokeWidth={3} /> : <Lock size={15} />}</span>
         <div className="leading-tight">
           <div className="font-display text-[15px] font-bold">{duty.done ? 'Dia fechado' : 'Obrigatório de hoje'}</div>
-          <div className="text-xs text-muted">{duty.done ? 'Tudo feito. O resto do dia é lucro.' : 'O dia só fecha com as três missões.'}</div>
+          <div className="text-xs text-muted">{duty.done ? 'Tudo feito. O resto do dia é lucro.' : `O dia só fecha com as ${words[duty.total]} missões.`}</div>
         </div>
-        <span className="ml-auto flex items-center gap-1" aria-label={`${duty.count} de 3`}>
-          {[0, 1, 2].map((i) => (
+        <span className="ml-auto flex items-center gap-1" aria-label={`${duty.count} de ${duty.total}`}>
+          {Array.from({ length: duty.total }, (_, i) => (
             <span key={i} className={`essential-motion h-2.5 w-7 rounded-full transition-colors duration-500 ${i < duty.count ? 'bg-[#22b573]' : 'bg-[#e6e8ee]'}`} />
           ))}
-          <b className="ml-1.5 font-display text-sm tabular-nums">{duty.count}/3</b>
+          <b className="ml-1.5 font-display text-sm tabular-nums">{duty.count}/{duty.total}</b>
         </span>
       </div>
-      {/* No celular: três quadradinhos lado a lado */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+      {/* No celular: quadradinhos lado a lado */}
+      <div className={`grid gap-2 sm:gap-2.5 ${items.length === 4 ? 'grid-cols-4 sm:grid-cols-2 xl:grid-cols-4' : 'grid-cols-3'}`}>
         {items.map((it) => (
           <button
             key={it.id}
-            onClick={() => navigate(`/questoes?aba=${it.id}`)}
+            onClick={() => navigate(it.to ?? `/questoes?aba=${it.id}`)}
             className={`duty-item group flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center transition sm:flex-row sm:gap-3 sm:px-3 sm:text-left ${it.ok ? 'border-[#c9f0de] bg-[#f1fbf6]' : 'border-line bg-white hover:-translate-y-0.5 hover:shadow-[0_10px_20px_-14px_rgba(16,24,40,.45)]'}`}
           >
             <span className="relative">
@@ -112,7 +122,16 @@ export function DailyDuty({ compact = false }: { compact?: boolean }) {
               )}
             </span>
             <span className="w-full min-w-0 flex-1">
-              <span className={`block text-xs leading-tight font-bold sm:text-sm ${it.ok ? 'text-[#0f8a63]' : ''}`}>{it.title}</span>
+              <span className={`block text-xs leading-tight font-bold sm:text-sm ${it.ok ? 'text-[#0f8a63]' : ''}`}>
+                {items.length === 4 && it.short ? (
+                  <>
+                    <span className="sm:hidden">{it.short}</span>
+                    <span className="max-sm:hidden">{it.title}</span>
+                  </>
+                ) : (
+                  it.title
+                )}
+              </span>
               <span className="hidden text-xs text-muted sm:block">{it.sub}</span>
               {it.progress !== undefined && !it.ok && (
                 <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[#f1f2f5]">

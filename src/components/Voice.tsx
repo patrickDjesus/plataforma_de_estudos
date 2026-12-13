@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type TextareaHTMLAttributes } from 'react'
 import { Mic, Square } from 'lucide-react'
-import { getVoice, VOICE_ERRORS, type VoiceEngine } from '../lib/voice'
+import { getVoice, VOICE_ERRORS, type VoiceEngine, type VoiceLang } from '../lib/voice'
 import { Fx } from './Fx'
 
 /** Indicador de carregamento animado (continua girando mesmo com "reduzir movimento"). */
@@ -15,7 +15,7 @@ export function Spinner({ size = 18, color = 'currentColor' }: { size?: number; 
 }
 
 /** Botão de microfone: o que você fala vira texto (anexado ao campo). */
-export function MicButton({ onFinal, onPartial, color = '#3e63f2', className = '', big = false }: { onFinal: (t: string) => void; onPartial?: (t: string) => void; color?: string; className?: string; big?: boolean }) {
+export function MicButton({ onFinal, onPartial, onLive, color = '#3e63f2', className = '', big = false, lang }: { onFinal: (t: string) => void; onPartial?: (t: string) => void; onLive?: (on: boolean) => void; color?: string; className?: string; big?: boolean; lang?: VoiceLang }) {
   const [engine, setEngine] = useState<VoiceEngine | null>(null)
   const [on, setOn] = useState(false)
   const [msg, setMsg] = useState('')
@@ -32,15 +32,17 @@ export function MicButton({ onFinal, onPartial, color = '#3e63f2', className = '
     }
     setMsg('')
     setOn(true)
+    onLive?.(true)
     engine.start({
       onPartial: (t) => onPartial?.(t),
       onFinal: (t) => t && onFinal(t),
       onEnd: (reason) => {
         setOn(false)
+        onLive?.(false)
         onPartial?.('')
         if (reason && VOICE_ERRORS[reason]) setMsg(VOICE_ERRORS[reason])
       },
-    })
+    }, lang)
   }
   return (
     <span className={`inline-flex flex-col items-end ${className}`}>

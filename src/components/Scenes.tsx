@@ -283,3 +283,51 @@ export const weekScene = (
     {sparkle(1170, 60, 7, 0.8)}
   </>
 )
+
+/* ---------- Inglês: cidade com balões de conversa e avião passando ---------- */
+const bubble = (x: number, y: number, w: number, text: string, delay: number, tail: 'l' | 'r' = 'l') => (
+  <g className="sc-pop" style={{ animationDelay: `${delay}s`, animationDuration: '5s', transformOrigin: `${x + (tail === 'l' ? 10 : w - 10)}px ${y + 40}px` }}>
+    <rect x={x} y={y} width={w} height="34" rx="17" fill="#fff" />
+    <path d={tail === 'l' ? `M${x + 14} ${y + 30} l-6 13 l16 -9 z` : `M${x + w - 14} ${y + 30} l6 13 l-16 -9 z`} fill="#fff" />
+    <text x={x + w / 2} y={y + 23} textAnchor="middle" fill="#6a3fd6" fontFamily="Sora, sans-serif" fontWeight="800" fontSize="15">
+      {text}
+    </text>
+  </g>
+)
+const TOWERS: [number, number, number][] = [
+  [604, 70, 44],
+  [652, 104, 36],
+  [692, 58, 50],
+  [748, 124, 30],
+  [782, 84, 46],
+  [832, 140, 34],
+  [870, 96, 40],
+  [914, 66, 52],
+]
+export const englishScene = (
+  <>
+    <path d="M560 190 Q760 140 960 160 T1200 146 V190 Z" fill="#fff" opacity=".12" />
+    {/* avião */}
+    <g className="sc-plane">
+      <path d="M600 44 l34 -4 l14 -10 h7 l-7 12 l18 -2 l6 -6 h5 l-3 9 l3 9 h-5 l-6 -6 l-18 -2 l7 12 h-7 l-14 -10 z" fill="#fff" opacity=".9" />
+    </g>
+    {/* prédios */}
+    {TOWERS.map(([x, h, w], i) => (
+      <g key={x}>
+        <rect x={x} y={190 - h} width={w} height={h} rx="5" fill="#fff" opacity={i % 2 ? 0.2 : 0.27} />
+        {Array.from({ length: Math.floor((h - 18) / 18) * 2 }, (_, j) => {
+          const col = j % 2
+          const row = Math.floor(j / 2)
+          return <rect key={j} className={(i + j) % 3 === 0 ? 'sc-glow' : undefined} style={{ animationDelay: `${(i * 0.37 + j * 0.21) % 2.4}s` }} x={x + 8 + col * (w - 24)} y={190 - h + 12 + row * 18} width="8" height="9" rx="2" fill="#ffe27a" opacity={(i + j) % 4 === 0 ? 0.95 : 0.45} />
+        })}
+      </g>
+    ))}
+    <rect x="937" y="110" width="4" height="16" rx="2" fill="#fff" opacity=".35" />
+    {bubble(640, 22, 62, 'Hi!', 0)}
+    {bubble(760, 48, 130, "What's up?", 1.6, 'r')}
+    {bubble(880, 6, 96, 'Let’s go!', 3.2)}
+    {sparkle(740, 18, 6, 0.4, '#fff')}
+    {sparkle(960, 60, 7, 1.1)}
+    {sparkle(1170, 40, 7, 0.8)}
+  </>
+)

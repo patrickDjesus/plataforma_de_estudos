@@ -4,6 +4,8 @@ import type { CodeChallenge, SqlChallenge } from './types'
 import { loadQuestionStats } from '../components/QuestionStats'
 import { DUTY_QUESTIONS, computeDuty, type Duty } from '../lib/dailyDuty'
 import { toISODate } from '../lib/dates'
+import { ENGLISH_DUTY_SINCE } from '../lib/english'
+import { loadEnglishDays, loadEnglishToday } from './english'
 
 /**
  * O que vale como missão: desafio resolvido sem ter visto a solução.
@@ -20,32 +22,34 @@ export function dutySolves(code: CodeChallenge[], sql: SqlChallenge[]) {
 /** Lê do banco o que conta para o obrigatório do dia. */
 export async function loadDuty(now = new Date()): Promise<Duty> {
   const since = new Date(now).setHours(0, 0, 0, 0)
-  const [code, projects, sql, sqlProjects, stats] = await Promise.all([
+  const [code, projects, sql, sqlProjects, stats, english] = await Promise.all([
     db.code.filter((c) => (c.solvedAt ?? 0) >= since).toArray(),
     db.projects.toArray(),
     db.sql.filter((c) => (c.solvedAt ?? 0) >= since).toArray(),
     db.sqlProjects.toArray(),
     loadQuestionStats(now),
+    loadEnglishToday(now),
   ])
   const sqlOffice = sqlProjects.flatMap((p) => p.tasks.filter((t) => t.doneAt).map((t) => t.doneAt!))
   // Tarefa do modo Empresarial aprovada hoje também vale como missão de código
   const office = projects.flatMap((p) => p.tasks.flatMap((t) => (t.log ?? []).filter((l) => l.t === 'revisao' && l.ok).map((l) => l.at)))
   const { codeAt, sqlAt } = dutySolves(code, sql)
-  return computeDuty({ codeAt: [...codeAt, ...office], sqlAt: [...sqlAt, ...sqlOffice], questionsToday: stats.byDay.get(toISODate(now)) ?? 0 }, now)
+  const today = toISODate(now)
+  return computeDuty({ codeAt: [...codeAt, ...office], sqlAt: [...sqlAt, ...sqlOffice], questionsToday: stats.byDay.get(today) ?? 0, ...(today >= ENGLISH_DUTY_SINCE ? { english } : {}) }, now)
 }
 
 export function useDuty(): Duty | undefined {
   return useLiveQuery(() => loadDuty(), [])
 }
 
-/** Dias (YYYY-MM-DD) em que o obrigatório fechou: código, banco e 10 questões no mesmo dia. */
+/** Dias (YYYY-MM-DD) em que o obrigatório fechou: código, banco e 10 questões no mesmo dia (e o inglês, desde ENGLISH_DUTY_SINCE). */
 export async function loadDutyDays(): Promise<Set<string>> {
-  const [code, projects, sql, sqlProjects, stats] = await Promise.all([db.code.filter((c) => !!c.solvedAt).toArray(), db.projects.toArray(), db.sql.filter((c) => !!c.solvedAt).toArray(), db.sqlProjects.toArray(), loadQuestionStats()])
+  const [code, projects, sql, sqlProjects, stats, englishDays] = await Promise.all([db.code.filter((c) => !!c.solvedAt).toArray(), db.projects.toArray(), db.sql.filter((c) => !!c.solvedAt).toArray(), db.sqlProjects.toArray(), loadQuestionStats(), loadEnglishDays()])
   const day = (ms: number) => toISODate(new Date(ms))
   const solves = dutySolves(code, sql)
   const codeDays = new Set([...solves.codeAt.map(day), ...projects.flatMap((p) => p.tasks.flatMap((t) => (t.log ?? []).filter((l) => l.t === 'revisao' && l.ok).map((l) => day(l.at))))])
   const sqlDays = new Set([...solves.sqlAt.map(day), ...sqlProjects.flatMap((p) => p.tasks.filter((t) => t.doneAt).map((t) => day(t.doneAt!)))])
-  return new Set([...codeDays].filter((d) => sqlDays.has(d) && (stats.byDay.get(d) ?? 0) >= DUTY_QUESTIONS))
+  return new Set([...codeDays].filter((d) => sqlDays.has(d) && (stats.byDay.get(d) ?? 0) >= DUTY_QUESTIONS && (d < ENGLISH_DUTY_SINCE || englishDays.has(d))))
 }
 
 export function useDutyDays(): Set<string> {

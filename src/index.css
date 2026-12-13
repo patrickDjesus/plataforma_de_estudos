@@ -990,3 +990,9 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 @media (prefers-reduced-motion: reduce) {
   .boss-idle, .boss-hurt, .boss-dmg, .heart-break { animation: none; }
 }
+
+/* Inglês: avião atravessando a faixa e ondas do microfone */
+.sc-plane { animation: sc-plane 11s linear infinite; }
+@keyframes sc-plane { 0% { transform: translate(-140px, 26px); opacity: 0 } 8% { opacity: 1 } 85% { opacity: 1 } 100% { transform: translate(420px, -22px); opacity: 0 } }
+.en-bar { animation: en-bar 1s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes en-bar { 0%, 100% { transform: scaleY(.35) } 50% { transform: scaleY(1) } }

@@ -130,7 +130,7 @@ export interface Session {
   source?: ActivitySource
 }
 
-export type ActivitySource = 'rush' | 'simulado' | 'codigo' | 'banco' | 'recuperacao'
+export type ActivitySource = 'rush' | 'simulado' | 'codigo' | 'banco' | 'recuperacao' | 'ingles'
 
 /** Estado pequeno que precisa ser igual em todo aparelho (Rush, maestria, duelo...). */
 export interface KV {
@@ -558,4 +558,56 @@ export interface WalletEvent {
   /** Folga: o dia protegido (AAAA-MM-DD). Café e troca: a tarefa. */
   day?: string
   ref?: string
+}
+
+/** Inglês: frase que você não soube dizer (ou errou) e volta para lembrar, na agenda das revisões. */
+export interface EnPhrase {
+  id: string
+  /** O que você queria dizer (português). */
+  pt: string
+  /** Como se diz (inglês natural). */
+  en: string
+  /** Outras formas aceitas. */
+  alts?: string[]
+  /** Pedaço útil ou dica curta. */
+  tip?: string
+  source: 'traducao' | 'fala' | 'ponte' | 'nivel' | 'manual'
+  createdAt: number
+  due: string
+  intervalDays: number
+  count: number
+  history: { date: string; rating: ReviewRating }[]
+}
+
+export type EnKind = 'treino' | 'traducao' | 'fala' | 'frases' | 'ponte' | 'nivel' | 'fora'
+
+/** Números de um tipo de exercício num dia. */
+export interface EnStat {
+  /** Tempo gasto (no "fora": o tempo informado). */
+  seconds: number
+  /** Frases tentadas / rodadas do treino. */
+  items?: number
+  correct?: number
+  /** Vezes que travou (não soube, pausa longa). */
+  stuck?: number
+  /** Palavras faladas na fala de 1 minuto. */
+  words?: number
+  /** Segundos falando (para palavras por minuto). */
+  speakSeconds?: number
+}
+
+/** Inglês: um registro por dia (cada tipo soma ao longo do dia; poucos registros na nuvem). */
+export interface EnDay {
+  /** AAAA-MM-DD */
+  id: string
+  k: Partial<Record<Exclude<EnKind, 'fora'>, EnStat>>
+  /** Inglês de fora do app: segundos por tipo (série, vídeo, podcast...). */
+  fora?: Record<string, number>
+}
+
+/** Visão "achatada" de um dia (não é guardada assim). */
+export interface EnLog extends EnStat {
+  date: string
+  kind: EnKind
+  what?: string
 }
