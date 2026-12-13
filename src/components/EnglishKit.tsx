@@ -26,8 +26,9 @@ export async function needAI(): Promise<AIProvider> {
 export const aiMsg = (e: unknown, fallback = 'A Mendi não respondeu agora. Tente de novo.') => (e instanceof AIError ? e.message : fallback)
 export const strList = (x: unknown, max = 5) => (Array.isArray(x) ? x.map((v) => String(v ?? '').trim()).filter(Boolean).slice(0, max) : [])
 
-export function useSpeaker(): Speaker | null {
-  const [sp, setSp] = useState<Speaker | null>(null)
+/** Voz para ouvir em inglês: undefined enquanto carrega, null se não tem. */
+export function useSpeaker(): Speaker | null | undefined {
+  const [sp, setSp] = useState<Speaker | null | undefined>(undefined)
   useEffect(() => {
     let alive = true
     void getSpeaker().then((s) => alive && setSp(s))

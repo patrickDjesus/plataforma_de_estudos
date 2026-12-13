@@ -1,10 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, uid } from './db'
 import { getKV, setKV, useKV } from './kv'
-import type { EnKind, EnLog, EnPhrase, EnSound, ReviewRating, Subject } from './types'
+import type { EnError, EnKind, EnLog, EnPhrase, EnSound, ReviewRating, Subject } from './types'
 import { addDays, toISODate } from '../lib/dates'
 import { scheduleNext } from '../lib/review'
-import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, addToDay, englishDone, flattenDay, normalizeEn, type EnglishState } from '../lib/english'
+import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, addErrors, addToDay, englishDone, errTipo, flattenDay, normalizeEn, type EnglishState, type Foco, type Misheard, type SoundStat } from '../lib/english'
 
 /** A matéria de Inglês (pelo nome; se não achar, a primeira de Idiomas). */
 export function englishSubjectId(subjects: Subject[]): string | undefined {
@@ -27,6 +27,10 @@ export async function getEnglishState(): Promise<EnglishState | null> {
 export async function saveEnglishLevel(level: number, placed = false) {
   const cur = await getEnglishState()
   await setKV<EnglishState>(ENGLISH_KEY, { ...cur, level, ...(placed ? { placedAt: Date.now() } : {}) })
+}
+export async function saveFoco(foco: Foco) {
+  const cur = await getEnglishState()
+  await setKV<EnglishState>(ENGLISH_KEY, { level: cur?.level ?? 2, ...cur, foco })
 }
 
 /* ---------------- Registro do dia ---------------- */
@@ -103,3 +107,64 @@ export const deletePhrase = (id: string) => db.enPhrases.delete(id)
 
 /** Guarda a pronúncia de uma frase antiga do banco (pedida depois). */
 export const setPhraseSound = (id: string, say: EnSound) => db.enPhrases.update(id, { say })
+
+/* ---------------- Erros da semana ---------------- */
+
+const ERR_KEY = 'en-erros'
+export function useEnErrors(): EnError[] | undefined {
+  return useKV<EnError[]>(ERR_KEY, [])
+}
+
+/** Erro como vem das correções da IA (tipo pode faltar). */
+export interface RawErr {
+  de: string
+  para: string
+  porque?: string
+  tipo?: unknown
+}
+
+/** Anota os erros de gramática e de som de uma correção (um documento só na nuvem). */
+export async function noteErrors(errs: RawErr[], misheard: Misheard[] = [], now = new Date()) {
+  const d = toISODate(now)
+  const items: EnError[] = [
+    ...errs.filter((e) => e.para && e.de && normalizeEn(e.de) !== normalizeEn(e.para)).map((e) => ({ d, t: errTipo(e.tipo), de: e.de, para: e.para, ...(e.porque ? { p: e.porque } : {}) })),
+    ...misheard.filter((m) => m.sound).map((m) => ({ d, t: `som:${m.sound}`, de: m.heard, para: m.meant, ...(m.tip ? { p: m.tip } : {}) })),
+  ]
+  if (!items.length) return
+  await setKV(ERR_KEY, addErrors(await getKV<EnError[]>(ERR_KEY, []), items))
+}
+
+/* ---------------- Sons e pedaços ---------------- */
+
+const SOUND_KEY = 'en-sons'
+export const useSoundStats = () => useKV<Record<string, SoundStat>>(SOUND_KEY, {})
+export async function saveSoundStat(id: string, n: number, ok: number, now = new Date()) {
+  const all = await getKV<Record<string, SoundStat>>(SOUND_KEY, {})
+  const cur = all[id] ?? { n: 0, ok: 0, d: '' }
+  await setKV(SOUND_KEY, { ...all, [id]: { n: cur.n + n, ok: cur.ok + ok, d: toISODate(now) } })
+}
+
+const CHUNK_KEY = 'en-pedacos'
+/** Pedaços já vistos: id → dia. */
+export const useChunksSeen = () => useKV<Record<string, string>>(CHUNK_KEY, {})
+export async function markChunks(ids: string[], now = new Date()) {
+  const all = await getKV<Record<string, string>>(CHUNK_KEY, {})
+  const d = toISODate(now)
+  await setKV(CHUNK_KEY, { ...all, ...Object.fromEntries(ids.map((id) => [id, d])) })
+}
+
+/* ---------------- O que ele fez no Código (inglês do trabalho) ---------------- */
+
+/** Títulos e temas dos últimos desafios de código e de banco (mais novos primeiro). */
+export async function recentWork(n = 6): Promise<string[]> {
+  const [code, sql] = await Promise.all([db.code.orderBy('createdAt').reverse().limit(n).toArray(), db.sql.orderBy('createdAt').reverse().limit(n).toArray()])
+  return [...code.map((c) => ({ at: c.createdAt, t: `código: ${c.title}${c.topic ? ` (${c.topic})` : ''}` })), ...sql.map((c) => ({ at: c.createdAt, t: `SQL: ${c.title}${c.topic ? ` (${c.topic})` : ''}` }))]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, n)
+    .map((x) => x.t.slice(0, 90))
+}
+
+/** As frases mais novas do banco (reserva do Repita comigo e da Escuta sem IA). */
+export async function latestPhrases(n: number): Promise<EnPhrase[]> {
+  return (await db.enPhrases.orderBy('createdAt').reverse().limit(40).toArray()).filter((p) => p.en.split(/\s+/).length <= 14).slice(0, n)
+}

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, BookmarkPlus, Check, Lightbulb, Loader2, Mic, RotateCcw, Shuffle, Square } from 'lucide-react'
-import type { EnPhrase, EnSound } from '../db/types'
-import { addPhrase, logEnglish, ratePhrase } from '../db/english'
+import type { EnKind, EnPhrase, EnSound } from '../db/types'
+import { addPhrase, logEnglish, noteErrors, ratePhrase, recentWork } from '../db/english'
 import { getVoice, VOICE_ERRORS, type VoiceEngine } from '../lib/voice'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { LIFE_THEMES, STUCK_GAP_MS, TRANSLATE_SECONDS, bridgePrompt, cefrIndex, countWords, judgePrompt, localCheck, parseMisheard, parseSound, phraseRating, recallPrompt, speakPrompt, translatePrompt, wpmOf, type Misheard, type Verdict } from '../lib/english'
+import { STUCK_GAP_MS, pickThemes, type Foco, TRANSLATE_SECONDS, bridgePrompt, cefrIndex, countWords, judgePrompt, localCheck, parseMisheard, parseSound, phraseRating, recallPrompt, speakPrompt, translatePrompt, wpmOf, type Misheard, type Verdict } from '../lib/english'
 import { Capybara } from './Capybara'
 import { Spinner, MicButton } from './Voice'
 import { Btn, Card, Ring } from './ui'
@@ -31,17 +31,27 @@ const seen = (): string[] => {
   }
 }
 
-/** Pede à IA um lote de frases do nível, sobre a vida dele. */
-export async function fetchTranslations(level: number, n: number): Promise<TItem[]> {
-  const ai = await needAI()
-  const pool = [...LIFE_THEMES].sort(() => Math.random() - 0.5).slice(0, 2)
-  const o = await ai.json<{ frases?: { pt?: unknown; en?: unknown; alts?: unknown; dica?: unknown; som?: unknown }[] }>(translatePrompt(level, n, pool, seen()), { fresh: true })
-  const items = (Array.isArray(o?.frases) ? o.frases : [])
+type RawItem = { pt?: unknown; en?: unknown; alts?: unknown; dica?: unknown; som?: unknown }
+/** Lê as frases que a IA mandou (tradução, pedaços, erros). */
+export function readItems(list: unknown, n: number): TItem[] {
+  const items = (Array.isArray(list) ? (list as RawItem[]) : [])
     .map((f) => ({ pt: String(f?.pt ?? '').trim(), en: String(f?.en ?? '').trim(), alts: strList(f?.alts, 3), tip: String(f?.dica ?? '').trim() || undefined, sound: parseSound(f?.som) }))
     .filter((f) => f.pt && f.en)
     .slice(0, n)
   if (!items.length) throw new Error('vazio')
   for (const it of items) rememberSound(it.en, it.sound)
+  return items
+}
+
+/** O que ele fez no Código/Banco, só quando o foco tem trabalho. */
+export const workFor = (foco: Foco) => (foco === 'vida' ? Promise.resolve([] as string[]) : recentWork().catch(() => [] as string[]))
+
+/** Pede à IA um lote de frases do nível, sobre a vida dele (e o trabalho, pelo foco). */
+export async function fetchTranslations(level: number, n: number, foco: Foco = 'misto'): Promise<TItem[]> {
+  const ai = await needAI()
+  const work = await workFor(foco)
+  const o = await ai.json<{ frases?: unknown }>(translatePrompt(level, n, pickThemes(foco), seen(), work), { fresh: true })
+  const items = readItems(o?.frases, n)
   try {
     localStorage.setItem(SEEN_KEY, JSON.stringify([...seen(), ...items.map((i) => i.pt)].slice(-60)))
   } catch {
@@ -50,15 +60,15 @@ export async function fetchTranslations(level: number, n: number): Promise<TItem
   return items
 }
 
-const VERDICT: Record<Verdict, { label: string; color: string; bg: string }> = {
+export const VERDICT: Record<Verdict, { label: string; color: string; bg: string }> = {
   ok: { label: 'Certo!', color: '#0f8a63', bg: '#eafaf3' },
   quase: { label: 'Quase', color: '#b45309', bg: '#fff7e6' },
   errou: { label: 'Assim fica', color: '#be123c', bg: '#fff1f3' },
   travou: { label: 'Assim fica', color: '#475569', bg: '#f4f5f8' },
 }
-const SFX: Record<Verdict, 'ok' | 'pop' | 'bad' | 'skip'> = { ok: 'ok', quase: 'pop', errou: 'bad', travou: 'skip' }
+export const SFX: Record<Verdict, 'ok' | 'pop' | 'bad' | 'skip'> = { ok: 'ok', quase: 'pop', errou: 'bad', travou: 'skip' }
 
-function Dots({ total, done, results }: { total: number; done: number; results: Verdict[] }) {
+export function Dots({ total, done, results }: { total: number; done: number; results: Verdict[] }) {
   return (
     <span className="flex items-center gap-1">
       {Array.from({ length: total }, (_, i) => (
@@ -68,7 +78,7 @@ function Dots({ total, done, results }: { total: number; done: number; results: 
   )
 }
 
-interface Shown {
+export interface Shown {
   verdict: Verdict
   answer: string
   natural: string
@@ -79,10 +89,10 @@ interface Shown {
   phraseId?: string
 }
 
-function ResultBox({ r, onNext, nextLabel = 'Próxima' }: { r: Shown; onNext: () => void; nextLabel?: string }) {
+export function ResultBox({ r, onNext, nextLabel = 'Próxima' }: { r: Shown; onNext: () => void; nextLabel?: string }) {
   const v = VERDICT[r.verdict]
   return (
-    <div className="rk-pop-in">
+    <div className="en-rise">
       <div className="rounded-2xl p-4" style={{ background: v.bg }}>
         <div className="mb-1.5 flex items-center gap-2 text-sm font-extrabold" style={{ color: v.color }}>
           {r.verdict === 'ok' && <Check size={16} strokeWidth={3} />} {v.label}
@@ -115,14 +125,18 @@ function ResultBox({ r, onNext, nextLabel = 'Próxima' }: { r: Shown; onNext: ()
 
 /* ---------------- Tradução relâmpago ---------------- */
 
-export function TranslateDrill({ level, batch, onDone }: { level: number; batch: Promise<TItem[]>; onDone: (r: { verdicts: Verdict[]; seconds: number }) => void }) {
+/**
+ * Tradução relâmpago (também usada pelos Pedaços prontos e pelo treino dos Erros da semana).
+ * saveAll: guarda todas no banco (não só as erradas). kind: onde soma no registro do dia.
+ */
+export function TranslateDrill({ level, batch, refetch, onDone, saveAll, kind = 'traducao', seconds = TRANSLATE_SECONDS }: { level: number; batch: Promise<TItem[]>; refetch?: () => Promise<TItem[]>; onDone: (r: { verdicts: Verdict[]; seconds: number }) => void; saveAll?: 'pedaco' | 'erros'; kind?: EnKind; seconds?: number }) {
   const [items, setItems] = useState<TItem[] | null>(null)
   const [error, setError] = useState('')
   const [idx, setIdx] = useState(0)
   const [phase, setPhase] = useState<'answer' | 'checking' | 'result'>('answer')
   const [shown, setShown] = useState<Shown | null>(null)
   const [verdicts, setVerdicts] = useState<Verdict[]>([])
-  const [left, setLeft] = useState(TRANSLATE_SECONDS)
+  const [left, setLeft] = useState(seconds)
   const [retry, setRetry] = useState(0)
   const started = useRef(Date.now())
   const total = useRef(0)
@@ -131,7 +145,7 @@ export function TranslateDrill({ level, batch, onDone }: { level: number; batch:
   useEffect(() => {
     let alive = true
     setError('')
-    ;(retry === 0 ? batch : fetchTranslations(level, 5))
+    ;(retry === 0 ? batch : (refetch ?? (() => fetchTranslations(level, 5)))())
       .then((it) => {
         if (!alive) return
         setItems(it)
@@ -141,9 +155,9 @@ export function TranslateDrill({ level, batch, onDone }: { level: number; batch:
     return () => {
       alive = false
     }
-  }, [batch, retry, level])
+  }, [batch, retry, level]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const finish = (v: Verdict, answer: string, natural: string, points: string[], extra: { sound?: EnSound; misheard?: Misheard[] } = {}) => {
+  const finish = (v: Verdict, answer: string, natural: string, points: string[], extra: { sound?: EnSound; misheard?: Misheard[]; tipo?: unknown } = {}) => {
     const it = items![idx]
     const secs = Math.min(120, (Date.now() - started.current) / 1000)
     total.current += secs
@@ -153,8 +167,9 @@ export function TranslateDrill({ level, batch, onDone }: { level: number; batch:
     setVerdicts((vs) => [...vs, v])
     setPhase('result')
     playSfx(SFX[v])
-    void logEnglish('traducao', { seconds: secs, items: 1, correct: v === 'ok' ? 1 : 0, stuck: v === 'travou' ? 1 : 0 })
-    if (v !== 'ok') void addPhrase({ pt: it.pt, en: natural, alts: [...new Set([it.en, ...it.alts])].filter((a) => a !== natural), tip: it.tip, say: sound, source: 'traducao' })
+    void logEnglish(kind, { seconds: secs, items: 1, correct: v === 'ok' ? 1 : 0, stuck: v === 'travou' ? 1 : 0 })
+    if (v !== 'ok' || saveAll) void addPhrase({ pt: it.pt, en: natural, alts: [...new Set([it.en, ...it.alts])].filter((a) => a !== natural), tip: it.tip, say: sound, source: saveAll ?? 'traducao' })
+    void noteErrors(v === 'quase' || v === 'errou' ? [{ de: answer, para: natural, porque: points[0], tipo: extra.tipo }] : [], extra.misheard)
   }
 
   const check = async (answer: string, spoken = false) => {
@@ -164,10 +179,10 @@ export function TranslateDrill({ level, batch, onDone }: { level: number; batch:
     if (local === 'ok') return finish('ok', answer, it.en, [])
     try {
       const ai = await needAI()
-      const o = await ai.json<{ veredito?: string; natural?: string; pontos?: unknown; som?: unknown; ouvido?: unknown }>(judgePrompt(it.pt, it.en, answer, level, spoken), { tier: 'quick', fresh: true })
+      const o = await ai.json<{ veredito?: string; natural?: string; pontos?: unknown; som?: unknown; ouvido?: unknown; tipo?: unknown }>(judgePrompt(it.pt, it.en, answer, level, spoken), { tier: 'quick', fresh: true })
       const v: Verdict = o?.veredito === 'ok' ? 'ok' : o?.veredito === 'quase' ? 'quase' : 'errou'
       const natural = String(o?.natural || it.en).trim()
-      finish(v, answer, natural, strList(o?.pontos, 2), { sound: parseSound(o?.som), misheard: parseMisheard(o?.ouvido) })
+      finish(v, answer, natural, strList(o?.pontos, 2), { sound: parseSound(o?.som), misheard: parseMisheard(o?.ouvido), tipo: o?.tipo })
     } catch {
       finish(local === 'errou' ? 'errou' : 'quase', answer, it.en, [])
     }
@@ -176,11 +191,11 @@ export function TranslateDrill({ level, batch, onDone }: { level: number; batch:
   // Cronômetro: acabou o tempo sem resposta = travou
   useEffect(() => {
     if (!items || phase !== 'answer') return
-    setLeft(TRANSLATE_SECONDS)
+    setLeft(seconds)
     hasInput.current = false
     const t0 = Date.now()
     const t = window.setInterval(() => {
-      const l = Math.max(0, TRANSLATE_SECONDS - Math.floor((Date.now() - t0) / 1000))
+      const l = Math.max(0, seconds - Math.floor((Date.now() - t0) / 1000))
       setLeft(l)
       if (l === 0 && !hasInput.current) {
         window.clearInterval(t)
@@ -225,7 +240,7 @@ export function TranslateDrill({ level, batch, onDone }: { level: number; batch:
       </div>
       {phase === 'answer' && (
         <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-[#eef0f4]">
-          <div className="essential-motion h-full rounded-full transition-[width] duration-300 ease-linear" style={{ width: `${(left / TRANSLATE_SECONDS) * 100}%`, background: left <= 10 ? '#e11d48' : EN_COLOR }} />
+          <div className="essential-motion h-full rounded-full transition-[width] duration-300 ease-linear" style={{ width: `${(left / seconds) * 100}%`, background: left <= 10 ? '#e11d48' : EN_COLOR }} />
         </div>
       )}
       <p className="mb-4 font-display text-[22px] leading-snug font-bold sm:text-[24px]">{it.pt}</p>
@@ -254,8 +269,9 @@ export function PhraseDrill({ phrases, onDone }: { phrases: EnPhrase[]; onDone: 
   const total = useRef(0)
   const p = phrases[idx]
 
-  const finish = (v: Verdict, answer: string, point?: string, misheard: Misheard[] = []) => {
+  const finish = (v: Verdict, answer: string, point?: string, misheard: Misheard[] = [], tipo?: unknown) => {
     const secs = Math.min(90, (Date.now() - started.current) / 1000)
+    if (tipo !== undefined || misheard.length) void noteErrors(answer && (v === 'quase' || v === 'errou') && tipo ? [{ de: answer, para: p.en, porque: point, tipo }] : [], misheard)
     total.current += secs
     setShown({ verdict: v, answer, natural: p.en, points: point ? [point] : [], tip: v === 'ok' ? undefined : p.tip, sound: p.say, misheard, phraseId: p.say ? undefined : p.id })
     setVerdicts((vs) => [...vs, v])
@@ -270,8 +286,8 @@ export function PhraseDrill({ phrases, onDone }: { phrases: EnPhrase[]; onDone: 
     if (local !== 'duvida') return finish(local, answer)
     try {
       const ai = await needAI()
-      const o = await ai.json<{ veredito?: string; ponto?: string; ouvido?: unknown }>(recallPrompt(p.pt, p.en, answer, spoken), { tier: 'quick', fresh: true })
-      finish(o?.veredito === 'ok' ? 'ok' : o?.veredito === 'quase' ? 'quase' : 'errou', answer, String(o?.ponto ?? '').trim() || undefined, parseMisheard(o?.ouvido))
+      const o = await ai.json<{ veredito?: string; ponto?: string; ouvido?: unknown; tipo?: unknown }>(recallPrompt(p.pt, p.en, answer, spoken), { tier: 'quick', fresh: true })
+      finish(o?.veredito === 'ok' ? 'ok' : o?.veredito === 'quase' ? 'quase' : 'errou', answer, String(o?.ponto ?? '').trim() || undefined, parseMisheard(o?.ouvido), o?.tipo || undefined)
     } catch {
       finish('quase', answer)
     }
@@ -510,7 +526,7 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
 
 export interface SpeakFeedback {
   corrigido: string
-  erros: { de: string; para: string; porque: string }[]
+  erros: { de: string; para: string; porque: string; tipo?: unknown }[]
   frases: { pt: string; en: string; say?: EnSound }[]
   nivel: number | null
   comentario: string
@@ -533,10 +549,10 @@ export function SpeakDrill({ level, theme, onShuffle, onDone }: { level: number;
     setError('')
     try {
       const ai = await needAI()
-      const o = await ai.json<{ corrigido?: string; erros?: { de?: unknown; para?: unknown; porque?: unknown }[]; frases?: { pt?: unknown; en?: unknown; fala?: unknown }[]; nivel?: string; comentario?: string; som?: unknown; ouvido?: unknown }>(speakPrompt(theme, s.text, level, s.seconds, s.typed), { fresh: true })
+      const o = await ai.json<{ corrigido?: string; erros?: { de?: unknown; para?: unknown; porque?: unknown; tipo?: unknown }[]; frases?: { pt?: unknown; en?: unknown; fala?: unknown }[]; nivel?: string; comentario?: string; som?: unknown; ouvido?: unknown }>(speakPrompt(theme, s.text, level, s.seconds, s.typed), { fresh: true })
       const f: SpeakFeedback = {
         corrigido: String(o?.corrigido ?? '').trim(),
-        erros: (Array.isArray(o?.erros) ? o.erros : []).map((e) => ({ de: String(e?.de ?? ''), para: String(e?.para ?? ''), porque: String(e?.porque ?? '') })).filter((e) => e.para).slice(0, 3),
+        erros: (Array.isArray(o?.erros) ? o.erros : []).map((e) => ({ de: String(e?.de ?? ''), para: String(e?.para ?? ''), porque: String(e?.porque ?? ''), tipo: e?.tipo })).filter((e) => e.para).slice(0, 3),
         frases: (Array.isArray(o?.frases) ? o.frases : [])
           .map((e) => ({ pt: String(e?.pt ?? '').trim(), en: String(e?.en ?? '').trim(), say: parseSound({ fala: e?.fala }) }))
           .filter((e) => e.pt && e.en)
@@ -553,6 +569,7 @@ export function SpeakDrill({ level, theme, onShuffle, onDone }: { level: number;
         rememberSound(p.en, p.say)
         void addPhrase({ pt: p.pt, en: p.en, say: p.say, source: 'fala' })
       }
+      void noteErrors(f.erros, f.misheard)
       const words = countWords(s.text)
       void logEnglish('fala', { seconds: s.seconds, items: 1, words, speakSeconds: s.seconds, stuck: s.stuck })
       playSfx('ok')
@@ -621,7 +638,7 @@ export function SpeakDrill({ level, theme, onShuffle, onDone }: { level: number;
         </div>
       ) : (
         fb && (
-          <div className="rk-pop-in space-y-4">
+          <div className="en-rise space-y-4">
             {fb.comentario && <p className="text-sm font-semibold text-slate-700">{fb.comentario}</p>}
             <div className="rounded-2xl bg-[#eafaf3] p-4">
               <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -743,7 +760,8 @@ const loadBridges = (): Bridge[] => {
   }
 }
 
-export function BridgeCard({ level, compact = false }: { level: number; compact?: boolean }) {
+/** bare: sem cartão nem título (dentro da tela do treino). */
+export function BridgeCard({ level, compact = false, bare = false }: { level: number; compact?: boolean; bare?: boolean }) {
   const [text, setText] = useState('')
   const [partial, setPartial] = useState('')
   const [busy, setBusy] = useState(false)
@@ -807,11 +825,13 @@ export function BridgeCard({ level, compact = false }: { level: number; compact?
     )
 
   return (
-    <Card className={compact ? 'p-5' : 'p-6'}>
-      <div className="en-hov mb-3 flex items-center gap-3">
-        <BridgeArt size={compact ? 40 : 46} />
-        <h2 className="font-display text-lg font-bold">Como eu digo isso?</h2>
-      </div>
+    <Wrap bare={bare} className={compact ? 'p-5' : 'p-6'}>
+      {!bare && (
+        <div className="en-hov mb-3 flex items-center gap-3">
+          <BridgeArt size={compact ? 40 : 46} />
+          <h2 className="font-display text-lg font-bold">Como eu digo isso?</h2>
+        </div>
+      )}
       <div className="flex items-start gap-2">
         <textarea
           rows={2}
@@ -843,7 +863,7 @@ export function BridgeCard({ level, compact = false }: { level: number; compact?
       </EnBtn>
       {error && <p className="mt-2 text-sm font-semibold text-rose-700">{error}</p>}
       {cur && (
-        <div className="rk-pop-in mt-4 space-y-2">
+        <div className="en-rise mt-4 space-y-2">
           <p className="text-sm text-muted">{cur.pt}</p>
           {row('Simples', cur.simples, '#e8930b')}
           {row('Natural', cur.natural, '#0f8a63')}
@@ -874,6 +894,8 @@ export function BridgeCard({ level, compact = false }: { level: number; compact?
           </div>
         </div>
       )}
-    </Card>
+    </Wrap>
   )
 }
+
+const Wrap = ({ bare, className, children }: { bare: boolean; className: string; children: React.ReactNode }) => (bare ? <div>{children}</div> : <Card className={className}>{children}</Card>)

@@ -186,6 +186,207 @@ export function BridgeArt({ size = 72, live }: { size?: number; live?: boolean }
   )
 }
 
+/** Repita comigo: o alto-falante fala, o microfone repete (setas em volta). */
+export function EchoArt({ size = 72, live }: { size?: number; live?: boolean }) {
+  return (
+    <Base from="#7ee8c4" to="#12a37a" shade="#0b7556" size={size} live={live}>
+      {() => (
+        <>
+          <g className="en-spin" style={{ transformOrigin: '40px 40px' }} fill="none" stroke="#fff" strokeWidth="2.8" strokeLinecap="round" opacity=".85">
+            <path d="M18 30 a24 24 0 0 1 38 -10" />
+            <path d="M62 50 a24 24 0 0 1 -38 10" />
+            <path d="M57 14 l-1 7 -7 -1" strokeLinejoin="round" />
+            <path d="M23 66 l1 -7 7 1" strokeLinejoin="round" />
+          </g>
+          <g className="cl-float">
+            <path d="M18 34h6l8-7v24l-8-7h-6z" fill="#0a5a43" opacity=".3" transform="translate(2 3)" />
+            <path d="M18 34h6l8-7v24l-8-7h-6z" fill="#fff" />
+          </g>
+          <g fill="none" stroke="#ffd34d" strokeWidth="2.6" strokeLinecap="round">
+            <path className="en-wave" d="M36 34 a8 8 0 0 1 0 10" />
+          </g>
+          <rect x="47" y="28" width="11" height="19" rx="5.5" fill="#0a5a43" opacity=".3" transform="translate(2 3)" />
+          <rect x="47" y="28" width="11" height="19" rx="5.5" fill="#ffd34d" />
+          <path d="M43.5 41 a9 9 0 0 0 18 0 M52.5 50v5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+          {star(65, 14, 3.4)}
+        </>
+      )}
+    </Base>
+  )
+}
+
+/** Sons que o brasileiro erra: boca falando "TH" com a onda. */
+export function SoundsArt({ size = 72, live }: { size?: number; live?: boolean }) {
+  return (
+    <Base from="#ffa98a" to="#ec5b3c" shade="#b23a1f" size={size} live={live}>
+      {() => (
+        <>
+          <g className="cl-float">
+            <ellipse cx="33" cy="44" rx="19" ry="14" fill="#7a1f0c" opacity=".3" transform="translate(2 3)" />
+            <ellipse cx="33" cy="44" rx="19" ry="14" fill="#fff" />
+            <path d="M18 44 q15 -9 30 0 q-15 12 -30 0z" fill="#9b1c3a" />
+            <path d="M22 41 h22" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+            <ellipse cx="33" cy="47" rx="7" ry="3.2" fill="#ff8fa3" />
+          </g>
+          <g fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round">
+            <path className="en-wave" d="M55 38 a8 8 0 0 1 0 12" />
+            <path className="en-wave" style={{ animationDelay: '.25s' }} d="M61 34 a14 14 0 0 1 0 20" opacity=".7" />
+          </g>
+          {bubble(44, 10, 28, 20, '#7a1f0c', 'l', { opacity: 0.3, transform: 'translate(2 3)' })}
+          <g className="cl-zap">{bubble(44, 10, 28, 20, '#ffd34d', 'l')}</g>
+          {label(58, 24.5, 'TH', '#9b2c0c', 11)}
+          {star(12, 18, 3.4)}
+        </>
+      )}
+    </Base>
+  )
+}
+
+/** Escuta: fone de ouvido com ondas. */
+export function ListenArt({ size = 72, live }: { size?: number; live?: boolean }) {
+  const bars = [8, 14, 20, 12, 17]
+  return (
+    <Base from="#7cc8ff" to="#1f7ae0" shade="#14549e" size={size} live={live}>
+      {() => (
+        <>
+          <path d="M16 46 v-6 a24 24 0 0 1 48 0 v6" fill="none" stroke="#0d3c73" strokeWidth="6" strokeLinecap="round" opacity=".3" transform="translate(2 3)" />
+          <path d="M16 46 v-6 a24 24 0 0 1 48 0 v6" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" />
+          <g className="cl-float">
+            <rect x="10" y="40" width="14" height="22" rx="6" fill="#ffd34d" />
+            <rect x="56" y="40" width="14" height="22" rx="6" fill="#ffd34d" />
+          </g>
+          {bars.map((h, i) => (
+            <rect key={i} className="en-wbar" style={{ animationDelay: `${i * 0.13}s` }} x={30 + i * 4.6} y={51 - h / 2} width="3" height={h} rx="1.5" fill="#fff" />
+          ))}
+          {star(66, 13, 3.4)}
+        </>
+      )}
+    </Base>
+  )
+}
+
+/** Conversa encenada: duas pessoas com balões. */
+export function TalkArt({ size = 72, live }: { size?: number; live?: boolean }) {
+  return (
+    <Base from="#ff9ad5" to="#b5179e" shade="#7c0f6c" size={size} live={live}>
+      {() => (
+        <>
+          <circle cx="22" cy="50" r="8" fill="#fff" />
+          <path d="M10 70 a12 11 0 0 1 24 0z" fill="#fff" />
+          <circle cx="58" cy="50" r="8" fill="#ffd34d" />
+          <path d="M46 70 a12 11 0 0 1 24 0z" fill="#ffd34d" />
+          <g className="cl-float">
+            {bubble(9, 12, 30, 20, '#5a0b4e', 'l', { opacity: 0.3, transform: 'translate(2 3)' })}
+            {bubble(9, 12, 30, 20, '#fff', 'l')}
+            {label(24, 26.5, 'Hi!', '#b5179e', 11)}
+          </g>
+          {bubble(42, 18, 30, 20, '#5a0b4e', 'r', { opacity: 0.3, transform: 'translate(2 3)' })}
+          {bubble(42, 18, 30, 20, '#ffd34d', 'r')}
+          <g className="cl-dots" fill="#b5179e">
+            <circle cx="50" cy="28" r="2" />
+            <circle cx="57" cy="28" r="2" />
+            <circle cx="64" cy="28" r="2" />
+          </g>
+        </>
+      )}
+    </Base>
+  )
+}
+
+/** Conte de novo: livro aberto e a seta de recontar. */
+export function RetellArt({ size = 72, live }: { size?: number; live?: boolean }) {
+  return (
+    <Base from="#ffd36b" to="#f08c00" shade="#b35f00" size={size} live={live}>
+      {() => (
+        <>
+          <g className="cl-float">
+            <path d="M40 30c-6-5-14-6-24-4v32c10-2 18-1 24 4 6-5 14-6 24-4V26c-10-2-18-1-24 4z" fill="#8a4b06" opacity=".3" transform="translate(2 3)" />
+            <path d="M40 30c-6-5-14-6-24-4v32c10-2 18-1 24 4 6-5 14-6 24-4V26c-10-2-18-1-24 4z" fill="#fff" />
+            <path d="M40 30v32" stroke="#f3c98a" strokeWidth="2" />
+            <path d="M22 36h12M22 43h12M22 50h8M46 36h12M46 43h12M46 50h8" stroke="#f3c98a" strokeWidth="2.6" strokeLinecap="round" />
+          </g>
+          <circle cx="60" cy="19" r="11" fill="#8a4b06" opacity=".3" transform="translate(1 2)" />
+          <circle cx="60" cy="19" r="11" fill="#6a3fd6" />
+          <g className="en-spin" style={{ transformOrigin: '60px 19px' }}>
+            <path d="M54 19 a6 6 0 1 0 2 -4.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+            <path d="M55 11.5 l1 3.6 3.6 -1" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+          {star(12, 16, 3.4)}
+        </>
+      )}
+    </Base>
+  )
+}
+
+/** Pedaços prontos: peças de quebra-cabeça se encaixando. */
+export function ChunksArt({ size = 72, live }: { size?: number; live?: boolean }) {
+  const piece = 'M0 0h10a5 5 0 0 1 10 0h10v10a5 5 0 0 0 0 10v10H20a5 5 0 0 0-10 0H0z'
+  return (
+    <Base from="#b3e86b" to="#4c9f12" shade="#35730a" size={size} live={live}>
+      {() => (
+        <>
+          <path d={piece} transform="translate(13 22)" fill="#24520a" opacity=".3" />
+          <path d={piece} transform="translate(11 19)" fill="#fff" />
+          {label(26, 38, 'look', '#4c9f12', 8.5)}
+          <g className="cl-float">
+            <path d={piece} transform="translate(41 33) rotate(8 15 15)" fill="#24520a" opacity=".3" />
+            <path d={piece} transform="translate(39 30) rotate(8 15 15)" fill="#ffd34d" />
+            <text x="54" y="49" textAnchor="middle" fill="#7a4a00" fontFamily="Sora, sans-serif" fontWeight="800" fontSize="8.5" transform="rotate(8 54 46)">
+              into
+            </text>
+          </g>
+          {star(64, 14, 3.6, 'cl-zap', '#fff')}
+          {star(16, 62, 3)}
+        </>
+      )}
+    </Base>
+  )
+}
+
+/** Erros da semana: alvo com a setinha (o que mais erra). */
+export function ErrorsArt({ size = 72, live }: { size?: number; live?: boolean }) {
+  return (
+    <Base from="#ff8a9a" to="#e11d48" shade="#a3102f" size={size} live={live}>
+      {() => (
+        <>
+          <circle cx="37" cy="43" r="22" fill="#7a0b22" opacity=".3" transform="translate(2 3)" />
+          <circle cx="37" cy="43" r="22" fill="#fff" />
+          <circle cx="37" cy="43" r="15" fill="#ffd0d8" />
+          <circle cx="37" cy="43" r="8" fill="#fff" />
+          <circle className="cl-twk" cx="37" cy="43" r="3.4" fill="#e11d48" />
+          <g className="cl-zap">
+            <path d="M38 42 L62 18" stroke="#3b1a5a" strokeWidth="3.2" strokeLinecap="round" />
+            <path d="M58 14 l8 -2 -2 8 -4 2 -4 -4z" fill="#ffd34d" />
+          </g>
+          {star(14, 16, 3.4)}
+        </>
+      )}
+    </Base>
+  )
+}
+
+/** Inglês do trabalho: notebook com código e balão. */
+export function WorkArt({ size = 72, live }: { size?: number; live?: boolean }) {
+  return (
+    <Base from="#8aa3ff" to="#3e4fd6" shade="#2a339e" size={size} live={live}>
+      {() => (
+        <>
+          <rect x="14" y="26" width="44" height="30" rx="5" fill="#141a5a" opacity=".3" transform="translate(2 3)" />
+          <rect x="14" y="26" width="44" height="30" rx="5" fill="#fff" />
+          <rect x="18" y="30" width="36" height="22" rx="3" fill="#1d2557" />
+          <path className="cl-type" d="M22 36h10M22 41h18M22 46h8" stroke="#7ef0b5" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M9 58h54l-4 5H13z" fill="#fff" />
+          <g className="cl-float">
+            {bubble(46, 8, 26, 18, '#141a5a', 'l', { opacity: 0.3, transform: 'translate(2 3)' })}
+            {bubble(46, 8, 26, 18, '#ffd34d', 'l')}
+            {label(59, 21, 'EN', '#3e4fd6', 10)}
+          </g>
+        </>
+      )}
+    </Base>
+  )
+}
+
 /* ---------- Inglês de fora (selos pequenos, como os do obrigatório) ---------- */
 
 function Small({ from, to, size, children }: { from: string; to: string; size: number; children: ReactNode }) {

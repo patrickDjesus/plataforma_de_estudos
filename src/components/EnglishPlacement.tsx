@@ -105,7 +105,7 @@ export function EnglishPlacement({ onDone, onCancel }: { onDone: (level: number)
       <div ref={box}>
         {head}
         {step === 'leitura' && (
-          <div key={pIdx} className="rk-pop-in">
+          <div key={pIdx} className="en-rise">
             <p className="mb-5 rounded-2xl bg-[#f6f3ff] p-4 text-[15px] leading-relaxed sm:text-base">{PLACEMENT_READING[pIdx].text}</p>
             <div className="space-y-4">
               {PLACEMENT_READING[pIdx].questions.map((q, qi) => (
@@ -131,7 +131,7 @@ export function EnglishPlacement({ onDone, onCancel }: { onDone: (level: number)
           </div>
         )}
         {step === 'traducao' && (
-          <div key={answers.length} className="rk-pop-in">
+          <div key={answers.length} className="en-rise">
             <div className="mb-3 text-xs font-bold text-muted tabular-nums">
               {answers.length + 1}/{PLACEMENT_TRANSLATE.length}
             </div>

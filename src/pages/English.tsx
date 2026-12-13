@@ -1,24 +1,47 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowRight, AudioLines, Check, Layers3, LineChart, Mic, Plus, Repeat2, Search, Trash2, X, Zap } from 'lucide-react'
-import type { EnLog, EnPhrase } from '../db/types'
-import { deletePhrase, duePhrases, logEnglish, saveEnglishLevel, useEnLogs, useEnglishState, useEnglishSubject, usePhrases } from '../db/english'
+import { ArrowRight, AudioLines, Check, Dumbbell, Layers3, LineChart, Plus, Repeat2, Search, Trash2, X, Zap } from 'lucide-react'
+import type { EnError, EnLog, EnPhrase } from '../db/types'
+import { deletePhrase, duePhrases, logEnglish, saveEnglishLevel, useChunksSeen, useEnErrors, useEnLogs, useEnglishState, useEnglishSubject, usePhrases, useSoundStats } from '../db/english'
 import { useActivityClock } from '../db/activity'
 import { addDays, daysUntil, toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { CEFR, CEFR_NAME, MAX_ROUNDS, OUTSIDE, ROUND_PHRASES, ROUND_TRANSLATIONS, cefrOf, daySeed, englishDone, hoursTo, monthsAtPace, nextLevel, pullLevel, speakTheme, type OutsideKind, type Verdict } from '../lib/english'
+import { CEFR, CEFR_NAME, CHUNKS, MAX_ROUNDS, OUTSIDE, ROUND_PHRASES, ROUND_TRANSLATIONS, SOUNDS, cefrOf, daySeed, englishDone, hoursTo, monthsAtPace, nextLevel, pullLevel, rankSounds, scenesFor, speakTheme, type ErrGroup, type Foco, type OutsideKind, type Scene, type SoundItem, type SoundStat, type Verdict } from '../lib/english'
 import { SceneBanner, englishScene } from '../components/Scenes'
 import { Capybara } from '../components/Capybara'
 import { Btn, Card, Tabs, inputCls } from '../components/ui'
 import { CEFR_GRAD, EN_COLOR, EnBtn, LevelBadge, LevelBar, ListenButton } from '../components/EnglishKit'
-import { FlashArt, OutsideArt, PhrasesArt, SpeakArt, TrainArt } from '../components/EnglishArt'
+import { BridgeArt, ChunksArt, EchoArt, ErrorsArt, FlashArt, ListenArt, OutsideArt, PhrasesArt, RetellArt, SoundsArt, SpeakArt, TalkArt, TrainArt } from '../components/EnglishArt'
 import { HowItSounds } from '../components/EnglishSound'
 import { BridgeCard, PhraseDrill, SpeakDrill, TranslateDrill, fetchTranslations } from '../components/EnglishDrills'
+import { EchoDrill, ListenDrill, SoundsDrill, SoundsHome } from '../components/EnglishPractice'
+import { RetellDrill, RolePlay, ScenePicker } from '../components/EnglishTalk'
+import { ChunksDrill, ErrorDrill, ErrorsCard, FocoToggle } from '../components/EnglishWords'
 import { EnglishPlacement } from '../components/EnglishPlacement'
 
-type EnTab = 'hoje' | 'falar' | 'frases' | 'progresso'
-const TABS: EnTab[] = ['hoje', 'falar', 'frases', 'progresso']
-type Mode = null | { kind: 'treino'; round: number } | { kind: 'nivel' } | { kind: 'frases'; list: EnPhrase[] }
+type EnTab = 'hoje' | 'treinos' | 'frases' | 'progresso'
+const TABS: EnTab[] = ['hoje', 'treinos', 'frases', 'progresso']
+/** Treinos que abrem em tela cheia (também pela busca: ?treino=). */
+type Drill = 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte'
+const DRILLS: Drill[] = ['fala', 'conversa', 'reconto', 'eco', 'sons', 'escuta', 'pedacos', 'ponte']
+type Mode =
+  | null
+  | { kind: 'treino'; round: number }
+  | { kind: 'nivel' }
+  | { kind: 'frases'; list: EnPhrase[] }
+  | { kind: 'drill'; id: Drill; scene?: Scene; sound?: SoundItem; n?: number }
+  | { kind: 'erros'; group: ErrGroup }
+
+const DOOR: Record<Drill, { title: string; Art: (p: { size?: number; live?: boolean }) => React.ReactElement; ring: string }> = {
+  fala: { title: 'Fala de 1 minuto', Art: SpeakArt, ring: '#d6337f' },
+  conversa: { title: 'Conversa', Art: TalkArt, ring: '#b5179e' },
+  reconto: { title: 'Conte de novo', Art: RetellArt, ring: '#f08c00' },
+  eco: { title: 'Repita comigo', Art: EchoArt, ring: '#12a37a' },
+  sons: { title: 'Sons do inglês', Art: SoundsArt, ring: '#ec5b3c' },
+  escuta: { title: 'Escuta', Art: ListenArt, ring: '#1f7ae0' },
+  pedacos: { title: 'Pedaços prontos', Art: ChunksArt, ring: '#4c9f12' },
+  ponte: { title: 'Como eu digo isso?', Art: BridgeArt, ring: '#7c4dff' },
+}
 
 const STAGE = {
   frases: { label: 'Frases para lembrar', Art: PhrasesArt },
@@ -32,7 +55,8 @@ export function EnglishPage() {
   const enSub = useEnglishSubject()
   useActivityClock('ingles', enSub)
   const [params, setParams] = useSearchParams()
-  const aba = params.get('aba') as EnTab | null
+  const rawAba = params.get('aba')
+  const aba = (rawAba === 'falar' ? 'treinos' : rawAba) as EnTab | null
   const [tab, setTab] = useState<EnTab>(aba && TABS.includes(aba) ? aba : 'hoje')
   useEffect(() => {
     if (aba && TABS.includes(aba)) setTab(aba)
@@ -40,11 +64,34 @@ export function EnglishPage() {
   const [mode, setMode] = useState<Mode>(null)
   const logs = useEnLogs()
   const phrases = usePhrases()
+  const errors = useEnErrors() ?? []
+  const soundStats = useSoundStats() ?? {}
+  const chunksSeen = useChunksSeen()
   const today = toISODate(new Date())
   const level = state?.level ?? 2
+  const foco: Foco = state?.foco ?? 'misto'
   const go = (t: EnTab) => {
     setTab(t)
     setParams(t === 'hoje' ? {} : { aba: t }, { replace: true })
+  }
+  // ?treino=conversa (busca) abre o treino direto
+  const treino = params.get('treino') as Drill | null
+  useEffect(() => {
+    if (!treino || !DRILLS.includes(treino) || state === undefined) return
+    setMode({ kind: 'drill', id: treino })
+    setTab('treinos')
+    setParams({ aba: 'treinos' }, { replace: true })
+  }, [treino, state]) // eslint-disable-line react-hooks/exhaustive-deps
+  const open = (id: Drill, extra: Partial<Extract<Mode, { kind: 'drill' }>> = {}) => {
+    playSfx('whoosh')
+    setMode({ kind: 'drill', id, ...extra })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const train = (g: ErrGroup) => {
+    if (g.sound) return open('sons', { sound: SOUNDS.find((x) => `som:${x.id}` === g.t) })
+    playSfx('whoosh')
+    setMode({ kind: 'erros', group: g })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const banner = (
@@ -70,15 +117,70 @@ export function EnglishPage() {
     return (
       <div>
         {banner}
-        <Trainer key={mode.round} level={level} round={mode.round} onClose={() => setMode(null)} onMore={() => setMode({ kind: 'treino', round: mode.round + 1 })} />
+        <Trainer key={mode.round} level={level} foco={foco} round={mode.round} onClose={() => setMode(null)} onMore={() => setMode({ kind: 'treino', round: mode.round + 1 })} />
       </div>
     )
+  const close = () => setMode(null)
+  if (mode?.kind === 'erros')
+    return (
+      <div>
+        {banner}
+        <Card className="mx-auto max-w-3xl p-5 sm:p-7">
+          <FocusHead title="Erros da semana" onClose={close}>
+            <span className="en-hov ml-1">
+              <ErrorsArt size={32} live />
+            </span>
+          </FocusHead>
+          <ErrorDrill group={mode.group} level={level} onClose={close} />
+        </Card>
+      </div>
+    )
+  if (mode?.kind === 'drill') {
+    const d = DOOR[mode.id]
+    const body = (() => {
+      switch (mode.id) {
+        case 'fala':
+          return <FreeSpeak level={level} foco={foco} />
+        case 'conversa':
+          return mode.scene ? <RolePlay key={mode.scene.id + (mode.n ?? 0)} scene={mode.scene} level={level} onClose={close} onOther={() => setMode({ kind: 'drill', id: 'conversa' })} /> : <ScenePicker level={level} foco={foco} onPick={(scene) => (playSfx('whoosh'), setMode({ kind: 'drill', id: 'conversa', scene }))} />
+        case 'reconto':
+          return <RetellDrill level={level} foco={foco} onClose={close} />
+        case 'eco':
+          return <EchoDrill level={level} foco={foco} onClose={close} />
+        case 'sons':
+          return mode.sound ? <SoundsDrill key={mode.sound.id} sound={mode.sound} onClose={close} onOther={() => setMode({ kind: 'drill', id: 'sons' })} /> : <SoundsHome stats={soundStats} errors={errors} today={today} onPick={(sound) => (playSfx('whoosh'), setMode({ kind: 'drill', id: 'sons', sound }))} />
+        case 'escuta':
+          return <ListenDrill level={level} foco={foco} onClose={close} />
+        case 'pedacos':
+          return chunksSeen === undefined ? null : <ChunksDrill key={mode.n ?? 0} level={level} foco={foco} seen={chunksSeen} onClose={close} onMore={() => setMode({ kind: 'drill', id: 'pedacos', n: (mode.n ?? 0) + 1 })} />
+        case 'ponte':
+          return <BridgeCard level={level} bare />
+      }
+    })()
+    return (
+      <div>
+        {banner}
+        <Card className="mx-auto max-w-3xl p-5 sm:p-7">
+          <FocusHead title={mode.id === 'conversa' && mode.scene ? mode.scene.title : d.title} onClose={close}>
+            <span className="en-hov ml-1">
+              <d.Art size={32} live />
+            </span>
+          </FocusHead>
+          {body}
+        </Card>
+      </div>
+    )
+  }
   if (mode?.kind === 'frases')
     return (
       <div>
         {banner}
         <Card className="mx-auto max-w-3xl p-5 sm:p-7">
-          <FocusHead title="Frases para lembrar" onClose={() => setMode(null)} />
+          <FocusHead title="Frases para lembrar" onClose={() => setMode(null)}>
+            <span className="en-hov ml-1">
+              <PhrasesArt size={32} live />
+            </span>
+          </FocusHead>
           <PhraseDrill phrases={mode.list} onDone={() => setMode(null)} />
         </Card>
       </div>
@@ -88,22 +190,27 @@ export function EnglishPage() {
   return (
     <div>
       {banner}
-      <div className="mb-5">
+      <div className="mb-5 max-sm:[&_svg]:hidden">
         <Tabs
           value={tab}
           onChange={go}
           items={[
             { id: 'hoje', label: 'Hoje', icon: <Zap size={16} /> },
-            { id: 'falar', label: 'Falar', icon: <Mic size={16} /> },
+            { id: 'treinos', label: 'Treinos', icon: <Dumbbell size={16} /> },
             { id: 'frases', label: due ? `Frases (${due})` : 'Frases', icon: <Layers3 size={16} /> },
             { id: 'progresso', label: 'Progresso', icon: <LineChart size={16} /> },
           ]}
         />
       </div>
-      {tab === 'hoje' && (state ? <TodayTab level={level} logs={logs} due={due} onStart={(round) => setMode({ kind: 'treino', round })} onPhrases={() => go('frases')} /> : <PlacementCta onStart={() => setMode({ kind: 'nivel' })} onSkip={() => void saveEnglishLevel(2)} />)}
-      {tab === 'falar' && <SpeakTab level={level} />}
+      {tab === 'hoje' &&
+        (state ? (
+          <TodayTab level={level} foco={foco} logs={logs} due={due} errors={errors} soundStats={soundStats} onStart={(round) => setMode({ kind: 'treino', round })} onPhrases={() => go('frases')} onOpen={open} onTrain={train} />
+        ) : (
+          <PlacementCta onStart={() => setMode({ kind: 'nivel' })} onSkip={() => void saveEnglishLevel(2)} />
+        ))}
+      {tab === 'treinos' && <TrainingsTab foco={foco} seen={chunksSeen ?? {}} soundStats={soundStats} errors={errors} today={today} onOpen={open} />}
       {tab === 'frases' && <PhrasesTab phrases={phrases} onReview={(list) => setMode({ kind: 'frases', list })} />}
-      {tab === 'progresso' && <ProgressTab level={level} placed={!!state?.placedAt} logs={logs} onPlace={() => setMode({ kind: 'nivel' })} />}
+      {tab === 'progresso' && <ProgressTab level={level} placed={!!state?.placedAt} logs={logs} errors={errors} soundStats={soundStats} onPlace={() => setMode({ kind: 'nivel' })} onTrain={train} />}
     </div>
   )
 }
@@ -149,16 +256,20 @@ function PlacementCta({ onStart, onSkip }: { onStart: () => void; onSkip: () => 
 /* ---------------- Hoje ---------------- */
 
 const sumBy = (ls: EnLog[], kinds: string[], k: keyof EnLog) => ls.filter((l) => kinds.includes(l.kind)).reduce((s, l) => s + (Number(l[k]) || 0), 0)
-const PRACTICE = ['traducao', 'frases', 'fala', 'ponte', 'nivel']
+const PRACTICE = ['traducao', 'frases', 'fala', 'ponte', 'nivel', 'eco', 'sons', 'escuta', 'conversa', 'reconto', 'pedacos', 'erros']
+const PHRASE_KINDS = ['traducao', 'frases', 'pedacos', 'erros']
 
-function TodayTab({ level, logs, due, onStart, onPhrases }: { level: number; logs: EnLog[]; due: number; onStart: (round: number) => void; onPhrases: () => void }) {
+function TodayTab({ level, foco, logs, due, errors, soundStats, onStart, onPhrases, onOpen, onTrain }: { level: number; foco: Foco; logs: EnLog[]; due: number; errors: EnError[]; soundStats: Record<string, SoundStat>; onStart: (round: number) => void; onPhrases: () => void; onOpen: (id: Drill, extra?: { scene?: Scene; sound?: SoundItem }) => void; onTrain: (g: ErrGroup) => void }) {
   const today = toISODate(new Date())
   const todays = logs.filter((l) => l.date === today)
   const rounds = sumBy(todays, ['treino'], 'items')
   const done = englishDone(todays)
-  const theme = speakTheme(level, daySeed(today) + rounds)
+  const theme = speakTheme(level, daySeed(today) + rounds, foco)
+  const sound = rankSounds(soundStats, errors, today)[0]
+  const scenes = scenesFor(level, foco)
+  const scene = scenes[daySeed(today) % scenes.length]
   const mins = Math.round(sumBy(todays, PRACTICE, 'seconds') / 60)
-  const phrasesToday = sumBy(todays, ['traducao', 'frases'], 'items')
+  const phrasesToday = sumBy(todays, PHRASE_KINDS, 'items')
   const stuck = sumBy(todays, PRACTICE, 'stuck')
   const rows = [
     { k: 'frases' as const, right: `${Math.min(due, ROUND_PHRASES)}` },
@@ -168,7 +279,10 @@ function TodayTab({ level, logs, due, onStart, onPhrases }: { level: number; log
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.35fr_1fr]">
-      <TrainHero rounds={rounds} rows={rows} done={done} onStart={() => onStart(rounds + 1)} />
+      <div className="space-y-5">
+        <TrainHero rounds={rounds} rows={rows} done={done} onStart={() => onStart(rounds + 1)} />
+        <ErrorsCard errors={errors} today={today} compact onTrain={onTrain} />
+      </div>
 
       <div className="space-y-5">
         <Card className="p-5">
@@ -198,7 +312,13 @@ function TodayTab({ level, logs, due, onStart, onPhrases }: { level: number; log
               <ArrowRight size={16} className="text-[#e8930b]" />
             </button>
           )}
+          <FocoToggle foco={foco} className="mt-3" />
         </Card>
+        <div className="grid grid-cols-3 gap-2.5">
+          <MiniDoor Art={SoundsArt} label={`Som: ${sound.short}`} ring="#ec5b3c" onClick={() => onOpen('sons', { sound })} />
+          <MiniDoor Art={TalkArt} label={scene.title} ring="#b5179e" onClick={() => onOpen('conversa', { scene })} />
+          <MiniDoor Art={EchoArt} label="Repita comigo" ring="#12a37a" onClick={() => onOpen('eco')} />
+        </div>
         <BridgeCard level={level} compact />
       </div>
     </div>
@@ -317,14 +437,14 @@ function TrainHero({ rounds, rows, done, onStart }: { rounds: number; rows: { k:
 
 /* ---------------- Treino (rodada de 10 min) ---------------- */
 
-function Trainer({ level, round, onClose, onMore }: { level: number; round: number; onClose: () => void; onMore: () => void }) {
+function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco: Foco; round: number; onClose: () => void; onMore: () => void }) {
   const [stage, setStage] = useState<'carregando' | 'frases' | 'traducao' | 'fala' | 'fim'>('carregando')
   const [list, setList] = useState<EnPhrase[]>([])
   const [lvl, setLvl] = useState(level)
   const today = toISODate(new Date())
   const [seed, setSeed] = useState(daySeed(today) + round - 1)
   const [batch] = useState(() => {
-    const p = fetchTranslations(level, ROUND_TRANSLATIONS)
+    const p = fetchTranslations(level, ROUND_TRANSLATIONS, foco)
     p.catch(() => undefined)
     return p
   })
@@ -396,6 +516,7 @@ function Trainer({ level, round, onClose, onMore }: { level: number; round: numb
           <TranslateDrill
             level={lvl}
             batch={batch}
+            refetch={() => fetchTranslations(lvl, ROUND_TRANSLATIONS, foco)}
             onDone={(r) => {
               add(r)
               const nl = nextLevel(lvl, r.verdicts)
@@ -405,7 +526,7 @@ function Trainer({ level, round, onClose, onMore }: { level: number; round: numb
             }}
           />
         )}
-        {stage === 'fala' && <SpeakDrill key={seed} level={lvl} theme={speakTheme(lvl, seed)} onShuffle={() => setSeed((s) => s + 7)} onDone={(r) => void finish(r.heard, r.seconds)} />}
+        {stage === 'fala' && <SpeakDrill key={seed} level={lvl} theme={speakTheme(lvl, seed, foco)} onShuffle={() => setSeed((s) => s + 7)} onDone={(r) => void finish(r.heard, r.seconds)} />}
         {stage === 'fim' && (
           <div className="rk-pop-in flex flex-col items-center py-2 text-center">
             <Capybara pose="comemorando" size={110} />
@@ -448,29 +569,72 @@ function Trainer({ level, round, onClose, onMore }: { level: number; round: numb
   )
 }
 
-/* ---------------- Falar ---------------- */
+/* ---------------- Treinos ---------------- */
 
-function SpeakTab({ level }: { level: number }) {
+/** Fala de 1 minuto avulsa (fora do treino do dia). */
+function FreeSpeak({ level, foco }: { level: number; foco: Foco }) {
   const [seed, setSeed] = useState(() => daySeed(toISODate(new Date())) + 11)
   return (
-    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-      <Card className="p-5 sm:p-6">
-        <div className="en-hov mb-4 flex items-center gap-3">
-          <SpeakArt size={46} />
-          <h2 className="font-display text-lg font-bold">Fala de 1 minuto</h2>
-        </div>
-        <SpeakDrill
-          key={seed}
-          level={level}
-          theme={speakTheme(level, seed)}
-          onShuffle={() => setSeed((s) => s + 7)}
-          onDone={(r) => {
-            void saveEnglishLevel(pullLevel(level, r.heard))
-            setSeed((s) => s + 7)
-          }}
-        />
-      </Card>
-      <BridgeCard level={level} />
+    <SpeakDrill
+      key={seed}
+      level={level}
+      theme={speakTheme(level, seed, foco)}
+      onShuffle={() => setSeed((s) => s + 7)}
+      onDone={(r) => {
+        void saveEnglishLevel(pullLevel(level, r.heard))
+        setSeed((s) => s + 7)
+      }}
+    />
+  )
+}
+
+/** Porta pequena (atalho no Hoje). */
+function MiniDoor({ Art, label, ring, onClick }: { Art: (p: { size?: number }) => React.ReactElement; label: string; ring: string; onClick: () => void }) {
+  return (
+    <button onClick={onClick} onMouseEnter={() => playSfx('blip')} className="cl-door en-hov en-door flex flex-col items-center gap-1.5 rounded-[20px] border-2 border-line bg-white px-2 py-3 text-center" style={{ ['--ring' as string]: ring }}>
+      <Art size={44} />
+      <span className="line-clamp-2 text-[12.5px] leading-tight font-bold">{label}</span>
+    </button>
+  )
+}
+
+function TrainingsTab({ foco, seen, soundStats, errors, today, onOpen }: { foco: Foco; seen: Record<string, string>; soundStats: Record<string, SoundStat>; errors: EnError[]; today: string; onOpen: (id: Drill) => void }) {
+  const sound = rankSounds(soundStats, errors, today)[0]
+  const chip: Record<Drill, string> = {
+    fala: '1 min',
+    conversa: '6 falas',
+    reconto: '90 s',
+    eco: '5 frases',
+    sons: sound.short,
+    escuta: '5 frases',
+    pedacos: `${Object.keys(seen).length}/${CHUNKS.length}`,
+    ponte: 'PT → EN',
+  }
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <FocoToggle foco={foco} className="w-full sm:w-auto" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+        {DRILLS.map((id) => {
+          const { title, Art, ring } = DOOR[id]
+          return (
+            <button
+              key={id}
+              onClick={() => onOpen(id)}
+              onMouseEnter={() => playSfx('blip')}
+              className="cl-door en-hov en-door group flex flex-col items-start gap-3 rounded-[22px] border-2 border-line bg-white p-4 text-left"
+              style={{ ['--ring' as string]: ring }}
+            >
+              <Art size={60} />
+              <span className="font-display text-[16px] leading-tight font-extrabold sm:text-[17px]">{title}</span>
+              <span className="rounded-full px-2.5 py-0.5 text-[11.5px] font-extrabold" style={{ background: `${ring}14`, color: ring }}>
+                {chip[id]}
+              </span>
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -531,7 +695,7 @@ function PhrasesTab({ phrases, onReview }: { phrases: EnPhrase[]; onReview: (lis
                 <Trash2 size={14} />
               </button>
             </div>
-            {open === p.id && <HowItSounds className="rk-pop-in mt-2.5 !bg-[#f3fbfb]" text={p.en} sound={p.say} phraseId={p.say ? undefined : p.id} />}
+            {open === p.id && <HowItSounds className="en-rise mt-2.5 !bg-[#f3fbfb]" text={p.en} sound={p.say} phraseId={p.say ? undefined : p.id} />}
           </div>
         ))}
       </Card>
@@ -544,7 +708,7 @@ function PhrasesTab({ phrases, onReview }: { phrases: EnPhrase[]; onReview: (lis
 const APP_COLOR = EN_COLOR
 const OUT_COLOR = '#e8930b'
 
-function ProgressTab({ level, placed, logs, onPlace }: { level: number; placed: boolean; logs: EnLog[]; onPlace: () => void }) {
+function ProgressTab({ level, placed, logs, errors, soundStats, onPlace, onTrain }: { level: number; placed: boolean; logs: EnLog[]; errors: EnError[]; soundStats: Record<string, SoundStat>; onPlace: () => void; onTrain: (g: ErrGroup) => void }) {
   const today = toISODate(new Date())
   const inRange = (from: string, to: string) => logs.filter((l) => l.date >= from && l.date <= to)
   const week = inRange(addDays(today, -6), today)
@@ -555,7 +719,7 @@ function ProgressTab({ level, placed, logs, onPlace }: { level: number; placed: 
     const speak = sumBy(ls, ['fala'], 'speakSeconds')
     return {
       mins: Math.round(secs / 60),
-      phrases: sumBy(ls, ['traducao', 'frases'], 'items'),
+      phrases: sumBy(ls, PHRASE_KINDS, 'items'),
       wpm: speak >= 20 ? Math.round((words / speak) * 60) : null,
       stuck: secs >= 60 ? Math.round((sumBy(ls, PRACTICE, 'stuck') / (secs / 60)) * 10) / 10 : null,
     }
@@ -670,7 +834,39 @@ function ProgressTab({ level, placed, logs, onPlace }: { level: number; placed: 
         </Card>
         <OutsideCard logs={logs} />
       </div>
+
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <ErrorsCard errors={errors} today={today} onTrain={onTrain} />
+        <SoundsProgress stats={soundStats} />
+      </div>
     </div>
+  )
+}
+
+/** Acerto em cada som treinado. */
+function SoundsProgress({ stats }: { stats: Record<string, SoundStat> }) {
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="en-hov mb-3 flex items-center gap-3">
+        <SoundsArt size={40} />
+        <h3 className="font-display text-lg font-bold">Sons</h3>
+      </div>
+      <div className="space-y-2.5">
+        {SOUNDS.map((s) => {
+          const st = stats[s.id]
+          const pct = st?.n ? Math.round((st.ok / st.n) * 100) : null
+          return (
+            <div key={s.id} className="flex items-center gap-3">
+              <span className="w-12 shrink-0 text-center font-display text-[13px] font-extrabold text-[#c2410c]">{s.short}</span>
+              <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#f1f2f5]">
+                {pct !== null && <div className="h-full rounded-full" style={{ width: `${Math.max(4, pct)}%`, background: pct >= 80 ? '#22b573' : pct >= 50 ? '#f59e0b' : '#ec5b3c' }} />}
+              </div>
+              <span className="w-10 shrink-0 text-right text-xs font-bold text-muted tabular-nums">{pct === null ? '–' : `${pct}%`}</span>
+            </div>
+          )
+        })}
+      </div>
+    </Card>
   )
 }
 

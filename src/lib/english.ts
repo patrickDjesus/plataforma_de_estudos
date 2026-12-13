@@ -2,7 +2,7 @@
  * Inglês: nível (A1 → C1), conferência local das respostas, nivelamento, temas e textos para a IA.
  * Foco em produzir: você pensa em português e diz em inglês, com correção na hora.
  */
-import type { EnDay, EnLog, EnSound, ReviewRating } from '../db/types'
+import type { EnDay, EnError, EnLog, EnSound, ReviewRating } from '../db/types'
 
 /* ---------------- Nível ---------------- */
 
@@ -13,9 +13,13 @@ export const LEVEL_MIN = 1
 export const LEVEL_MAX = 5.95
 export const ENGLISH_KEY = 'ingles'
 
+/** Tema das frases, falas e histórias: vida, trabalho (programação) ou os dois. */
+export type Foco = 'vida' | 'misto' | 'trabalho'
+
 export interface EnglishState {
   level: number
   placedAt?: number
+  foco?: Foco
 }
 
 export const clampLevel = (n: number) => Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.round(n * 1000) / 1000))
@@ -173,7 +177,8 @@ export function englishMaestria(logs: Pick<EnLog, 'kind' | 'items' | 'correct'>[
   for (const l of logs) {
     if (l.kind === 'treino') p += 5 * (l.items ?? 0)
     if (l.kind === 'traducao' || l.kind === 'frases') p += l.correct ?? 0
-    if (l.kind === 'fala') p += 2 * (l.items ?? 0)
+    if (l.kind === 'fala' || l.kind === 'conversa' || l.kind === 'reconto') p += 2 * (l.items ?? 0)
+    if (l.kind === 'eco' || l.kind === 'sons' || l.kind === 'escuta' || l.kind === 'pedacos' || l.kind === 'erros') p += Math.ceil((l.correct ?? 0) / 2)
   }
   return Math.min(40, p)
 }
@@ -267,6 +272,33 @@ export function placementLevel(reading: number[], translate: number[], speak: nu
 /** Assuntos da sua vida para as frases da tradução relâmpago. */
 export const LIFE_THEMES = ['faculdade e provas', 'programação e bugs', 'trabalho em equipe e reuniões', 'rotina do dia', 'viagem aos Estados Unidos (aeroporto, hotel, restaurante)', 'conversa com amigos', 'jogos, séries e filmes', 'planos e objetivos', 'opinião e concordar/discordar', 'pedir ajuda e explicar um problema', 'entrevista de emprego', 'compras e dinheiro']
 
+/** Assuntos de trabalho (programação e banco de dados). */
+export const WORK_THEMES = ['daily do time (o que fez ontem, o que vai fazer, o que está travando)', 'code review (sugerir mudança, pedir explicação, aceitar crítica)', 'explicar um bug e como corrigiu', 'pedir ajuda a um colega mais experiente', 'estimar prazo e negociar o que entra', 'reunião com cliente ou gerente', 'entrevista técnica', 'banco de dados e SQL (consultas, tabelas, índices)', 'deploy, testes e produção', 'documentação, mensagens e e-mails de trabalho']
+
+/** Dois assuntos sorteados do foco. */
+export function pickThemes(foco: Foco = 'misto', rand = Math.random): string[] {
+  const pick = (l: string[]) => l[Math.floor(rand() * l.length) % l.length]
+  if (foco === 'vida') return [pick(LIFE_THEMES), pick(LIFE_THEMES)]
+  if (foco === 'trabalho') return [pick(WORK_THEMES), pick(WORK_THEMES)]
+  return [pick(LIFE_THEMES), pick(WORK_THEMES)]
+}
+
+export const WORK_SPEAK_THEMES: { min: number; pt: string }[] = [
+  { min: 1, pt: 'O que você estudou de programação esta semana' },
+  { min: 1, pt: 'Sua rotina de estudos' },
+  { min: 2, pt: 'Um desafio de código que você resolveu' },
+  { min: 2, pt: 'Que tipo de programador você quer ser' },
+  { min: 2, pt: 'Faça sua daily: ontem, hoje e o que te trava' },
+  { min: 3, pt: 'Explique o que faz um SELECT com WHERE' },
+  { min: 3, pt: 'Conte como você acha e corrige um bug' },
+  { min: 3, pt: 'Por que testar o código antes de entregar' },
+  { min: 4, pt: 'Explique a diferença entre Python e SQL para um cliente' },
+  { min: 4, pt: 'Apresente um projeto do seu portfólio' },
+  { min: 4, pt: 'Defenda uma decisão técnica que você tomou' },
+  { min: 5, pt: 'Como você ensinaria um estagiário novo' },
+  { min: 5, pt: 'Os riscos de subir algo para produção na sexta' },
+]
+
 export const SPEAK_THEMES: { min: number; pt: string }[] = [
   { min: 1, pt: 'Como é um dia normal seu' },
   { min: 1, pt: 'Sua comida favorita e por quê' },
@@ -292,15 +324,453 @@ export const SPEAK_THEMES: { min: number; pt: string }[] = [
   { min: 5, pt: 'O que você mudaria na educação do Brasil' },
 ]
 
-/** Tema da fala pelo nível (do seu nível e um abaixo), escolhido pela "semente". */
-export function speakTheme(level: number, seed: number): string {
+/** Tema da fala pelo nível (do seu nível e um abaixo) e pelo foco, escolhido pela "semente". */
+export function speakTheme(level: number, seed: number, foco: Foco = 'misto'): string {
   const f = Math.floor(level)
-  const pool = SPEAK_THEMES.filter((t) => t.min <= f && t.min >= f - 1)
-  const list = pool.length ? pool : SPEAK_THEMES
+  const all = foco === 'vida' ? SPEAK_THEMES : foco === 'trabalho' ? WORK_SPEAK_THEMES : [...SPEAK_THEMES, ...WORK_SPEAK_THEMES]
+  const pool = all.filter((t) => t.min <= f && t.min >= f - 1)
+  const list = pool.length ? pool : all
   return list[Math.abs(Math.floor(seed)) % list.length].pt
 }
 
 export const daySeed = (iso: string) => [...iso].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
+
+/* ---------------- Erros (resumo da semana) ---------------- */
+
+/** Tipos de erro de gramática que a IA marca em cada correção. */
+export const ERR_TIPOS = {
+  preposicao: 'Preposição',
+  tempo: 'Tempo verbal',
+  artigo: 'Artigo (a, the)',
+  ordem: 'Ordem das palavras',
+  concordancia: 'Concordância',
+  pergunta: 'Montar pergunta',
+  sujeito: 'Sujeito (it, there)',
+  literal: 'Ao pé da letra',
+  falso: 'Falso amigo',
+  vocabulario: 'Palavra errada',
+  outro: 'Outros',
+} as const
+export type ErrTipo = keyof typeof ERR_TIPOS
+const ERR_IDS = Object.keys(ERR_TIPOS).join(', ')
+export const errTipo = (x: unknown): ErrTipo => {
+  const k = String(x ?? '').trim().toLowerCase()
+  return k in ERR_TIPOS ? (k as ErrTipo) : 'outro'
+}
+/** Quantos erros ficam guardados (um documento só na nuvem). */
+export const ERR_CAP = 200
+
+/** Junta erros novos no fim da lista (o mais velho sai quando passa do teto). */
+export function addErrors(list: EnError[], items: EnError[], cap = ERR_CAP): EnError[] {
+  const clean = items
+    .filter((e) => e.t && (e.de || e.para))
+    .map((e) => ({ d: e.d, t: e.t, de: e.de.slice(0, 140), para: e.para.slice(0, 140), ...(e.p ? { p: e.p.slice(0, 140) } : {}) }))
+  return [...list, ...clean].slice(-cap)
+}
+
+export interface ErrGroup {
+  t: string
+  /** som:ID vira true */
+  sound: boolean
+  label: string
+  n: number
+  /** Antes disso (para mostrar se melhorou) */
+  before: number
+  examples: EnError[]
+}
+
+/** Erros dos últimos `days` dias agrupados por tipo, mais frequentes primeiro (compara com o período anterior). */
+export function groupErrors(list: EnError[], today: string, days = 7): ErrGroup[] {
+  const start = shiftDay(today, -(days - 1))
+  const prevStart = shiftDay(today, -(2 * days - 1))
+  const map = new Map<string, ErrGroup>()
+  for (const e of list) {
+    if (e.d > today || e.d < prevStart) continue
+    const sound = e.t.startsWith('som:')
+    const id = sound ? e.t.slice(4) : e.t
+    const g = map.get(e.t) ?? { t: e.t, sound, label: sound ? (SOUNDS.find((s) => s.id === id)?.label ?? id) : (ERR_TIPOS[id as ErrTipo] ?? 'Outros'), n: 0, before: 0, examples: [] }
+    if (e.d >= start) {
+      g.n++
+      g.examples = [e, ...g.examples].slice(0, 3)
+    } else g.before++
+    map.set(e.t, g)
+  }
+  return [...map.values()].filter((g) => g.n > 0).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label))
+}
+
+function shiftDay(iso: string, n: number): string {
+  const d = new Date(iso + 'T12:00:00')
+  d.setDate(d.getDate() + n)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/* ---------------- Sons que o brasileiro erra ---------------- */
+
+export interface SoundQuiz {
+  word: string
+  options: string[]
+  answer: number
+}
+export interface SoundItem {
+  id: string
+  /** Nome curto (vai no chip) */
+  short: string
+  label: string
+  /** Como fazer o som, curto */
+  tip: string
+  /** Pares mínimos: a voz fala um dos dois e você diz qual ouviu. */
+  pairs?: [string, string][]
+  /** Sem par mínimo: escolha a resposta certa. */
+  quiz?: SoundQuiz[]
+  quizTitle?: string
+  /** Para falar no microfone. */
+  say: string[]
+}
+
+export const SOUNDS: SoundItem[] = [
+  {
+    id: 'th',
+    short: 'TH',
+    label: 'TH (think, this)',
+    tip: 'Ponta da língua entre os dentes e sopra. Não é F, T nem S.',
+    pairs: [
+      ['think', 'sink'],
+      ['three', 'tree'],
+      ['thank', 'tank'],
+      ['mouth', 'mouse'],
+      ['they', 'day'],
+      ['then', 'den'],
+      ['thin', 'tin'],
+      ['path', 'pass'],
+    ],
+    say: ['I think so', 'Thank you', 'three things', 'this and that', 'the other one', 'Thursday'],
+  },
+  {
+    id: 'i',
+    short: 'i × ii',
+    label: 'I curto × I longo (ship, sheep)',
+    tip: 'I curto é solto e rápido, quase um "ê" (ship). I longo é esticado, sorrindo (sheep).',
+    pairs: [
+      ['ship', 'sheep'],
+      ['live', 'leave'],
+      ['sit', 'seat'],
+      ['fill', 'feel'],
+      ['bit', 'beat'],
+      ['hit', 'heat'],
+      ['still', 'steal'],
+      ['fit', 'feet'],
+    ],
+    say: ['I live here', 'Please leave it', 'Sit down', 'Feel free', "It's still early", 'a big deal'],
+  },
+  {
+    id: 'ae',
+    short: 'æ',
+    label: 'A aberto (bad, bed)',
+    tip: 'Abre bem a boca, entre "é" e "á": bad, man, have. Bed fica no "é".',
+    pairs: [
+      ['bad', 'bed'],
+      ['man', 'men'],
+      ['sad', 'said'],
+      ['had', 'head'],
+      ['pan', 'pen'],
+      ['bag', 'beg'],
+      ['sand', 'send'],
+      ['laughed', 'left'],
+    ],
+    say: ["That's bad", 'a happy man', 'I had a plan', 'Can you?', 'a black bag', 'that app'],
+  },
+  {
+    id: 'r',
+    short: 'R',
+    label: 'R do começo (red, right)',
+    tip: 'Não é o "rr" da garganta: enrola a língua para trás sem encostar. Red não é "réd" de rato.',
+    pairs: [
+      ['red', 'head'],
+      ['rat', 'hat'],
+      ['rope', 'hope'],
+      ['ride', 'hide'],
+      ['rug', 'hug'],
+      ['ram', 'ham'],
+    ],
+    say: ['really', 'right now', "I'm ready", 'Read it', 'the rest', 'around'],
+  },
+  {
+    id: 'ed',
+    short: '-ed',
+    label: 'O -ed do passado',
+    tip: 'Quase nunca é "éd": vira T depois de som surdo (worked = uârkt), D depois de som vozeado (played = pleid) e só vira "id" depois de T ou D (wanted).',
+    quizTitle: 'Como termina?',
+    quiz: [
+      ['worked', 0],
+      ['played', 1],
+      ['wanted', 2],
+      ['stopped', 0],
+      ['called', 1],
+      ['needed', 2],
+      ['watched', 0],
+      ['lived', 1],
+      ['decided', 2],
+      ['fixed', 0],
+      ['opened', 1],
+      ['started', 2],
+      ['asked', 0],
+      ['tried', 1],
+      ['tested', 2],
+      ['helped', 0],
+    ].map(([word, answer]) => ({ word: word as string, options: ['T', 'D', 'ID'], answer: answer as number })),
+    say: ['I worked late', 'She played it', 'We wanted more', 'I fixed it', 'It started', 'They asked me'],
+  },
+  {
+    id: 'flap',
+    short: 'T→R',
+    label: 'T que vira R (water, better)',
+    tip: 'Entre vogais o T americano vira um R rápido, como em "caro": water = UÓ-rer, get it = GUÉ-rit.',
+    quizTitle: 'Qual é o jeito americano?',
+    quiz: [
+      ['water', 'UÓ-rer', 'UÓ-ter'],
+      ['better', 'BÉ-rer', 'BÉ-ter'],
+      ['city', 'SÍ-ri', 'SÍ-ti'],
+      ['a lot of', 'â-LÁ-râv', 'â-LÓT-óf'],
+      ['get it', 'GUÉ-rit', 'GUÉT-it'],
+      ['party', 'PÁR-ri', 'PÁR-ti'],
+      ['computer', 'câm-PIÚ-rer', 'câm-PIÚ-ter'],
+      ['what about', 'uá-râ-BÁUT', 'UÓT-a-baut'],
+      ['later', 'LEI-rer', 'LEI-ter'],
+      ['put it on', 'pu-ri-RÓN', 'PUT-it-on'],
+    ].map(([word, a, b]) => ({ word, options: [a, b], answer: 0 })),
+    say: ['a lot of water', 'Get it out', 'What about it?', "It's better later", 'a pretty city', 'Put it on'],
+  },
+  {
+    id: 'final',
+    short: 'big',
+    label: 'Sem "i" no fim (big, job)',
+    tip: 'O brasileiro põe um "i" depois da consoante do fim: big vira "bigui". Termine a palavra seca.',
+    quizTitle: 'Qual é o jeito americano?',
+    quiz: [
+      ['big', 'BIG', 'BI-gui'],
+      ['stop', 'STÁP', 'STÓ-pi'],
+      ['work', 'UÂRK', 'UÂR-ki'],
+      ['club', 'KLÂB', 'KLÂ-bi'],
+      ['help', 'HÉLP', 'HÉL-pi'],
+      ['job', 'DJÁB', 'DJÓ-bi'],
+      ['laptop', 'LÉP-tap', 'LÉP-tó-pi'],
+      ['bad', 'BÉD', 'BÉ-dji'],
+    ].map(([word, a, b]) => ({ word, options: [a, b], answer: 0 })),
+    say: ['a big job', 'Stop it', 'I need help', 'at work', 'my laptop', 'Good luck'],
+  },
+]
+const SOUND_IDS = SOUNDS.map((s) => s.id).join(', ')
+
+export interface SoundStat {
+  /** Tentativas */
+  n: number
+  ok: number
+  /** Último dia treinado */
+  d: string
+}
+
+/** O som que a Mendi sugere: o que mais apareceu nos seus erros (14 dias), o de menos acerto, o nunca treinado. */
+export function rankSounds(stats: Record<string, SoundStat>, errors: EnError[], today: string): SoundItem[] {
+  const since = shiftDay(today, -13)
+  const score = (s: SoundItem) => {
+    const errs = errors.filter((e) => e.t === `som:${s.id}` && e.d >= since && e.d <= today).length
+    const st = stats[s.id]
+    const miss = st && st.n ? 1 - st.ok / st.n : 0.8
+    return errs * 3 + miss * 5 - (st?.d === today ? 4 : 0)
+  }
+  return SOUNDS.map((s, i) => ({ s, v: score(s), i })).sort((a, b) => b.v - a.v || a.i - b.i).map((x) => x.s)
+}
+
+/* ---------------- Repita comigo: palavra por palavra ---------------- */
+
+const NUMS: Record<string, string> = { '0': 'zero', '1': 'one', '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine', '10': 'ten', '11': 'eleven', '12': 'twelve', '20': 'twenty', '30': 'thirty', '100': 'hundred', okay: 'ok' }
+const alignWords = (s: string) => normalizeEn(s).split(' ').filter(Boolean).map((w) => NUMS[w] ?? w)
+
+export interface WordMark {
+  /** A palavra como está escrita */
+  t: string
+  ok: boolean
+  /** O que o ditado ouviu no lugar (se ouviu outra coisa) */
+  heard?: string
+}
+
+/** Compara o que devia ser dito com o que o ditado ouviu, palavra por palavra. */
+export function wordCheck(target: string, heard: string): { marks: WordMark[]; score: number } {
+  const tokens = target.split(/\s+/).filter(Boolean)
+  const sub: { w: string; tok: number }[] = []
+  tokens.forEach((t, i) => alignWords(t).forEach((w) => sub.push({ w, tok: i })))
+  const h = alignWords(heard)
+  const n = sub.length
+  const m = h.length
+  // distância de edição com caminho de volta
+  const D = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)))
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + (sub[i - 1].w === h[j - 1] ? 0 : 1))
+  const okSub = new Array<boolean>(n).fill(false)
+  const heardAt: string[][] = Array.from({ length: n }, () => [])
+  let i = n
+  let j = m
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && D[i][j] === D[i - 1][j - 1] + (sub[i - 1].w === h[j - 1] ? 0 : 1)) {
+      if (sub[i - 1].w === h[j - 1]) okSub[i - 1] = true
+      else heardAt[i - 1].unshift(h[j - 1])
+      i--
+      j--
+    } else if (i > 0 && D[i][j] === D[i - 1][j] + 1) i--
+    else j--
+  }
+  const marks: WordMark[] = tokens.map((t, k) => {
+    const idx = sub.map((s, x) => (s.tok === k ? x : -1)).filter((x) => x >= 0)
+    const ok = idx.length > 0 && idx.every((x) => okSub[x])
+    const got = idx.flatMap((x) => heardAt[x]).join(' ')
+    return { t, ok, ...(!ok && got ? { heard: got } : {}) }
+  })
+  const score = n ? okSub.filter(Boolean).length / n : 0
+  return { marks, score }
+}
+
+/** Qual som provavelmente fez o ditado ouvir outra palavra (sem IA: pares mínimos e padrões). */
+export function guessSound(target: string, heard: string): string | undefined {
+  const t = target.toLowerCase().replace(/[^a-z']/g, '')
+  const h = heard.toLowerCase().replace(/[^a-z' ]/g, '').trim()
+  if (!t || !h || t === h) return undefined
+  for (const s of SOUNDS) if (s.pairs?.some(([a, b]) => (a === t && b === h) || (b === t && a === h))) return s.id
+  if (t.includes('th') && !h.includes('th')) return 'th'
+  if (t.startsWith('r') && h.startsWith('h')) return 'r'
+  if (t.endsWith('ed') && t.length > 4 && !h.endsWith('ed')) return 'ed'
+  if (/[bdgkpt]$/.test(t) && h.startsWith(t) && /[iy]$/.test(h)) return 'final'
+  return undefined
+}
+
+/** Repita comigo / sons: 85%+ das palavras = passou. */
+export const ECHO_PASS = 0.85
+
+/* ---------------- Pedaços prontos ---------------- */
+
+export interface Chunk {
+  id: string
+  en: string
+  pt: string
+  /** Nível mínimo (1 = A1) */
+  lvl: number
+  work?: boolean
+}
+
+export const CHUNKS: Chunk[] = [
+  { id: 'figure-out', en: 'figure out', pt: 'descobrir, entender como', lvl: 2, work: true },
+  { id: 'find-out', en: 'find out', pt: 'descobrir (uma informação)', lvl: 2 },
+  { id: 'look-into', en: 'look into', pt: 'investigar, dar uma olhada a fundo', lvl: 3, work: true },
+  { id: 'run-into', en: 'run into (a problem)', pt: 'dar de cara com (um problema)', lvl: 3, work: true },
+  { id: 'set-up', en: 'set up', pt: 'configurar, montar', lvl: 2, work: true },
+  { id: 'follow-up', en: 'follow up on', pt: 'dar seguimento a', lvl: 3, work: true },
+  { id: 'get-back', en: 'get back to you', pt: 'te dar um retorno', lvl: 3, work: true },
+  { id: 'reach-out', en: 'reach out to', pt: 'entrar em contato com', lvl: 3, work: true },
+  { id: 'catch-up', en: 'catch up', pt: 'colocar o papo em dia, alcançar', lvl: 3 },
+  { id: 'sort-out', en: 'sort out', pt: 'resolver, organizar', lvl: 3, work: true },
+  { id: 'come-up-with', en: 'come up with', pt: 'ter (uma ideia), bolar', lvl: 3 },
+  { id: 'keep-up', en: 'keep up with', pt: 'acompanhar (o ritmo)', lvl: 3 },
+  { id: 'fall-behind', en: 'fall behind', pt: 'ficar para trás, atrasar', lvl: 3, work: true },
+  { id: 'wrap-up', en: 'wrap up', pt: 'finalizar, fechar', lvl: 3, work: true },
+  { id: 'go-over', en: 'go over', pt: 'revisar, repassar', lvl: 3, work: true },
+  { id: 'point-out', en: 'point out', pt: 'apontar, observar', lvl: 3, work: true },
+  { id: 'bring-up', en: 'bring up', pt: 'tocar no assunto, levantar', lvl: 3 },
+  { id: 'deal-with', en: 'deal with', pt: 'lidar com', lvl: 2 },
+  { id: 'put-off', en: 'put off', pt: 'adiar', lvl: 3 },
+  { id: 'show-up', en: 'show up', pt: 'aparecer, chegar', lvl: 2 },
+  { id: 'end-up', en: 'end up', pt: 'acabar (fazendo)', lvl: 3 },
+  { id: 'give-up', en: 'give up', pt: 'desistir', lvl: 2 },
+  { id: 'take-over', en: 'take over', pt: 'assumir (o lugar, a tarefa)', lvl: 4, work: true },
+  { id: 'work-out', en: 'work out', pt: 'dar certo; treinar', lvl: 2 },
+  { id: 'turn-out', en: 'turn out', pt: 'acabar sendo, revelar-se', lvl: 4 },
+  { id: 'roll-out', en: 'roll out', pt: 'lançar aos poucos (uma versão)', lvl: 4, work: true },
+  { id: 'back-up', en: 'back up', pt: 'fazer backup; apoiar', lvl: 3, work: true },
+  { id: 'carry-out', en: 'carry out', pt: 'realizar, executar', lvl: 4, work: true },
+  { id: 'get-used', en: 'get used to', pt: 'se acostumar com', lvl: 3 },
+  { id: 'look-forward', en: 'look forward to', pt: 'estar ansioso por (coisa boa)', lvl: 3 },
+  { id: 'hang-out', en: 'hang out', pt: 'sair, passar tempo junto', lvl: 2 },
+  { id: 'check-out', en: 'check out', pt: 'dar uma olhada', lvl: 2 },
+  { id: 'pick-up', en: 'pick up', pt: 'pegar; aprender sem querer', lvl: 2 },
+  { id: 'run-out', en: 'run out of', pt: 'ficar sem, acabar', lvl: 3 },
+  { id: 'make-sure', en: 'make sure', pt: 'garantir, ter certeza', lvl: 2, work: true },
+  { id: 'take-a-look', en: 'take a look at', pt: 'dar uma olhada em', lvl: 2, work: true },
+  { id: 'same-page', en: "be on the same page", pt: 'estar alinhado', lvl: 4, work: true },
+  { id: 'heads-up', en: 'give someone a heads-up', pt: 'avisar com antecedência', lvl: 4, work: true },
+  { id: 'double-check', en: 'double-check', pt: 'conferir de novo', lvl: 3, work: true },
+  { id: 'make-sense', en: 'Does that make sense?', pt: 'Faz sentido?', lvl: 2, work: true },
+  { id: 'follow', en: "I'm not sure I follow", pt: 'Acho que não entendi', lvl: 3, work: true },
+  { id: 'clarify', en: 'Just to clarify, …', pt: 'Só para deixar claro, …', lvl: 3, work: true },
+  { id: 'wondering', en: 'I was wondering if …', pt: 'Eu queria saber se … (educado)', lvl: 3 },
+  { id: 'would-you-mind', en: 'Would you mind …ing?', pt: 'Você se importaria de …?', lvl: 3 },
+  { id: 'no-worries', en: 'No worries', pt: 'Tranquilo, sem problema', lvl: 1 },
+  { id: 'my-bad', en: 'My bad', pt: 'Foi mal', lvl: 2 },
+  { id: 'running-late', en: "I'm running late", pt: 'Estou atrasado', lvl: 2 },
+  { id: 'to-be-honest', en: 'To be honest, …', pt: 'Para ser sincero, …', lvl: 2 },
+  { id: 'the-thing-is', en: 'The thing is, …', pt: 'O negócio é que …', lvl: 3 },
+  { id: 'used-to', en: 'I used to …', pt: 'Eu costumava …', lvl: 2 },
+  { id: 'worth-it', en: "It's worth it", pt: 'Vale a pena', lvl: 2 },
+  { id: 'depends', en: 'It depends on …', pt: 'Depende de …', lvl: 2 },
+  { id: 'as-far', en: 'As far as I know, …', pt: 'Até onde eu sei, …', lvl: 3 },
+  { id: 'that-being-said', en: 'That being said, …', pt: 'Dito isso, …', lvl: 4 },
+  { id: 'top-of-head', en: 'off the top of my head', pt: 'assim de cabeça', lvl: 4, work: true },
+  { id: 'on-my-radar', en: "It's on my radar", pt: 'Está no meu radar', lvl: 4, work: true },
+  { id: 'quick-question', en: 'Quick question: …', pt: 'Pergunta rápida: …', lvl: 2, work: true },
+  { id: 'stuck-on', en: "I'm stuck on …", pt: 'Estou travado em …', lvl: 2, work: true },
+  { id: 'take-care-of', en: "I'll take care of it", pt: 'Deixa comigo', lvl: 2, work: true },
+  { id: 'up-to-you', en: "It's up to you", pt: 'Você que sabe', lvl: 2 },
+  { id: 'no-idea', en: 'I have no idea', pt: 'Não faço ideia', lvl: 1 },
+  { id: 'kind-of', en: 'kind of', pt: 'meio que, mais ou menos', lvl: 2 },
+  { id: 'at-least', en: 'at least', pt: 'pelo menos', lvl: 2 },
+  { id: 'by-the-way', en: 'by the way', pt: 'aliás, a propósito', lvl: 1 },
+  { id: 'so-far', en: 'so far', pt: 'até agora', lvl: 2, work: true },
+  { id: 'in-charge', en: 'be in charge of', pt: 'ser responsável por', lvl: 3, work: true },
+  { id: 'deadline', en: 'meet the deadline', pt: 'cumprir o prazo', lvl: 3, work: true },
+  { id: 'push-back', en: 'push back on', pt: 'questionar, contestar (uma ideia)', lvl: 5, work: true },
+  { id: 'ballpark', en: 'a ballpark figure', pt: 'um número aproximado', lvl: 5, work: true },
+  { id: 'loop-in', en: 'loop someone in', pt: 'incluir alguém na conversa', lvl: 4, work: true },
+]
+
+/** Os próximos pedaços para aprender: do seu nível (e abaixo), os não vistos primeiro, do foco. */
+export function nextChunks(seen: Record<string, string>, level: number, foco: Foco = 'misto', n = 5): Chunk[] {
+  const max = Math.floor(level) + 1
+  const fits = CHUNKS.filter((c) => c.lvl <= max)
+  const want = (c: Chunk) => (foco === 'trabalho' ? (c.work ? 0 : 1) : foco === 'vida' ? (c.work ? 1 : 0) : 0)
+  const fresh = fits.filter((c) => !seen[c.id]).sort((a, b) => want(a) - want(b) || a.lvl - b.lvl)
+  const old = fits.filter((c) => seen[c.id]).sort((a, b) => seen[a.id].localeCompare(seen[b.id]))
+  return [...fresh, ...old].slice(0, n)
+}
+
+/* ---------------- Conversa encenada ---------------- */
+
+export type Voice = 'buttery' | 'airy' | 'glassy' | 'rounded'
+export interface Scene {
+  id: string
+  title: string
+  /** Quem a Mendi faz (para a IA) */
+  role: string
+  /** O que você tem que conseguir */
+  goal: string
+  min: number
+  work?: boolean
+  voice: Voice
+}
+
+export const SCENES: Scene[] = [
+  { id: 'cafe', title: 'Café em Nova York', role: 'a friendly barista at a busy coffee shop in New York', goal: 'Peça um café e algo para comer', min: 1, voice: 'airy' },
+  { id: 'amigo', title: 'Conhecer alguém', role: 'an American college student you just met at a party', goal: 'Converse e descubra coisas sobre a pessoa', min: 1, voice: 'glassy' },
+  { id: 'restaurante', title: 'Restaurante', role: 'a waiter at a diner', goal: 'Peça a comida, tire uma dúvida do cardápio e peça a conta', min: 1, voice: 'rounded' },
+  { id: 'hotel', title: 'Check-in no hotel', role: 'a hotel receptionist; there is a small problem with the reservation', goal: 'Faça o check-in e resolva o problema da reserva', min: 2, voice: 'buttery' },
+  { id: 'aeroporto', title: 'Imigração', role: 'a US immigration officer at the airport, serious but polite', goal: 'Responda às perguntas da imigração', min: 2, voice: 'rounded' },
+  { id: 'farmacia', title: 'Na farmácia', role: 'a pharmacist', goal: 'Explique o que está sentindo e peça um remédio', min: 2, voice: 'airy' },
+  { id: 'daily', title: 'Daily do time', role: 'your team lead running the daily standup at a software company', goal: 'Conte o que fez ontem, o que vai fazer hoje e o que te trava', min: 2, work: true, voice: 'glassy' },
+  { id: 'entrevista', title: 'Entrevista de emprego', role: 'a hiring manager interviewing you for a junior developer position', goal: 'Fale de você, dos seus projetos e por que quer a vaga', min: 2, work: true, voice: 'buttery' },
+  { id: 'bug', title: 'Explicar um bug', role: 'a non-technical client whose sales report is showing wrong numbers', goal: 'Explique o que aconteceu, como vai corrigir e quando fica pronto', min: 3, work: true, voice: 'rounded' },
+  { id: 'review', title: 'Code review', role: 'a senior developer reviewing your pull request, picky but fair', goal: 'Explique suas escolhas e discuta as sugestões', min: 3, work: true, voice: 'glassy' },
+  { id: 'aumento', title: 'Pedir aumento', role: 'your manager in a one-on-one meeting', goal: 'Peça um aumento com bons argumentos', min: 4, work: true, voice: 'buttery' },
+]
+/** Falas suas numa conversa (depois disso a cena fecha). */
+export const SCENE_TURNS = 6
+
+export const scenesFor = (level: number, foco: Foco = 'misto') =>
+  SCENES.filter((s) => s.min <= Math.floor(level) + 1).sort((a, b) => (foco === 'trabalho' ? Number(!a.work) - Number(!b.work) : foco === 'vida' ? Number(!!a.work) - Number(!!b.work) : 0))
 
 /* ---------------- Textos para a IA ---------------- */
 
@@ -324,12 +794,14 @@ const SOUND_RULE = `"som" é como um americano fala essa frase DE VERDADE, em ri
 const SOUND_JSON = '{"fala":"...","juncoes":[{"escrito":"...","falado":"...","dica":"..."}]}'
 
 /** Quando ele falou pelo microfone: palavras que o ditado entendeu errado por causa da pronúncia. */
-const HEARD_RULE = `Ele FALOU pelo microfone: o texto acima é o que o ditado entendeu. Se alguma palavra parece ter sido entendida errado por causa da pronúncia (ex.: o ditado escreveu "tree" e pelo contexto era "three"; "sheep" no lugar de "ship"; "work" no lugar de "walk"; "think" virou "sink"), aponte em "ouvido": até 2 {"ouviu":"tree","era":"three","dica":"como acertar o som, curta, em português"}. Se nada indica erro de pronúncia, "ouvido": [].`
+const HEARD_RULE = `Ele FALOU pelo microfone: o texto acima é o que o ditado entendeu. Se alguma palavra parece ter sido entendida errado por causa da pronúncia (ex.: o ditado escreveu "tree" e pelo contexto era "three"; "sheep" no lugar de "ship"; "work" no lugar de "walk"; "think" virou "sink"), aponte em "ouvido": até 2 {"ouviu":"tree","era":"three","dica":"como acertar o som, curta, em português","som":"th"}. "som" é um destes: ${SOUND_IDS}. Se nada indica erro de pronúncia, "ouvido": [].`
 
 export interface Misheard {
   heard: string
   meant: string
   tip: string
+  /** Qual som (SOUNDS) causou o erro. */
+  sound?: string
 }
 
 const str = (x: unknown) => String(x ?? '').trim()
@@ -348,7 +820,10 @@ export function parseSound(x: unknown): EnSound | undefined {
 
 export function parseMisheard(x: unknown): Misheard[] {
   return (Array.isArray(x) ? x : [])
-    .map((m: { ouviu?: unknown; era?: unknown; dica?: unknown }) => ({ heard: str(m?.ouviu), meant: str(m?.era), tip: str(m?.dica) }))
+    .map((m: { ouviu?: unknown; era?: unknown; dica?: unknown; som?: unknown }) => {
+      const id = str(m?.som).toLowerCase()
+      return { heard: str(m?.ouviu), meant: str(m?.era), tip: str(m?.dica), ...(SOUNDS.some((x) => x.id === id) ? { sound: id } : {}) }
+    })
     .filter((m) => m.heard && m.meant && m.heard.toLowerCase() !== m.meant.toLowerCase())
     .slice(0, 3)
 }
@@ -372,7 +847,7 @@ ${SOUND_RULE}
 Responda só JSON, na mesma ordem: {"sons":[${SOUND_JSON}]}`
 }
 
-export function translatePrompt(level: number, n: number, themes: string[], avoid: string[]): string {
+export function translatePrompt(level: number, n: number, themes: string[], avoid: string[], work: string[] = []): string {
   const c = cefrOf(level)
   return `Você cria frases para um brasileiro treinar FALAR inglês (tradução relâmpago: ele vê a frase em português e diz em inglês).
 Nível dele: ${c} (${LEVEL_HINT[c]}).
@@ -380,6 +855,7 @@ Crie ${n} frases em português do Brasil, do jeito que ele realmente falaria no 
 Cada frase deve exigir algo útil do nível ${c}. Nada de frases de livro didático ("o livro está na mesa").
 ${ENGLISH_RULE}
 ${avoid.length ? `Não repita estas: ${avoid.slice(-30).join(' | ')}` : ''}
+${workLine(work)}
 Para cada frase, "som" é a pronúncia real da forma "en".
 ${SOUND_RULE}
 Responda só JSON: {"frases":[{"pt":"frase em português","en":"a forma mais natural em inglês","alts":["outra forma correta","mais uma"],"dica":"o pedaço que costuma travar, curto (ex.: 'stay up late = ficar acordado até tarde')","som":${SOUND_JSON}}]}`
@@ -397,10 +873,11 @@ Regras:
 - "errou": não passa a ideia ou está muito errado.
 - "natural": a versão natural mais próxima do que ELE disse (aproveite as palavras dele quando der). ${ENGLISH_RULE}
 - "pontos": no máximo 2 correções curtas em português (ex.: "depois de 'should have' vem particípio: asked"). Vazio se "ok".
+- "tipo": o tipo do erro principal (vazio se "ok"), um destes: ${ERR_IDS}.
 - "som": a pronúncia real da frase "natural".
 ${SOUND_RULE}
 ${spoken ? HEARD_RULE : ''}
-Responda só JSON: {"veredito":"ok|quase|errou","natural":"...","pontos":["..."],"som":${SOUND_JSON}${spoken ? ',"ouvido":[]' : ''}}`
+Responda só JSON: {"veredito":"ok|quase|errou","natural":"...","pontos":["..."],"tipo":"","som":${SOUND_JSON}${spoken ? ',"ouvido":[]' : ''}}`
 }
 
 export function recallPrompt(pt: string, expected: string, answer: string, spoken = false): string {
@@ -409,7 +886,8 @@ Português: "${pt}"
 Forma guardada: "${expected}"
 O que ele disse: "${answer}"
 ${spoken ? HEARD_RULE : ''}
-Responda só JSON: {"veredito":"ok|quase|errou","ponto":"1 correção curta em português, ou vazio"${spoken ? ',"ouvido":[]' : ''}}`
+"tipo": o tipo do erro (vazio se ok), um destes: ${ERR_IDS}.
+Responda só JSON: {"veredito":"ok|quase|errou","ponto":"1 correção curta em português, ou vazio","tipo":""${spoken ? ',"ouvido":[]' : ''}}`
 }
 
 export function bridgePrompt(pt: string, level: number): string {
@@ -428,7 +906,7 @@ ${typed ? 'Texto' : 'Transcrição do ditado (pode ter erros de reconhecimento d
 """${transcript.slice(0, 4000)}"""
 Você é a Mendi, professora direta e animada. Devolva:
 - "corrigido": o mesmo conteúdo reescrito em inglês natural e correto, mantendo as ideias dele (sem inventar coisas novas). ${ENGLISH_RULE}
-- "erros": até 3 erros mais importantes: {"de":"o que ele disse","para":"como fica","porque":"motivo curto em português"}.
+- "erros": até 3 erros mais importantes: {"de":"o que ele disse","para":"como fica","porque":"motivo curto em português","tipo":"um destes: ${ERR_IDS}"}.
 - "frases": 3 frases úteis que fariam a fala dele soar mais natural ou que ele claramente quis dizer e não soube: {"pt":"em português","en":"em inglês","fala":"como soa, no mesmo jeito do som"}.
 - "nivel": o nível CEFR que essa fala mostra (A1, A2, B1, B2 ou C1).
 - "comentario": 1 frase curta em português sobre o ponto mais forte ou o que treinar.
@@ -448,6 +926,122 @@ Parte 2, ${typed ? 'texto escrito' : 'fala de 1 minuto'} sobre ele mesmo:
 Diga o nível CEFR mostrado (A1, A2, B1, B2 ou C1) olhando vocabulário, gramática e fluidez.
 ${ENGLISH_RULE}
 Responda só JSON: {"traducoes":[{"nota":0,"natural":"..."}],"fala":{"nivel":"A2","corrigido":"a fala reescrita em inglês natural"}}`
+}
+
+/** O que ele fez no Código e no Banco (para as frases de trabalho falarem da vida real dele). */
+export function workLine(work: string[]): string {
+  return work.length ? `Coisas que ele fez nos últimos dias no curso de programação (use nas frases de trabalho quando couber): ${work.slice(0, 6).join('; ')}.` : ''
+}
+
+const ERRO_JSON = '{"de":"o que ele disse","para":"como fica","porque":"motivo curto em português","tipo":"..."}'
+const FRASE_JSON = '{"pt":"em português","en":"em inglês","fala":"como soa, no mesmo jeito do som"}'
+
+/** Escuta: frases faladas que soam diferente da escrita. */
+export function listenPrompt(level: number, n: number, themes: string[], work: string[] = []): string {
+  const c = cefrOf(level)
+  return `Crie ${n} frases em inglês americano para um brasileiro (nível ${c}: ${LEVEL_HINT[c]}) treinar OUVIR inglês falado de verdade.
+Sobre: ${themes.join('; ')}. ${workLine(work)}
+Frases do dia a dia, de 5 a 12 palavras, com o que mais confunde quem ouve: reduções (gonna, wanna, kinda), palavras emendadas, t que vira r, palavras pequenas fracas (to, for, of, and, can).
+${ENGLISH_RULE}
+"pt" é a tradução natural. "som" é a pronúncia real.
+${SOUND_RULE}
+Responda só JSON: {"frases":[{"en":"...","pt":"...","som":${SOUND_JSON}}]}`
+}
+
+/** Pedaços prontos: uma frase em português que pede cada pedaço. */
+export function chunkPrompt(chunks: { id: string; en: string; pt: string }[], level: number, work: string[] = []): string {
+  const c = cefrOf(level)
+  return `Um brasileiro (nível ${c}) está aprendendo estes pedaços prontos do inglês:
+${chunks.map((k) => `- ${k.id}: "${k.en}" (${k.pt})`).join('\n')}
+Para cada um, crie uma frase curta em português do Brasil, do jeito que ele falaria no dia a dia (estudo, programação, vida), que em inglês natural PRECISA desse pedaço. ${workLine(work)}
+${ENGLISH_RULE}
+"en": a frase em inglês usando o pedaço. "alts": outras formas corretas que também usam o pedaço. "som": pronúncia real de "en".
+${SOUND_RULE}
+Responda só JSON, na mesma ordem: {"frases":[{"id":"...","pt":"...","en":"...","alts":["..."],"som":${SOUND_JSON}}]}`
+}
+
+/** Treino de um tipo de erro que ele anda cometendo. */
+export function errorDrillPrompt(level: number, label: string, examples: { de: string; para: string }[], n: number): string {
+  const c = cefrOf(level)
+  return `Um brasileiro (nível ${c}: ${LEVEL_HINT[c]}) anda errando isto em inglês: ${label}.
+Erros dele desta semana:
+${examples.slice(0, 5).map((e) => `- disse "${e.de}" → certo: "${e.para}"`).join('\n')}
+Crie ${n} frases em português do Brasil (dia a dia, estudo, programação) que obrigam a acertar exatamente esse ponto em inglês. Varie as frases.
+${ENGLISH_RULE}
+"dica": a regra em uma linha. "som": pronúncia real de "en".
+${SOUND_RULE}
+Responda só JSON: {"frases":[{"pt":"...","en":"...","alts":["..."],"dica":"...","som":${SOUND_JSON}}]}`
+}
+
+export interface Turn {
+  who: 'mendi' | 'eu'
+  text: string
+}
+const dialog = (h: Turn[]) => h.map((t) => `${t.who === 'mendi' ? 'VOCÊ (personagem)' : 'ELE'}: ${t.text}`).join('\n')
+
+/** A próxima fala da personagem. */
+export function sceneTurnPrompt(scene: Scene, level: number, history: Turn[], last: boolean): string {
+  const c = cefrOf(level)
+  return `Você é ${scene.role}, numa conversa falada em inglês americano com um brasileiro (nível ${c}: ${LEVEL_HINT[c]}). O objetivo dele: ${scene.goal}.
+Fique no papel. Fale curto (1 ou 2 frases, como numa conversa real), no nível dele, natural, sem corrigir os erros dele (só reaproveite a forma certa na sua fala quando couber). Faça uma pergunta ou dê um gancho para ele responder.
+${history.length ? `Conversa até agora:\n${dialog(history)}` : 'Comece a conversa (você fala primeiro).'}
+${last ? 'Esta é sua ÚLTIMA fala: feche a cena de um jeito natural (sem pergunta) e "fim": true.' : ''}
+"pt": tradução da sua fala. "dica": uma resposta curta que ELE poderia dar agora, em inglês do nível dele.
+Responda só JSON: {"fala":"...","pt":"...","dica":"...","fim":false}`
+}
+
+/** Correção da conversa no fim. */
+export function sceneFeedbackPrompt(scene: Scene, level: number, history: Turn[], spoken: boolean): string {
+  return `Um brasileiro (nível ${cefrOf(level)}) fez uma conversa encenada em inglês. Cena: ${scene.title} (objetivo dele: ${scene.goal}).
+${spoken ? 'As falas dele vieram de ditado por voz (ignore pontuação e erros de reconhecimento).' : ''}
+${dialog(history)}
+Você é a Mendi, professora direta e animada. Avalie SÓ as falas dele:
+- "nota": 0 a 10 (comunicou? cumpriu o objetivo? gramática e naturalidade).
+- "comentario": 1 frase curta em português.
+- "erros": até 3 erros mais importantes: ${ERRO_JSON}. "tipo" é um destes: ${ERR_IDS}.
+- "frases": 3 frases que deixariam as falas dele mais naturais nessa situação: ${FRASE_JSON}.
+- "nivel": o nível CEFR que ele mostrou (A1, A2, B1, B2 ou C1).
+${SOUND_RULE.split('\n')[1] ?? ''}
+${spoken ? HEARD_RULE.replace('o texto acima', 'o que está nas falas dele') : ''}
+Responda só JSON: {"nota":7,"comentario":"...","erros":[...],"frases":[...],"nivel":"B1"${spoken ? ',"ouvido":[]' : ''}}`
+}
+
+/** Conte de novo: a história. */
+export function storyPrompt(level: number, theme: string): string {
+  const c = cefrOf(level)
+  return `Escreva uma história curta em inglês americano para um brasileiro (nível ${c}: ${LEVEL_HINT[c]}) ler, ouvir e depois recontar falando.
+Assunto: ${theme}. Com começo, problema e final, de 70 a 120 palavras, nomes e detalhes concretos (fácil de lembrar), sem diálogos longos.
+${ENGLISH_RULE}
+"ideias": as 5 ideias principais, em português curto, na ordem da história.
+Responda só JSON: {"titulo":"...","texto":"...","ideias":["...","...","...","...","..."]}`
+}
+
+/** Conte de novo: a correção. */
+export function retellPrompt(story: string, ideas: string[], transcript: string, level: number, seconds: number, typed: boolean): string {
+  return `Um brasileiro (nível ${cefrOf(level)}) leu esta história e depois ${typed ? 'escreveu' : 'recontou falando'} com as palavras dele em ${Math.round(seconds)} segundos.
+História: """${story}"""
+Ideias principais: ${ideas.map((x, i) => `${i + 1}. ${x}`).join(' ')}
+${typed ? 'O que ele escreveu' : 'Transcrição do ditado (pode ter erros de reconhecimento; ignore pontuação)'}: """${transcript.slice(0, 3000)}"""
+Você é a Mendi, professora direta e animada. Devolva:
+- "ideias": para cada ideia principal, true se ele contou (com as palavras dele vale), senão false.
+- "nota": 0 a 10 (ideias, gramática, fluidez; copiar a história palavra por palavra não ganha mais).
+- "corrigido": o reconto DELE reescrito em inglês natural e correto, sem acrescentar ideias. ${ENGLISH_RULE}
+- "erros": até 3: ${ERRO_JSON}. "tipo" é um destes: ${ERR_IDS}.
+- "frases": 3 frases da história ou do reconto que valem guardar: ${FRASE_JSON}.
+- "comentario": 1 frase curta em português.
+${typed ? '' : HEARD_RULE.replace('o texto acima', 'a transcrição')}
+${SOUND_RULE.split('\n')[1] ?? ''}
+Responda só JSON: {"ideias":[true,false],"nota":7,"corrigido":"...","erros":[...],"frases":[...],"comentario":"..."${typed ? '' : ',"ouvido":[]'}}`
+}
+
+/** Assuntos das histórias. */
+export const STORY_THEMES = {
+  vida: ['uma viagem que deu errado no começo', 'um dia de chuva na cidade', 'um encontro inesperado num café', 'um cachorro perdido no parque', 'o primeiro dia numa cidade nova', 'uma festa surpresa', 'um jogo decisivo', 'uma receita que queimou'],
+  trabalho: ['um bug que derrubou o site numa sexta', 'o primeiro dia de um estagiário numa empresa de tecnologia', 'uma entrevista de emprego por vídeo', 'um hackathon de fim de semana', 'um banco de dados apagado por engano', 'uma reunião com um cliente difícil', 'um projeto entregue em cima do prazo'],
+}
+export function storyTheme(foco: Foco, seed: number): string {
+  const list = foco === 'vida' ? STORY_THEMES.vida : foco === 'trabalho' ? STORY_THEMES.trabalho : [...STORY_THEMES.vida, ...STORY_THEMES.trabalho]
+  return list[Math.abs(Math.floor(seed)) % list.length]
 }
 
 /* ---------------- Inglês de fora ---------------- */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addToDay, flattenDay, cefrOf, cefrIndex, englishDone, englishMaestria, hoursTo, judgePrompt, localCheck, monthsAtPace, nextLevel, normalizeEn, parseMisheard, parseSound, phraseRating, placementLevel, pullLevel, similarity, speakPrompt, speakTheme, stressParts, wpmOf } from './english'
+import { CHUNKS, SCENES, SOUNDS, addErrors, guessSound, errTipo, groupErrors, nextChunks, pickThemes, rankSounds, scenesFor, wordCheck, addToDay, flattenDay, cefrOf, cefrIndex, englishDone, englishMaestria, hoursTo, judgePrompt, localCheck, monthsAtPace, nextLevel, normalizeEn, parseMisheard, parseSound, phraseRating, placementLevel, pullLevel, similarity, speakPrompt, speakTheme, stressParts, wpmOf } from './english'
 
 describe('conferência local', () => {
   it('abre contrações e tira pontuação', () => {
@@ -109,5 +109,93 @@ describe('pronúncia', () => {
     expect(judgePrompt('a', 'b', 'c', 2, false)).not.toContain('"ouvido"')
     expect(speakPrompt('t', 'hello', 2, 60, true)).not.toContain('"ouvido"')
     expect(speakPrompt('t', 'hello', 2, 60, false)).toContain('"som"')
+  })
+})
+
+describe('repita comigo', () => {
+  it('confere palavra por palavra e aponta o que o ditado ouviu', () => {
+    const r = wordCheck('I think so.', 'I sink so')
+    expect(r.marks.map((m) => m.ok)).toEqual([true, false, true])
+    expect(r.marks[1].heard).toBe('sink')
+    expect(r.score).toBeCloseTo(2 / 3)
+  })
+  it('contrações e números não contam como erro', () => {
+    expect(wordCheck("I'm ready for 2 tests", 'I am ready for two tests').score).toBe(1)
+    expect(wordCheck("It's okay", 'it is ok').score).toBe(1)
+  })
+  it('adivinha o som pelo par mínimo e por padrões', () => {
+    expect(guessSound('think', 'sink')).toBe('th')
+    expect(guessSound('ship', 'sheep')).toBe('i')
+    expect(guessSound('red', 'head')).toBe('r')
+    expect(guessSound('the', 'de')).toBe('th')
+    expect(guessSound('worked', 'work')).toBe('ed')
+    expect(guessSound('dog', 'cat')).toBeUndefined()
+  })
+  it('palavra que faltou fica sem "ouviu"', () => {
+    const r = wordCheck('Get it out', 'get out')
+    expect(r.marks.map((m) => m.ok)).toEqual([true, false, true])
+    expect(r.marks[1].heard).toBeUndefined()
+    expect(wordCheck('Hello there', '').score).toBe(0)
+  })
+})
+
+describe('erros da semana', () => {
+  it('guarda só até o teto e corta textos longos', () => {
+    const base = Array.from({ length: 5 }, (_, i) => ({ d: '2026-12-01', t: 'tempo', de: `a${i}`, para: 'b' }))
+    const out = addErrors(base, [{ d: '2026-12-02', t: 'artigo', de: 'x'.repeat(300), para: 'y' }, { d: '2026-12-02', t: '', de: 'z', para: 'w' }], 4)
+    expect(out).toHaveLength(4)
+    expect(out[3].de).toHaveLength(140)
+    expect(out[0].de).toBe('a2')
+  })
+  it('tipo desconhecido vira outro', () => {
+    expect(errTipo('Preposicao')).toBe('preposicao')
+    expect(errTipo('xyz')).toBe('outro')
+  })
+  it('agrupa a semana, conta a semana anterior e põe os sons com nome', () => {
+    const g = groupErrors(
+      [
+        { d: '2026-12-10', t: 'preposicao', de: 'in Monday', para: 'on Monday' },
+        { d: '2026-12-12', t: 'preposicao', de: 'depend of', para: 'depend on' },
+        { d: '2026-12-01', t: 'preposicao', de: 'x', para: 'y' },
+        { d: '2026-12-13', t: 'som:th', de: 'tree', para: 'three' },
+        { d: '2026-11-01', t: 'tempo', de: 'x', para: 'y' },
+      ],
+      '2026-12-13',
+    )
+    expect(g.map((x) => [x.t, x.n, x.before])).toEqual([
+      ['preposicao', 2, 1],
+      ['som:th', 1, 0],
+    ])
+    expect(g[0].examples[0].de).toBe('depend of')
+    expect(g[1].sound).toBe(true)
+    expect(g[1].label).toContain('TH')
+  })
+})
+
+describe('sons, pedaços e cenas', () => {
+  it('o som sugerido é o que mais apareceu nos erros', () => {
+    const r = rankSounds({ th: { n: 10, ok: 10, d: '2026-12-12' } }, [{ d: '2026-12-12', t: 'som:r', de: 'head', para: 'red' }], '2026-12-13')
+    expect(r[0].id).toBe('r')
+    expect(r[r.length - 1].id).toBe('th')
+    expect(SOUNDS.every((s) => s.say.length >= 4 && (s.pairs?.length || s.quiz?.length))).toBe(true)
+  })
+  it('pedaços: não vistos primeiro, do nível, puxando o foco', () => {
+    const next = nextChunks({}, 2, 'trabalho', 5)
+    expect(next).toHaveLength(5)
+    expect(next.every((c) => c.lvl <= 3 && c.work)).toBe(true)
+    const seen = Object.fromEntries(CHUNKS.map((c) => [c.id, '2026-12-01']))
+    expect(nextChunks(seen, 5, 'misto', 3)).toHaveLength(3)
+    expect(new Set(CHUNKS.map((c) => c.id)).size).toBe(CHUNKS.length)
+  })
+  it('cenas do nível, as de trabalho primeiro no foco trabalho', () => {
+    const s = scenesFor(1, 'trabalho')
+    expect(s.every((x) => x.min <= 2)).toBe(true)
+    expect(s[0].work).toBe(true)
+    expect(scenesFor(5).length).toBe(SCENES.length)
+  })
+  it('temas pelo foco', () => {
+    const r = () => 0
+    expect(pickThemes('misto', r)[1]).toContain('daily')
+    expect(pickThemes('vida', r)[0]).not.toContain('daily')
   })
 })

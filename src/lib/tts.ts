@@ -4,7 +4,8 @@
  * - Fora dele, ou se faltar: a voz do navegador (speechSynthesis), se tiver uma em inglês.
  */
 export interface Speaker {
-  speak(text: string, opts?: { slow?: boolean }): Promise<void>
+  /** voice: voz do Claude (buttery, airy, glassy, rounded); a do navegador ignora. */
+  speak(text: string, opts?: { slow?: boolean; voice?: string }): Promise<void>
   stop(): void
   /** Avisa quando começa e termina de falar. */
   onState(h: (speaking: boolean) => void): () => void
@@ -18,7 +19,7 @@ type ClaudeTTS = {
 
 function claudeSpeaker(t: ClaudeTTS): Speaker {
   return {
-    speak: (text, o) => t.speak(text.slice(0, 2000), { language: 'en', rate: o?.slow ? 0.72 : 1 }),
+    speak: (text, o) => t.speak(text.slice(0, 2000), { language: 'en', rate: o?.slow ? 0.72 : 1, ...(o?.voice ? { voice: o.voice } : {}) }),
     stop: () => t.stop(),
     onState: (h) => t.onState(({ state }) => h(state === 'speaking')),
   }

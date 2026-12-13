@@ -1018,3 +1018,12 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 .en-hero .en-capi { transition: transform .3s cubic-bezier(.2,.9,.3,1.4); transform-origin: 50% 100%; }
 .en-hero:hover .en-capi { transform: translateY(-6px) scale(1.04); }
 .en-float { animation: mb-bub 3.2s ease-in-out infinite; }
+
+/* Portas dos treinos de inglês: a borda e a sombra pegam a cor da porta */
+.en-door:hover { border-color: var(--ring) !important; box-shadow: 0 18px 30px -18px var(--ring) !important; }
+.en-door .en-art { transition: transform .35s cubic-bezier(.2,.9,.3,1.5); }
+.en-door:hover .en-art { transform: scale(1.08) rotate(-4deg); }
+/* Inglês: entrada suave para blocos largos (o rk-pop-in gira e estoura em linha inteira) */
+@keyframes en-rise { from { opacity: 0; transform: translateY(8px) scale(.98) } to { opacity: 1; transform: none } }
+.en-rise { animation: en-rise .36s cubic-bezier(.3, 1.4, .5, 1) both; }
+@media (prefers-reduced-motion: reduce) { .en-rise { animation: none; } }

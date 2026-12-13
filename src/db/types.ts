@@ -579,7 +579,7 @@ export interface EnPhrase {
   alts?: string[]
   /** Pedaço útil ou dica curta. */
   tip?: string
-  source: 'traducao' | 'fala' | 'ponte' | 'nivel' | 'manual'
+  source: 'traducao' | 'fala' | 'ponte' | 'nivel' | 'manual' | 'pedaco' | 'conversa' | 'reconto' | 'erros'
   /** Como se fala de verdade (vem da IA junto com a correção). */
   say?: EnSound
   createdAt: number
@@ -589,7 +589,25 @@ export interface EnPhrase {
   history: { date: string; rating: ReviewRating }[]
 }
 
-export type EnKind = 'treino' | 'traducao' | 'fala' | 'frases' | 'ponte' | 'nivel' | 'fora'
+/**
+ * treino = rodada de 10 min; eco = Repita comigo; sons = sons que o brasileiro erra; escuta = ditado de ouvido;
+ * conversa = conversa encenada; reconto = Conte de novo; pedacos = pedaços prontos; erros = treino dos erros da semana.
+ */
+export type EnKind = 'treino' | 'traducao' | 'fala' | 'frases' | 'ponte' | 'nivel' | 'fora' | 'eco' | 'sons' | 'escuta' | 'conversa' | 'reconto' | 'pedacos' | 'erros'
+
+/** Um erro anotado (kv en-erros): tipo de erro de gramática ou som (som:th) para o resumo da semana. */
+export interface EnError {
+  /** AAAA-MM-DD */
+  d: string
+  /** Tipo (ERR_TIPOS) ou som:ID (SOUNDS). */
+  t: string
+  /** O que ele disse (ou o que o ditado ouviu). */
+  de: string
+  /** Como fica (ou a palavra que era). */
+  para: string
+  /** Motivo curto. */
+  p?: string
+}
 
 /** Números de um tipo de exercício num dia. */
 export interface EnStat {
