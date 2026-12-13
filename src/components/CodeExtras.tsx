@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { CheckCircle2, Eye, Lightbulb, Loader2, Play, ShieldCheck, Trash2, Trophy, Workflow, XCircle } from 'lucide-react'
 import { db, uid } from '../db/db'
+import { setKV, useKV } from '../db/kv'
 import type { CodeChallenge, SqlChallenge } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
@@ -459,7 +460,8 @@ export function MockInterview() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<Mock | null>(null)
-  const [mocks, setMocks] = useState<Mock[]>(readMocks)
+  // Histórico das entrevistas: sincronizado entre aparelhos (antes ficava só neste navegador)
+  const mocks = useKV<Mock[]>('entrevistas', readMocks()) ?? []
   const box = useRef<HTMLDivElement>(null)
 
   const start = async () => {
@@ -492,13 +494,7 @@ export function MockInterview() {
     const seconds = Math.round((Date.now() - startedAt) / 1000)
     const solved = d.filter(Boolean).length
     const m: Mock = { at: Date.now(), solved, total: qs.length, seconds, grade: interviewGrade(solved, qs.length, seconds) }
-    const next = [m, ...mocks].slice(0, 20)
-    setMocks(next)
-    try {
-      localStorage.setItem(MOCK_KEY, JSON.stringify(next))
-    } catch {
-      /* ok */
-    }
+    void setKV('entrevistas', [m, ...mocks].slice(0, 20))
     setResult(m)
     setQs(null)
     if (solved === qs.length) {

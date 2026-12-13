@@ -1,12 +1,17 @@
 import { useSyncExternalStore } from 'react'
 import { defaultRushState, hydrateRush, type RushState } from '../../lib/rush'
 
+import { liveQuery } from 'dexie'
+import { db } from '../../db/db'
+
 /*
- * Estado do Rush: fica neste aparelho (localStorage), como um jogo em andamento.
- * O que importa para as estatísticas (questões feitas, acertos, erros) vai para o
- * banco do Mendonça e sincroniza normalmente.
+ * Estado do Rush: fica neste aparelho (localStorage, para abrir na hora) e também
+ * no banco sincronizado (tabela kv, id "rush"), para o PC e o celular verem o mesmo jogo.
+ * Vence o estado salvo por último.
  */
 const KEY = 'mendonca-rush-v1'
+const KEY_U = 'mendonca-rush-u'
+const KV_ID = 'rush'
 
 function load(): RushState {
   try {
@@ -16,16 +21,61 @@ function load(): RushState {
     return defaultRushState()
   }
 }
+function loadU(): number {
+  try {
+    return Number(localStorage.getItem(KEY_U) ?? 0) || 0
+  } catch {
+    return 0
+  }
+}
 
 let S: RushState = load()
+let savedAt = loadU()
 const subs = new Set<() => void>()
+let syncTimer: number | undefined
 
-function save() {
+function saveLocal() {
   try {
     localStorage.setItem(KEY, JSON.stringify(S))
+    localStorage.setItem(KEY_U, String(savedAt))
   } catch {
     /* armazenamento cheio ou bloqueado: segue só na memória */
   }
+}
+function save() {
+  savedAt = Date.now()
+  saveLocal()
+  // Para a nuvem vai com uma pausa (cada resposta muda o estado; não precisa subir toda hora)
+  window.clearTimeout(syncTimer)
+  syncTimer = window.setTimeout(() => {
+    void db.kv.put({ id: KV_ID, v: JSON.parse(JSON.stringify(S)), u: savedAt }).catch(() => {})
+  }, 2500)
+}
+
+/** Estado de outro aparelho (ou do banco) mais novo que o daqui: assume. */
+function adopt(v: unknown, u: number) {
+  if (!(u > savedAt)) return
+  S = hydrateRush(v)
+  savedAt = u
+  saveLocal()
+  subs.forEach((f) => f())
+}
+
+let watching = false
+function watchRemote() {
+  if (watching || typeof window === 'undefined') return
+  watching = true
+  liveQuery(() => db.kv.get(KV_ID)).subscribe({
+    next: (row) => {
+      if (row) adopt(row.v, row.u)
+      // Primeira vez com o banco novo: sobe o que já existia neste aparelho
+      else if (S.stats.done || S.queue.length || S.current) {
+        savedAt ||= 1
+        void db.kv.put({ id: KV_ID, v: JSON.parse(JSON.stringify(S)), u: savedAt }).catch(() => {})
+      }
+    },
+    error: () => {},
+  })
 }
 
 export const rush = {
@@ -42,7 +92,21 @@ export const rush = {
     rush.set(d)
     return out
   },
+  /** Volta ao começo (Reiniciar dos Ajustes). */
+  reset() {
+    window.clearTimeout(syncTimer)
+    S = defaultRushState()
+    savedAt = 0
+    try {
+      localStorage.removeItem(KEY)
+      localStorage.removeItem(KEY_U)
+    } catch {
+      /* ok */
+    }
+    subs.forEach((f) => f())
+  },
   subscribe(f: () => void) {
+    watchRemote()
     subs.add(f)
     return () => {
       subs.delete(f)

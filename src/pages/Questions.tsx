@@ -3,7 +3,9 @@ import { useLocation, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, FileQuestion } from 'lucide-react'
 import { db } from '../db/db'
-import { useSubjectMap, useTopics } from '../db/hooks'
+import { useSettings, useSubjectMap, useSubjects, useTopics } from '../db/hooks'
+import { trackSubject, useActivityClock } from '../db/activity'
+import { useRush } from './rush/store'
 import type { Challenge } from '../db/types'
 import { ResultView } from '../components/ChallengeRunner'
 import { CodeLab } from '../components/CodeLab'
@@ -57,6 +59,7 @@ export function QuestionsPage() {
             </div>
           )}
           <div key={tab} className="page-in">
+            <ActivityClock tab={tab} />
             {tab === 'rush' && <RushPage />}
             {tab === 'simulado' && <Simulado />}
             {tab === 'banco' && <SqlLab />}
@@ -119,4 +122,16 @@ function QuestionHistory() {
       </div>
     </Card>
   )
+}
+
+/** Tempo nas Questões vira hora estudada (sessão automática do dia). */
+function ActivityClock({ tab }: { tab: Tab }) {
+  const S = useRush()
+  const subjects = useSubjects()
+  const settings = useSettings()
+  const source = tab === 'rush' ? 'rush' : tab === 'simulado' ? 'simulado' : tab === 'codigo' ? 'codigo' : tab === 'banco' ? 'banco' : null
+  const subjectId =
+    source === 'rush' ? S.current?.materia : source === 'codigo' ? trackSubject(subjects, 'codigo', settings.codeSubjectId) : source === 'banco' ? trackSubject(subjects, 'banco', settings.sqlSubjectId) : undefined
+  useActivityClock(source ?? 'rush', subjectId, !!source && (source !== 'rush' || (S.started && S.view === 'rush')))
+  return null
 }

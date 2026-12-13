@@ -3,7 +3,6 @@ import { ClipboardPaste, Cloud, Copy, Download, Focus, Minus, Plus, Repeat, Rota
 import { useSettings } from '../db/hooks'
 import { CLOUD_DOC_LIMIT, useCloudDocCount } from '../lib/cloud'
 import { applySeed, ensureSeed, exportBackup, importBackup, resetAllData, updateSettings } from '../db/repo'
-import { useNavigate } from 'react-router-dom'
 import type { Settings } from '../db/types'
 import { toISODate } from '../lib/dates'
 import { Btn, Card, Field, inputCls } from '../components/ui'
@@ -12,6 +11,7 @@ import { askConfirm } from '../components/confirm'
 import { CAPI_POSES, Capybara, type CapiPose } from '../components/Capybara'
 import { showMascot } from '../lib/mascotBus'
 import { FxText } from '../components/Fx'
+import { rush } from './rush/store'
 
 const IS_ARTIFACT = !!import.meta.env.VITE_ARTIFACT
 
@@ -136,7 +136,6 @@ export function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
   const [resetting, setResetting] = useState(false)
-  const navigate = useNavigate()
   const [backupText, setBackupText] = useState('')
   const [pasted, setPasted] = useState('')
   const [pasteOpen, setPasteOpen] = useState(false)
@@ -306,11 +305,12 @@ export function SettingsPage() {
                 onClick={async () => {
                   if (!(await askConfirm('Apagar TODOS os dados do Mendonça, aqui e na nuvem? Isso não pode ser desfeito. Se quiser guardar algo, exporte um backup antes.'))) return
                   setResetting(true)
+                  rush.reset()
                   await resetAllData()
                   await ensureSeed()
                   setResetting(false)
-                  navigate('/materias')
-                  showMascot({ pose: 'acenando', title: 'Tudo novo!', text: 'Os dados foram apagados e os conteúdos padrão de Ensino Médio e Inglês voltaram. Cadastre as matérias da Faculdade e eu monto a próxima semana.', autoHideMs: 9000 })
+                  // Recarrega para nenhuma tela ficar com dados antigos na memória
+                  window.setTimeout(() => window.location.reload(), 600)
                 }}
               >
                 <Trash2 size={16} /> {resetting ? 'Apagando…' : 'Reiniciar'}

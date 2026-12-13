@@ -83,3 +83,16 @@ Resposta certa (NÃO mostre): ${t.solution}
 Resultado: ${ok ? 'CERTO' : `ERRADO: ${reason}`}
 ${ok ? 'Agradeça e, se der, comente algo do resultado para o negócio (sem inventar números que não viu).' : 'Diga o que não bateu de forma clara e dê uma pista do que olhar, sem entregar a consulta.'}
 Responda só a fala.`
+
+/** Avaliação final do projeto de banco: o SQL de cada pedido, por critério. */
+export const finalPrompt = (p: SqlProject) => `Você é ${p.manager.name}, ${p.manager.role} na ${p.company}, fechando o projeto de banco de dados de alguém no cargo ${p.level}.
+Pedidos e o SQL que ele entregou (já aprovados pelo resultado):
+${p.tasks.map((t, i) => `${i + 1}. [${KIND_LABEL[t.kind]}] ${t.title}: "${t.message.slice(0, 220)}"\nEntregas até aprovar: ${t.attempts}\n\`\`\`sql\n${t.code.trim().slice(0, 1200)}\n\`\`\``).join('\n')}
+Dê a avaliação final, rígida mas justa para o cargo ${p.level}. Nota de 0 a 10 por critério:
+- "clareza": formatação, apelidos claros, sem coisa sobrando;
+- "eficiencia": JOIN no lugar de subconsulta repetida, filtra cedo, não lê a tabela à toa;
+- "seguranca": UPDATE e DELETE sempre com WHERE certo, não apaga dado sem precisar, recupera sem perder o que é novo;
+- "testes": quantas entregas precisou até aprovar (1 por pedido = 10; muitas tentativas baixam).
+A "nota" geral é a média arredondada. Veredito de 1 a 2 frases e até 3 dicas concretas (cite trechos do SQL).
+Português do Brasil, tom de chefe que quer ver a pessoa crescer.
+Responda SOMENTE com JSON: {"nota":8,"notas":{"clareza":8,"eficiencia":7,"seguranca":9,"testes":8},"veredito":"","dicas":[""]}`

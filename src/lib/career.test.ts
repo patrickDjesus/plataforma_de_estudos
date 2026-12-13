@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { REQS, careerMarks, computeCareer, deliveryScore } from './career'
+import { REQS, SQL_GRADE_SINCE, careerMarks, computeCareer, deliveryScore } from './career'
 import type { CareerExam, CareerMark, OfficeProject, SqlProject } from '../db/types'
 
 const DAY = 86_400_000
@@ -103,5 +103,17 @@ describe('carreira', () => {
     expect(c.reqs.find((r) => r.id === 'temas')!.have).toBe(3)
     const sq = careerMarks('banco', [], [], [], [{ level: 'Estagiário', tasks: [{ kind: 'relatorio', career: { role: 'Estagiário', score: 8, at: T0 } }, { kind: 'correcao', career: { role: 'Estagiário', score: 8, at: T0 + 1 } }] } as unknown as SqlProject])
     expect(computeCareer(sq).reqs.find((r) => r.id === 'temas')!.have).toBe(2)
+  })
+
+  it('Empresarial de banco: nota final vira teto; projeto antigo sem nota vale a entrega', () => {
+    const NEW = SQL_GRADE_SINCE + DAY
+    const tasks = (at: number) => [{ kind: 'relatorio', career: { role: 'Estagiário', score: 9, at } }]
+    const p = (finishedAt: number | undefined, grade?: number) => ({ level: 'Estagiário', tasks: tasks(finishedAt ?? NEW), finishedAt, grade }) as unknown as SqlProject
+    expect(careerMarks('banco', [], [], [], [p(NEW, 7)])[0].score).toBe(7)
+    expect(careerMarks('banco', [], [], [], [p(NEW)])[0].pending).toBe(true)
+    expect(careerMarks('banco', [], [], [], [p(undefined)])[0].pending).toBe(true)
+    const old = careerMarks('banco', [], [], [], [p(SQL_GRADE_SINCE - DAY)])[0]
+    expect(old.pending).toBeUndefined()
+    expect(old.score).toBe(9)
   })
 })

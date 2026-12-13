@@ -131,9 +131,12 @@ export const SQL_OFFICE_TOPIC: Record<SqlTask['kind'], string> = {
   incidente: 'Incidentes',
 }
 
+/** A partir daqui o Empresarial de banco também tem avaliação final do projeto. */
+export const SQL_GRADE_SINCE = new Date(2026, 11, 13).getTime()
+
 /**
  * Marcas de carreira de uma trilha. No Empresarial de código a nota que vale é a da avaliação final do projeto
- * (a mesma que aparece para ele): cada tarefa entra na média com o menor entre a nota da entrega e a do projeto,
+ * (a mesma que aparece para ele; no banco também): cada tarefa entra na média com o menor entre a nota da entrega e a do projeto,
  * e só depois que o projeto é avaliado. As tarefas do Empresarial ganham o tema pelo tipo do pedido.
  */
 export function careerMarks(track: Track, code: CodeChallenge[], sql: SqlChallenge[], projects: OfficeProject[], sqlProjects: SqlProject[]): CareerMark[] {
@@ -153,7 +156,18 @@ export function careerMarks(track: Track, code: CodeChallenge[], sql: SqlChallen
       }
   } else {
     for (const c of sql) if (!c.pipeline && c.career) out.push(c.career)
-    for (const p of sqlProjects) for (const t of p.tasks) if (t.career) out.push({ ...t.career, topic: t.career.topic ?? SQL_OFFICE_TOPIC[t.kind] })
+    for (const p of sqlProjects)
+      for (const t of p.tasks) {
+        if (!t.career) continue
+        // Projetos fechados antes da avaliação final existir valem a nota da entrega
+        const legacy = !!p.finishedAt && p.finishedAt < SQL_GRADE_SINCE && typeof p.grade !== 'number'
+        const graded = !!p.finishedAt && typeof p.grade === 'number'
+        out.push({
+          ...t.career,
+          topic: t.career.topic ?? SQL_OFFICE_TOPIC[t.kind],
+          ...(legacy ? {} : graded ? { score: Math.min(t.career.score, p.grade!) } : { pending: true }),
+        })
+      }
   }
   return out
 }

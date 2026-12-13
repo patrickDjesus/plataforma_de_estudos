@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, Clock3, RotateCcw, X } from 'lucide-react'
 import { db } from '../db/db'
+import { useActivityClock } from '../db/activity'
 import { useSubjectMap, useTopics } from '../db/hooks'
 import { rateReview } from '../db/repo'
 import type { ReviewRating } from '../db/types'
@@ -46,6 +47,7 @@ type Stage = 'erros' | 'cartoes' | 'revisoes' | 'fim'
 
 export function ReviewTodayPage() {
   const navigate = useNavigate()
+  useActivityClock('recuperacao')
   const q = useReviewQueue()
   const subjects = useSubjectMap()
   const topics = useTopics()

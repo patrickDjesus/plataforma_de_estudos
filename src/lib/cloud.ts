@@ -26,7 +26,7 @@ declare global {
   }
 }
 
-export const SYNCED_TABLES = ['subjects', 'topics', 'notes', 'weeks', 'blocks', 'sessions', 'settings', 'reviews', 'mapPositions', 'mapLinks', 'achievements', 'cards', 'challenges', 'errors', 'writings', 'practice', 'code', 'snippets', 'projects', 'concepts', 'sql', 'sqlProjects', 'exams', 'wallet'] as const
+export const SYNCED_TABLES = ['subjects', 'topics', 'notes', 'weeks', 'blocks', 'sessions', 'settings', 'reviews', 'mapPositions', 'mapLinks', 'achievements', 'cards', 'challenges', 'errors', 'writings', 'practice', 'code', 'snippets', 'projects', 'concepts', 'sql', 'sqlProjects', 'exams', 'wallet', 'kv'] as const
 type TableName = (typeof SYNCED_TABLES)[number]
 
 // ---- Estado observável ----
@@ -103,6 +103,143 @@ async function purgeTombstones(col: ColRef, docs: DocSnap[]) {
       return // tenta de novo na próxima vez que o site abrir
     }
   }
+}
+
+// ---- Reiniciar sem encher a nuvem ----
+/*
+ * Apagar tudo registro por registro deixaria uma marca de "apagado" por registro (milhares de documentos).
+ * Em vez disso: um documento "meta~reset" avisa os outros aparelhos (que limpam tudo e recarregam)
+ * e os documentos antigos são apagados de verdade da nuvem, aos poucos.
+ */
+const RESET_AT = 'mendonca-reset-at'
+const RESET_PENDING = 'mendonca-reset-pending'
+const RESET_DOC = 'meta~reset'
+/** Documentos que existem na nuvem agora (para apagar no reinício). */
+const knownDocs = new Set<string>()
+let wipeRemote: ((ids: string[]) => Promise<void>) | null = null
+let setRemote: ((key: string, body: Record<string, unknown>) => Promise<void>) | null = null
+const localResetAt = () => {
+  try {
+    return Number(localStorage.getItem(RESET_AT) ?? 0) || 0
+  } catch {
+    return 0
+  }
+}
+
+/** Chaves deste aparelho que sobrevivem ao reinício (preferências, não progresso). */
+const KEEP_KEYS = new Set(['mendonca-sem-conta', 'mendonca-code-zoom', RESET_AT, RESET_PENDING])
+/** Limpa o que este aparelho guarda fora do banco (Rush, rank, avisos já vistos...). */
+export function clearLocalKeys() {
+  try {
+    const keys: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i)
+      if (k && k.startsWith('mendonca-') && !KEEP_KEYS.has(k)) keys.push(k)
+    }
+    keys.forEach((k) => localStorage.removeItem(k))
+  } catch {
+    /* sem armazenamento */
+  }
+}
+
+/** Roda `fn` sem mandar nada para a nuvem (as mudanças não viram documentos). */
+export async function withoutSync<T>(fn: () => Promise<T>): Promise<T> {
+  applyingRemote++
+  try {
+    return await fn()
+  } finally {
+    applyingRemote--
+  }
+}
+
+/**
+ * Reinício: zera os carimbos e a fila, avisa os outros aparelhos e apaga os documentos antigos da nuvem.
+ * Chame depois de apagar o banco local com `withoutSync`.
+ */
+export async function cloudReset() {
+  const at = Date.now()
+  for (const k of Object.keys(stamps)) delete stamps[k]
+  outbox.clear()
+  const pending = [...knownDocs].filter((id) => id !== docIdOf(RESET_DOC))
+  try {
+    localStorage.setItem(RESET_AT, String(at))
+    localStorage.setItem(RESET_PENDING, JSON.stringify(pending))
+  } catch {
+    /* ok */
+  }
+  saveMeta()
+  if (setRemote) await setRemote(RESET_DOC, { t: 'meta', id: 'reset', u: at, resetAt: at }).catch(() => {})
+  void continueWipe()
+}
+
+let wiping = false
+/** Apaga da nuvem os documentos de antes do reinício (continua na próxima visita se parar no meio). */
+async function continueWipe() {
+  if (wiping || !wipeRemote) return
+  let pending: string[] = []
+  try {
+    pending = JSON.parse(localStorage.getItem(RESET_PENDING) ?? '[]') as string[]
+  } catch {
+    pending = []
+  }
+  if (!pending.length) return
+  wiping = true
+  try {
+    for (let i = 0; i < pending.length; i += 40) {
+      const chunk = pending.slice(i, i + 40).filter((id) => knownDocs.has(id))
+      if (chunk.length) await wipeRemote(chunk)
+      try {
+        localStorage.setItem(RESET_PENDING, JSON.stringify(pending.slice(i + 40)))
+      } catch {
+        /* ok */
+      }
+    }
+    localStorage.removeItem(RESET_PENDING)
+    // O que foi recriado depois do reinício (conteúdos padrão) pode ter sido apagado junto: sobe de novo
+    for (const t of SYNCED_TABLES) {
+      const keys = await db.table(t).toCollection().primaryKeys()
+      for (const k of keys) {
+        const key = keyOf(t, String(k))
+        stamps[key] ??= Date.now()
+        outbox.add(key)
+      }
+    }
+    saveMeta()
+    scheduleFlush(500)
+  } catch {
+    /* tenta de novo na próxima visita */
+  } finally {
+    wiping = false
+  }
+}
+
+/** Outro aparelho reiniciou: apaga tudo aqui também e recarrega a página. */
+async function applyRemoteReset(resetAt: number) {
+  const mine = localResetAt()
+  if (resetAt <= mine) return false
+  // Aparelho que nunca mexeu em nada depois de antes do reinício (só conteúdo padrão): só anota
+  const edited = Object.values(stamps).some((u) => u > 1 && u < resetAt)
+  try {
+    localStorage.setItem(RESET_AT, String(resetAt))
+  } catch {
+    /* ok */
+  }
+  if (!edited) return false
+  applyingRemote++
+  try {
+    await db.transaction('rw', [...SYNCED_TABLES.map((t) => db.table(t)), db.timer], async () => {
+      for (const t of SYNCED_TABLES) await db.table(t).clear()
+      await db.timer.clear()
+    })
+  } finally {
+    applyingRemote--
+  }
+  for (const k of Object.keys(stamps)) delete stamps[k]
+  outbox.clear()
+  saveMeta()
+  clearLocalKeys()
+  window.location.reload()
+  return true
 }
 
 // ---- Carimbos locais e fila de envio (localStorage) ----
@@ -240,6 +377,11 @@ async function flush() {
 // ---- Recebimento ----
 type Body = { t?: TableName; id?: string; u?: number; v?: unknown; del?: boolean }
 async function applyRemote(bodies: (Body | undefined | null)[]) {
+  const reset = bodies.find((b) => (b as { t?: string } | null)?.t === 'meta' && b?.id === 'reset') as (Body & { resetAt?: number }) | undefined
+  if (reset && (await applyRemoteReset(Number(reset.resetAt ?? reset.u ?? 0)))) return
+  // Documentos de antes do último reinício (ainda não apagados da nuvem) não voltam
+  const cut = localResetAt()
+  if (cut) bodies = bodies.filter((b) => !b || Number(b.u ?? 0) >= cut)
   const puts = new Map<TableName, unknown[]>()
   const dels = new Map<TableName, string[]>()
   // Carimbo diz "já tenho", mas o registro não está aqui: o banco local foi apagado
@@ -342,9 +484,17 @@ export async function startCloudSync() {
           retry = 3000
           window.clearTimeout(timeout)
           setDocCount(snap.docs.length)
+          knownDocs.clear()
+          snap.docs.forEach((d) => knownDocs.add(d.id))
           await applyRemote(snap.docs.map((d) => d.data() as Body))
           await seedOutbox()
           cloudCol = { set: (key, body) => col.doc(docIdOf(key)).set(body) }
+          setRemote = (key, body) => col.doc(docIdOf(key)).set(body)
+          wipeRemote = async (ids) => {
+            await Promise.all(ids.map((id) => col.doc(id).delete()))
+            ids.forEach((id) => knownDocs.delete(id))
+          }
+          window.setTimeout(() => void continueWipe(), 3000)
           loaded = true
           setStatus(outbox.size ? 'enviando' : 'sincronizado')
           scheduleFlush(200)
@@ -352,6 +502,10 @@ export async function startCloudSync() {
           return
         }
         setDocCount(snap.docs.length)
+        for (const c of snap.docChanges()) {
+          if (c.type === 'removed') knownDocs.delete(c.doc.id)
+          else knownDocs.add(c.doc.id)
+        }
         await applyRemote(snap.docChanges().filter((c) => c.type !== 'removed').map((c) => c.doc.data() as Body))
       },
       (e) => {
@@ -407,6 +561,8 @@ async function startSupabaseSync() {
         if (data.length < 1000) break
       }
       if (connectedAs !== uid) return
+      knownDocs.clear()
+      all.forEach((b) => b?.t && b.id && knownDocs.add(keyOf(b.t, b.id)))
       await applyRemote(all)
       await seedOutbox()
       cloudCol = {
@@ -415,9 +571,16 @@ async function startSupabaseSync() {
           if (error) throw { code: error.code === '23514' || error.code === '54000' ? 'invalid_argument' : 'unavailable' }
         },
       }
+      setRemote = (key, body) => cloudCol!.set(key, body)
+      wipeRemote = async (ids) => {
+        const { error } = await sb.from(SUPABASE_TABLE).delete().eq('user_id', uid).in('key', ids)
+        if (error) throw error
+        ids.forEach((id) => knownDocs.delete(id))
+      }
       loaded = true
       setStatus(outbox.size ? 'enviando' : 'sincronizado')
       scheduleFlush(200)
+      window.setTimeout(() => void continueWipe(), 3000)
     } catch {
       setStatus('erro', 'Não consegui falar com o Supabase. Seus dados continuam salvos neste navegador.')
     }

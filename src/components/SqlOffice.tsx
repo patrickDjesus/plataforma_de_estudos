@@ -7,12 +7,14 @@ import { AIError, getAI } from '../lib/ai'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
 import { checkSql, freshDb, loadSql, type Verdict } from '../lib/sqlEngine'
-import { KIND_LABEL, SQL_OFFICE, managerReplyPrompt, projectPrompt, stateBefore } from '../lib/sqlOffice'
+import { KIND_LABEL, SQL_OFFICE, finalPrompt, managerReplyPrompt, projectPrompt, stateBefore } from '../lib/sqlOffice'
+import { GradeRing } from './CodeLab'
+import { Scores } from './Scores'
 import { askConfirm } from './confirm'
 import { Boss, bossGender, type BossMood } from './OfficeBoss'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 import { RoleBanner, useCareer } from './CareerCard'
-import { ROLES, deliveryScore } from '../lib/career'
+import { ROLES, SQL_GRADE_SINCE, deliveryScore } from '../lib/career'
 import { ResultGrid, SchemaPanel, TerminalLog, ideBtn, useLiveDb } from './SqlLab'
 
 
@@ -136,7 +138,7 @@ export function SqlOffice() {
                       ))}
                     </div>
                     <div className="mt-1 text-[10.5px] text-[#8a93a8]">
-                      {p.level} · {done}/{p.tasks.length} {p.finishedAt ? '· concluído' : ''}
+                      {p.level} · {done}/{p.tasks.length} {p.finishedAt ? (typeof p.grade === 'number' ? `· nota ${p.grade}` : '· concluído') : ''}
                     </div>
                   </button>
                   <button onClick={async () => (await askConfirm(`Apagar o projeto da ${p.company}?`)) && db.sqlProjects.delete(p.id)} className="rounded p-1 text-[#596071] opacity-0 transition group-hover:opacity-100 hover:text-rose-400" title="Apagar">
@@ -193,6 +195,29 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
     await db.sqlProjects.update(p.id, { tasks, ...more })
   }
 
+  const [grading, setGrading] = useState(false)
+  const [gradeErr, setGradeErr] = useState('')
+  /** Avaliação final: a nota do projeto vira o teto das notas das entregas na carreira. */
+  const gradeProject = async () => {
+    setGrading(true)
+    setGradeErr('')
+    try {
+      const cur = (await db.sqlProjects.get(p.id)) ?? p
+      const ai = await getAI()
+      if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui.')
+      const o = await ai.json<{ nota?: number; notas?: Record<string, unknown>; veredito?: string; dicas?: string[] }>(finalPrompt(cur), { fresh: true, tier: 'complex' })
+      const clamp = (v: unknown) => Math.max(0, Math.min(10, Math.round(Number(v ?? 7)) || 0))
+      const scores = o?.notas ? { clareza: clamp(o.notas.clareza), eficiencia: clamp(o.notas.eficiencia), seguranca: clamp(o.notas.seguranca), testes: clamp(o.notas.testes) } : undefined
+      const grade = scores ? Math.round((scores.clareza + scores.eficiencia + scores.seguranca + scores.testes) / 4) : clamp(o?.nota)
+      await db.sqlProjects.update(p.id, { grade, verdict: String(o?.veredito ?? ''), tips: Array.isArray(o?.dicas) ? o.dicas.map(String).slice(0, 3) : [], ...(scores ? { scores } : {}) })
+      showMascot({ pose: 'comemorando', title: 'Projeto avaliado', text: `${p.company}: nota ${grade}.`, autoHideMs: 6000 })
+    } catch (e) {
+      setGradeErr(e instanceof AIError ? e.message : 'Não consegui avaliar agora. Tente de novo.')
+    } finally {
+      setGrading(false)
+    }
+  }
+
   const gender = bossGender(p.manager)
   const lastAnswer = [...(task?.log ?? [])].reverse().find((l) => l.who === 'gerente' && l.ok !== undefined)
   const mood: BossMood = busy === 'entregar' ? 'pensando' : task?.done ? 'feliz' : lastAnswer && !lastAnswer.ok ? (task.attempts >= 3 ? 'bravo' : 'chateado') : 'neutro'
@@ -227,7 +252,10 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
         confetti(x, y, 60, ['#38bdf8', '#ffd34d', '#ffffff', '#0b5cad'])
         // Dá tempo de ler a resposta do gerente e passa para o próximo pedido
         if (!finished) window.setTimeout(() => setView(next), 1400)
-        if (finished) showMascot({ pose: 'formado', title: 'Projeto entregue!', text: `Você fechou todos os pedidos da ${p.company}.`, autoHideMs: 8000 })
+        if (finished) {
+          showMascot({ pose: 'formado', title: 'Projeto entregue!', text: `Você fechou todos os pedidos da ${p.company}. Agora a avaliação final.`, autoHideMs: 5000 })
+          void gradeProject()
+        }
       } else {
         await patchTask(view, { attempts: task.attempts + 1, code: codeRef.current, log })
         playSfx('bad')
@@ -316,6 +344,38 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
               )}
               <div ref={chatEnd} />
             </div>
+            {p.finishedAt && view === p.tasks.length - 1 && (typeof p.grade === 'number' || p.finishedAt >= SQL_GRADE_SINCE) && (
+              <div className="capi-pop mt-3 rounded-2xl border-2 border-[#bfe3ff] bg-white p-3">
+                {typeof p.grade === 'number' ? (
+                  <div className="flex items-center gap-3">
+                    <GradeRing grade={p.grade} size={64} />
+                    <div className="min-w-0 flex-1 text-[13px] text-slate-700">
+                      <div className="font-display font-bold text-[#0b5cad]">Avaliação final</div>
+                      <p className="mt-0.5">{p.verdict}</p>
+                      {p.scores && <Scores s={p.scores} />}
+                      {!!p.tips?.length && (
+                        <ul className="mt-2 list-disc space-y-0.5 pl-4 text-xs text-slate-600">
+                          {p.tips.map((t, k) => (
+                            <li key={k}>{t}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-center">
+                    <p className="text-[13px] text-slate-600">{grading ? 'Avaliando o SQL do projeto…' : 'Falta a avaliação final. Até lá, as entregas não entram na média do cargo.'}</p>
+                    {!grading && (
+                      <button onClick={gradeProject} className="mt-2 rounded-xl bg-[#0b5cad] px-3 py-2 text-xs font-bold text-white hover:brightness-110">
+                        Pedir avaliação
+                      </button>
+                    )}
+                    {grading && <Loader2 size={16} className="mx-auto mt-2 animate-spin text-[#0b5cad]" />}
+                    {gradeErr && <p className="mt-2 text-xs font-semibold text-rose-600">{gradeErr}</p>}
+                  </div>
+                )}
+              </div>
+            )}
             {hint && task.hint && (
               <div className="capi-pop mt-3 rounded-xl border border-[#ffd34d]/50 bg-[#fffbea] px-3 py-2 text-sm text-[#7a5a00]">
                 <Lightbulb size={14} className="mr-1 inline" /> {task.hint}

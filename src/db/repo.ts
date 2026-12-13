@@ -10,6 +10,7 @@ import { loadMastery } from './mastery'
 import { askBlockQuestions, capiMood, showMascot } from '../lib/mascotBus'
 import { XP_PER_BLOCK } from '../lib/xp'
 import { SEED_SUBJECTS, SEED_VERSION } from '../data/seedContent'
+import { clearLocalKeys, cloudReset, withoutSync } from '../lib/cloud'
 
 // ---------- Configurações ----------
 
@@ -594,7 +595,7 @@ export async function rateCard(id: string, rating: ReviewRating) {
 
 // ---------- Backup ----------
 
-const TABLES = ['subjects', 'topics', 'notes', 'weeks', 'blocks', 'sessions', 'settings', 'reviews', 'mapPositions', 'mapLinks', 'achievements', 'cards', 'challenges', 'errors', 'writings', 'practice', 'code', 'snippets', 'projects', 'concepts', 'sql', 'sqlProjects', 'exams', 'wallet'] as const
+const TABLES = ['subjects', 'topics', 'notes', 'weeks', 'blocks', 'sessions', 'settings', 'reviews', 'mapPositions', 'mapLinks', 'achievements', 'cards', 'challenges', 'errors', 'writings', 'practice', 'code', 'snippets', 'projects', 'concepts', 'sql', 'sqlProjects', 'exams', 'wallet', 'kv'] as const
 
 export async function exportBackup(): Promise<string> {
   const data: Record<string, unknown[]> = {}
@@ -605,26 +606,30 @@ export async function exportBackup(): Promise<string> {
 export async function importBackup(json: string) {
   const parsed = JSON.parse(json)
   if (parsed?.app !== 'mendonca' || !parsed.data) throw new Error('Arquivo não é um backup do Mendonça.')
+  // Limpa sem deixar marcas de "apagado" na nuvem; o reinício avisa os outros aparelhos e o backup sobe inteiro
+  await withoutSync(() => db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
+    for (const t of TABLES) await db.table(t).clear()
+  }))
+  await cloudReset()
   await db.transaction('rw', TABLES.map((t) => db.table(t)), async () => {
-    for (const t of TABLES) {
-      await wipeTable(t)
-      if (Array.isArray(parsed.data[t])) await db.table(t).bulkAdd(parsed.data[t])
-    }
+    for (const t of TABLES) if (Array.isArray(parsed.data[t])) await db.table(t).bulkAdd(parsed.data[t])
   })
 }
 
-/** Apaga registro por registro (e não com clear()) para a nuvem receber cada exclusão. */
-async function wipeTable(t: string) {
-  const keys = await db.table(t).toCollection().primaryKeys()
-  if (keys.length) await db.table(t).bulkDelete(keys)
-}
-
-/** Reinicia o Mendonça: apaga tudo neste navegador e, pela sincronização, na nuvem. */
+/**
+ * Reinicia o Mendonça: apaga tudo neste navegador, o que fica guardado só no aparelho (Rush, rank, avisos)
+ * e, na nuvem, apaga os documentos de verdade (sem deixar uma marca de "apagado" por registro).
+ * Os outros aparelhos recebem o aviso de reinício e limpam também.
+ */
 export async function resetAllData() {
-  await db.transaction('rw', [...TABLES.map((t) => db.table(t)), db.timer], async () => {
-    for (const t of TABLES) await wipeTable(t)
-    await db.timer.clear()
-  })
+  await withoutSync(() =>
+    db.transaction('rw', [...TABLES.map((t) => db.table(t)), db.timer], async () => {
+      for (const t of TABLES) await db.table(t).clear()
+      await db.timer.clear()
+    }),
+  )
+  clearLocalKeys()
+  await cloudReset()
 }
 
 // ---------- Conteúdos padrão ----------

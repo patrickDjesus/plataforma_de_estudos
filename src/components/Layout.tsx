@@ -94,11 +94,11 @@ export function Layout() {
         <main key={`/${location.pathname.split('/')[1]}`} className="page-in px-3 py-4">
           <Outlet />
         </main>
-        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-white" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} aria-label="Navegação">
-          {NAV.filter((n) => ['/', '/calendario', '/questoes', '/caderno'].includes(n.to)).map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-bold ${isActive ? 'text-brand' : 'text-slate-500'}`}>
+        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-white" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} aria-label="Navegação">
+          {NAV.filter((n) => ['/', '/calendario', '/recuperacao', '/questoes', '/caderno'].includes(n.to)).map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2.5 text-[10.5px] font-bold ${isActive ? 'text-brand' : 'text-slate-500'}`}>
               <Icon size={22} strokeWidth={2} />
-              {label}
+              {to === '/recuperacao' ? 'Revisar' : label}
             </NavLink>
           ))}
         </nav>

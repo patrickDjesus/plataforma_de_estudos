@@ -32,13 +32,20 @@ function loadMathJax(): Promise<MJ | null> {
 
 const hasMath = (t: string) => /\$[^$]+\$|\\\(|\\\[/.test(t)
 
+/**
+ * Fórmula em bloco ($$...$$ ou \[...\]) no meio do texto quebrava a frase em três linhas.
+ * Vira fórmula na linha, com o tamanho de bloco (frações legíveis).
+ */
+export const inlineDisplay = (t: string) => t.replace(/\$\$([\s\S]+?)\$\$/g, (_, x: string) => `$\\displaystyle ${x.trim()}$`).replace(/\\\[([\s\S]+?)\\\]/g, (_, x: string) => `$\\displaystyle ${x.trim()}$`)
+
 export function MathText({ text, className, as: Tag = 'div' }: { text: string; className?: string; as?: 'div' | 'span' | 'p' }) {
   const ref = useRef<HTMLElement>(null)
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    el.textContent = text
-    if (!hasMath(text)) return
+    const shown = inlineDisplay(text)
+    el.textContent = shown
+    if (!hasMath(shown)) return
     let alive = true
     loadMathJax().then((mj) => {
       if (!alive || !mj?.typesetPromise || !el.isConnected) return

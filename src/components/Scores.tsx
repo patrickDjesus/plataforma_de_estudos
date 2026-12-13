@@ -1,13 +1,21 @@
-import type { OfficeProject } from '../db/types'
+import type { OfficeProject, SqlProject } from '../db/types'
 
 /** Notas por critério da avaliação final do projeto de código. */
-export function Scores({ s }: { s: NonNullable<OfficeProject['scores']> }) {
-  const rows: [string, number][] = [
-    ['Clareza', s.clareza],
-    ['Casos de borda', s.bordas],
-    ['Organização', s.organizacao],
-    ['Entregas', s.testes],
-  ]
+export function Scores({ s }: { s: NonNullable<OfficeProject['scores']> | NonNullable<SqlProject['scores']> }) {
+  const rows: [string, number][] =
+    'eficiencia' in s
+      ? [
+          ['Clareza', s.clareza],
+          ['Eficiência', s.eficiencia],
+          ['Segurança', s.seguranca],
+          ['Entregas', s.testes],
+        ]
+      : [
+          ['Clareza', s.clareza],
+          ['Casos de borda', s.bordas],
+          ['Organização', s.organizacao],
+          ['Entregas', s.testes],
+        ]
   return (
     <div className="mt-3 space-y-1.5">
       {rows.map(([l, v]) => (

@@ -125,6 +125,32 @@ function serverProvider(endpoint: string): AIProvider {
   }
 }
 
+/** Erros passageiros: tenta de novo sozinho (2 s, depois 6 s) antes de mostrar o erro. */
+const RETRY_CODES = new Set(['upstream_error', 'rate_limited', 'empty_completion', 'invalid_json'])
+const RETRY_WAIT = [2000, 6000]
+export async function withRetry<T>(fn: () => Promise<T>, signal?: AbortSignal, waits = RETRY_WAIT): Promise<T> {
+  for (let i = 0; ; i++) {
+    try {
+      return await fn()
+    } catch (e) {
+      const code = e instanceof AIError ? e.code : ''
+      if (i >= waits.length || !RETRY_CODES.has(code) || signal?.aborted) throw e
+      // json inválido: uma nova tentativa basta
+      if (code === 'invalid_json' && i >= 1) throw e
+      await new Promise((r) => setTimeout(r, waits[i]))
+      if (signal?.aborted) throw new AIError('cancelled', MESSAGES.cancelled)
+    }
+  }
+}
+
+function retrying(p: AIProvider): AIProvider {
+  return {
+    name: p.name,
+    text: (prompt, o) => withRetry(() => p.text(prompt, o), o?.signal),
+    json: <T,>(prompt: string, o?: AIOptions) => withRetry(() => p.json<T>(prompt, o), o?.signal),
+  }
+}
+
 let cached: Promise<AIProvider | null> | null = null
 
 /** A IA disponível neste ambiente, ou null (as funções de IA ficam escondidas). */
@@ -132,10 +158,10 @@ export function getAI(): Promise<AIProvider | null> {
   if (cached) return cached
   // No site próprio (build normal, fora do claude.ai), a IA passa pela função /api/ia da Vercel.
   const endpoint = (import.meta.env.VITE_AI_ENDPOINT as string | undefined) ?? (import.meta.env.PROD && !import.meta.env.VITE_ARTIFACT ? '/api/ia' : undefined)
-  if (endpoint) return (cached = Promise.resolve(serverProvider(endpoint)))
+  if (endpoint) return (cached = Promise.resolve(retrying(serverProvider(endpoint))))
   cached = (async () => {
     const sample = (await window.claude?.use('sample').catch(() => null)) ?? null
-    return sample ? claudeAiProvider(sample) : null
+    return sample ? retrying(claudeAiProvider(sample)) : null
   })()
   return cached
 }

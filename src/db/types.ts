@@ -126,6 +126,18 @@ export interface Session {
   confidence?: number
   /** Sessão guiada: o que você lembrou de memória ("tela em branco"). */
   recall?: string
+  /** Tempo contado sozinho fora do cronômetro (Rush, Código, Banco, Recuperação, Simulado). */
+  source?: ActivitySource
+}
+
+export type ActivitySource = 'rush' | 'simulado' | 'codigo' | 'banco' | 'recuperacao'
+
+/** Estado pequeno que precisa ser igual em todo aparelho (Rush, maestria, duelo...). */
+export interface KV {
+  id: string
+  v: unknown
+  /** Quando foi salvo (vence o mais novo). */
+  u: number
 }
 
 export interface Settings {
@@ -166,6 +178,9 @@ export interface Settings {
   dailyGoal?: number
   /** Prova alvo (ex.: ENEM, Fuvest) para a IA imitar o estilo. */
   targetExam?: string
+  /** Matéria que o Código e o Banco alimentam (tempo e maestria). Vazio: adivinha pelo nome. */
+  codeSubjectId?: string
+  sqlSubjectId?: string
 }
 
 export interface TimerState {
@@ -452,6 +467,11 @@ export interface SqlProject {
   tasks: SqlTask[]
   current: number
   finishedAt?: number
+  /** Avaliação final da Mendi (o SQL de todos os pedidos). */
+  grade?: number
+  verdict?: string
+  tips?: string[]
+  scores?: { clareza: number; eficiencia: number; seguranca: number; testes: number }
 }
 
 /** Tarefa do modo Empresarial: uma ordem do gerente dentro do projeto. */

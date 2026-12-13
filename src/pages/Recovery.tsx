@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { BookX, Layers3, PenLine, RotateCcw, Sparkles, Swords } from 'lucide-react'
 import { db } from '../db/db'
+import { useActivityClock } from '../db/activity'
 import { useSubjectMap, useTopics } from '../db/hooks'
 import { rateCard, rateReview } from '../db/repo'
 import { ratingFromScore } from '../lib/challenge'
@@ -27,6 +28,7 @@ type RecTab = 'hoje' | 'lembrar' | 'erros' | 'cartoes'
 /** Recuperação: revisões de hoje, o que está esquecendo, caderno de erros e cartões. */
 export function RecoveryPage() {
   const navigate = useNavigate()
+  useActivityClock('recuperacao')
   const today = toISODate(new Date())
   const cards = useLiveQuery(() => db.cards.toArray(), [], [])
   const subjects = useSubjectMap()

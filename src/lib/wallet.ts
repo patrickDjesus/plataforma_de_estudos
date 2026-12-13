@@ -50,7 +50,7 @@ export function walletEarnings(code: CodeChallenge[], sql: SqlChallenge[], proje
   }
   for (const p of sqlProjects) {
     for (const t of p.tasks) mark(t.career, 'empresarial', 'banco')
-    if (p.finishedAt && isRole(p.level)) out.push({ at: p.finishedAt, amount: RATE[p.level] * 4, kind: 'projeto' })
+    if (p.finishedAt && isRole(p.level)) out.push({ at: p.finishedAt, amount: Math.round(RATE[p.level] * 4 * ((p.grade ?? 10) / 10)), kind: 'projeto' })
   }
   for (const e of exams) if (e.passed && isRole(e.next)) out.push({ at: e.at + e.seconds * 1000, amount: RATE[e.next] * 6, kind: 'promocao' })
   // Sequência limpa: a cada 5 entregas seguidas com nota 10 (sem devolução e sem dica)
