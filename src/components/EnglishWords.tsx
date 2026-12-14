@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowRight, Home, Laptop, Shuffle, TrendingDown, TrendingUp } from 'lucide-react'
 import type { EnError } from '../db/types'
-import { markChunks, saveFoco } from '../db/english'
+import { markChunks, markDoor, saveFoco } from '../db/english'
 import { chunkPrompt, errorDrillPrompt, groupErrors, nextChunks, type Chunk, type ErrGroup, type Foco, type Verdict } from '../lib/english'
 import { Capybara } from './Capybara'
 import { Spinner } from './Voice'
@@ -110,6 +110,7 @@ export function ChunksDrill({ level, foco, seen, onClose, onMore }: { level: num
           setResult(r.verdicts)
           setStep('fim')
           void markChunks(items.map((i) => i.chunk.id))
+          void markDoor('pedacos', r.verdicts.length ? r.verdicts.filter((v) => v === 'ok').length / r.verdicts.length : 0)
         }}
       />
     )

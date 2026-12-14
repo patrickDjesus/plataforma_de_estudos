@@ -18,6 +18,8 @@ import { Capybara } from './Capybara'
 import { useSyncStatus } from '../lib/cloud'
 import { FxText } from './Fx'
 import { currentDance } from '../lib/cosmetics'
+import { getEnglishState } from '../db/english'
+import { IMMERSION_LEVEL } from '../lib/english'
 
 /**
  * Onde a Mendi mora: o botão no canto da tela, o balão de fala,
@@ -85,7 +87,9 @@ export function MascotHost() {
       db.subjects.toArray(),
     ])
     const practice = await db.practice.where('date').aboveOrEqual(addDays(todayIso, -8)).toArray().catch(() => [])
-    return { unlocked, cards, allBlocks, notes, reviews, settings, subjectsCount, week, todayBlocks, notesCount, timer, sessions, doneBlocks, topics, subjects, todayIso, practice }
+    const en = await getEnglishState().catch(() => null)
+    const immersion = !!en?.imersao && (en?.level ?? 0) >= IMMERSION_LEVEL
+    return { unlocked, cards, allBlocks, notes, reviews, settings, subjectsCount, week, todayBlocks, notesCount, timer, sessions, doneBlocks, topics, subjects, todayIso, practice, immersion }
   }, [])
 
   const say = useCallback((m: MascotMessage) => {
@@ -171,6 +175,7 @@ export function MascotHost() {
         }
       })(),
       timerRunning: !!data.timer,
+      immersion: data.immersion,
       startBlock: (id: string) => {
         // Abre a sessão guiada (modo foco) do bloco
         if (data.todayBlocks.some((x) => x.id === id)) navigate(`/foco/${id}`)

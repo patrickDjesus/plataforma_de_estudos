@@ -4,8 +4,8 @@
  * - Fora dele, ou se faltar: a voz do navegador (speechSynthesis), se tiver uma em inglês.
  */
 export interface Speaker {
-  /** voice: voz do Claude (buttery, airy, glassy, rounded); a do navegador ignora. */
-  speak(text: string, opts?: { slow?: boolean; voice?: string }): Promise<void>
+  /** voice: voz do Claude (buttery, airy, glassy, rounded); a do navegador ignora. rate: 0,7 a 1,5 (vence o slow). */
+  speak(text: string, opts?: { slow?: boolean; voice?: string; rate?: number }): Promise<void>
   stop(): void
   /** Avisa quando começa e termina de falar. */
   onState(h: (speaking: boolean) => void): () => void
@@ -19,7 +19,7 @@ type ClaudeTTS = {
 
 function claudeSpeaker(t: ClaudeTTS): Speaker {
   return {
-    speak: (text, o) => t.speak(text.slice(0, 2000), { language: 'en', rate: o?.slow ? 0.72 : 1, ...(o?.voice ? { voice: o.voice } : {}) }),
+    speak: (text, o) => t.speak(text.slice(0, 2000), { language: 'en', rate: o?.rate ?? (o?.slow ? 0.72 : 1), ...(o?.voice ? { voice: o.voice } : {}) }),
     stop: () => t.stop(),
     onState: (h) => t.onState(({ state }) => h(state === 'speaking')),
   }
@@ -42,7 +42,7 @@ function browserSpeaker(): Speaker | null {
         u.lang = 'en-US'
         const v = voice()
         if (v) u.voice = v
-        u.rate = o?.slow ? 0.72 : 1
+        u.rate = o?.rate ?? (o?.slow ? 0.72 : 1)
         u.onstart = () => emit(true)
         u.onend = u.onerror = () => {
           emit(false)

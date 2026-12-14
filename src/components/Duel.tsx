@@ -53,7 +53,7 @@ export function DuelCard() {
         })}
       </div>
       <p className="mt-3 text-xs text-muted">
-        Feche a semana vencendo {DUEL_WIN} de {DUEL_METRICS.length}: <b className="text-emerald-700">+R$ {DUEL_PRIZE}</b> na segunda.
+        Feche a semana vencendo {DUEL_WIN}+ e mais do que perdendo: <b className="text-emerald-700">+R$ {DUEL_PRIZE}</b> na segunda.
       </p>
     </div>
   )

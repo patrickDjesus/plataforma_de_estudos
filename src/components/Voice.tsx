@@ -19,6 +19,9 @@ export function MicButton({ onFinal, onPartial, onLive, color = '#3e63f2', class
   const [engine, setEngine] = useState<VoiceEngine | null>(null)
   const [on, setOn] = useState(false)
   const [msg, setMsg] = useState('')
+  // pulso a cada palavra nova que o ditado entende
+  const [beat, setBeat] = useState(0)
+  const heard = useRef(0)
   useEffect(() => {
     getVoice().then(setEngine)
   }, [])
@@ -33,9 +36,22 @@ export function MicButton({ onFinal, onPartial, onLive, color = '#3e63f2', class
     setMsg('')
     setOn(true)
     onLive?.(true)
+    heard.current = 0
+    const bump = (t: string) => {
+      const n = t.trim() ? t.trim().split(/\s+/).length : 0
+      if (n > heard.current) setBeat((b) => b + 1)
+      heard.current = n
+    }
     engine.start({
-      onPartial: (t) => onPartial?.(t),
-      onFinal: (t) => t && onFinal(t),
+      onPartial: (t) => {
+        bump(t)
+        onPartial?.(t)
+      },
+      onFinal: (t) => {
+        bump(t)
+        heard.current = 0
+        if (t) onFinal(t)
+      },
       onEnd: (reason) => {
         setOn(false)
         onLive?.(false)
@@ -55,6 +71,7 @@ export function MicButton({ onFinal, onPartial, onLive, color = '#3e63f2', class
         aria-label={on ? 'Parar de ditar' : 'Ditar por voz'}
       >
         {on ? <Square size={big ? 16 : 14} fill="currentColor" /> : <Mic size={big ? 22 : 18} />}
+        {on && beat > 0 && <span key={beat} className="mic-ping pointer-events-none absolute inset-0 rounded-[inherit]" />}
       </button>
       {msg && <span className="mt-1 max-w-56 text-right text-[11px] text-rose-600">{msg}</span>}
     </span>

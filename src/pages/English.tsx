@@ -1,35 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowRight, AudioLines, Check, Dumbbell, Layers3, LineChart, Plus, Repeat2, Search, Trash2, X, Zap } from 'lucide-react'
+import { ArrowRight, AudioLines, Check, Dumbbell, Layers3, LineChart, Lock, Plus, Repeat2, Search, Trash2, X, Zap } from 'lucide-react'
 import type { EnError, EnLog, EnPhrase } from '../db/types'
-import { deletePhrase, duePhrases, logEnglish, saveEnglishLevel, useChunksSeen, useEnErrors, useEnLogs, useEnglishState, useEnglishSubject, usePhrases, useSoundStats } from '../db/english'
+import { deletePhrase, duePhrases, logEnglish, saveEnglishLevel, saveImersao, useChunksSeen, useDoors, useEnErrors, useEnLogs, useEnglishState, useEnglishSubject, usePhrases, usePortraits, useSoundStats } from '../db/english'
 import { useActivityClock } from '../db/activity'
 import { addDays, daysUntil, toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { CEFR, CEFR_NAME, CHUNKS, MAX_ROUNDS, OUTSIDE, ROUND_PHRASES, ROUND_TRANSLATIONS, SOUNDS, cefrOf, daySeed, englishDone, hoursTo, monthsAtPace, nextLevel, pullLevel, rankSounds, scenesFor, speakTheme, type ErrGroup, type Foco, type OutsideKind, type Scene, type SoundItem, type SoundStat, type Verdict } from '../lib/english'
-import { SceneBanner, englishScene } from '../components/Scenes'
+import { CEFR, CEFR_NAME, CHUNKS, DOOR_STALE, IMMERSION_LEVEL, MAX_ROUNDS, OUTSIDE, PORTRAIT_DAYS, ROUND_PHRASES, ROUND_TRANSLATIONS, SOUNDS, cefrOf, daySeed, doorAge, englishDone, hoursTo, monthsAtPace, nextLevel, portraitIn, pullLevel, rankSounds, scenesFor, speakTheme, starsOf, type DoorMark, type ErrGroup, type Foco, type OutsideKind, type Scene, type SoundItem, type SoundStat, type Verdict } from '../lib/english'
+import { SceneBanner, englishCity } from '../components/Scenes'
 import { Capybara } from '../components/Capybara'
 import { Btn, Card, Tabs, inputCls } from '../components/ui'
 import { CEFR_GRAD, EN_COLOR, EnBtn, LevelBadge, LevelBar, ListenButton } from '../components/EnglishKit'
-import { BridgeArt, ChunksArt, EchoArt, ErrorsArt, FlashArt, ListenArt, OutsideArt, PhrasesArt, RetellArt, SoundsArt, SpeakArt, TalkArt, TrainArt } from '../components/EnglishArt'
+import { BridgeArt, ChunksArt, CodeTalkArt, DoorStars, EchoArt, ErrorsArt, FlashArt, ListenArt, OutsideArt, PhrasesArt, PortraitArt, RetellArt, SoundsArt, SpeakArt, TalkArt, TrainArt } from '../components/EnglishArt'
 import { HowItSounds } from '../components/EnglishSound'
 import { BridgeCard, PhraseDrill, SpeakDrill, TranslateDrill, fetchTranslations } from '../components/EnglishDrills'
 import { EchoDrill, ListenDrill, SoundsDrill, SoundsHome } from '../components/EnglishPractice'
 import { RetellDrill, RolePlay, ScenePicker } from '../components/EnglishTalk'
 import { ChunksDrill, ErrorDrill, ErrorsCard, FocoToggle } from '../components/EnglishWords'
 import { EnglishPlacement } from '../components/EnglishPlacement'
+import { CodeExplainDrill, PortraitDrill, WordsCard } from '../components/EnglishMore'
 
 type EnTab = 'hoje' | 'treinos' | 'frases' | 'progresso'
 const TABS: EnTab[] = ['hoje', 'treinos', 'frases', 'progresso']
 /** Treinos que abrem em tela cheia (também pela busca: ?treino=). */
-type Drill = 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte'
-const DRILLS: Drill[] = ['fala', 'conversa', 'reconto', 'eco', 'sons', 'escuta', 'pedacos', 'ponte']
+type Drill = 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte' | 'retrato' | 'codigo'
+const DRILLS: Drill[] = ['fala', 'conversa', 'reconto', 'eco', 'sons', 'escuta', 'pedacos', 'ponte', 'retrato', 'codigo']
 type Mode =
   | null
   | { kind: 'treino'; round: number }
   | { kind: 'nivel' }
   | { kind: 'frases'; list: EnPhrase[] }
-  | { kind: 'drill'; id: Drill; scene?: Scene; sound?: SoundItem; n?: number }
+  | { kind: 'drill'; id: Drill; scene?: Scene; sound?: SoundItem; n?: number; code?: string }
   | { kind: 'erros'; group: ErrGroup }
 
 const DOOR: Record<Drill, { title: string; Art: (p: { size?: number; live?: boolean }) => React.ReactElement; ring: string }> = {
@@ -41,6 +42,8 @@ const DOOR: Record<Drill, { title: string; Art: (p: { size?: number; live?: bool
   escuta: { title: 'Escuta', Art: ListenArt, ring: '#1f7ae0' },
   pedacos: { title: 'Pedaços prontos', Art: ChunksArt, ring: '#4c9f12' },
   ponte: { title: 'Como eu digo isso?', Art: BridgeArt, ring: '#7c4dff' },
+  retrato: { title: 'Retrato do mês', Art: PortraitArt, ring: '#1c8fd6' },
+  codigo: { title: 'Explique seu código', Art: CodeTalkArt, ring: '#0e8f7a' },
 }
 
 const STAGE = {
@@ -67,7 +70,9 @@ export function EnglishPage() {
   const errors = useEnErrors() ?? []
   const soundStats = useSoundStats() ?? {}
   const chunksSeen = useChunksSeen()
+  const portraits = usePortraits()
   const today = toISODate(new Date())
+  const portraitDue = !!portraits && portraitIn(portraits, today) === 0
   const level = state?.level ?? 2
   const foco: Foco = state?.foco ?? 'misto'
   const go = (t: EnTab) => {
@@ -78,7 +83,7 @@ export function EnglishPage() {
   const treino = params.get('treino') as Drill | null
   useEffect(() => {
     if (!treino || !DRILLS.includes(treino) || state === undefined) return
-    setMode({ kind: 'drill', id: treino })
+    setMode({ kind: 'drill', id: treino, code: params.get('code') ?? undefined })
     setTab('treinos')
     setParams({ aba: 'treinos' }, { replace: true })
   }, [treino, state]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -94,11 +99,18 @@ export function EnglishPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  // cidade do topo: prédios = nível, janelas acesas = horas de inglês (app + fora)
+  const hours = (sumBy(logs, PRACTICE, 'seconds') + sumBy(logs, ['fora'], 'seconds')) / 3600
   const banner = (
-    <SceneBanner title="Inglês" from="#7c4dff" to="#e66fb5" pose="acenando" scene={englishScene}>
+    <SceneBanner title="Inglês" from="#7c4dff" to="#e66fb5" pose="acenando" scene={englishCity(hours, level)}>
       {state && (
-        <span className="mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-white/20 px-3 py-1 text-sm font-bold backdrop-blur-sm">
-          {cefrOf(state.level)} · {CEFR_NAME[cefrOf(state.level)]}
+        <span className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white/20 px-3 py-1 text-sm font-bold backdrop-blur-sm">
+            {cefrOf(state.level)} · {CEFR_NAME[cefrOf(state.level)]}
+          </span>
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-bold backdrop-blur-sm tabular-nums">
+            <CityIcon /> {hours < 10 ? String(Math.floor(hours * 10) / 10).replace('.', ',') : Math.floor(hours)} h
+          </span>
         </span>
       )}
     </SceneBanner>
@@ -155,6 +167,10 @@ export function EnglishPage() {
           return chunksSeen === undefined ? null : <ChunksDrill key={mode.n ?? 0} level={level} foco={foco} seen={chunksSeen} onClose={close} onMore={() => setMode({ kind: 'drill', id: 'pedacos', n: (mode.n ?? 0) + 1 })} />
         case 'ponte':
           return <BridgeCard level={level} bare />
+        case 'retrato':
+          return <PortraitDrill level={level} onClose={close} />
+        case 'codigo':
+          return <CodeExplainDrill level={level} initialId={mode.code} onClose={close} />
       }
     })()
     return (
@@ -204,13 +220,13 @@ export function EnglishPage() {
       </div>
       {tab === 'hoje' &&
         (state ? (
-          <TodayTab level={level} foco={foco} logs={logs} due={due} errors={errors} soundStats={soundStats} onStart={(round) => setMode({ kind: 'treino', round })} onPhrases={() => go('frases')} onOpen={open} onTrain={train} />
+          <TodayTab level={level} foco={foco} logs={logs} due={due} errors={errors} soundStats={soundStats} portraitDue={portraitDue} onStart={(round) => setMode({ kind: 'treino', round })} onPhrases={() => go('frases')} onOpen={open} onTrain={train} />
         ) : (
           <PlacementCta onStart={() => setMode({ kind: 'nivel' })} onSkip={() => void saveEnglishLevel(2)} />
         ))}
-      {tab === 'treinos' && <TrainingsTab foco={foco} seen={chunksSeen ?? {}} soundStats={soundStats} errors={errors} today={today} onOpen={open} />}
+      {tab === 'treinos' && <TrainingsTab foco={foco} seen={chunksSeen ?? {}} soundStats={soundStats} errors={errors} today={today} portraitWait={portraits ? portraitIn(portraits, today) : 0} onOpen={open} />}
       {tab === 'frases' && <PhrasesTab phrases={phrases} onReview={(list) => setMode({ kind: 'frases', list })} />}
-      {tab === 'progresso' && <ProgressTab level={level} placed={!!state?.placedAt} logs={logs} errors={errors} soundStats={soundStats} onPlace={() => setMode({ kind: 'nivel' })} onTrain={train} />}
+      {tab === 'progresso' && <ProgressTab level={level} placed={!!state?.placedAt} immersion={!!state?.imersao} logs={logs} errors={errors} soundStats={soundStats} onPlace={() => setMode({ kind: 'nivel' })} onTrain={train} />}
     </div>
   )
 }
@@ -256,10 +272,10 @@ function PlacementCta({ onStart, onSkip }: { onStart: () => void; onSkip: () => 
 /* ---------------- Hoje ---------------- */
 
 const sumBy = (ls: EnLog[], kinds: string[], k: keyof EnLog) => ls.filter((l) => kinds.includes(l.kind)).reduce((s, l) => s + (Number(l[k]) || 0), 0)
-const PRACTICE = ['traducao', 'frases', 'fala', 'ponte', 'nivel', 'eco', 'sons', 'escuta', 'conversa', 'reconto', 'pedacos', 'erros']
+const PRACTICE = ['traducao', 'frases', 'fala', 'ponte', 'nivel', 'eco', 'sons', 'escuta', 'conversa', 'reconto', 'pedacos', 'erros', 'retrato', 'codigo']
 const PHRASE_KINDS = ['traducao', 'frases', 'pedacos', 'erros']
 
-function TodayTab({ level, foco, logs, due, errors, soundStats, onStart, onPhrases, onOpen, onTrain }: { level: number; foco: Foco; logs: EnLog[]; due: number; errors: EnError[]; soundStats: Record<string, SoundStat>; onStart: (round: number) => void; onPhrases: () => void; onOpen: (id: Drill, extra?: { scene?: Scene; sound?: SoundItem }) => void; onTrain: (g: ErrGroup) => void }) {
+function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onStart, onPhrases, onOpen, onTrain }: { level: number; foco: Foco; logs: EnLog[]; due: number; errors: EnError[]; soundStats: Record<string, SoundStat>; portraitDue: boolean; onStart: (round: number) => void; onPhrases: () => void; onOpen: (id: Drill, extra?: { scene?: Scene; sound?: SoundItem }) => void; onTrain: (g: ErrGroup) => void }) {
   const today = toISODate(new Date())
   const todays = logs.filter((l) => l.date === today)
   const rounds = sumBy(todays, ['treino'], 'items')
@@ -317,7 +333,7 @@ function TodayTab({ level, foco, logs, due, errors, soundStats, onStart, onPhras
         <div className="grid grid-cols-3 gap-2.5">
           <MiniDoor Art={SoundsArt} label={`Som: ${sound.short}`} ring="#ec5b3c" onClick={() => onOpen('sons', { sound })} />
           <MiniDoor Art={TalkArt} label={scene.title} ring="#b5179e" onClick={() => onOpen('conversa', { scene })} />
-          <MiniDoor Art={EchoArt} label="Repita comigo" ring="#12a37a" onClick={() => onOpen('eco')} />
+          {portraitDue ? <MiniDoor Art={PortraitArt} label="Retrato do mês" ring="#1c8fd6" badge onClick={() => onOpen('retrato')} /> : <MiniDoor Art={EchoArt} label="Repita comigo" ring="#12a37a" onClick={() => onOpen('eco')} />}
         </div>
         <BridgeCard level={level} compact />
       </div>
@@ -589,16 +605,18 @@ function FreeSpeak({ level, foco }: { level: number; foco: Foco }) {
 }
 
 /** Porta pequena (atalho no Hoje). */
-function MiniDoor({ Art, label, ring, onClick }: { Art: (p: { size?: number }) => React.ReactElement; label: string; ring: string; onClick: () => void }) {
+function MiniDoor({ Art, label, ring, badge = false, onClick }: { Art: (p: { size?: number }) => React.ReactElement; label: string; ring: string; badge?: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} onMouseEnter={() => playSfx('blip')} className="cl-door en-hov en-door flex flex-col items-center gap-1.5 rounded-[20px] border-2 border-line bg-white px-2 py-3 text-center" style={{ ['--ring' as string]: ring }}>
+    <button onClick={onClick} onMouseEnter={() => playSfx('blip')} className="cl-door en-hov en-door relative flex flex-col items-center gap-1.5 rounded-[20px] border-2 border-line bg-white px-2 py-3 text-center" style={{ ['--ring' as string]: ring }}>
+      {badge && <span className="en-ping absolute top-2 right-2 h-2.5 w-2.5 rounded-full" style={{ background: ring }} />}
       <Art size={44} />
       <span className="line-clamp-2 text-[12.5px] leading-tight font-bold">{label}</span>
     </button>
   )
 }
 
-function TrainingsTab({ foco, seen, soundStats, errors, today, onOpen }: { foco: Foco; seen: Record<string, string>; soundStats: Record<string, SoundStat>; errors: EnError[]; today: string; onOpen: (id: Drill) => void }) {
+function TrainingsTab({ foco, seen, soundStats, errors, today, portraitWait, onOpen }: { foco: Foco; seen: Record<string, string>; soundStats: Record<string, SoundStat>; errors: EnError[]; today: string; portraitWait: number; onOpen: (id: Drill) => void }) {
+  const doors = useDoors() ?? {}
   const sound = rankSounds(soundStats, errors, today)[0]
   const chip: Record<Drill, string> = {
     fala: '1 min',
@@ -609,13 +627,15 @@ function TrainingsTab({ foco, seen, soundStats, errors, today, onOpen }: { foco:
     escuta: '5 frases',
     pedacos: `${Object.keys(seen).length}/${CHUNKS.length}`,
     ponte: 'PT → EN',
+    retrato: portraitWait ? `em ${portraitWait} d` : `${PORTRAIT_DAYS} dias`,
+    codigo: '90 s',
   }
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
         <FocoToggle foco={foco} className="w-full sm:w-auto" />
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
         {DRILLS.map((id) => {
           const { title, Art, ring } = DOOR[id]
           return (
@@ -623,9 +643,10 @@ function TrainingsTab({ foco, seen, soundStats, errors, today, onOpen }: { foco:
               key={id}
               onClick={() => onOpen(id)}
               onMouseEnter={() => playSfx('blip')}
-              className="cl-door en-hov en-door group flex flex-col items-start gap-3 rounded-[22px] border-2 border-line bg-white p-4 text-left"
+              className="cl-door en-hov en-door group relative flex flex-col items-start gap-3 rounded-[22px] border-2 border-line bg-white p-4 text-left"
               style={{ ['--ring' as string]: ring }}
             >
+              <DoorMemory mark={doors[id]} today={today} ring={ring} due={id === 'retrato' && !portraitWait} />
               <Art size={60} />
               <span className="font-display text-[16px] leading-tight font-extrabold sm:text-[17px]">{title}</span>
               <span className="rounded-full px-2.5 py-0.5 text-[11.5px] font-extrabold" style={{ background: `${ring}14`, color: ring }}>
@@ -636,6 +657,43 @@ function TrainingsTab({ foco, seen, soundStats, errors, today, onOpen }: { foco:
         })}
       </div>
     </div>
+  )
+}
+
+/** Canto da porta: feito hoje, estrelas da última vez, "há N dias" ou "Novo". */
+function DoorMemory({ mark, today, ring, due }: { mark?: DoorMark; today: string; ring: string; due?: boolean }) {
+  const age = doorAge(mark, today)
+  return (
+    <span className="absolute top-3 right-3 flex flex-col items-end gap-1">
+      {age === 0 ? (
+        <span className="grid h-6 w-6 place-items-center rounded-full bg-[#22b573] text-white shadow-[0_4px_10px_-4px_#22b573]" title="Feito hoje" aria-label="Feito hoje">
+          <Check size={14} strokeWidth={3.4} />
+        </span>
+      ) : due ? (
+        <span className="en-ping relative h-2.5 w-2.5 rounded-full" style={{ background: ring }} />
+      ) : !mark ? (
+        <span className="rounded-full px-2 py-0.5 text-[10.5px] font-extrabold text-white" style={{ background: ring }}>
+          Novo
+        </span>
+      ) : null}
+      {mark && <DoorStars n={starsOf(mark.s)} size={12} />}
+      {age !== null && age >= DOOR_STALE && <span className="text-[10.5px] font-bold text-muted tabular-nums">há {age} dias</span>}
+    </span>
+  )
+}
+
+/** Predinho do chip de horas (faixa do topo). */
+function CityIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
+      <rect x="1.5" y="6" width="5" height="9" rx="1" fill="#fff" opacity=".85" />
+      <rect x="7.5" y="2" width="7" height="13" rx="1.2" fill="#fff" />
+      <rect x="9.3" y="4.2" width="1.6" height="1.6" rx=".4" fill="#ffd34d" />
+      <rect x="11.6" y="4.2" width="1.6" height="1.6" rx=".4" fill="#ffd34d" />
+      <rect x="9.3" y="7.4" width="1.6" height="1.6" rx=".4" fill="#ffd34d" />
+      <rect x="11.6" y="7.4" width="1.6" height="1.6" rx=".4" fill="#c9b8ff" />
+      <rect x="3" y="8" width="2" height="1.6" rx=".4" fill="#ffd34d" />
+    </svg>
   )
 }
 
@@ -708,15 +766,15 @@ function PhrasesTab({ phrases, onReview }: { phrases: EnPhrase[]; onReview: (lis
 const APP_COLOR = EN_COLOR
 const OUT_COLOR = '#e8930b'
 
-function ProgressTab({ level, placed, logs, errors, soundStats, onPlace, onTrain }: { level: number; placed: boolean; logs: EnLog[]; errors: EnError[]; soundStats: Record<string, SoundStat>; onPlace: () => void; onTrain: (g: ErrGroup) => void }) {
+function ProgressTab({ level, placed, immersion, logs, errors, soundStats, onPlace, onTrain }: { level: number; placed: boolean; immersion: boolean; logs: EnLog[]; errors: EnError[]; soundStats: Record<string, SoundStat>; onPlace: () => void; onTrain: (g: ErrGroup) => void }) {
   const today = toISODate(new Date())
   const inRange = (from: string, to: string) => logs.filter((l) => l.date >= from && l.date <= to)
   const week = inRange(addDays(today, -6), today)
   const prev = inRange(addDays(today, -13), addDays(today, -7))
   const stats = (ls: EnLog[]) => {
     const secs = sumBy(ls, PRACTICE, 'seconds')
-    const words = sumBy(ls, ['fala'], 'words')
-    const speak = sumBy(ls, ['fala'], 'speakSeconds')
+    const words = sumBy(ls, ['fala', 'retrato'], 'words')
+    const speak = sumBy(ls, ['fala', 'retrato'], 'speakSeconds')
     return {
       mins: Math.round(secs / 60),
       phrases: sumBy(ls, PHRASE_KINDS, 'items'),
@@ -781,9 +839,12 @@ function ProgressTab({ level, placed, logs, errors, soundStats, onPlace, onTrain
               )
             })}
           </div>
-          <Btn variant="muted" className="mt-4" onClick={onPlace}>
-            {placed ? 'Refazer nivelamento' : 'Fazer nivelamento'}
-          </Btn>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Btn variant="muted" onClick={onPlace}>
+              {placed ? 'Refazer nivelamento' : 'Fazer nivelamento'}
+            </Btn>
+            <ImmersionToggle level={level} on={immersion} />
+          </div>
         </Card>
         <Card className="p-5 sm:p-6">
           <div className="text-[11px] font-bold tracking-wider text-muted uppercase">Horas de inglês</div>
@@ -837,9 +898,39 @@ function ProgressTab({ level, placed, logs, errors, soundStats, onPlace, onTrain
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
         <ErrorsCard errors={errors} today={today} onTrain={onTrain} />
-        <SoundsProgress stats={soundStats} />
+        <div className="space-y-5">
+          <WordsCard />
+          <SoundsProgress stats={soundStats} />
+        </div>
       </div>
     </div>
+  )
+}
+
+/** Mendi em inglês no site todo (a partir do B1). */
+function ImmersionToggle({ level, on }: { level: number; on: boolean }) {
+  const locked = level < IMMERSION_LEVEL
+  if (locked)
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f1f2f5] px-3 py-1.5 text-[12px] font-bold text-slate-400" title="Mendi em inglês">
+        <Lock size={13} /> Mendi em inglês a partir do B1
+      </span>
+    )
+  return (
+    <button
+      onClick={() => {
+        playSfx('pop')
+        void saveImersao(!on)
+      }}
+      role="switch"
+      aria-checked={on}
+      className={`inline-flex items-center gap-2 rounded-full py-1.5 pr-3 pl-1.5 text-[12.5px] font-extrabold transition hover:-translate-y-0.5 ${on ? 'bg-[#6a3fd6] text-white shadow-[0_8px_16px_-10px_#6a3fd6]' : 'bg-[#f1f2f5] text-slate-600'}`}
+    >
+      <span className={`relative h-5 w-9 rounded-full transition ${on ? 'bg-white/30' : 'bg-slate-300'}`}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? 'left-[18px]' : 'left-0.5'}`} />
+      </span>
+      Mendi em inglês
+    </button>
   )
 }
 

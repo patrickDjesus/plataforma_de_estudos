@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, Ear, Eye, Mic, RotateCcw, Snail, Square, Volume2, X } from 'lucide-react'
 import type { EnError } from '../db/types'
-import { latestPhrases, logEnglish, noteErrors, saveSoundStat } from '../db/english'
+import { latestPhrases, logEnglish, markDoor, noteErrors, saveSoundStat } from '../db/english'
 import { getVoice, VOICE_ERRORS, type VoiceEngine } from '../lib/voice'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { ECHO_PASS, guessSound, listenPrompt, pickThemes, rankSounds, wordCheck, type Foco, type Misheard, type SoundItem, type SoundStat, type Verdict, type WordMark } from '../lib/english'
+import { ECHO_PASS, LISTEN_VOICES, NATIVE_RATE, VOICE_NAME, guessSound, listenPrompt, pickThemes, rankSounds, wordCheck, type Foco, type Misheard, type SoundItem, type SoundStat, type Verdict, type WordMark } from '../lib/english'
 import { Capybara } from './Capybara'
 import { Spinner } from './Voice'
 import { Btn } from './ui'
@@ -259,6 +259,7 @@ export function EchoDrill({ level, foco, onClose }: { level: number; foco: Foco;
     setBest(0)
     t0.current = Date.now()
     if (idx + 1 >= items.length) {
+      void markDoor('eco', vs.filter((x) => x === 'ok').length / items.length)
       playSfx('big')
       window.setTimeout(() => {
         const [x, y] = centerOf(box.current)
@@ -414,6 +415,7 @@ export function SoundsDrill({ sound, onClose, onOther }: { sound: SoundItem; onC
     const n = (canHear ? rounds.length : 0) + (mic ? sayList.length : 0)
     const ok = (canHear ? heardOk : 0) + (mic ? saidOk : 0)
     void saveSoundStat(sound.id, n, ok)
+    void markDoor('sons', n ? ok / n : 0)
     void logEnglish('sons', { seconds: Math.min(900, (Date.now() - t0.current) / 1000), items: n, correct: ok })
     if (misses.current.length) void noteErrors([], misses.current.slice(0, 3))
     playSfx('big')
@@ -666,6 +668,18 @@ export function SoundsDrill({ sound, onClose, onOther }: { sound: SoundItem; onC
 
 /* ---------------- Escuta ---------------- */
 
+const NATIVE_KEY = 'mendonca-en-nativo'
+const VOICE_TINT: Record<string, string> = { buttery: '#f5a524', airy: '#36c2b4', glassy: '#7c4dff', rounded: '#e8553e' }
+/** Bolinha com a cor de cada voz. */
+function VoiceDot({ voice }: { voice: string }) {
+  return (
+    <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden>
+      <circle cx="7" cy="7" r="6" fill={VOICE_TINT[voice] ?? '#1f7ae0'} />
+      <path d="M4.2 7.6v-1.2M7 9.4V4.6M9.8 8.2V5.8" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 /** A voz fala na velocidade real; você escreve o que entendeu. */
 export function ListenDrill({ level, foco, onClose }: { level: number; foco: Foco; onClose: () => void }) {
   const sp = useSpeaker()
@@ -677,8 +691,25 @@ export function ListenDrill({ level, foco, onClose }: { level: number; foco: Foc
   const [res, setRes] = useState<{ marks: WordMark[]; score: number; v: Verdict } | null>(null)
   const [verdicts, setVerdicts] = useState<Verdict[]>([])
   const [plays, setPlays] = useState(0)
+  // vozes diferentes a cada frase e velocidade de nativo (lembrada neste aparelho)
+  const [native, setNative] = useState(() => {
+    try {
+      return localStorage.getItem(NATIVE_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
   const t0 = useRef(Date.now())
   const box = useRef<HTMLDivElement>(null)
+  const toggleNative = () => {
+    const v = !native
+    setNative(v)
+    try {
+      localStorage.setItem(NATIVE_KEY, v ? '1' : '0')
+    } catch {
+      /* ok */
+    }
+  }
 
   useEffect(() => {
     let alive = true
@@ -699,15 +730,16 @@ export function ListenDrill({ level, foco, onClose }: { level: number; foco: Foc
   }, [load]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const it = items?.[idx]
+  const voice = LISTEN_VOICES[(idx + load) % LISTEN_VOICES.length]
   const play = (slow = false) => {
     if (!it || !sp) return
     setPlays((p) => p + 1)
-    sp.speak(it.en, { slow }).catch(() => undefined)
+    sp.speak(it.en, slow ? { slow, voice } : { voice, rate: native ? NATIVE_RATE : undefined }).catch(() => undefined)
   }
   useEffect(() => {
     if (it && sp) {
       setPlays(1)
-      sp.speak(it.en).catch(() => undefined)
+      sp.speak(it.en, { voice, rate: native ? NATIVE_RATE : undefined }).catch(() => undefined)
     }
   }, [it?.en, sp]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -727,6 +759,7 @@ export function ListenDrill({ level, foco, onClose }: { level: number; foco: Foc
     setText('')
     t0.current = Date.now()
     if (idx + 1 >= items.length) {
+      void markDoor('escuta', vs.filter((x) => x === 'ok').length / items.length)
       playSfx('big')
       window.setTimeout(() => {
         const [x, y] = centerOf(box.current)
@@ -766,7 +799,19 @@ export function ListenDrill({ level, foco, onClose }: { level: number; foco: Foc
               <Snail size={20} />
             </button>
           </div>
-          <p className="mb-3 text-center text-xs font-bold text-muted tabular-nums">{plays}× ouvida</p>
+          <div className="mb-3 flex flex-wrap items-center justify-center gap-2 text-xs font-bold text-muted tabular-nums">
+            <span key={voice} className="en-rise inline-flex items-center gap-1.5 rounded-full bg-[#eaf4ff] px-2.5 py-1 text-[#1f7ae0]">
+              <VoiceDot voice={voice} /> {VOICE_NAME[voice]}
+            </span>
+            <span>{plays}× ouvida</span>
+            <span className="flex rounded-full bg-[#f1f2f5] p-0.5" role="group" aria-label="Velocidade">
+              {[false, true].map((v) => (
+                <button key={String(v)} onClick={() => native !== v && toggleNative()} aria-pressed={native === v} className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-extrabold transition ${native === v ? 'bg-[#1f7ae0] text-white' : 'text-slate-500 hover:text-ink'}`}>
+                  {v ? 'Nativo' : '1x'}
+                </button>
+              ))}
+            </span>
+          </div>
           <textarea
             autoFocus
             rows={2}

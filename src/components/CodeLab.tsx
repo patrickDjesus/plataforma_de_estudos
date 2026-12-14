@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, Coffee, MessageCircleQuestion, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { BookOpen, Coffee, MessageCircleQuestion, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Languages, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
 import { db, uid } from '../db/db'
 import type { CodeChallenge } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
@@ -1012,6 +1013,11 @@ function Challenges({ lang }: { lang: Lang }) {
                 <span className="inline-flex items-center gap-1 rounded-md bg-[#2fcf9b]/15 px-2 py-0.5 text-[11px] font-bold text-[#7ef0b5]">
                   <CheckCircle2 size={11} /> entregue{cur.career && ` · nota ${String(cur.career.score).replace('.', ',')}`}
                 </span>
+              )}
+              {cur.solved && !!cur.code?.trim() && (
+                <Link to={`/ingles?treino=codigo&code=${cur.id}`} className="inline-flex items-center gap-1 rounded-md bg-[#7c4dff]/20 px-2 py-0.5 text-[11px] font-bold text-[#c9b8ff] transition hover:bg-[#7c4dff]/35 hover:text-white">
+                  <Languages size={11} /> Explicar em inglês
+                </Link>
               )}
               {cur.requester && <span className="text-[11px] text-[#8a93a8]">pedido de {cur.requester.name}{cur.requester.role && `, ${cur.requester.role}`}</span>}
             </div>

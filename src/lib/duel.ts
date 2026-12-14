@@ -1,6 +1,6 @@
 /**
  * Duelo contra você da semana passada: a semana atual até agora contra o mesmo trecho da semana anterior.
- * Semana fechada com 3 ou mais vitórias (de 5) paga um prêmio na Carteira na segunda.
+ * Semana fechada com 3 ou mais vitórias, e mais vitórias que derrotas, paga um prêmio na Carteira na segunda.
  */
 export const DUEL_METRICS = [
   { id: 'min', label: 'Minutos de estudo' },
@@ -8,6 +8,7 @@ export const DUEL_METRICS = [
   { id: 'questoes', label: 'Questões' },
   { id: 'obrigatorio', label: 'Obrigatório fechado' },
   { id: 'rank', label: 'Pontos de rank' },
+  { id: 'ingles', label: 'Minutos de inglês' },
 ] as const
 export type DuelMetric = (typeof DUEL_METRICS)[number]['id']
 export type DuelStats = Record<DuelMetric, number>
@@ -19,6 +20,8 @@ export interface DuelInput {
   practice: { date: string; done: number }[]
   dutyDays: Iterable<string>
   rank: { at: number; delta: number }[]
+  /** Segundos de inglês por dia (treinos e inglês de fora). */
+  english?: { date: string; seconds: number }[]
 }
 
 export const DUEL_PRIZE = 80
@@ -49,6 +52,7 @@ export function statsBetween(input: DuelInput, from: number, to: number): DuelSt
     questoes: input.practice.filter((p) => inR(dayMs(p.date))).reduce((a, p) => a + p.done, 0),
     obrigatorio: [...input.dutyDays].filter((d) => inR(dayMs(d))).length,
     rank: input.rank.filter((e) => inR(e.at)).reduce((a, e) => a + e.delta, 0),
+    ingles: Math.round((input.english ?? []).filter((e) => inR(dayMs(e.date))).reduce((a, e) => a + e.seconds, 0) / 60),
   }
 }
 
@@ -58,6 +62,9 @@ export interface Duel {
   wins: number
   losses: number
 }
+
+/** Com 6 números, 3 a 3 não paga: precisa de 3+ vitórias e mais vitórias que derrotas. */
+export const duelWon = (wins: number, losses: number) => wins >= DUEL_WIN && wins > losses
 
 const score = (me: DuelStats, past: DuelStats) => {
   let wins = 0
@@ -85,8 +92,8 @@ export function duelPrizes(input: DuelInput, now = Date.now(), since = DUEL_SINC
   for (let w = weekStart(since); w < cur; w = addWeeks(w, 1)) {
     const end = addWeeks(w, 1)
     const prev = addWeeks(w, -1)
-    const { wins } = score(statsBetween(input, w, end), statsBetween(input, prev, w))
-    if (wins >= DUEL_WIN) out.push({ at: end, amount: DUEL_PRIZE })
+    const { wins, losses } = score(statsBetween(input, w, end), statsBetween(input, prev, w))
+    if (duelWon(wins, losses)) out.push({ at: end, amount: DUEL_PRIZE })
   }
   return out
 }

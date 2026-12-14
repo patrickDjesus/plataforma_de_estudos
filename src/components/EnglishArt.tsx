@@ -387,6 +387,70 @@ export function WorkArt({ size = 72, live }: { size?: number; live?: boolean }) 
   )
 }
 
+/** Retrato do mês: moldura com o rostinho e a folhinha do calendário. */
+export function PortraitArt({ size = 72, live }: { size?: number; live?: boolean }) {
+  return (
+    <Base from="#7fd3ff" to="#1c8fd6" shade="#13629a" size={size} live={live}>
+      {() => (
+        <>
+          <rect x="13" y="17" width="40" height="46" rx="6" fill="#0b3d63" opacity=".3" transform="translate(2 3)" />
+          <rect x="13" y="17" width="40" height="46" rx="6" fill="#ffd34d" />
+          <rect x="18" y="22" width="30" height="36" rx="4" fill="#e9f6ff" />
+          <circle cx="33" cy="35" r="7" fill="#1c8fd6" />
+          <path d="M21 58c1-8 6-12 12-12s11 4 12 12z" fill="#1c8fd6" />
+          <g className="cl-float">
+            <rect x="46" y="38" width="22" height="24" rx="5" fill="#0b3d63" opacity=".3" transform="translate(2 3)" />
+            <rect x="46" y="38" width="22" height="24" rx="5" fill="#fff" />
+            <rect x="46" y="38" width="22" height="8" rx="4" fill="#ec5b3c" />
+            {label(57, 58, '30', '#1c8fd6', 10.5)}
+          </g>
+          {star(64, 16, 3.6, 'cl-twk', '#ffe66d')}
+        </>
+      )}
+    </Base>
+  )
+}
+
+/** Explique seu código: tela com </> e balão "EN". */
+export function CodeTalkArt({ size = 72, live }: { size?: number; live?: boolean }) {
+  return (
+    <Base from="#5ee0c0" to="#0e8f7a" shade="#0a6455" size={size} live={live}>
+      {() => (
+        <>
+          <rect x="10" y="26" width="44" height="34" rx="6" fill="#06362e" opacity=".3" transform="translate(2 3)" />
+          <rect x="10" y="26" width="44" height="34" rx="6" fill="#163b45" />
+          <rect x="10" y="26" width="44" height="8" rx="4" fill="#24505c" />
+          <circle cx="16" cy="30" r="1.6" fill="#ff7b7b" />
+          <circle cx="21" cy="30" r="1.6" fill="#ffd34d" />
+          <path d="M23 42l-6 6 6 6M41 42l6 6-6 6M35 40l-6 16" fill="none" stroke="#7ef0b5" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+          <g className="cl-float">
+            {bubble(42, 9, 28, 20, '#06362e', 'l', { opacity: 0.3, transform: 'translate(2 3)' })}
+            {bubble(42, 9, 28, 20, '#fff', 'l')}
+            {label(56, 23, 'EN', '#0e8f7a', 11)}
+          </g>
+          <g fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round">
+            <path className="en-wave" d="M62 40 a10 10 0 0 1 0 14" />
+            <path className="en-wave" style={{ animationDelay: '.25s' }} d="M67 36 a16 16 0 0 1 0 22" opacity=".7" />
+          </g>
+        </>
+      )}
+    </Base>
+  )
+}
+
+/** Estrelinhas da última nota numa porta. */
+export function DoorStars({ n, size = 13 }: { n: number; size?: number }) {
+  return (
+    <span className="inline-flex items-center gap-[1px]" aria-label={`${n} de 3 estrelas`}>
+      {[0, 1, 2].map((i) => (
+        <svg key={i} viewBox="0 0 20 20" width={size} height={size} aria-hidden>
+          <path d="M10 1.8l2.5 5.2 5.7.8-4.1 4 1 5.6L10 14.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z" fill={i < n ? '#ffc93c' : '#e6e8ee'} stroke={i < n ? '#e8a200' : '#d5d8e0'} strokeWidth="1.2" strokeLinejoin="round" />
+        </svg>
+      ))}
+    </span>
+  )
+}
+
 /* ---------- Inglês de fora (selos pequenos, como os do obrigatório) ---------- */
 
 function Small({ from, to, size, children }: { from: string; to: string; size: number; children: ReactNode }) {

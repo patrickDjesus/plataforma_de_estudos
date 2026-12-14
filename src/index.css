@@ -993,6 +993,8 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 
 /* Inglês: avião atravessando a faixa e ondas do microfone */
 .sc-plane { animation: sc-plane 11s linear infinite; }
+.sc-crane { animation: sc-crane 3.2s ease-in-out infinite; }
+@keyframes sc-crane { 0%, 100% { transform: rotate(-6deg) } 50% { transform: rotate(6deg) } }
 @keyframes sc-plane { 0% { transform: translate(-140px, 26px); opacity: 0 } 8% { opacity: 1 } 85% { opacity: 1 } 100% { transform: translate(420px, -22px); opacity: 0 } }
 .en-bar { animation: en-bar 1s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes en-bar { 0%, 100% { transform: scaleY(.35) } 50% { transform: scaleY(1) } }
@@ -1027,3 +1029,20 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 @keyframes en-rise { from { opacity: 0; transform: translateY(8px) scale(.98) } to { opacity: 1; transform: none } }
 .en-rise { animation: en-rise .36s cubic-bezier(.3, 1.4, .5, 1) both; }
 @media (prefers-reduced-motion: reduce) { .en-rise { animation: none; } }
+
+/* Personagens da Conversa: piscar e boca falando */
+.pf-blink { animation: pf-blink 4.6s infinite; }
+@keyframes pf-blink { 0%, 92%, 100% { transform: scaleY(1) } 95% { transform: scaleY(.1) } }
+.pf-talk { animation: pf-talk .32s ease-in-out infinite alternate; }
+@keyframes pf-talk { from { transform: scaleY(.35) } to { transform: scaleY(1.15) } }
+
+/* Microfone vivo: anel a cada palavra entendida e contador que pula */
+.mic-ping { border: 3px solid #ff5c93; animation: mic-ping .7s ease-out forwards; }
+@keyframes mic-ping { from { transform: scale(1); opacity: .85 } to { transform: scale(1.45); opacity: 0 } }
+.mic-bump { animation: mic-bump .38s cubic-bezier(.2,.9,.3,1.5); }
+@keyframes mic-bump { 0% { transform: scale(1.6); color: #d6337f } 100% { transform: scale(1) } }
+
+/* Ponto pulsando (algo novo esperando: retrato do mês) */
+
+.en-ping::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: en-ping 1.6s ease-out infinite; }
+@keyframes en-ping { from { transform: scale(1); opacity: .7 } to { transform: scale(2.6); opacity: 0 } }

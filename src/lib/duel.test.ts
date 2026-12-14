@@ -35,4 +35,12 @@ describe('duelo da semana', () => {
     expect(new Date(p[0].at).getDate()).toBe(14)
     expect(duelPrizes(input, at(13))).toHaveLength(0)
   })
+  it('minutos de inglês entram e 3 x 3 não paga', () => {
+    const base: DuelInput = { sessions: [{ at: at(9), seconds: 600 }], blocks: [iso(9)], practice: [{ date: iso(10), done: 5 }], dutyDays: [], rank: [] }
+    // semana passada (30/11 a 06/12) ganha em obrigatório, rank e inglês; esta ganha em minutos, blocos e questões
+    const input: DuelInput = { ...base, dutyDays: [iso(2)], rank: [{ at: at(2), delta: 10 }], english: [{ date: iso(3), seconds: 1200 }] }
+    expect(duelPrizes(input, at(15))).toHaveLength(0)
+    const won: DuelInput = { ...input, english: [{ date: iso(3), seconds: 1200 }, { date: iso(10), seconds: 2400 }] }
+    expect(duelPrizes(won, at(15))).toHaveLength(1)
+  })
 })

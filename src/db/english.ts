@@ -4,7 +4,7 @@ import { getKV, setKV, useKV } from './kv'
 import type { EnError, EnKind, EnLog, EnPhrase, EnSound, ReviewRating, Subject } from './types'
 import { addDays, toISODate } from '../lib/dates'
 import { scheduleNext } from '../lib/review'
-import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, addErrors, addToDay, englishDone, errTipo, flattenDay, normalizeEn, type EnglishState, type Foco, type Misheard, type SoundStat } from '../lib/english'
+import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, PORTRAIT_CAP, addErrors, addToDay, addWords, englishDone, errTipo, flattenDay, markDoorIn, normalizeEn, type Chapter, type DoorId, type DoorMark, type EnglishState, type Foco, type Misheard, type Portrait, type SoundStat } from '../lib/english'
 
 /** A matéria de Inglês (pelo nome; se não achar, a primeira de Idiomas). */
 export function englishSubjectId(subjects: Subject[]): string | undefined {
@@ -31,6 +31,10 @@ export async function saveEnglishLevel(level: number, placed = false) {
 export async function saveFoco(foco: Foco) {
   const cur = await getEnglishState()
   await setKV<EnglishState>(ENGLISH_KEY, { level: cur?.level ?? 2, ...cur, foco })
+}
+export async function saveImersao(on: boolean) {
+  const cur = await getEnglishState()
+  await setKV<EnglishState>(ENGLISH_KEY, { level: cur?.level ?? 2, ...cur, imersao: on })
 }
 
 /* ---------------- Registro do dia ---------------- */
@@ -167,4 +171,76 @@ export async function recentWork(n = 6): Promise<string[]> {
 /** As frases mais novas do banco (reserva do Repita comigo e da Escuta sem IA). */
 export async function latestPhrases(n: number): Promise<EnPhrase[]> {
   return (await db.enPhrases.orderBy('createdAt').reverse().limit(40).toArray()).filter((p) => p.en.split(/\s+/).length <= 14).slice(0, n)
+}
+
+/* ---------------- Portas com memória ---------------- */
+
+const DOOR_KEY = 'en-portas'
+export const useDoors = () => useKV<Record<string, DoorMark>>(DOOR_KEY, {})
+/** Guarda a última vez e a nota (0 a 1) de um treino. */
+export async function markDoor(id: DoorId, score: number, now = new Date()) {
+  await setKV(DOOR_KEY, markDoorIn(await getKV<Record<string, DoorMark>>(DOOR_KEY, {}), id, score, toISODate(now)))
+}
+
+/* ---------------- Retrato do mês ---------------- */
+
+const PORTRAIT_KEY = 'en-retratos'
+export const usePortraits = () => useKV<Portrait[]>(PORTRAIT_KEY, [])
+export async function savePortrait(p: Portrait) {
+  const list = await getKV<Portrait[]>(PORTRAIT_KEY, [])
+  await setKV(PORTRAIT_KEY, [p, ...list.filter((x) => x.d !== p.d)].slice(0, PORTRAIT_CAP))
+}
+
+/* ---------------- Palavras que você já usa ---------------- */
+
+const WORDS_KEY = 'en-palavras'
+export const useWords = () => useKV<Record<string, number>>(WORDS_KEY, {})
+/** Soma as palavras de uma fala dele (não da correção). Devolve quantas são novas. */
+export async function noteWords(text: string): Promise<string[]> {
+  if (!text.trim()) return []
+  const r = addWords(await getKV<Record<string, number>>(WORDS_KEY, {}), text)
+  await setKV(WORDS_KEY, r.map)
+  return r.fresh
+}
+
+/* ---------------- Histórias em série ---------------- */
+
+const SERIES_KEY = 'en-serie'
+export const useSeries = () => useKV<Record<string, Chapter[]>>(SERIES_KEY, {})
+export async function saveChapter(seriesId: string, ch: Chapter) {
+  const all = await getKV<Record<string, Chapter[]>>(SERIES_KEY, {})
+  const list = (all[seriesId] ?? []).filter((x) => x.n !== ch.n)
+  await setKV(SERIES_KEY, { ...all, [seriesId]: [...list, ch].sort((a, b) => a.n - b.n).slice(-30) })
+}
+
+/* ---------------- Códigos resolvidos (para explicar em inglês) ---------------- */
+
+export interface SolvedTask {
+  id: string
+  kind: 'code' | 'sql'
+  title: string
+  statement: string
+  code: string
+  lang: string
+  at: number
+}
+export async function solvedTasks(n = 12): Promise<SolvedTask[]> {
+  const [code, sql] = await Promise.all([db.code.filter((c) => c.solved && !!c.code.trim()).toArray(), db.sql.filter((c) => c.solved && !!c.code.trim()).toArray()])
+  return [
+    ...code.map((c) => ({ id: c.id, kind: 'code' as const, title: c.title, statement: c.statement, code: c.code, lang: c.lang === 'javascript' ? 'JavaScript' : 'Python', at: c.solvedAt ?? c.createdAt })),
+    ...sql.map((c) => ({ id: c.id, kind: 'sql' as const, title: c.title, statement: c.statement, code: c.code, lang: 'SQL', at: c.solvedAt ?? c.createdAt })),
+  ]
+    .sort((a, b) => b.at - a.at)
+    .slice(0, n)
+}
+export function useSolvedTasks(): SolvedTask[] | undefined {
+  return useLiveQuery(() => solvedTasks(), [])
+}
+
+/* ---------------- Para o chefão e o duelo ---------------- */
+
+/** Erros de gramática (não de som) dos últimos 7 dias. */
+export async function weekEnglishErrors(now = new Date()): Promise<EnError[]> {
+  const from = addDays(toISODate(now), -6)
+  return (await getKV<EnError[]>(ERR_KEY, [])).filter((e) => e.d >= from && !e.t.startsWith('som:'))
 }

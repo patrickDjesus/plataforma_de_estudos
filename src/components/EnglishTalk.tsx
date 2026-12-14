@@ -1,50 +1,52 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, BookmarkPlus, Check, Ear, Eye, Flag, Lightbulb, RotateCcw, Shuffle, Volume2, VolumeX, X } from 'lucide-react'
 import type { EnSound } from '../db/types'
-import { addPhrase, logEnglish, noteErrors, saveEnglishLevel } from '../db/english'
+import { addPhrase, logEnglish, markDoor, noteErrors, noteWords, saveChapter, saveEnglishLevel, useSeries } from '../db/english'
+import { toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { SCENE_TURNS, cefrIndex, countWords, parseMisheard, parseSound, pullLevel, retellPrompt, sceneFeedbackPrompt, sceneTurnPrompt, scenesFor, storyPrompt, storyTheme, type Foco, type Misheard, type Scene, type Turn } from '../lib/english'
+import { SCENE_TURNS, cefrIndex, chapterPrompt, chapterStatus, countWords, parseMisheard, parseSound, pullLevel, retellPrompt, sceneFeedbackPrompt, sceneTurnPrompt, scenesFor, seriesFor, storyPrompt, storyTheme, type Foco, type Misheard, type Scene, type Turn } from '../lib/english'
 import { Capybara } from './Capybara'
 import { Spinner } from './Voice'
 import { Btn, Ring } from './ui'
 import { EN_COLOR, EnBtn, ListenButton, SayIt, aiMsg, needAI, useSpeaker } from './EnglishKit'
-import { TalkArt, WorkArt } from './EnglishArt'
+import { SceneFace } from './EnglishPeople'
 import { MisheardList, SaidLike, rememberSound } from './EnglishSound'
 import { SpeakRecorder, type Spoken } from './EnglishDrills'
 
 /* ---------------- Correção (conversa e reconto) ---------------- */
 
-interface Erro {
+export interface Erro {
   de: string
   para: string
   porque: string
   tipo?: unknown
 }
-interface Frase {
+export interface Frase {
   pt: string
   en: string
   say?: EnSound
 }
-const parseErros = (x: unknown): Erro[] =>
+export const parseErros = (x: unknown): Erro[] =>
   (Array.isArray(x) ? x : [])
     .map((e: { de?: unknown; para?: unknown; porque?: unknown; tipo?: unknown }) => ({ de: String(e?.de ?? '').trim(), para: String(e?.para ?? '').trim(), porque: String(e?.porque ?? '').trim(), tipo: e?.tipo }))
     .filter((e) => e.para)
     .slice(0, 3)
-const parseFrases = (x: unknown): Frase[] =>
+export const parseFrases = (x: unknown): Frase[] =>
   (Array.isArray(x) ? x : [])
     .map((e: { pt?: unknown; en?: unknown; fala?: unknown }) => ({ pt: String(e?.pt ?? '').trim(), en: String(e?.en ?? '').trim(), say: parseSound({ fala: e?.fala }) }))
     .filter((e) => e.pt && e.en)
     .slice(0, 3)
 
-const notaColor = (n: number) => (n >= 8 ? '#0f8a63' : n >= 6 ? '#e8930b' : '#e11d48')
+export const notaColor = (n: number) => (n >= 8 ? '#0f8a63' : n >= 6 ? '#e8930b' : '#e11d48')
 
-function Feedback({ nota, comentario, corrigido, erros, frases, misheard, children }: { nota: number | null; comentario: string; corrigido?: string; erros: Erro[]; frases: Frase[]; misheard: Misheard[]; children?: React.ReactNode }) {
+export function Feedback({ nota, comentario, corrigido, erros, frases, misheard, ringLabel, children }: { nota: number | null; comentario: string; corrigido?: string; erros: Erro[]; frases: Frase[]; misheard: Misheard[]; ringLabel?: string; children?: React.ReactNode }) {
   return (
     <div className="en-rise space-y-4">
       <div className="flex items-center gap-4">
         {nota !== null && (
           <Ring value={nota / 10} size={84} stroke={8} color={notaColor(nota)}>
-            <span className="font-display text-2xl font-extrabold tabular-nums">{String(nota).replace('.', ',')}</span>
+            <span className="font-display text-2xl leading-none font-extrabold tabular-nums">{String(nota).replace('.', ',')}</span>
+            {ringLabel && <span className="mt-0.5 text-[10px] font-bold text-muted">{ringLabel}</span>}
           </Ring>
         )}
         {comentario && <p className="min-w-0 flex-1 text-[15px] font-semibold text-slate-700">{comentario}</p>}
@@ -116,7 +118,7 @@ export function ScenePicker({ level, foco, onPick }: { level: number; foco: Foco
     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
       {scenesFor(level, foco).map((s) => (
         <button key={s.id} onClick={() => onPick(s)} className="cl-door en-hov flex items-center gap-2.5 rounded-2xl border-2 border-line bg-white p-2.5 text-left hover:border-[#f3a6dc]">
-          {s.work ? <WorkArt size={42} /> : <TalkArt size={42} />}
+          <SceneFace id={s.id} size={44} />
           <span className="min-w-0 text-[14px] leading-tight font-bold">{s.title}</span>
         </button>
       ))}
@@ -146,6 +148,9 @@ export function RolePlay({ scene, level, onClose, onOther }: { scene: Scene; lev
   const box = useRef<HTMLDivElement>(null)
   const pending = useRef<{ history: Turn[]; last: boolean } | null>(null)
   const mine = msgs.filter((m) => m.who === 'eu').length
+  const lastMendi = msgs.map((m) => m.who).lastIndexOf('mendi')
+  const [talking, setTalking] = useState(false)
+  useEffect(() => (sp ? sp.onState(setTalking) : undefined), [sp])
 
   useEffect(() => {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' })
@@ -183,6 +188,8 @@ export function RolePlay({ scene, level, onClose, onOther }: { scene: Scene; lev
       const words = history.filter((t) => t.who === 'eu').reduce((n, t) => n + countWords(t.text), 0)
       void logEnglish('conversa', { seconds: Math.min(1800, (Date.now() - t0.current) / 1000), items: 1, words })
       void noteErrors(f.erros, f.misheard)
+      void noteWords(history.filter((t) => t.who === 'eu').map((t) => t.text).join(' '))
+      void markDoor('conversa', (f.nota ?? 5) / 10)
       for (const p of f.frases) {
         rememberSound(p.en, p.say)
         void addPhrase({ pt: p.pt, en: p.en, say: p.say, source: 'conversa' })
@@ -243,8 +250,9 @@ export function RolePlay({ scene, level, onClose, onOther }: { scene: Scene; lev
   return (
     <div ref={box}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#fdeefa] px-3 py-1 text-[13px] font-semibold text-[#9d1386]">
-          <Flag size={13} /> {scene.goal}
+        <SceneFace id={scene.id} size={30} talking={talking && msgs.length > 0} />
+        <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-[#fdeefa] px-3 py-1 text-[13px] font-semibold text-[#9d1386]">
+          <Flag size={13} className="shrink-0" /> {scene.goal}
         </span>
         <span className="ml-auto flex items-center gap-1" aria-label={`${mine} de ${SCENE_TURNS}`}>
           {Array.from({ length: SCENE_TURNS }, (_, i) => (
@@ -262,9 +270,7 @@ export function RolePlay({ scene, level, onClose, onOther }: { scene: Scene; lev
         {msgs.map((m, i) =>
           m.who === 'mendi' ? (
             <div key={i} className="en-rise flex items-end gap-2">
-              <span className="shrink-0">
-                <Capybara pose="acenando" size={38} />
-              </span>
+              <SceneFace id={scene.id} size={38} talking={talking && i === lastMendi} />
               <div className="max-w-[82%]">
                 <div className="rounded-2xl rounded-bl-md border border-line bg-white px-3.5 py-2.5 text-[15px] leading-snug shadow-[0_6px_14px_-12px_rgba(16,24,40,.5)]">{m.text}</div>
                 {showPt.has(i) && m.pt && <div className="mt-1 px-1 text-xs text-muted italic">{m.pt}</div>}
@@ -288,7 +294,7 @@ export function RolePlay({ scene, level, onClose, onOther }: { scene: Scene; lev
         )}
         {busy && (
           <div className="flex items-end gap-2">
-            <Capybara pose="pensando" size={38} />
+            <SceneFace id={scene.id} size={38} />
             <div className="rounded-2xl rounded-bl-md border border-line bg-white px-4 py-3">
               <svg width="34" height="10" viewBox="0 0 34 10" className="cl-dots" aria-label="Escrevendo">
                 <circle cx="5" cy="5" r="3.4" fill="#b5179e" />
@@ -362,10 +368,23 @@ interface Story {
   titulo: string
   texto: string
   ideias: string[]
+  /** Capítulo da série (sem = história avulsa). */
+  cap?: number
+  resumo?: string
 }
 
 /** Lê ou ouve uma história curta e reconta com as suas palavras. */
 export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foco; onClose: () => void }) {
+  const series = seriesFor(foco)
+  const allSeries = useSeries()
+  const today = toISODate(new Date())
+  const chs = allSeries?.[series.id] ?? []
+  const status = chapterStatus(chs, today)
+  // capítulo da semana primeiro (quando ainda não fez); depois, histórias avulsas
+  const [serie, setSerie] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (serie === null && allSeries !== undefined) setSerie(chapterStatus(allSeries[series.id] ?? [], today).open)
+  }, [allSeries]) // eslint-disable-line react-hooks/exhaustive-deps
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1000))
   const [story, setStory] = useState<Story | null>(null)
   const [error, setError] = useState('')
@@ -380,6 +399,7 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
   const box = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    if (serie === null) return
     let alive = true
     setStory(null)
     setError('')
@@ -387,10 +407,11 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
     setFb(null)
     setSpoken(null)
     setPeek(false)
+    const cap = serie ? status.next : undefined
     ;(async () => {
       const ai = await needAI()
-      const o = await ai.json<{ titulo?: unknown; texto?: unknown; ideias?: unknown }>(storyPrompt(level, storyTheme(foco, seed)), { fresh: true })
-      const s: Story = { titulo: String(o?.titulo ?? '').trim(), texto: String(o?.texto ?? '').trim(), ideias: (Array.isArray(o?.ideias) ? o.ideias : []).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 6) }
+      const o = await ai.json<{ titulo?: unknown; texto?: unknown; ideias?: unknown; resumo?: unknown }>(cap ? chapterPrompt(series, cap, chs, level) : storyPrompt(level, storyTheme(foco, seed)), { fresh: true })
+      const s: Story = { titulo: String(o?.titulo ?? '').trim(), texto: String(o?.texto ?? '').trim(), ideias: (Array.isArray(o?.ideias) ? o.ideias : []).map((x) => String(x ?? '').trim()).filter(Boolean).slice(0, 6), cap, resumo: String(o?.resumo ?? '').trim() }
       if (!s.texto) throw new Error('vazio')
       return s
     })()
@@ -403,7 +424,11 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
     return () => {
       alive = false
     }
-  }, [seed]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [seed, serie]) // eslint-disable-line react-hooks/exhaustive-deps
+  const avulsa = () => {
+    setSerie(false)
+    setSeed((x) => x + 1)
+  }
 
   const grade = async (s: Spoken) => {
     if (!story) return
@@ -419,6 +444,9 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
       setStep('nota')
       void logEnglish('reconto', { seconds: readSecs.current + s.seconds, items: 1, words: countWords(s.text), speakSeconds: s.typed ? 0 : s.seconds, stuck: s.stuck })
       void noteErrors(f.erros, f.misheard)
+      void noteWords(s.text)
+      void markDoor('reconto', (f.nota ?? 5) / 10)
+      if (story.cap) void saveChapter(series.id, { n: story.cap, d: today, titulo: story.titulo, resumo: story.resumo || story.titulo, nota: f.nota ?? undefined })
       for (const p of f.frases) {
         rememberSound(p.en, p.say)
         void addPhrase({ pt: p.pt, en: p.en, say: p.say, source: 'reconto' })
@@ -442,6 +470,11 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
         <EnBtn onClick={() => setSeed((x) => x + 1)}>
           <RotateCcw size={16} className="act-ic act-spin" /> Tentar de novo
         </EnBtn>
+        {serie && (
+          <Btn variant="muted" className="ml-2" onClick={avulsa}>
+            Outra história
+          </Btn>
+        )}
       </div>
     )
   if (!story)
@@ -454,6 +487,20 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
       </div>
     )
 
+  const seriesPill = story.cap ? (
+    <span className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#fff1d6] px-3 py-1 text-[12.5px] font-extrabold text-[#b45309]">
+      <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#f08c00] px-1 text-[11px] text-white tabular-nums">{story.cap}</span>
+      {series.title}
+    </span>
+  ) : status.open ? (
+    <button onClick={() => (setSerie(true), setSeed((x) => x + 1))} className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#fff1d6] px-3 py-1 text-[12.5px] font-extrabold text-[#b45309] transition hover:-translate-y-0.5">
+      {series.title} · Cap. {status.next} <ArrowRight size={13} />
+    </button>
+  ) : (
+    <span className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#f6f7fa] px-3 py-1 text-[12px] font-bold text-muted">
+      {series.title} · Cap. {status.next} em {status.inDays} {status.inDays === 1 ? 'dia' : 'dias'}
+    </span>
+  )
   const text = (
     <div className="rounded-2xl bg-[#fff8ea] p-4 sm:p-5">
       <div className="mb-2 flex items-center gap-2">
@@ -469,6 +516,7 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
     <div ref={box}>
       {step === 'ler' && (
         <div>
+          {seriesPill}
           {text}
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <EnBtn
@@ -484,7 +532,7 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
             <button onClick={() => setOnlyListen((v) => !v)} aria-pressed={onlyListen} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold transition ${onlyListen ? 'bg-[#16181d] text-white' : 'bg-[#f1f2f5] text-slate-600 hover:bg-[#e8e9ee]'}`}>
               <Ear size={14} /> Só ouvir
             </button>
-            <button onClick={() => setSeed((x) => x + 1)} className="ml-auto grid h-9 w-9 place-items-center rounded-xl text-muted hover:bg-[#f1f3f8] hover:text-ink" aria-label="Outra história" title="Outra história">
+            <button onClick={avulsa} className="ml-auto grid h-9 w-9 place-items-center rounded-xl text-muted hover:bg-[#f1f3f8] hover:text-ink" aria-label="Outra história" title="Outra história">
               <Shuffle size={17} />
             </button>
           </div>
@@ -527,7 +575,7 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
           </Feedback>
           {peek && <div className="en-rise mt-4">{text}</div>}
           <div className="mt-5 flex flex-wrap gap-2">
-            <EnBtn big onClick={() => setSeed((x) => x + 1)}>
+            <EnBtn big onClick={avulsa}>
               <Shuffle size={18} className="act-ic act-spin" /> Outra história
             </EnBtn>
             {!peek && (

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, BookmarkPlus, Check, Lightbulb, Loader2, Mic, RotateCcw, Shuffle, Square } from 'lucide-react'
+import { ArrowRight, BookmarkPlus, Check, Lightbulb, Loader2, Mic, Plus, RotateCcw, Shuffle, Square } from 'lucide-react'
 import type { EnKind, EnPhrase, EnSound } from '../db/types'
-import { addPhrase, logEnglish, noteErrors, ratePhrase, recentWork } from '../db/english'
+import { addPhrase, logEnglish, markDoor, noteErrors, noteWords, ratePhrase, recentWork } from '../db/english'
 import { getVoice, VOICE_ERRORS, type VoiceEngine } from '../lib/voice'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { STUCK_GAP_MS, pickThemes, type Foco, TRANSLATE_SECONDS, bridgePrompt, cefrIndex, countWords, judgePrompt, localCheck, parseMisheard, parseSound, phraseRating, recallPrompt, speakPrompt, translatePrompt, wpmOf, type Misheard, type Verdict } from '../lib/english'
@@ -429,11 +429,25 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
   }
 
   const left = Math.max(0, Math.ceil(seconds - elapsed))
+  const wc = countWords(`${finals} ${partial}`)
+  // microfone vivo: anel pulsa e o contador pula a cada palavra nova
   const ring = (
-    <Ring value={state === 'idle' ? 1 : left / seconds} size={128} stroke={10} color={left <= 10 && state !== 'idle' ? '#e11d48' : EN_COLOR}>
-      <span className="font-display text-3xl font-extrabold tabular-nums">{state === 'idle' ? seconds : left}</span>
-      <span className="text-[11px] font-bold text-muted">seg</span>
-    </Ring>
+    <div className="relative shrink-0">
+      {state === 'rec' && wc > 0 && <span key={wc} className="mic-ping pointer-events-none absolute inset-1 rounded-full" />}
+      <Ring value={state === 'idle' ? 1 : left / seconds} size={128} stroke={10} color={left <= 10 && state !== 'idle' ? '#e11d48' : EN_COLOR}>
+        <span className="font-display text-3xl font-extrabold tabular-nums">{state === 'idle' ? seconds : left}</span>
+        <span className="text-[11px] font-bold text-muted">seg</span>
+      </Ring>
+    </div>
+  )
+  const counter = (
+    <span>
+      <b key={wc} className="mic-bump inline-block font-display text-[15px] font-extrabold text-ink tabular-nums">
+        {wc}
+      </b>{' '}
+      {wc === 1 ? 'palavra' : 'palavras'}
+      {stuck ? ` · travou ${stuck}x` : ''}
+    </span>
   )
   const header = (
     <div className="mb-4 flex items-start gap-3">
@@ -471,7 +485,7 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
               className="w-full resize-none rounded-2xl border border-line bg-white p-4 text-[15px] leading-relaxed outline-none focus:border-[#6a3fd6]"
             />
             <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
-              <span>{countWords(finals)} palavras{stuck ? ` · travou ${stuck}x` : ''}</span>
+              {counter}
               {state === 'rec' && (
                 <EnBtn tone="rosa" onClick={end} disabled={countWords(finals) < 3}>
                   <Check size={16} strokeWidth={3} className="act-ic act-wiggle" /> Terminar
@@ -506,7 +520,7 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
               <div className="mt-2 flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-xs text-muted">
                   <MicBars on={hearing && state === 'rec'} />
-                  {countWords(`${finals} ${partial}`)} palavras{stuck ? ` · travou ${stuck}x` : ''}
+                  {counter}
                 </span>
                 {state === 'rec' ? (
                   <Btn variant="muted" onClick={() => (setState('ending'), engine?.stop())}>
@@ -535,8 +549,9 @@ export interface SpeakFeedback {
 }
 
 /** Fala de 1 minuto completa: grava, a Mendi corrige, as frases que faltaram vão pro banco. */
-export function SpeakDrill({ level, theme, onShuffle, onDone }: { level: number; theme: string; onShuffle?: () => void; onDone: (r: { seconds: number; heard: number | null }) => void }) {
+export function SpeakDrill({ level, theme, onShuffle, onDone, kind = 'fala', onGraded }: { level: number; theme: string; onShuffle?: () => void; onDone: (r: { seconds: number; heard: number | null }) => void; kind?: 'fala' | 'retrato'; onGraded?: (s: Spoken, f: SpeakFeedback) => void }) {
   const [spoken, setSpoken] = useState<Spoken | null>(null)
+  const [fresh, setFresh] = useState(0)
   const [fb, setFb] = useState<SpeakFeedback | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -567,11 +582,14 @@ export function SpeakDrill({ level, theme, onShuffle, onDone }: { level: number;
       setView('escrito')
       for (const p of f.frases) {
         rememberSound(p.en, p.say)
-        void addPhrase({ pt: p.pt, en: p.en, say: p.say, source: 'fala' })
+        void addPhrase({ pt: p.pt, en: p.en, say: p.say, source: kind })
       }
       void noteErrors(f.erros, f.misheard)
       const words = countWords(s.text)
-      void logEnglish('fala', { seconds: s.seconds, items: 1, words, speakSeconds: s.seconds, stuck: s.stuck })
+      void logEnglish(kind, { seconds: s.seconds, items: 1, words, speakSeconds: s.typed ? 0 : s.seconds, stuck: s.stuck })
+      void noteWords(s.text).then((w) => setFresh(w.length))
+      void markDoor(kind, kind === 'retrato' ? 1 : Math.max(0.1, 1 - f.erros.length * 0.15 - Math.min(5, s.stuck) * 0.06))
+      onGraded?.(s, f)
       playSfx('ok')
       const [x, y] = centerOf(box.current)
       confetti(x, y, 40, ['#6a3fd6', '#ffd34d', '#ffffff', '#e66fb5'])
@@ -617,6 +635,11 @@ export function SpeakDrill({ level, theme, onShuffle, onDone }: { level: number;
         {stat(Math.round(spoken.seconds), 'segundos')}
         {stat(spoken.stuck, 'travadas')}
       </div>
+      {fresh > 0 && (
+        <div className="mic-bump mb-4 inline-flex items-center gap-1.5 rounded-full bg-[#eafaf3] px-3 py-1 text-[12.5px] font-extrabold text-[#0f8a63]">
+          <Plus size={13} strokeWidth={3} /> {fresh} {fresh === 1 ? 'palavra nova' : 'palavras novas'}
+        </div>
+      )}
       {words < 5 ? (
         <div className="py-2 text-center">
           <p className="mb-3 text-sm text-muted">Quase nada foi captado.</p>
@@ -798,6 +821,7 @@ export function BridgeCard({ level, compact = false, bare = false }: { level: nu
         /* ok */
       }
       void logEnglish('ponte', { seconds: Math.min(120, t0.current ? (Date.now() - t0.current) / 1000 : 30), items: 1 })
+      void markDoor('ponte', 1)
       t0.current = 0
     } catch (e) {
       setError(aiMsg(e))

@@ -9,6 +9,8 @@ import { AIError, getAI } from '../lib/ai'
 import { BOSS_FAST_MS, BOSS_HP, BOSS_KEY, BOSS_LIVES, BOSS_PRIZE, BOSS_QUESTIONS, BOSS_TRIES, hitOf, isSunday, saveBoss, type BossRun } from '../lib/boss'
 import type { RushQ } from '../lib/rush'
 import { genMultipla } from '../lib/quizGen'
+import { BOSS_EN_MAX, bossEnglishPrompt, parseBossEnglish } from '../lib/english'
+import { englishSubjectId, getEnglishState, weekEnglishErrors } from '../db/english'
 import { POINTS } from '../lib/rank'
 import { weekStart } from '../lib/duel'
 import { toISODate } from '../lib/dates'
@@ -62,6 +64,49 @@ function useWeekFocus() {
   return f
 }
 
+function useEnglishWeekErrors() {
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    void weekEnglishErrors()
+      .then((l) => setN(l.length))
+      .catch(() => undefined)
+  }, [])
+  return n
+}
+
+/** Até 3 questões dos erros de inglês da semana (precisa de 2 erros ou mais). */
+async function englishBossQs(ai: NonNullable<Awaited<ReturnType<typeof getAI>>>, subjectId: string | undefined): Promise<RushQ[]> {
+  const errs = await weekEnglishErrors()
+  if (errs.length < 2) return []
+  const level = (await getEnglishState())?.level ?? 2
+  const n = Math.min(BOSS_EN_MAX, errs.length)
+  const o = await ai.json<unknown>(bossEnglishPrompt(errs, level, n), { tier: 'quick', fresh: true })
+  return parseBossEnglish(o, n).map((q, i) => ({
+    id: `en-${Date.now()}-${i}`,
+    materia: subjectId ?? '',
+    topico: 'Inglês',
+    conceito: 'Seus erros de inglês',
+    tipo: 'teoria',
+    formato: 'multipla',
+    enunciado: q.enunciado,
+    alternativas: q.alternativas,
+    correta: q.correta,
+    gabarito: q.alternativas[q.correta],
+    unidade: '',
+    valor: null,
+    tolerancia: 0,
+    resolucao: q.explicacao,
+    erros: [],
+    ideia: q.explicacao,
+    dica: '',
+    dificuldade: 5,
+    kind: 'nova',
+    family: `en-boss-${i}`,
+    gen: 0,
+    boss: true,
+  }))
+}
+
 /** Cartão do Início: no domingo chama para a luta; nos outros dias avisa o que vai cair. */
 export function SundayBossCard() {
   const navigate = useNavigate()
@@ -76,7 +121,8 @@ export function SundayBossCard() {
   const allTopics = useTopics()
   const subjects = useSubjects()
   const names = (focus ?? []).flatMap((f) => f.topicIds.map((id) => allTopics.find((t) => t.id === id)?.name).filter((n): n is string => !!n))
-  const chips = [...new Set(names.length ? names : (focus ?? []).map((f) => subjects.find((s) => s.id === f.id)?.name).filter((n): n is string => !!n))]
+  const enErrs = useEnglishWeekErrors()
+  const chips = [...new Set([...(names.length ? names : (focus ?? []).map((f) => subjects.find((s) => s.id === f.id)?.name).filter((n): n is string => !!n)), ...(enErrs >= 2 ? ['Seus erros de inglês'] : [])])]
   return (
     <div className="relative flex h-full flex-col overflow-hidden rounded-[20px] p-4 text-white sm:p-5" style={{ background: 'radial-gradient(120% 120% at 100% 0%, #7b4dff 0%, #3a1d8f 55%, #1a0f45 100%)' }}>
       <div className="flex items-center gap-3">
@@ -154,8 +200,15 @@ export function SundayBossPage() {
       if (!ai) throw new AIError('unavailable', 'A IA só funciona com o Mendonça aberto pelo claude.ai.')
       const list = focus && focus.length ? focus : subjects.slice(0, 3).map((s) => ({ id: s.id, topicIds: [] as string[], weight: 1 }))
       const levelText = settings.targetExam ? `estilo ${settings.targetExam}, nível de prova` : 'nível de prova, exigente'
-      const out = (await Promise.all([6, 8].map((level) => genMultipla(ai, { subjects: list.map((f) => ({ id: f.id, topicIds: f.topicIds })), level, n: 5, levelText, subjName, topicName })))).flat()
-      if (out.length < 6) throw new AIError('empty_completion', 'O chefão não apareceu direito. Tente de novo.')
+      const enSub = englishSubjectId(subjects)
+      const [main, en] = await Promise.all([
+        Promise.all([6, 8].map((level) => genMultipla(ai, { subjects: list.map((f) => ({ id: f.id, topicIds: f.topicIds })), level, n: 5, levelText, subjName, topicName }))).then((x) => x.flat()),
+        englishBossQs(ai, enSub).catch(() => [] as RushQ[]),
+      ])
+      if (main.length < 6) throw new AIError('empty_completion', 'O chefão não apareceu direito. Tente de novo.')
+      // As de inglês entram espalhadas no meio (sem passar de 10)
+      const out = main.slice(0, BOSS_QUESTIONS - en.length)
+      en.forEach((q, k) => out.splice(Math.min(out.length, 2 + k * 3), 0, q))
       answers.current = []
       setQs(out.slice(0, BOSS_QUESTIONS))
       setI(0)
@@ -181,6 +234,7 @@ export function SundayBossPage() {
     await saveBoss(run)
     const rows = new Map<string, { subjectId: string; topicId?: string; done: number; correct: number }>()
     list.forEach((q, k) => {
+      if (!q.materia) return
       const key = `${q.materia}|${q.topicId ?? ''}`
       const r = rows.get(key) ?? { subjectId: q.materia, topicId: q.topicId, done: 0, correct: 0 }
       r.done++
@@ -188,7 +242,7 @@ export function SundayBossPage() {
       rows.set(key, r)
     })
     await logSimulado([...rows.values()]).catch(() => undefined)
-    await Promise.all(list.map((q, k) => (answers.current[k] === q.correta ? null : logSimuladoError(q, answers.current[k])))).catch(() => undefined)
+    await Promise.all(list.map((q, k) => (answers.current[k] === q.correta || !q.materia ? null : logSimuladoError(q, answers.current[k])))).catch(() => undefined)
     if (won) {
       playSfx('ok')
       const [x, y] = centerOf(box.current)
@@ -325,8 +379,7 @@ export function SundayBossPage() {
       </div>
       <div key={q.id} className="page-in rounded-[22px] border border-line bg-white p-5 sm:p-7">
         <div className="mb-3 text-xs font-bold text-muted">
-          {subjName(q.materia)}
-          {q.topico ? ` · ${q.topico}` : ''}
+          {q.family.startsWith('en-boss') ? 'Inglês · seus erros da semana' : `${subjName(q.materia)}${q.topico ? ` · ${q.topico}` : ''}`}
         </div>
         <MathText text={q.enunciado} className="mb-5 text-[17px] leading-relaxed font-semibold whitespace-pre-wrap" />
         <div className="grid gap-2">

@@ -304,30 +304,67 @@ const TOWERS: [number, number, number][] = [
   [870, 96, 40],
   [914, 66, 52],
 ]
-export const englishScene = (
-  <>
-    <path d="M560 190 Q760 140 960 160 T1200 146 V190 Z" fill="#fff" opacity=".12" />
-    {/* avião */}
-    <g className="sc-plane">
-      <path d="M600 44 l34 -4 l14 -10 h7 l-7 12 l18 -2 l6 -6 h5 l-3 9 l3 9 h-5 l-6 -6 l-18 -2 l7 12 h-7 l-14 -10 z" fill="#fff" opacity=".9" />
-    </g>
-    {/* prédios */}
-    {TOWERS.map(([x, h, w], i) => (
-      <g key={x}>
-        <rect x={x} y={190 - h} width={w} height={h} rx="5" fill="#fff" opacity={i % 2 ? 0.2 : 0.27} />
-        {Array.from({ length: Math.floor((h - 18) / 18) * 2 }, (_, j) => {
-          const col = j % 2
-          const row = Math.floor(j / 2)
-          return <rect key={j} className={(i + j) % 3 === 0 ? 'sc-glow' : undefined} style={{ animationDelay: `${(i * 0.37 + j * 0.21) % 2.4}s` }} x={x + 8 + col * (w - 24)} y={190 - h + 12 + row * 18} width="8" height="9" rx="2" fill="#ffe27a" opacity={(i + j) % 4 === 0 ? 0.95 : 0.45} />
-        })}
+/** Ordem em que os prédios aparecem (um a mais por nível). */
+const TOWER_ORDER = [0, 2, 4, 6, 1, 5, 3, 7]
+const towerWins = (h: number) => Math.floor((h - 18) / 18) * 2
+/** Cidade que acende: prédios = nível (A1 4 … C1 8), janelas acesas = horas de inglês; o próximo prédio fica em obra. */
+export function englishCity(hours: number, level: number) {
+  const towers = Math.min(8, Math.max(4, 3 + Math.floor(level)))
+  const shown = new Set(TOWER_ORDER.slice(0, towers))
+  const next = TOWER_ORDER[towers]
+  // acende prédio por prédio, de baixo para cima, na ordem em que apareceram
+  let left = Math.max(0, Math.floor(hours))
+  const lit = new Map<number, number>()
+  for (const i of TOWER_ORDER.slice(0, towers)) {
+    const n = towerWins(TOWERS[i][1])
+    lit.set(i, Math.min(n, left))
+    left -= Math.min(n, left)
+  }
+  return (
+    <>
+      <path d="M560 190 Q760 140 960 160 T1200 146 V190 Z" fill="#fff" opacity=".12" />
+      <g className="sc-plane">
+        <path d="M600 44 l34 -4 l14 -10 h7 l-7 12 l18 -2 l6 -6 h5 l-3 9 l3 9 h-5 l-6 -6 l-18 -2 l7 12 h-7 l-14 -10 z" fill="#fff" opacity=".9" />
       </g>
-    ))}
-    <rect x="937" y="110" width="4" height="16" rx="2" fill="#fff" opacity=".35" />
-    {bubble(640, 22, 62, 'Hi!', 0)}
-    {bubble(760, 48, 130, "What's up?", 1.6, 'r')}
-    {bubble(880, 6, 96, 'Let’s go!', 3.2)}
-    {sparkle(740, 18, 6, 0.4, '#fff')}
-    {sparkle(960, 60, 7, 1.1)}
-    {sparkle(1170, 40, 7, 0.8)}
-  </>
-)
+      {TOWERS.map(([x, h, w], i) => {
+        if (i === next) {
+          // obra: contorno tracejado e guindaste
+          const top = 190 - h
+          return (
+            <g key={x}>
+              <rect x={x} y={top} width={w} height={h} rx="5" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="2" strokeDasharray="5 5" />
+              <path d={`M${x + w / 2} 190 V${top - 26} M${x - 14} ${top - 22} H${x + w + 18} M${x + w / 2} ${top - 26} L${x - 14} ${top - 22} M${x + w / 2} ${top - 26} L${x + w + 18} ${top - 22}`} stroke="#ffe27a" strokeOpacity=".85" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+              <g className="sc-crane" style={{ transformOrigin: `${x + w + 12}px ${top - 22}px` }}>
+                <path d={`M${x + w + 12} ${top - 22} v18`} stroke="#fff" strokeOpacity=".7" strokeWidth="1.6" />
+                <rect x={x + w + 6} y={top - 5} width="12" height="8" rx="2" fill="#ffe27a" opacity=".9" />
+              </g>
+            </g>
+          )
+        }
+        if (!shown.has(i)) return null
+        const n = towerWins(h)
+        const on = lit.get(i) ?? 0
+        return (
+          <g key={x}>
+            <rect x={x} y={190 - h} width={w} height={h} rx="5" fill="#fff" opacity={i % 2 ? 0.2 : 0.27} />
+            {Array.from({ length: n }, (_, j) => {
+              const col = j % 2
+              const row = Math.floor(j / 2)
+              // j conta de baixo para cima
+              const isOn = j < on
+              const y = 190 - 12 - 9 - row * 18
+              return <rect key={j} className={isOn && (i + j) % 3 === 0 ? 'sc-glow' : undefined} style={isOn ? { animationDelay: `${(i * 0.37 + j * 0.21) % 2.4}s` } : undefined} x={x + 8 + col * (w - 24)} y={y} width="8" height="9" rx="2" fill={isOn ? '#ffe27a' : '#fff'} opacity={isOn ? ((i + j) % 4 === 0 ? 0.95 : 0.7) : 0.16} />
+            })}
+          </g>
+        )
+      })}
+      {shown.has(7) && <rect x="937" y="110" width="4" height="16" rx="2" fill="#fff" opacity=".35" />}
+      {bubble(640, 22, 62, 'Hi!', 0)}
+      {bubble(760, 48, 130, "What's up?", 1.6, 'r')}
+      {bubble(880, 6, 96, 'Let’s go!', 3.2)}
+      {sparkle(740, 18, 6, 0.4, '#fff')}
+      {sparkle(960, 60, 7, 1.1)}
+      {sparkle(1170, 40, 7, 0.8)}
+    </>
+  )
+}

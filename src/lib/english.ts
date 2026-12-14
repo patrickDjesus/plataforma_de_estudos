@@ -3,6 +3,7 @@
  * Foco em produzir: você pensa em português e diz em inglês, com correção na hora.
  */
 import type { EnDay, EnError, EnLog, EnSound, ReviewRating } from '../db/types'
+import { fromISODate, weekIdOf } from './dates'
 
 /* ---------------- Nível ---------------- */
 
@@ -20,6 +21,8 @@ export interface EnglishState {
   level: number
   placedAt?: number
   foco?: Foco
+  /** Modo imersão (a partir do B1): a Mendi fala em inglês no site. */
+  imersao?: boolean
 }
 
 export const clampLevel = (n: number) => Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.round(n * 1000) / 1000))
@@ -177,7 +180,7 @@ export function englishMaestria(logs: Pick<EnLog, 'kind' | 'items' | 'correct'>[
   for (const l of logs) {
     if (l.kind === 'treino') p += 5 * (l.items ?? 0)
     if (l.kind === 'traducao' || l.kind === 'frases') p += l.correct ?? 0
-    if (l.kind === 'fala' || l.kind === 'conversa' || l.kind === 'reconto') p += 2 * (l.items ?? 0)
+    if (l.kind === 'fala' || l.kind === 'conversa' || l.kind === 'reconto' || l.kind === 'retrato' || l.kind === 'codigo') p += 2 * (l.items ?? 0)
     if (l.kind === 'eco' || l.kind === 'sons' || l.kind === 'escuta' || l.kind === 'pedacos' || l.kind === 'erros') p += Math.ceil((l.correct ?? 0) / 2)
   }
   return Math.min(40, p)
@@ -1055,3 +1058,282 @@ export const OUTSIDE = [
   { id: 'leitura', label: 'Leitura' },
 ] as const
 export type OutsideKind = (typeof OUTSIDE)[number]['id']
+
+
+/* =====================================================================
+ * v120: portas com memória, retrato do mês, palavras que você usa,
+ * histórias em série, explicar código, escuta com vozes, chefão, cidade.
+ * ===================================================================== */
+
+const dayDiff = (from: string, to: string) => Math.round((fromISODate(to).getTime() - fromISODate(from).getTime()) / 86400000)
+
+/* ---------------- Portas dos treinos (memória) ---------------- */
+
+export type DoorId = 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte' | 'retrato' | 'codigo'
+/** Última vez numa porta: dia, nota de 0 a 1 e quantas vezes já fez. */
+export interface DoorMark {
+  d: string
+  s: number
+  n: number
+}
+/** Dias sem abrir para a porta mostrar "há N dias". */
+export const DOOR_STALE = 5
+export const starsOf = (s: number) => (s >= 0.85 ? 3 : s >= 0.6 ? 2 : s > 0 ? 1 : 0)
+export function markDoorIn(all: Record<string, DoorMark>, id: DoorId, score: number, today: string): Record<string, DoorMark> {
+  const cur = all[id]
+  return { ...all, [id]: { d: today, s: Math.max(0, Math.min(1, Math.round(score * 100) / 100)), n: (cur?.n ?? 0) + 1 } }
+}
+/** Dias desde a última vez (null = nunca). */
+export const doorAge = (m: DoorMark | undefined, today: string) => (m ? Math.max(0, dayDiff(m.d, today)) : null)
+
+/* ---------------- Retrato do mês: você contra você de 30 dias atrás ---------------- */
+
+/** Sempre o mesmo tema, para dar para comparar mês a mês. */
+export const PORTRAIT_THEME = 'Fale sobre você: quem você é, o que estuda, como é sua rotina e o que quer para o futuro.'
+export const PORTRAIT_DAYS = 28
+export const PORTRAIT_CAP = 24
+export interface Portrait {
+  d: string
+  seconds: number
+  typed: boolean
+  words: number
+  /** Palavras diferentes. */
+  unique: number
+  wpm: number | null
+  stuck: number
+  errs: number
+  level: number | null
+  text: string
+}
+/** Dias até poder gravar o próximo (0 = já pode). */
+export function portraitIn(list: Portrait[], today: string): number {
+  const last = list[0]
+  return last ? Math.max(0, PORTRAIT_DAYS - dayDiff(last.d, today)) : 0
+}
+export function makePortrait(p: { text: string; seconds: number; stuck: number; typed: boolean; errs: number; level: number | null }, today: string): Portrait {
+  const words = countWords(p.text)
+  return { d: today, seconds: Math.round(p.seconds), typed: p.typed, words, unique: uniqueWords(p.text), wpm: p.typed || p.seconds < 20 ? null : Math.round((words / p.seconds) * 60), stuck: p.stuck, errs: p.errs, level: p.level, text: p.text.slice(0, 1500) }
+}
+export interface PortraitRow {
+  label: string
+  now: number | null
+  before: number | null
+  /** true = melhorou, false = piorou, null = igual ou sem comparação. */
+  better: boolean | null
+}
+export function comparePortraits(now: Portrait, before?: Portrait): PortraitRow[] {
+  const perMin = (x: Portrait) => (x.seconds >= 20 ? Math.round((x.stuck / (x.seconds / 60)) * 10) / 10 : null)
+  const row = (label: string, a: number | null, b: number | null, lower = false): PortraitRow => ({ label, now: a, before: b, better: a === null || b === null || a === b ? null : lower ? a < b : a > b })
+  return [
+    row('Palavras por minuto', now.wpm, before?.wpm ?? null),
+    row('Palavras diferentes', now.unique, before?.unique ?? null),
+    row('Travadas por minuto', perMin(now), before ? perMin(before) : null, true),
+    row('Erros', now.errs, before?.errs ?? null, true),
+  ]
+}
+
+/* ---------------- Palavras que você já usa ---------------- */
+
+export const WORDS_CAP = 6000
+const WORD_RE = /[a-z]+(?:'[a-z]+)?/g
+export function wordsOf(text: string): string[] {
+  return (text.toLowerCase().replace(/[’‘]/g, "'").match(WORD_RE) ?? []).filter((w) => w.length > 1 || w === 'i' || w === 'a')
+}
+export const uniqueWords = (text: string) => new Set(wordsOf(text)).size
+
+/** Palavras básicas demais (quando repetem muito, a Mendi sugere outras). */
+export interface Upgrade {
+  w: string
+  alt: string[]
+}
+export const UPGRADES: Upgrade[] = [
+  { w: 'very good', alt: ['great', 'awesome', 'solid'] },
+  { w: 'very bad', alt: ['terrible', 'awful'] },
+  { w: 'very big', alt: ['huge', 'massive'] },
+  { w: 'very small', alt: ['tiny'] },
+  { w: 'very tired', alt: ['exhausted', 'beat'] },
+  { w: 'very happy', alt: ['thrilled', 'stoked'] },
+  { w: 'very important', alt: ['crucial', 'key'] },
+  { w: 'very difficult', alt: ['really tough', 'challenging'] },
+  { w: 'very easy', alt: ['super simple', 'a piece of cake'] },
+  { w: 'very interesting', alt: ['fascinating'] },
+  { w: 'very fast', alt: ['super quick'] },
+  { w: 'very hungry', alt: ['starving'] },
+  { w: 'very cold', alt: ['freezing'] },
+  { w: 'very hot', alt: ['boiling'] },
+  { w: 'a lot of', alt: ['plenty of', 'tons of'] },
+  { w: 'i think', alt: ["I'd say", 'I guess', 'I feel like'] },
+  { w: 'thing', alt: ['stuff', 'o nome certo da coisa'] },
+  { w: 'nice', alt: ['cool', 'pleasant', 'great'] },
+  { w: 'good', alt: ['great', 'solid', 'decent'] },
+  { w: 'bad', alt: ['poor', 'rough'] },
+  { w: 'problem', alt: ['issue', 'bug'] },
+  { w: 'start', alt: ['kick off', 'get started'] },
+  { w: 'finish', alt: ['wrap up', 'get done'] },
+  { w: 'understand', alt: ['figure out', 'get it'] },
+]
+const upgradeKey = (w: string) => `~${w}`
+const countPhrase = (text: string, w: string) => {
+  const hay = ` ${wordsOf(text).join(' ')} `
+  let n = 0
+  let i = hay.indexOf(` ${w} `)
+  while (i >= 0) {
+    n++
+    i = hay.indexOf(` ${w} `, i + 1)
+  }
+  return n
+}
+/** Soma as palavras de uma fala dele no mapa (palavra → vezes). Devolve as novas. */
+export function addWords(map: Record<string, number>, text: string): { map: Record<string, number>; fresh: string[] } {
+  const out = { ...map }
+  const fresh: string[] = []
+  for (const w of wordsOf(text)) {
+    if (!out[w]) {
+      if (Object.keys(out).length >= WORDS_CAP) continue
+      fresh.push(w)
+    }
+    out[w] = (out[w] ?? 0) + 1
+  }
+  for (const u of UPGRADES)
+    if (u.w.includes(' ')) {
+      const n = countPhrase(text, u.w)
+      if (n) out[upgradeKey(u.w)] = (out[upgradeKey(u.w)] ?? 0) + n
+    }
+  return { map: out, fresh: [...new Set(fresh)] }
+}
+export const vocabSize = (map: Record<string, number>) => Object.keys(map).filter((k) => !k.startsWith('~')).length
+const STOP = new Set('i a an the and or but to of in on at for with is are was were be been am it its it\'s this that these those my me you your we our they them he she his her do does did not no yes so just very really have has had will would can could i\'m don\'t there here what when where who how because about from as if then than like get got go going'.split(' '))
+/** Palavras de conteúdo que você mais usa. */
+export const topWords = (map: Record<string, number>, n = 8) =>
+  Object.entries(map)
+    .filter(([w]) => !w.startsWith('~') && !STOP.has(w) && w.length > 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+/** Palavras básicas que você repete demais, com o que usar no lugar. */
+export function overused(map: Record<string, number>, min = 4): { up: Upgrade; n: number }[] {
+  // "good" sozinho não conta as vezes que já entrou em "very good"
+  const inPhrases = (w: string) => UPGRADES.filter((u) => u.w.includes(' ') && u.w.split(' ').includes(w)).reduce((a, u) => a + (map[upgradeKey(u.w)] ?? 0), 0)
+  return UPGRADES.map((up) => ({ up, n: up.w.includes(' ') ? (map[upgradeKey(up.w)] ?? 0) : Math.max(0, (map[up.w] ?? 0) - inPhrases(up.w)) }))
+    .filter((x) => x.n >= min)
+    .sort((a, b) => b.n - a.n)
+}
+
+/* ---------------- Histórias em série ---------------- */
+
+export interface SeriesDef {
+  id: 'ana' | 'leo'
+  title: string
+  /** Personagens fixos (para a IA manter a história). */
+  bible: string
+}
+export const SERIES: SeriesDef[] = [
+  {
+    id: 'ana',
+    title: 'Ana na startup',
+    bible: 'Ana, 24, desenvolvedora júnior brasileira recém-contratada numa startup de entregas em Austin, Texas. Colegas: Mike (tech lead calmo, viciado em café), Priya (designer sincera e engraçada) e Tom (estagiário atrapalhado, mas gente boa). Ana divide apartamento com a Jess, que trabalha num hospital.',
+  },
+  {
+    id: 'leo',
+    title: 'Leo em Chicago',
+    bible: 'Leo, 22, brasileiro fazendo intercâmbio em Chicago. Mora com a família Miller (Karen, Dave e a filha Lily, de 9 anos, que corrige o inglês dele). Trabalha meio período na pizzaria do Sal e está tentando fazer amigos e se virar no frio.',
+  },
+]
+export const seriesFor = (foco: Foco): SeriesDef => (foco === 'vida' ? SERIES[1] : SERIES[0])
+export interface Chapter {
+  n: number
+  d: string
+  titulo: string
+  /** Resumo em português (vai para o próximo capítulo). */
+  resumo: string
+  nota?: number
+}
+/** Capítulo novo toda semana (segunda). */
+export function chapterStatus(chs: Chapter[], today: string): { next: number; open: boolean; inDays: number } {
+  const last = chs[chs.length - 1]
+  const open = !last || weekIdOf(fromISODate(last.d)) < weekIdOf(fromISODate(today))
+  const monday = weekIdOf(fromISODate(today))
+  return { next: (last?.n ?? 0) + 1, open, inDays: open ? 0 : 7 - dayDiff(monday, today) }
+}
+export function chapterPrompt(series: SeriesDef, n: number, prev: Chapter[], level: number): string {
+  const c = cefrOf(level)
+  const before = prev.slice(-6)
+  return `Você escreve uma série de histórias curtas em inglês americano para um brasileiro (nível ${c}: ${LEVEL_HINT[c]}) ler, ouvir e recontar falando. Série: "${series.title}".
+Personagens fixos: ${series.bible}
+${before.length ? `Capítulos anteriores (resumo):\n${before.map((ch) => `${ch.n}. ${ch.titulo}: ${ch.resumo}`).join('\n')}` : 'Este é o capítulo 1: apresente a personagem principal e a situação.'}
+Escreva o CAPÍTULO ${n}: continua a história, com um problema novo e um final que dá vontade de ler o próximo. De 80 a 130 palavras, detalhes concretos, sem diálogos longos. Mantenha nomes e fatos dos capítulos anteriores.
+${ENGLISH_RULE}
+"ideias": as 5 ideias principais, em português curto, na ordem. "resumo": 1 frase em português com o que aconteceu (para o próximo capítulo).
+Responda só JSON: {"titulo":"...","texto":"...","ideias":["...","...","...","...","..."],"resumo":"..."}`
+}
+
+/* ---------------- Explique seu código em inglês ---------------- */
+
+export const CODE_SECONDS = 90
+export function explainCodePrompt(task: { title: string; statement: string; code: string; lang: string }, transcript: string, level: number, seconds: number, typed: boolean): string {
+  return `Um brasileiro (nível de inglês ${cefrOf(level)}) é estudante de programação e está treinando entrevista técnica em inglês. Ele resolveu este desafio e ${typed ? 'escreveu' : 'explicou falando'} em inglês, em ${Math.round(seconds)} segundos, o que o código faz e por quê.
+Desafio: ${task.title}. ${task.statement.slice(0, 600)}
+Código dele (${task.lang}):
+"""${task.code.slice(0, 2500)}"""
+${typed ? 'O que ele escreveu' : 'Transcrição do ditado (pode ter erros de reconhecimento; ignore pontuação)'}: """${transcript.slice(0, 3000)}"""
+Você é a Mendi, professora direta e animada, que também é dev sênior. Devolva:
+- "nota": 0 a 10 do INGLÊS (clareza, gramática, vocabulário técnico).
+- "tecnica": 0 a 10 da EXPLICAÇÃO técnica (explicou a ideia, os passos, o porquê, complexidade ou casos de borda; não precisa citar tudo).
+- "tecnico": 1 frase curta em português sobre o que faltou ou foi bem na parte técnica.
+- "corrigido": a explicação DELE reescrita em inglês natural de dev, sem inventar ideias novas. ${ENGLISH_RULE}
+- "erros": até 3: ${ERRO_JSON}. "tipo" é um destes: ${ERR_IDS}.
+- "frases": 3 frases ou termos de dev em inglês que deixariam a explicação dele mais profissional (ex.: "it loops through the list", "edge case", "returns early"): ${FRASE_JSON}.
+- "nivel": o nível CEFR mostrado (A1, A2, B1, B2 ou C1).
+- "comentario": 1 frase curta em português.
+${typed ? '' : HEARD_RULE.replace('o texto acima', 'a transcrição')}
+${SOUND_RULE.split('\n')[1] ?? ''}
+Responda só JSON: {"nota":7,"tecnica":7,"tecnico":"...","corrigido":"...","erros":[...],"frases":[...],"nivel":"B1","comentario":"..."${typed ? '' : ',"ouvido":[]'}}`
+}
+
+/* ---------------- Escuta com vozes e velocidade ---------------- */
+
+export const LISTEN_VOICES: Voice[] = ['buttery', 'airy', 'glassy', 'rounded']
+export const VOICE_NAME: Record<Voice, string> = { buttery: 'Voz 1', airy: 'Voz 2', glassy: 'Voz 3', rounded: 'Voz 4' }
+/** Velocidade "nativo" (a fala real costuma ser mais rápida que a dos cursos). */
+export const NATIVE_RATE = 1.2
+
+/* ---------------- Chefão de domingo: rodada de inglês ---------------- */
+
+export const BOSS_EN_MAX = 3
+/** Questões de múltipla escolha feitas dos erros de inglês da semana. */
+export function bossEnglishPrompt(errors: { de: string; para: string; t: string }[], level: number, n: number): string {
+  return `Um brasileiro (nível de inglês ${cefrOf(level)}) cometeu estes erros em inglês nesta semana:
+${errors.slice(0, 8).map((e) => `- disse "${e.de}" → certo: "${e.para}"`).join('\n')}
+Crie ${n} questões de múltipla escolha, em português, que cobram exatamente esses pontos. Ex.: "Como se diz 'ontem eu consertei o bug'?" ou "Qual frase está certa?". 4 alternativas em inglês, só uma certa, e uma das erradas deve ser o erro que ele cometeu. Varie a posição da certa.
+${ENGLISH_RULE}
+"explicacao": a regra em 1 frase em português.
+Responda só JSON: {"questoes":[{"enunciado":"...","alternativas":["...","...","...","..."],"correta":0,"explicacao":"..."}]}`
+}
+export interface BossEnQ {
+  enunciado: string
+  alternativas: string[]
+  correta: number
+  explicacao: string
+}
+export function parseBossEnglish(x: unknown, n: number): BossEnQ[] {
+  const list = Array.isArray((x as { questoes?: unknown })?.questoes) ? (x as { questoes: unknown[] }).questoes : []
+  return list
+    .map((q) => {
+      const o = (q ?? {}) as Record<string, unknown>
+      const alts = Array.isArray(o.alternativas) ? o.alternativas.map((a) => String(a ?? '').trim()).filter(Boolean) : []
+      const c = Number(o.correta)
+      return { enunciado: String(o.enunciado ?? '').trim(), alternativas: alts.slice(0, 4), correta: c, explicacao: String(o.explicacao ?? '').trim() }
+    })
+    .filter((q) => q.enunciado && q.alternativas.length === 4 && Number.isInteger(q.correta) && q.correta >= 0 && q.correta < 4)
+    .slice(0, n)
+}
+
+/* ---------------- Cidade que acende (faixa do topo) ---------------- */
+
+/** Prédios: 3 + nível (A1 = 4 … C1 = 8). Janelas acesas: 1 por hora de inglês. */
+export const cityTowers = (level: number) => Math.min(8, Math.max(4, 3 + Math.floor(level)))
+export const cityLit = (hours: number) => Math.max(0, Math.floor(hours))
+
+/* ---------------- Modo imersão ---------------- */
+
+/** A partir do B1 a Mendi pode falar em inglês no site. */
+export const IMMERSION_LEVEL = 3
