@@ -4,6 +4,8 @@ import { ACCENTS, FONTS, fontStack, loadFont } from '../lib/cosmetics'
 import { Capybara } from './Capybara'
 import { RankEmblem } from './RankArt'
 import { themeById } from '../lib/editorThemes'
+import { Lin, MAT, Rad, useUid as useArtUid } from './artKit'
+import { leafD } from './DeskItems'
 
 /*
  * Desenhos dos itens de personalização da loja (títulos, cor e fundo do site, cursor,
@@ -58,6 +60,117 @@ function Arrow({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
 
 /* ---------------- Títulos ---------------- */
 
+type Pt = [number, number]
+
+/** Ramo de louro ao longo de uma curva (P0 → C → P2), folhas dos dois lados com nervura. */
+function Branch({ p0, c, p2, n = 7, len = 9, fill, vein = '#fff', stem }: { p0: Pt; c: Pt; p2: Pt; n?: number; len?: number; fill: string; vein?: string; stem: string }) {
+  const at = (t: number): Pt => [(1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * c[0] + t * t * p2[0], (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * c[1] + t * t * p2[1]]
+  const tan = (t: number): Pt => {
+    const x = 2 * (1 - t) * (c[0] - p0[0]) + 2 * t * (p2[0] - c[0])
+    const y = 2 * (1 - t) * (c[1] - p0[1]) + 2 * t * (p2[1] - c[1])
+    const m = Math.hypot(x, y) || 1
+    return [x / m, y / m]
+  }
+  const leaves: ReactNode[] = []
+  for (let i = 0; i < n; i++) {
+    const t = 0.08 + (i / (n - 1)) * 0.86
+    const [x, y] = at(t)
+    const [tx, ty] = tan(t)
+    const l = len * (1 - t * 0.35)
+    for (const side of [1, -1]) {
+      const dx = tx + side * 0.95 * -ty
+      const dy = ty + side * 0.95 * tx
+      const deg = (Math.atan2(dx, -dy) * 180) / Math.PI
+      leaves.push(
+        <g key={`${i}${side}`} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${deg.toFixed(1)})`}>
+          <path d={leafD(l, l * 0.36)} fill={fill} />
+          <path d={`M0 -1 L0 ${(-l * 0.82).toFixed(2)}`} stroke={vein} strokeOpacity=".5" strokeWidth={l * 0.06} strokeLinecap="round" />
+        </g>,
+      )
+    }
+  }
+  const [ex, ey] = at(1)
+  const [tx, ty] = tan(1)
+  return (
+    <g>
+      <path d={`M${p0[0]} ${p0[1]} Q${c[0]} ${c[1]} ${p2[0]} ${p2[1]}`} fill="none" stroke={stem} strokeWidth={len * 0.16} strokeLinecap="round" />
+      {leaves}
+      <g transform={`translate(${ex} ${ey}) rotate(${((Math.atan2(tx, -ty) * 180) / Math.PI).toFixed(1)})`}>
+        <path d={leafD(len * 0.7, len * 0.26)} fill={fill} />
+      </g>
+    </g>
+  )
+}
+
+/** Selo desenhado à esquerda do título: medalha, escudo, gema ou coroa. */
+function TitleIcon({ rar }: { rar: string }) {
+  const { u, url } = useArtUid()
+  return (
+    <svg viewBox="0 0 24 24" className="h-[1.45em] w-[1.45em] shrink-0 drop-shadow-[0_1px_1px_rgba(0,0,0,.18)]" aria-hidden="true">
+      <defs>
+        <Lin id={u('s')} x2={1} y2={1} stops={MAT.silver} />
+        <Lin id={u('g')} x2={1} y2={1} stops={MAT.gold} />
+        <Lin id={u('b')} stops={[[0, '#bcd6ff'], [0.5, '#5b9bff'], [1, '#1f4fc0']]} />
+        <Lin id={u('p')} x2={1} y2={1} stops={[[0, '#f1d9ff'], [0.4, '#b46bff'], [1, '#5a1aa8']]} />
+      </defs>
+      {rar === 'comum' && (
+        <g>
+          <circle cx="12" cy="12" r="9" fill={url('s')} stroke="#8a93a8" strokeWidth=".7" />
+          <circle cx="12" cy="12" r="6.4" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth=".8" />
+          <path d={starD(12, 12.3, 4.2)} fill="#8a93a8" />
+        </g>
+      )}
+      {rar === 'raro' && (
+        <g>
+          <path d="M12 2.4 L20 5.4 L19.4 12.6 Q18.4 18.4 12 21.6 Q5.6 18.4 4.6 12.6 L4 5.4 Z" fill={url('s')} stroke="#6f7891" strokeWidth=".6" />
+          <path d="M12 4.6 L18 6.9 L17.5 12.4 Q16.7 16.9 12 19.4 Q7.3 16.9 6.5 12.4 L6 6.9 Z" fill={url('b')} />
+          <path d={starD(12, 11.8, 4)} fill="#fff" />
+          <path d="M7.4 8 Q9 6.6 11 6.2" stroke="#fff" strokeOpacity=".6" strokeWidth="1" fill="none" strokeLinecap="round" />
+        </g>
+      )}
+      {rar === 'epico' && (
+        <g>
+          <path d="M6 4 L18 4 L22.4 9.4 L12 21.4 L1.6 9.4 Z" fill={url('p')} stroke="#4a148f" strokeWidth=".6" strokeLinejoin="round" />
+          <path d="M1.6 9.4 L22.4 9.4 M6 4 L8.6 9.4 L12 4 L15.4 9.4 L18 4 M8.6 9.4 L12 21.4 L15.4 9.4" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth=".6" strokeLinejoin="round" />
+          <path d="M6 4 L8.6 9.4 L1.6 9.4 Z" fill="#fff" opacity=".35" />
+          <path d={sparkleD(19.6, 3.2, 2.4)} fill="#fff" />
+        </g>
+      )}
+      {rar === 'lendario' && (
+        <g>
+          <path d="M3 8 L7.6 12 L12 4.4 L16.4 12 L21 8 L19.4 18 L4.6 18 Z" fill={url('g')} stroke="#a96d10" strokeWidth=".7" strokeLinejoin="round" />
+          <rect x="4.4" y="17.6" width="15.2" height="3.4" rx="1" fill={url('g')} stroke="#a96d10" strokeWidth=".6" />
+          <circle cx="12" cy="13.4" r="1.7" fill="#e24f55" stroke="#8e1d25" strokeWidth=".4" />
+          <circle cx="7.6" cy="15" r="1" fill="#3e63f2" />
+          <circle cx="16.4" cy="15" r="1" fill="#2fbf71" />
+          {[
+            [3, 8],
+            [12, 4.4],
+            [21, 8],
+          ].map(([x, y]) => (
+            <circle key={x} cx={x} cy={y} r="1.3" fill="#fff3b0" stroke="#a96d10" strokeWidth=".4" />
+          ))}
+          <path d="M6 16.4 L18 16.4" stroke="#fff" strokeOpacity=".55" strokeWidth=".6" />
+        </g>
+      )}
+    </svg>
+  )
+}
+
+/** Título comprado na loja (aparece no Início): plaquinha com selo e brilho. */
+export function TitleBadge({ id, size = 'sm', className = '' }: { id?: string; size?: 'sm' | 'lg'; className?: string }) {
+  const it = id ? ITEM[id] : undefined
+  if (!it) return null
+  const rar = it.rarity ?? 'comum'
+  return (
+    <span className={`title-plate title-${rar} relative inline-flex max-w-full items-center gap-1.5 overflow-hidden rounded-full border font-display font-extrabold whitespace-nowrap ${size === 'lg' ? 'py-1 pr-4 pl-1.5 text-[13px]' : 'py-[2px] pr-2.5 pl-1 text-[11px]'} ${className}`}>
+      <TitleIcon rar={rar} />
+      <span className="relative truncate">{it.name}</span>
+      {rar === 'lendario' && <TitleSpark className="text-[#fff8dc]" />}
+    </span>
+  )
+}
+
 function TitleSpark({ className = '' }: { className?: string }) {
   return (
     <svg viewBox="0 0 20 20" className={`h-[1em] w-[1em] shrink-0 ${className}`} aria-hidden="true">
@@ -66,49 +179,54 @@ function TitleSpark({ className = '' }: { className?: string }) {
   )
 }
 
-const TITLE_STYLE: Record<string, string> = {
-  comum: 'border-[#dfe3ea] bg-[#f1f3f7] text-[#4a5266]',
-  raro: 'border-[#2f72e0] bg-gradient-to-r from-[#4f97ff] to-[#2a64d8] text-white',
-  epico: 'title-epic border-[#7a2bd6] text-white',
-  lendario: 'title-legend border-[#e09a12] text-[#5a3800]',
-}
-
-/** Título comprado na loja (aparece no Início). */
-export function TitleBadge({ id, size = 'sm', className = '' }: { id?: string; size?: 'sm' | 'lg'; className?: string }) {
-  const it = id ? ITEM[id] : undefined
-  if (!it) return null
-  const rar = it.rarity ?? 'comum'
-  return (
-    <span className={`relative inline-flex max-w-full items-center gap-1 overflow-hidden rounded-full border font-display font-extrabold whitespace-nowrap ${size === 'lg' ? 'px-4 py-1.5 text-[13px]' : 'px-2.5 py-[3px] text-[11px]'} ${TITLE_STYLE[rar]} ${className}`}>
-      {rar !== 'comum' && <TitleSpark className={rar === 'lendario' ? 'text-[#fff8dc]' : 'text-white/90'} />}
-      <span className="relative truncate">{it.name}</span>
-      {rar === 'lendario' && <TitleSpark className="text-[#fff8dc]" />}
-    </span>
-  )
-}
-
-/** Plaquinha do título no cartão da loja, com louros nos mais raros. */
+/** Plaquinha do título no cartão da loja: asas no raro, louros no épico e no lendário. */
 export function TitleArt({ id }: { id: string }) {
   const rar = ITEM[id]?.rarity ?? 'comum'
-  const c = RARITY[rar]
-  const laurel = rar === 'epico' || rar === 'lendario'
+  const { u, url } = useArtUid()
+  const leaf = rar === 'lendario' ? 'g' : 'p'
   return (
     <div className="@container relative flex h-full items-center justify-center px-2">
-      {laurel && (
-        <svg viewBox="0 0 200 80" className="absolute inset-x-0 top-1/2 h-[70%] w-full -translate-y-1/2" aria-hidden="true">
-          {[0, 1].map((side) => (
-            <g key={side} transform={side ? 'translate(200 0) scale(-1 1)' : undefined}>
-              <path d="M30 70 Q8 44 22 10" fill="none" stroke={c.color} strokeWidth="3" strokeLinecap="round" opacity=".7" />
-              {[0, 1, 2, 3, 4].map((i) => {
-                const y = 62 - i * 12
-                const x = 22 - Math.sin(i * 0.5) * 6 + (i > 2 ? 4 : 0)
-                return <ellipse key={i} cx={x - 6} cy={y} rx="8" ry="3.6" fill={c.color} opacity=".75" transform={`rotate(${-40 + i * 6} ${x - 6} ${y})`} />
-              })}
+      {rar !== 'comum' && (
+        <svg viewBox="0 0 200 80" className="absolute inset-x-0 top-1/2 h-[86%] w-full -translate-y-1/2" aria-hidden="true">
+          <defs>
+            <Lin id={u('g')} x2={1} y2={1} stops={MAT.gold} />
+            <Lin id={u('p')} x2={1} y2={1} stops={[[0, '#e2c2ff'], [0.5, '#9b4dff'], [1, '#5a1aa8']]} />
+            <Lin id={u('w')} x2={1} y2={0} stops={[[0, '#dceaff', 0.2], [1, '#5b9bff']]} />
+            <Rad id={u('ray')} stops={[[0, '#ffe27a', 0.55], [1, '#ffe27a', 0]]} />
+          </defs>
+          {rar === 'lendario' && (
+            <g className="shop-spin" style={{ transformOrigin: '100px 40px', animationDuration: '24s' }}>
+              {Array.from({ length: 12 }, (_, i) => (
+                <path key={i} d="M100 40 L94 -30 L106 -30 Z" fill={url('ray')} opacity=".5" transform={`rotate(${i * 30} 100 40)`} />
+              ))}
             </g>
-          ))}
+          )}
+          {rar === 'raro' &&
+            [0, 1].map((side) => (
+              <g key={side} transform={side ? 'translate(200 0) scale(-1 1)' : undefined}>
+                {[0, 1, 2, 3].map((i) => (
+                  <g key={i}>
+                    <path d={`M40 ${38 + i * 2} Q${22 - i * 3} ${24 + i * 6} ${4 + i * 2} ${16 + i * 10} Q${22 - i * 2} ${36 + i * 4} 40 ${44 + i * 2} Z`} fill={url('w')} opacity={1 - i * 0.16} />
+                    <path d={`M38 ${41 + i * 2} Q${22 - i * 2} ${32 + i * 5} ${8 + i * 2} ${19 + i * 10}`} stroke="#fff" strokeOpacity=".55" strokeWidth=".7" fill="none" />
+                  </g>
+                ))}
+              </g>
+            ))}
+          {(rar === 'epico' || rar === 'lendario') &&
+            [0, 1].map((side) => (
+              <g key={side} transform={side ? 'translate(200 0) scale(-1 1)' : undefined}>
+                <Branch p0={[52, 74]} c={[8, 64]} p2={[18, 6]} n={8} len={12} fill={url(leaf)} stem={rar === 'lendario' ? '#b77900' : '#6a2bb8'} />
+              </g>
+            ))}
+          {rar === 'lendario' && (
+            <g>
+              <path d={sparkleD(168, 14, 5)} fill="#ffd34d" className="shop-twinkle" style={{ transformBox: 'fill-box', transformOrigin: 'center' }} />
+              <path d={sparkleD(30, 66, 3.6)} fill="#ffd34d" className="shop-twinkle" style={{ transformBox: 'fill-box', transformOrigin: 'center', animationDelay: '.8s' }} />
+            </g>
+          )}
         </svg>
       )}
-      <TitleBadge id={id} size="lg" className="@max-[190px]:gap-0.5 @max-[190px]:rounded-2xl @max-[190px]:px-2.5 @max-[190px]:text-[11px] @max-[190px]:leading-tight @max-[190px]:[&>span]:text-center @max-[190px]:[&>span]:whitespace-normal" />
+      <TitleBadge id={id} size="lg" className="@max-[190px]:gap-1 @max-[190px]:rounded-2xl @max-[190px]:pr-2.5 @max-[190px]:text-[11px] @max-[190px]:leading-tight @max-[190px]:[&>span]:text-center @max-[190px]:[&>span]:whitespace-normal" />
     </div>
   )
 }
@@ -911,77 +1029,132 @@ export function DanceArt({ id, size = 96 }: { id: string; size?: number }) {
 
 /* ---------------- Moldura do rank ---------------- */
 
+const pol = (r: number, deg: number, cx = 50, cy = 50): Pt => [cx + Math.cos((deg * Math.PI) / 180) * r, cy + Math.sin((deg * Math.PI) / 180) * r]
+
 /** Moldura em volta do emblema do rank (Início). */
 export function RankMoldura({ id, size, children }: { id?: string; size: number; children: ReactNode }) {
-  const u = useUid()
+  const { u, url } = useArtUid()
   if (!id) return <>{children}</>
   const box = size * 1.42
   return (
     <div className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
       <svg viewBox="0 0 100 100" className="pointer-events-none absolute" style={{ width: box, height: box, left: (size - box) / 2, top: (size - box) / 2 }} aria-hidden="true">
-        <defs>
-          <radialGradient id={`gx${u}`}>
-            <stop offset=".62" stopColor="#1a1446" stopOpacity="0" />
-            <stop offset=".66" stopColor="#2a1d63" />
-            <stop offset="1" stopColor="#4b2fb0" />
-          </radialGradient>
-        </defs>
         {id === 'mol-madeira' && (
           <g>
-            <circle cx="50" cy="50" r="40" fill="none" stroke="#a06536" strokeWidth="9" />
-            <circle cx="50" cy="50" r="40" fill="none" stroke="#c98b55" strokeWidth="6" />
-            <circle cx="50" cy="50" r="40" fill="none" stroke="#e0a86f" strokeWidth="1.2" strokeDasharray="9 4 3 6" />
-            {[45, 135, 225, 315].map((a) => (
-              <circle key={a} cx={50 + Math.cos((a * Math.PI) / 180) * 40} cy={50 + Math.sin((a * Math.PI) / 180) * 40} r="1.8" fill="#7a4a22" />
+            <defs>
+              <Lin id={u('w')} x2={1} y2={1} stops={[[0, '#f0bf86'], [0.35, '#c98b55'], [0.7, '#a76d3c'], [1, '#7e4f28']]} />
+              <Rad id={u('riv')} cx={0.35} cy={0.3} r={0.7} stops={MAT.gold} />
+            </defs>
+            <circle cx="50" cy="50" r="40.4" fill="none" stroke="#5e3412" strokeWidth="10.4" />
+            <circle cx="50" cy="50" r="40.4" fill="none" stroke={url('w')} strokeWidth="8.8" />
+            {[
+              [38.4, '7 3 14 5'],
+              [40.6, '18 4 6 3'],
+              [42.6, '10 6 20 4'],
+            ].map(([r, d]) => (
+              <circle key={r as number} cx="50" cy="50" r={r as number} fill="none" stroke="#6a3d1a" strokeOpacity=".35" strokeWidth=".6" strokeDasharray={d as string} />
             ))}
+            <circle cx="50" cy="50" r="36" fill="none" stroke="#5e3412" strokeWidth="1" />
+            <circle cx="50" cy="50" r="36.8" fill="none" stroke="#f6cf9e" strokeOpacity=".5" strokeWidth=".6" />
+            <path d="M14.6 38 A37.6 37.6 0 0 1 38 12.4" fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="1.6" strokeLinecap="round" />
+            {[45, 135, 225, 315].map((a) => {
+              const [x, y] = pol(40.4, a)
+              return (
+                <g key={a}>
+                  <circle cx={x} cy={y + 0.5} r="2.6" fill="#3e2414" opacity=".35" />
+                  <circle cx={x} cy={y} r="2.4" fill={url('riv')} stroke="#a96d10" strokeWidth=".4" />
+                  <path d={`M${x - 1.2} ${y} L${x + 1.2} ${y}`} stroke="#a96d10" strokeWidth=".5" />
+                </g>
+              )
+            })}
           </g>
         )}
         {id === 'mol-louros' && (
           <g>
+            <defs>
+              <Lin id={u('g')} x2={1} y2={1} stops={MAT.gold} />
+              <Lin id={u('rb')} stops={[[0, '#ff7a80'], [1, '#b81f2a']]} />
+            </defs>
             {[0, 1].map((side) => (
               <g key={side} transform={side ? 'translate(100 0) scale(-1 1)' : undefined}>
-                <path d="M46 92 Q10 80 12 44 Q14 24 26 12" fill="none" stroke="#b77900" strokeWidth="2.2" strokeLinecap="round" />
-                {Array.from({ length: 8 }, (_, i) => {
-                  const t = i / 7
-                  const a = Math.PI * (0.62 + t * 0.62)
-                  const x = 50 + Math.cos(a) * 41
-                  const y = 54 + Math.sin(a) * -41 * -1
-                  return <ellipse key={i} cx={x} cy={y} rx="6" ry="2.8" fill={i % 2 ? '#f0a91c' : '#ffcf4d'} transform={`rotate(${(a * 180) / Math.PI + 60} ${x} ${y})`} />
-                })}
+                <Branch p0={[44, 92]} c={[0, 74]} p2={[24, 10]} n={8} len={10} fill={url('g')} vein="#fff7d6" stem="#b77900" />
+                {[
+                  [16, 66],
+                  [13, 40],
+                ].map(([x, y]) => (
+                  <g key={y}>
+                    <circle cx={x} cy={y} r="1.7" fill="#e24f55" />
+                    <circle cx={x - 0.5} cy={y - 0.5} r=".5" fill="#fff" />
+                  </g>
+                ))}
               </g>
             ))}
-            <path d="M40 92 L50 86 L60 92 L56 98 L50 94 L44 98 Z" fill="#e24f55" />
+            <path d="M44 92 L38 100 L42 99.4 L43 103 L48 94 Z M56 92 L62 100 L58 99.4 L57 103 L52 94 Z" fill={url('rb')} />
+            <path d="M50 92 Q41 85 39.6 90 Q40 95 50 92 Q59 85 60.4 90 Q60 95 50 92 Z" fill={url('rb')} stroke="#8e1d25" strokeWidth=".5" />
+            <circle cx="50" cy="92" r="2.6" fill="#c92a35" stroke="#8e1d25" strokeWidth=".4" />
+            <path d="M42 89 Q44 87.6 46.6 89" stroke="#fff" strokeOpacity=".5" strokeWidth=".6" fill="none" />
+            <path d={starD(50, 6, 4)} fill={url('g')} stroke="#a96d10" strokeWidth=".5" />
           </g>
         )}
         {id === 'mol-neon' && (
           <g className="neon-pulse">
-            <circle cx="50" cy="50" r="41" fill="none" stroke="#ff4fd8" strokeWidth="3" />
-            <circle cx="50" cy="50" r="36.5" fill="none" stroke="#3df5ff" strokeWidth="2" />
+            <defs>
+              <Lin id={u('cl')} stops={MAT.steel} />
+            </defs>
+            <circle cx="50" cy="50" r="41" fill="none" stroke="#ff4fd8" strokeOpacity=".18" strokeWidth="8" />
+            <circle cx="50" cy="50" r="41" fill="none" stroke="#ff4fd8" strokeWidth="2.8" />
+            <circle cx="50" cy="50" r="41" fill="none" stroke="#ffe0f7" strokeWidth=".8" />
+            <circle cx="50" cy="50" r="36.4" fill="none" stroke="#3df5ff" strokeOpacity=".18" strokeWidth="6" />
+            <circle cx="50" cy="50" r="36.4" fill="none" stroke="#3df5ff" strokeWidth="2" />
+            <circle cx="50" cy="50" r="36.4" fill="none" stroke="#e0feff" strokeWidth=".6" />
+            {[0, 90, 180, 270].map((a) => (
+              <rect key={a} x="47.4" y="5.6" width="5.2" height="12.4" rx="1.4" fill={url('cl')} stroke="#1a1d27" strokeWidth=".4" transform={`rotate(${a} 50 50)`} />
+            ))}
           </g>
         )}
         {id === 'mol-chamas' && (
           <g>
-            {Array.from({ length: 12 }, (_, i) => {
-              const a = (i / 12) * 360
-              return (
-                <g key={i} transform={`rotate(${a} 50 50)`}>
-                  <path className="flame-flick" style={{ animationDelay: `${(i % 4) * 0.15}s` }} d="M50 2 Q57 10 55 15 Q54 12 52 13 Q55 17 50 19 Q45 17 48 12 Q45 14 45 16 Q43 9 50 2 Z" fill={i % 2 ? '#ff8a2a' : '#ff4d2a'} />
-                </g>
-              )
-            })}
-            <circle cx="50" cy="50" r="36" fill="none" stroke="#ffcf4d" strokeWidth="2.4" />
+            <defs>
+              <Lin id={u('f')} stops={[[0, '#ff2d1a'], [0.45, '#ff7a1a'], [1, '#ffd34d']]} />
+              <Lin id={u('fi')} stops={[[0, '#ffb31a'], [1, '#fff6c4']]} />
+              <Lin id={u('r')} x2={1} y2={1} stops={[[0, '#6a3a1a'], [0.5, '#2a1408'], [1, '#5a2a0e']]} />
+            </defs>
+            {Array.from({ length: 14 }, (_, i) => (
+              <g key={i} transform={`rotate(${(i / 14) * 360} 50 50)`}>
+                <path className="flame-flick" style={{ animationDelay: `${(i % 4) * 0.15}s` }} d="M50 1 Q58.4 9.6 56 15.4 Q54.6 12.6 52.6 13.4 Q55.6 17.6 50 19.6 Q44.4 17.6 47.4 12.4 Q45 14 45 16.4 Q42.6 8.6 50 1 Z" fill={url('f')} />
+                <path className="flame-flick" style={{ animationDelay: `${(i % 4) * 0.15 + 0.1}s` }} d="M50 9 Q53.4 13 52 16.6 Q50 18.4 48 16.6 Q46.8 13 50 9 Z" fill={url('fi')} />
+              </g>
+            ))}
+            <circle cx="50" cy="50" r="37.4" fill="none" stroke={url('r')} strokeWidth="4.4" />
+            <circle cx="50" cy="50" r="35.6" fill="none" stroke="#ffb31a" strokeWidth=".9" />
+            <circle cx="50" cy="50" r="39.4" fill="none" stroke="#ff7a1a" strokeOpacity=".7" strokeWidth=".6" />
           </g>
         )}
         {id === 'mol-galaxia' && (
           <g>
-            <circle cx="50" cy="50" r="48" fill={`url(#gx${u})`} />
-            <g className="shop-spin" style={{ transformOrigin: '50px 50px', animationDuration: '14s' }}>
-              {Array.from({ length: 9 }, (_, i) => {
-                const a = (i / 9) * Math.PI * 2
-                return <path key={i} d={starD(50 + Math.cos(a) * 42, 50 + Math.sin(a) * 42, i % 3 ? 2 : 3.4)} fill={i % 3 ? '#fff' : '#ffd34d'} />
+            <defs>
+              <Rad id={u('gx')} stops={[[0.62, '#1a1446', 0], [0.68, '#2a1d63'], [0.82, '#4b2fb0'], [0.93, '#7a4dff', 0.7], [1, '#b98cff', 0]]} />
+              <Rad id={u('pk')} stops={[[0, '#ff7ab2', 0.75], [1, '#ff7ab2', 0]]} />
+              <Rad id={u('cy')} stops={[[0, '#3df5ff', 0.6], [1, '#3df5ff', 0]]} />
+              <Rad id={u('pl')} cx={0.35} cy={0.3} r={0.7} stops={[[0, '#ffe2b8'], [0.6, '#ff9a4d'], [1, '#c4500d']]} />
+            </defs>
+            <circle cx="50" cy="50" r="49" fill={url('gx')} />
+            <ellipse cx="22" cy="30" rx="14" ry="8" fill={url('pk')} transform="rotate(-40 22 30)" />
+            <ellipse cx="80" cy="72" rx="15" ry="8" fill={url('cy')} transform="rotate(-40 80 72)" />
+            <ellipse cx="76" cy="20" rx="9" ry="5" fill={url('pk')} opacity=".6" transform="rotate(40 76 20)" />
+            <g className="shop-spin" style={{ transformOrigin: '50px 50px', animationDuration: '18s' }}>
+              {Array.from({ length: 14 }, (_, i) => {
+                const [x, y] = pol(38 + (i % 3) * 3.4, (i / 14) * 360 + (i % 2) * 9)
+                return <path key={i} d={i % 4 ? sparkleD(x, y, 1.6) : starD(x, y, 2.8)} fill={i % 4 ? '#fff' : '#ffd34d'} />
               })}
+              <g transform="translate(50 8)">
+                <ellipse rx="7" ry="2" fill="none" stroke="#ffd9a0" strokeWidth=".9" transform="rotate(-18)" />
+                <circle r="3.6" fill={url('pl')} />
+                <path d="M-6.6 1.6 A7 2 -18 0 0 6.6 -2.4" fill="none" stroke="#ffd9a0" strokeWidth=".9" transform="rotate(-18) rotate(18)" />
+              </g>
             </g>
-            <circle cx="50" cy="50" r="35" fill="none" stroke="#b98cff" strokeWidth="1.4" opacity=".8" />
+            <circle cx="50" cy="50" r="35" fill="none" stroke="#b98cff" strokeWidth="1.2" opacity=".85" />
+            <circle cx="50" cy="50" r="35" fill="none" stroke="#fff" strokeWidth=".4" strokeDasharray="1 3" opacity=".7" />
           </g>
         )}
       </svg>

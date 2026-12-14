@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, CalendarClock, Home as HomeIcon, Lock, PiggyBank, Receipt, X } from 'lucide-react'
+import { ArrowLeft, CalendarClock, Clock, Home as HomeIcon, Lock, PiggyBank, Receipt, Sparkles, Store, X } from 'lucide-react'
 import { db } from '../db/db'
 import { useDutyDays } from '../db/daily'
 import { BILLS, HOME_NAMES, ITEM, SHOP, brl, folgaThisWeek, type ShopItem, type OutfitSlot, type Payslip, type Wallet } from '../lib/wallet'
@@ -12,12 +12,12 @@ import { centerOf, confetti, playSfx, previewPack } from '../lib/sfx'
 import { burst, clickFx } from '../lib/particles'
 import { demoKeys, demoTrail, loadFont, FONTS } from '../lib/cosmetics'
 import { askConfirm } from '../components/confirm'
+import { Card } from '../components/ui'
 import { Capybara, type Outfit } from '../components/Capybara'
 import { Coin, DeskItemArt, DeskScene, HouseArt } from '../components/ShopArt'
 import { PLANT_STAGE_NAME, plantStage } from '../components/ShopPets'
 import { AccentPreview, BgPreview, BoxArt, ClickArt, CursorPreview, DanceArt, FontArt, KeySoundArt, MolduraArt, RarityChip, TitleArt, TrailArt, TypingPreview, VictoryArt, VictorySoundArt } from '../components/CosmeticArt'
-import { Awning, Chalkboard, Crate, Facade, PaintCans, STORES, type StoreId, type StoreLook } from '../components/ShopStreet'
-import { Bag, Balcao, FlyToBag, InkButton, PaperButton, PriceTag, SetBoard, Shelf, ShelfSpot, rarityWord, type TagState } from '../components/ShopShelf'
+import { BagPill, FlyToBag, GradIcon, ItemCard, ItemDialog, PriceChip, STORE_INFO, SetsCard, ShopBtn, StoreCard, type StoreId, type TagState } from '../components/ShopUI'
 import { Holerite, buy, equip, moveSavings, openBox, sell, useItem, useWallet } from '../components/Wallet'
 
 /* ---------------- O que tem em cada loja ---------------- */
@@ -94,6 +94,7 @@ const WINDOW: Partial<Record<StoreId, string[]>> = {
   atelie: ['coroa'],
   oficina: ['monitor', 'teclado'],
   festa: ['vit-baloes', 'dan-pulinho'],
+  tintas: ['cor-roxo', 'cor-turquesa'],
   cartorio: ['mol-louros'],
   imobiliaria: ['casa-2'],
   conveniencia: ['cafe', 'folga'],
@@ -156,7 +157,7 @@ function ItemArt({ it, plant = 3, rankPos = 6, promos }: { it: ShopItem; plant?:
         <TitleArt id={it.id} />
       ) : (
         <div className="flex h-full items-center justify-center">
-          <span className="rounded-full border-2 border-dashed border-[#c9b48a] px-5 py-1.5 text-xs font-bold text-[#9c8556]">sem título</span>
+          <span className="rounded-full border-2 border-dashed border-slate-300 px-5 py-1.5 text-xs font-bold text-slate-400">Sem título</span>
         </div>
       )
   }
@@ -229,18 +230,6 @@ function useClock(ms = 30_000) {
   return now
 }
 
-/** Quantas colunas a rua tem (2 no celular, 3, 4 no PC). */
-function useCols() {
-  const get = () => (typeof window === 'undefined' ? 4 : innerWidth >= 1024 ? 4 : innerWidth >= 640 ? 3 : 2)
-  const [n, setN] = useState(get)
-  useEffect(() => {
-    const on = () => setN(get())
-    addEventListener('resize', on)
-    return () => removeEventListener('resize', on)
-  }, [])
-  return n
-}
-
 interface Status {
   tag: TagState
   price?: number
@@ -261,8 +250,7 @@ export function CarteiraPage() {
   const exams = useLiveQuery(() => db.exams.toArray(), [])
   const dutyDays = useDutyDays()
   const now = useClock()
-  const cols = useCols()
-  const [view, setView] = useState<'rua' | StoreId>('rua')
+  const [view, setView] = useState<'lojas' | StoreId>('lojas')
   const [open, setOpen] = useState<ShopItem | null>(null)
   const [slip, setSlip] = useState<Payslip | null>(null)
   const [slips, setSlips] = useState(false)
@@ -274,7 +262,7 @@ export function CarteiraPage() {
   const bagEl = useRef<HTMLSpanElement | null>(null)
   const top = useRef<HTMLDivElement>(null)
 
-  const go = useCallback((v: 'rua' | StoreId) => {
+  const go = useCallback((v: 'lojas' | StoreId) => {
     setView(v)
     setTryOn({})
     window.setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30)
@@ -318,12 +306,12 @@ export function CarteiraPage() {
       return { tag: w.saldo >= it.price ? 'buy' : 'poor', price: it.price, buyable: w.saldo >= it.price }
     }
     if (it.use) {
-      if (it.use === 'folga') return folgaThisWeek(w) ? { tag: 'locked', lockText: 'usada na semana' } : { tag: w.saldo >= it.price ? 'buy' : 'poor', price: it.price, buyable: w.saldo >= it.price }
+      if (it.use === 'folga') return folgaThisWeek(w) ? { tag: 'locked', lockText: 'Usada na semana' } : { tag: w.saldo >= it.price ? 'buy' : 'poor', price: it.price, buyable: w.saldo >= it.price }
       return { tag: 'locked', price: it.price, lockText: `${brl(it.price)} no Treino` }
     }
     if (!has) {
       if (it.secret) return { tag: 'prize' }
-      if (!onSaleToday(it.id, day)) return { tag: 'locked', lockText: it.season ? `volta no ${SEASONS[it.season].name}` : 'só na feira' }
+      if (!onSaleToday(it.id, day)) return { tag: 'locked', lockText: it.season ? `Volta: ${SEASONS[it.season].name}` : 'Só na vitrine' }
       const price = priceToday(it.id, day)
       return { tag: w.saldo >= price ? 'buy' : 'poor', price, old: price < it.price ? it.price : undefined, buyable: w.saldo >= price }
     }
@@ -347,7 +335,7 @@ export function CarteiraPage() {
     return { tag: 'owned' }
   }
 
-  const look: StoreLook = view === 'rua' ? STORES.moveis : season && view === 'estacao' ? { ...STORES.estacao, name: `Lojinha de ${SEASONS[season].name.replace('Festa ', '')}` } : STORES[view]
+  const storeName = (id: StoreId) => (id === 'estacao' && season ? `Lojinha de ${SEASONS[season].name.replace('Festa ', '')}` : STORE_INFO[id].name)
 
   /* ---------- comprar / vender ---------- */
   const doBuy = async (it: ShopItem) => {
@@ -374,26 +362,27 @@ export function CarteiraPage() {
     if (got) setBox(got)
   }
 
-  /* ---------- prateleira ---------- */
-  const spot = (it: ShopItem, i: number, sellMode = false) => {
+  /* ---------- grade de itens ---------- */
+  const spot = (it: ShopItem, sellMode = false) => {
     const st = statusOf(it, sellMode)
     const selected = view === 'atelie' && tryOn[it.slot!] === it.id
     return (
-      <ShelfSpot
+      <ItemCard
         key={it.id || `free-${it.equip}`}
-        label={it.name}
+        name={it.name}
         art={<ItemArt it={it} plant={plant} rankPos={rankPos} promos={promos} />}
         framed={isFramed(it)}
+        rarity={it.rarity}
         selected={selected}
-        sparkle={it.rarity === 'lendario'}
         onClick={() => {
           if (view === 'atelie' && it.slot && !sellMode) setTryOn((t) => ({ ...t, [it.slot!]: it.id }))
           setOpen({ ...it, ...(sellMode ? { note: '__sell' } : {}) })
         }}
-        tag={<PriceTag name={it.name} state={st.tag} price={st.price} old={st.old} rarity={it.rarity} lockText={st.lockText} stampText={st.stampText} tilt={[-3, 2, -1.5, 3, -2.5, 1][i % 6]} />}
+        tag={<PriceChip state={st.tag} price={st.price} old={st.old} lockText={st.lockText} stampText={st.stampText} />}
       />
     )
   }
+  const grid = 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
 
   const setsFor = (ids: string[]) =>
     SETS.filter((s) => ids.includes(s.id)).map((s: ShopSet) => ({
@@ -416,7 +405,7 @@ export function CarteiraPage() {
       it.cat === 'casa' ? `Contas: ${BILLS[it.level!] ? `${brl(BILLS[it.level!])} por semana com entrega` : 'nenhuma'}` : '',
       it.note && it.note !== '__sell' ? it.note : '',
       it.id === 'planta-viva' ? `Hoje: ${PLANT_STAGE_NAME[plant].toLowerCase()} (sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'})` : '',
-      it.limited && !w.owned.has(it.id) ? 'Exclusivo: só aparece na Feira do dia ou na Caixa surpresa.' : '',
+      it.limited && !w.owned.has(it.id) ? 'Exclusivo: só aparece na Vitrine do dia ou na Caixa surpresa.' : '',
       it.season ? `De época: só se compra no ${SEASONS[it.season].name}.` : '',
       inSet ? `Faz parte do conjunto ${inSet.name} (${inSet.items.filter((x) => w.owned.has(x)).length}/${inSet.items.length}).` : '',
       prizeOf ? `Prêmio de quem completa ${prizeOf.name}.` : '',
@@ -445,48 +434,48 @@ export function CarteiraPage() {
     const actions: ReactNode[] = []
     if (sellMode) {
       actions.push(
-        <InkButton key="v" onClick={() => doSell(it)} className="flex-1">
-          <Coin size={20} /> Vender por {brl(resalePrice(it.id))}
-        </InkButton>,
+        <ShopBtn key="v" tone="green" onClick={() => doSell(it)} className="flex-1">
+          Vender por {brl(resalePrice(it.id))}
+        </ShopBtn>,
       )
     } else {
       if (st.buyable)
         actions.push(
-          <InkButton key="b" onClick={() => doBuy(it)} className="flex-1">
-            <Coin size={20} /> {it.use === 'folga' ? 'Folgar hoje' : it.cat === 'casa' ? 'Mudar para cá' : 'Levar'}
-          </InkButton>,
+          <ShopBtn key="b" onClick={() => doBuy(it)} disabled={paying} className="flex-1">
+            {it.use === 'folga' ? 'Folgar hoje' : it.cat === 'casa' ? 'Mudar para cá' : 'Comprar'}
+          </ShopBtn>,
         )
       else if (st.tag === 'poor')
         actions.push(
-          <InkButton key="p" disabled className="flex-1">
+          <ShopBtn key="p" disabled className="flex-1">
             <Lock size={14} /> Faltam {brl((st.price ?? 0) - w.saldo)}
-          </InkButton>,
+          </ShopBtn>,
         )
       else if (st.tag === 'locked' || st.tag === 'prize')
         actions.push(
-          <InkButton key="l" disabled className="flex-1">
+          <ShopBtn key="l" tone="plain" disabled className="flex-1">
             <Lock size={14} /> {st.tag === 'prize' ? 'Complete o conjunto' : st.lockText}
-          </InkButton>,
+          </ShopBtn>,
         )
       else if (st.use)
         actions.push(
-          <InkButton key="u" onClick={st.use.run ? () => void st.use!.run!() : undefined} disabled={!st.use.run} className="flex-1">
+          <ShopBtn key="u" tone={st.use.run ? 'green' : 'plain'} onClick={st.use.run ? () => void st.use!.run!() : undefined} disabled={!st.use.run} className="flex-1">
             {st.use.label}
-          </InkButton>,
+          </ShopBtn>,
         )
       if (t)
         actions.push(
-          <PaperButton key="t" onClick={() => t.run(document.querySelector('[data-balcao-art]') as HTMLElement)}>
+          <ShopBtn key="t" tone="plain" onClick={() => t.run(document.querySelector('[data-balcao-art]') as HTMLElement)}>
             {t.label}
-          </PaperButton>,
+          </ShopBtn>,
         )
     }
     const canSell = !sellMode && w.owned.has(it.id) && resalePrice(it.id) > 0
     return (
-      <Balcao
-        look={sellMode ? STORES.brecho : look}
+      <ItemDialog
         name={it.name}
         rarity={it.rarity}
+        rarityLabel={it.id ? <RarityChip id={it.id} /> : undefined}
         lines={lines.filter(Boolean)}
         preview={preview}
         framed={framed}
@@ -499,7 +488,7 @@ export function CarteiraPage() {
           <>
             {actions}
             {canSell && (
-              <button onClick={() => setOpen({ ...it, note: '__sell' })} className="w-full pt-1 text-center text-[12px] font-bold text-[#7a5200] underline decoration-dotted underline-offset-4">
+              <button onClick={() => setOpen({ ...it, note: '__sell' })} className="w-full pt-1 text-center text-[12px] font-semibold text-muted underline decoration-dotted underline-offset-4 hover:text-ink">
                 Vender no brechó por {brl(resalePrice(it.id))}
               </button>
             )}
@@ -509,27 +498,31 @@ export function CarteiraPage() {
     )
   }
 
-  /* ---------- a rua ---------- */
-  const streetStores: StoreId[] = [...(season ? (['estacao'] as StoreId[]) : []), 'moveis', 'pets', 'atelie', 'oficina', 'festa', 'tintas', 'cartorio', 'imobiliaria', 'conveniencia', 'brecho']
-  const rows: (StoreId | null)[][] = []
-  for (let i = 0; i < streetStores.length; i += cols) rows.push(Array.from({ length: cols }, (_, k) => streetStores[i + k] ?? null))
-  const windowFor = (id: StoreId) => {
-    if (id === 'tintas') return <PaintCans />
+  /* ---------- lojas ---------- */
+  const storeIds: StoreId[] = [...(season ? (['estacao'] as StoreId[]) : []), 'moveis', 'pets', 'atelie', 'oficina', 'festa', 'tintas', 'cartorio', 'imobiliaria', 'conveniencia', 'brecho']
+  const previewIds = (id: StoreId) => {
     const ids = id === 'brecho' ? [...w.owned].filter((x) => resalePrice(x) > 0).slice(-2) : id === 'estacao' && season ? SEASON_WINDOW[season] : (WINDOW[id] ?? [])
-    const list = ids.length ? ids : (WINDOW[id] ?? [])
-    return list.map((x) =>
-      ITEM[x] || x === 'casa-2' ? (
-        <div key={x} className={`h-full min-w-0 flex-1 ${isFramed(ITEM[x] ?? HOUSE_0) ? 'flex items-center' : ''}`} style={{ maxWidth: `${100 / list.length}%` }}>
-          {isFramed(ITEM[x] ?? HOUSE_0) ? (
-            <span className="block aspect-[4/3] w-full overflow-hidden rounded-[4px] border-2 border-white shadow-sm">
-              <ItemArt it={ITEM[x] ?? HOUSE_0} />
-            </span>
-          ) : (
-            <ItemArt it={ITEM[x]} plant={plant} />
-          )}
-        </div>
-      ) : null,
-    )
+    return (ids.length ? ids : (WINDOW[id] ?? [])).filter((x) => ITEM[x] || x === 'casa-2')
+  }
+  const storePreview = (id: StoreId) =>
+    previewIds(id).map((x) => {
+      const it = ITEM[x] ?? HOUSE_0
+      return isFramed(it) ? (
+        <span key={x} className="mb-2 block aspect-[4/3] w-[44%] max-w-[110px] overflow-hidden rounded-[10px] border border-white shadow-[0_6px_14px_-8px_rgba(16,24,40,.45)]">
+          <ItemArt it={it} />
+        </span>
+      ) : (
+        <span key={x} className="shop-card-art block h-[64px] w-[64px] shrink-0 sm:h-[84px] sm:w-[84px]">
+          <ItemArt it={it} plant={plant} rankPos={rankPos} promos={promos} />
+        </span>
+      )
+    })
+  const storeSub = (id: StoreId) => {
+    if (id === 'brecho') return 'Vende pela metade'
+    const items = sectionsOf(id, season).flatMap((x) => x.items).filter((i) => i.id && !i.use && i.price)
+    const mine = items.filter((i) => w.owned.has(i.id)).length
+    if (id === 'conveniencia') return `${sectionsOf(id, season)[0].items.length} confortos`
+    return mine ? `${mine} de ${items.length} são seus` : `${items.length} itens`
   }
 
   const sellable = view === 'brecho' ? COLLECTIBLE.filter((i) => w.owned.has(i.id) && resalePrice(i.id) > 0) : []
@@ -559,9 +552,9 @@ export function CarteiraPage() {
 
       <div ref={top} className="scroll-mt-24" />
 
-      {view === 'rua' ? (
+      {view === 'lojas' ? (
         <>
-          <Feira
+          <Vitrine
             w={w}
             picks={shop.picks.map((id) => ITEM[id])}
             deal={ITEM[shop.deal.id]}
@@ -573,100 +566,86 @@ export function CarteiraPage() {
             art={(it) => <ItemArt it={it} plant={plant} promos={promos} />}
           />
 
-          <section className="street overflow-hidden rounded-[26px]">
-            <div className="flex items-center gap-3 px-4 pt-4 pb-2 sm:px-5">
-              <span className="street-sign">Rua da Mendi</span>
-              <span className="ml-auto flex items-center gap-2 rounded-full bg-white/80 px-3 py-1.5 text-[12px] font-bold text-slate-600 shadow-sm">
+          <Card className="!p-4 sm:!p-5">
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <GradIcon icon={Store} grad={['#7d97ff', '#3e63f2']} size={40} />
+              <h2 className="font-display text-[19px] font-extrabold text-ink">Lojas</h2>
+              <span className="ml-auto flex items-center gap-2 rounded-full bg-[#f6f7fa] px-3 py-1.5 text-[12px] font-bold text-slate-600">
                 Álbum
                 <span className="h-1.5 w-16 overflow-hidden rounded-full bg-[#e6e9f0]">
-                  <span className="block h-full rounded-full bg-[#f0a91c]" style={{ width: `${(owned / COLLECTIBLE.length) * 100}%` }} />
+                  <span className="block h-full rounded-full bg-gradient-to-r from-[#ffc24d] to-[#e8930b]" style={{ width: `${(owned / COLLECTIBLE.length) * 100}%` }} />
                 </span>
                 <b className="font-display text-ink tabular-nums">
                   {owned}/{COLLECTIBLE.length}
                 </b>
               </span>
-              <Bag count={bag.n} bump={bag.bump} refEl={(el) => (bagEl.current = el)} />
+              <BagPill count={bag.n} bump={bag.bump} refEl={(el) => (bagEl.current = el)} />
             </div>
-            <Clouds />
-            {rows.map((row, r) => (
-              <div key={r}>
-                <div className="relative grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-                  {row.map((id, k) =>
-                    id ? (
-                      <Facade
-                        key={id}
-                        look={id === 'estacao' && season ? { ...STORES.estacao, name: `${SEASONS[season].name.replace('Festa ', '')}` } : STORES[id]}
-                        windowItems={windowFor(id)}
-                        onClick={() => go(id)}
-                        badge={id === 'estacao' ? <span className="street-badge">só agora</span> : undefined}
-                      />
-                    ) : (
-                      <Pracinha key={`p${k}`} />
-                    ),
-                  )}
-                </div>
-                {r < rows.length - 1 && <div className="street-road" />}
-              </div>
-            ))}
-          </section>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+              {storeIds.map((id) => (
+                <StoreCard key={id} id={id} name={storeName(id)} sub={storeSub(id)} preview={storePreview(id)} onClick={() => go(id)} badge={id === 'estacao' ? <span className="rounded-full bg-[#e24f55] px-2 py-0.5 text-[10px] font-extrabold text-white uppercase">Só agora</span> : undefined} />
+              ))}
+            </div>
+          </Card>
         </>
       ) : (
-        <section className="store-inside overflow-hidden rounded-[26px] border border-black/5" style={{ backgroundColor: look.inside }}>
-          <Awning colors={look.awning} />
-          <div className="flex flex-wrap items-center gap-3 px-4 pt-3 sm:px-6">
-            <PaperButton onClick={() => go('rua')}>
-              <ArrowLeft size={16} strokeWidth={2.6} /> Rua
-            </PaperButton>
-            <span className={`store-title ${look.font === 'hand' ? 'font-hand text-[30px]' : look.font === 'mono' ? 'font-mono text-[20px] font-bold' : 'font-display text-[20px] font-extrabold uppercase'}`} style={{ background: look.signBg, color: look.signInk, borderColor: look.trim }}>
-              {look.name}
-            </span>
+        <Card className="!p-4 sm:!p-5">
+          <div className="mb-5 flex flex-wrap items-center gap-3">
+            <button onClick={() => go('lojas')} className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">
+              <ArrowLeft size={16} strokeWidth={2.4} /> Lojas
+            </button>
+            <GradIcon icon={STORE_INFO[view].icon} grad={STORE_INFO[view].grad} size={40} />
+            <h2 className="min-w-0 font-display text-[19px] font-extrabold text-ink">{storeName(view)}</h2>
             <span className="ml-auto">
-              <Bag count={bag.n} bump={bag.bump} refEl={(el) => (bagEl.current = el)} />
+              <BagPill count={bag.n} bump={bag.bump} refEl={(el) => (bagEl.current = el)} />
             </span>
           </div>
 
-          <div className={`px-3 pt-4 pb-6 sm:px-6 ${view === 'atelie' ? 'grid items-start gap-6 lg:grid-cols-[280px_1fr]' : ''}`}>
+          <div className={view === 'atelie' ? 'grid items-start gap-5 lg:grid-cols-[260px_1fr]' : ''}>
             {view === 'atelie' && (
-              <div className="mirror lg:sticky lg:top-24">
-                <div className="mirror-glass">
-                  <Capybara pose="acenando" size={200} outfit={{ ...outfit, ...tryOn }} className="mx-auto h-auto w-[78%]" />
-                </div>
-                <div className="mt-2 flex min-h-6 flex-wrap justify-center gap-1.5">
+              <div className="rounded-[20px] border border-line p-3 lg:sticky lg:top-24" style={{ background: 'radial-gradient(120% 90% at 50% 20%, #ffffff, #f3eeff 60%, #e6dcff)' }}>
+                <Capybara pose="acenando" size={200} outfit={{ ...outfit, ...tryOn }} className="mx-auto h-auto w-[72%] lg:w-[86%]" />
+                <div className="mt-2 flex min-h-7 justify-center">
                   {Object.keys(tryOn).length > 0 ? (
-                    <button onClick={() => setTryOn({})} className="font-hand text-[19px] text-[#5b3fd6] underline decoration-dotted underline-offset-4">
-                      tirar o que está provando
+                    <button onClick={() => setTryOn({})} className="rounded-full bg-white px-3 py-1 text-[12px] font-bold text-[#6a46e0] shadow-sm">
+                      Tirar o que está provando
                     </button>
                   ) : (
-                    <span className="font-hand text-[19px] text-[#7a6bb0]">toque numa peça para provar</span>
+                    <span className="text-[12px] font-semibold text-[#7a6bb0]">Toque numa peça para provar</span>
                   )}
                 </div>
               </div>
             )}
-            <div className="space-y-8">
+            <div className="min-w-0 space-y-7">
               {view === 'brecho' ? (
                 sellable.length ? (
-                  <Shelf title="Seus itens" aside={<span className="pb-1 text-[12px] font-semibold text-[#7a5200]">O brechó paga metade do preço</span>}>
-                    {sellable.sort(byShelf).map((it, i) => spot(it, i, true))}
-                  </Shelf>
+                  <section>
+                    <div className="mb-3 flex items-baseline justify-between gap-2">
+                      <h3 className="text-[13px] font-bold tracking-wide text-muted uppercase">Seus itens</h3>
+                      <span className="text-[12px] font-semibold text-muted">Paga metade do preço</span>
+                    </div>
+                    <div className={grid}>{sellable.sort(byShelf).map((it) => spot(it, true))}</div>
+                  </section>
                 ) : (
                   <div className="py-10 text-center">
-                    <div className="font-hand text-[28px] text-[#7a5200]">Nada para desapegar ainda</div>
+                    <div className="font-display text-lg font-bold text-ink">Nada para vender ainda</div>
                     <p className="text-sm text-muted">O que você comprar pode ser vendido aqui pela metade.</p>
                   </div>
                 )
               ) : (
                 sectionsOf(view, season)
-                  .filter((s) => s.items.length)
-                  .map((s) => (
-                    <Shelf key={s.title} title={s.title}>
-                      {s.items.map((it, i) => spot(it, i))}
-                    </Shelf>
+                  .filter((x) => x.items.length)
+                  .map((x) => (
+                    <section key={x.title}>
+                      <h3 className="mb-3 text-[13px] font-bold tracking-wide text-muted uppercase">{x.title}</h3>
+                      <div className={view === 'atelie' ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4' : grid}>{x.items.map((it) => spot(it))}</div>
+                    </section>
                   ))
               )}
-              {SETS_IN[view] && <SetBoard sets={setsFor(SETS_IN[view]!)} />}
+              {SETS_IN[view] && <SetsCard sets={setsFor(SETS_IN[view]!)} />}
             </div>
           </div>
-        </section>
+        </Card>
       )}
 
       {balcao()}
@@ -689,14 +668,14 @@ export function CarteiraPage() {
   )
 }
 
-/* ---------------- Feira do dia ---------------- */
+/* ---------------- Vitrine do dia ---------------- */
 
 const fmtLeft = (ms: number) => {
   const m = Math.max(1, Math.round(ms / 60_000))
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m} min`
 }
 
-function Feira({
+function Vitrine({
   w,
   picks,
   deal,
@@ -717,105 +696,38 @@ function Feira({
   statusOf: (it: ShopItem) => Status
   art: (it: ShopItem) => ReactNode
 }) {
-  const stall = (it: ShopItem, i: number, extra?: ReactNode) => {
+  const card = (it: ShopItem, corner?: ReactNode) => {
     const st = statusOf(it)
-    return (
-      <div key={it.id} className="feira-spot">
-        <button type="button" onClick={() => onItem(it)} className="spot-art" aria-label={it.name}>
-          {isFramed(it) ? <span className="shelf-frame">{art(it)}</span> : <span className="block h-full w-full">{art(it)}</span>}
-          {it.rarity === 'lendario' && <span className="spot-sparkle" aria-hidden="true" />}
-          {extra}
-        </button>
-        <Crate />
-        <PriceTag name={it.name} state={st.tag} price={st.price ?? it.price} old={st.old} rarity={it.rarity} stampText={st.stampText} tilt={[-3, 2, -2, 3, -1][i % 5]} />
-      </div>
-    )
+    return <ItemCard key={it.id} name={it.name} art={art(it)} framed={isFramed(it)} rarity={it.rarity} corner={corner} onClick={() => onItem(it)} tag={<PriceChip state={st.tag} price={st.price ?? it.price} old={st.old} stampText={st.stampText} lockText={st.lockText} />} />
   }
   const canBox = w.saldo >= BOX_PRICE && !boxDone
   return (
-    <section className="feira overflow-hidden rounded-[26px]">
-      <Awning colors={['#e24f55', '#fff4e2']} stripe={30} height={34} />
-      <div className="grid gap-4 px-3 pt-4 pb-5 sm:px-5 lg:grid-cols-[230px_1fr]">
-        <Chalkboard className="self-start">
-          <div className="font-hand text-[34px] leading-none">Feira do dia</div>
-          <div className="mt-1 font-hand text-[21px] leading-tight text-[#ffe9a8]">fecha em {fmtLeft(left)}</div>
-          <div className="mt-2 text-[12px] leading-snug text-white/70">Itens exclusivos. Amanhã a banca é outra.</div>
-          <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-1">
-            {RARITY_ORDER.map((r: Rarity) => (
-              <span key={r} className="flex items-center gap-1.5 font-hand text-[18px] leading-none">
-                <i className="chalk-dot" style={{ background: RARITY[r].color }} />
-                {rarityWord(r)}
-              </span>
-            ))}
-          </div>
-        </Chalkboard>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 xl:grid-cols-6">
-          {picks.map((it, i) => stall(it, i))}
-          {stall(
-            deal,
-            4,
-            <span className="deal-sign" aria-hidden="true">
-              −30%
-            </span>,
-          )}
-          <div className="feira-spot">
-            <button type="button" onClick={canBox ? onBox : undefined} className={`spot-art ${canBox ? '' : 'cursor-default'}`} aria-label="Caixa surpresa">
-              <span className="block h-full w-full">
-                <BoxArt />
-              </span>
-            </button>
-            <Crate tone="#a06536" />
-            <PriceTag name="Caixa surpresa" state={boxDone ? 'locked' : canBox ? 'buy' : 'poor'} lockText="coleção completa" price={BOX_PRICE} rarity="epico" tilt={2} />
-          </div>
+    <Card className="!p-4 sm:!p-5">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <GradIcon icon={Sparkles} grad={['#ffc24d', '#e8730b']} size={40} />
+        <div className="min-w-0">
+          <h2 className="font-display text-[19px] leading-tight font-extrabold text-ink">Vitrine do dia</h2>
+          <span className="text-[12px] text-muted">Itens exclusivos, trocam todo dia</span>
         </div>
+        <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[#fff4d6] px-3 py-1.5 text-[12px] font-bold text-[#8a5a00]">
+          <Clock size={13} strokeWidth={2.6} /> Fecha em {fmtLeft(left)}
+        </span>
       </div>
-    </section>
-  )
-}
-
-/** Terreno vazio no fim da rua. */
-function Pracinha() {
-  return (
-    <div className="relative" style={{ aspectRatio: '200 / 250' }} aria-hidden="true">
-      <svg viewBox="0 0 200 250" className="absolute inset-0 h-full w-full">
-        <rect x="0" y="170" width="200" height="52" fill="#9fd88a" />
-        <path d="M0 170 Q50 160 100 168 Q150 176 200 166 L200 176 L0 176 Z" fill="#8bcf74" />
-        <rect x="92" y="120" width="12" height="60" rx="4" fill="#8a5a2b" />
-        <circle cx="98" cy="104" r="36" fill="#2fbf71" />
-        <circle cx="74" cy="120" r="22" fill="#27ad65" />
-        <circle cx="124" cy="118" r="24" fill="#27ad65" />
-        <circle cx="104" cy="88" r="20" fill="#5fd98e" opacity=".7" />
-        <rect x="28" y="196" width="50" height="6" rx="2" fill="#c98b55" />
-        <rect x="28" y="186" width="50" height="5" rx="2" fill="#c98b55" />
-        <path d="M33 202 v12 M73 202 v12" stroke="#5a4127" strokeWidth="3" />
-        <rect x="158" y="120" width="5" height="102" fill="#3a3f4d" />
-        <path d="M150 122 h21 l-4 -12 h-13 z" fill="#3a3f4d" />
-        <ellipse cx="160.5" cy="124" rx="10" ry="4" fill="#ffe08a" opacity=".8" />
-        <rect x="0" y="222" width="200" height="28" fill="#d6dbe5" />
-        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-          <path key={i} d={`M${i * 25 + 12} 222 V244`} stroke="#c3c9d6" strokeWidth="1.4" />
-        ))}
-        <rect x="0" y="244" width="200" height="6" fill="#aeb6c6" />
-      </svg>
-    </div>
-  )
-}
-
-function Clouds() {
-  return (
-    <svg viewBox="0 0 800 40" className="pointer-events-none -mb-6 block h-10 w-full" preserveAspectRatio="none" aria-hidden="true">
-      {[
-        [80, 22, 1],
-        [330, 14, 0.8],
-        [610, 24, 1.1],
-      ].map(([x, y, k], i) => (
-        <g key={i} className="cloud-drift" style={{ animationDelay: `${i * -7}s` }} transform={`translate(${x} ${y}) scale(${k})`}>
-          <ellipse cx="0" cy="0" rx="26" ry="9" fill="#fff" opacity=".9" />
-          <ellipse cx="14" cy="-6" rx="14" ry="9" fill="#fff" opacity=".9" />
-          <ellipse cx="-12" cy="-4" rx="11" ry="7" fill="#fff" opacity=".9" />
-        </g>
-      ))}
-    </svg>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        {picks.map((it) => card(it))}
+        {card(
+          deal,
+          <span className="absolute top-2 left-2 rounded-full bg-gradient-to-br from-[#ff6b7a] to-[#e2364b] px-2 py-0.5 font-display text-[11px] font-extrabold text-white shadow-[0_4px_10px_-4px_#e2364b]">−30%</span>,
+        )}
+        <ItemCard
+          name="Caixa surpresa"
+          art={<BoxArt />}
+          rarity="epico"
+          onClick={canBox ? onBox : () => undefined}
+          tag={<PriceChip state={boxDone ? 'locked' : canBox ? 'buy' : 'poor'} lockText="Coleção completa" price={BOX_PRICE} />}
+        />
+      </div>
+    </Card>
   )
 }
 
@@ -845,7 +757,7 @@ function BoxReveal({ id, plant, onClose }: { id: string; plant: number; onClose:
         {stage === 'open' && (
           <div className="box-reveal -mt-16">
             <div className={`rar-frame rar-frame-${rar} mx-auto w-48`}>
-              <div className="overflow-hidden rounded-[20px] bg-[#fffaf0]">
+              <div className="overflow-hidden rounded-[20px] bg-white">
                 <div className={`relative h-36 overflow-hidden ${isFramed(it) ? '' : 'p-3'}`}>
                   <ItemArt it={it} plant={plant} />
                 </div>
@@ -856,18 +768,18 @@ function BoxReveal({ id, plant, onClose }: { id: string; plant: number; onClose:
             </div>
             <div className="mt-1.5 font-display text-2xl font-extrabold text-white">{it.name}</div>
             <div className="mt-4 flex gap-2">
-              <button onClick={onClose} className="btn-paper flex-1 justify-center">
+              <ShopBtn tone="plain" onClick={onClose} className="flex-1">
                 Guardar
-              </button>
-              <button
+              </ShopBtn>
+              <ShopBtn
                 onClick={async () => {
                   await useItem(id)
                   onClose()
                 }}
-                className="btn-ink flex-1 justify-center"
+                className="flex-1"
               >
                 Usar agora
-              </button>
+              </ShopBtn>
             </div>
           </div>
         )}

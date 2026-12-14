@@ -793,6 +793,14 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 .title-epic { background: linear-gradient(100deg, #b46bff, #7a2bd6 55%, #b46bff); background-size: 200% 100%; animation: title-shine 3s linear infinite; }
 .title-legend { background: linear-gradient(100deg, #ffe27a, #ffc23d 30%, #fff1b8 50%, #ffc23d 70%, #ffe27a); background-size: 220% 100%; animation: title-shine 2.6s linear infinite; }
 @keyframes title-shine { from { background-position: 0% 0 } to { background-position: -220% 0 } }
+.title-plate { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 -1.5px 0 rgba(0,0,0,.1), 0 1px 3px rgba(15,20,40,.12); }
+.title-comum { background: linear-gradient(180deg, #ffffff, #eef1f6 55%, #e0e5ee); border-color: #cfd6e1; color: #3f4759; text-shadow: 0 1px 0 #fff; }
+.title-raro { background: linear-gradient(180deg, #8dbcff, #4a8ef7 48%, #2a64d8); border-color: #1d4fb8; color: #fff; text-shadow: 0 1px 0 rgba(10,30,90,.4); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1.5px 0 rgba(0,0,0,.15), 0 2px 8px rgba(47,114,224,.35); }
+.title-epico { background: linear-gradient(100deg, #c48aff, #7a2bd6 50%, #c48aff); background-size: 200% 100%; animation: title-shine 3s linear infinite; border-color: #5a1aa8; color: #fff; text-shadow: 0 1px 0 rgba(40,0,80,.45); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1.5px 0 rgba(0,0,0,.18), 0 2px 10px rgba(122,43,214,.4); }
+.title-lendario { background: linear-gradient(100deg, #ffe27a, #ffc23d 30%, #fff1b8 50%, #ffc23d 70%, #ffe27a); background-size: 220% 100%; animation: title-shine 2.6s linear infinite; border-color: #c98a0a; color: #5a3800; text-shadow: 0 1px 0 rgba(255,255,255,.6); box-shadow: inset 0 1px 0 rgba(255,255,255,.8), inset 0 -1.5px 0 rgba(150,90,0,.25), 0 2px 12px rgba(240,169,28,.5); }
+.title-raro::after, .title-epico::after, .title-lendario::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.55) 50%, transparent 60%); background-size: 260% 100%; animation: title-sweep 3.4s ease-in-out infinite; }
+@keyframes title-sweep { 0% { background-position: 160% 0 } 55%, 100% { background-position: -60% 0 } }
+@media (prefers-reduced-motion: reduce) { .title-epico, .title-lendario, .title-plate::after { animation: none !important; } }
 .rar-chip-legend { background: linear-gradient(100deg, #ffe27a, #ffc23d, #fff1b8, #ffc23d); background-size: 220% 100%; animation: title-shine 2.6s linear infinite; }
 .rar-frame { padding: 2px; border-radius: 22px; }
 .rar-frame-comum { background: var(--color-line); }
@@ -1058,3 +1066,10 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 @media (min-width: 641px) { .ide-full .peek-panel { top: 0; } }
 .live-dot { animation: live-dot 1.6s ease-in-out infinite; box-shadow: 0 0 0 0 rgba(47,207,155,.6); }
 @keyframes live-dot { 0% { box-shadow: 0 0 0 0 rgba(47,207,155,.6) } 70% { box-shadow: 0 0 0 6px rgba(47,207,155,0) } 100% { box-shadow: 0 0 0 0 rgba(47,207,155,0) } }
+
+/* ===== Loja no padrão do site (v123) ===== */
+.shop-card, .shop-store { box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 8px 20px -14px rgba(16,24,40,.12); }
+.shop-card:hover, .shop-store:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--ring) 55%, #e6e8ee); box-shadow: 0 16px 28px -18px var(--ring); }
+.shop-card .shop-card-art, .shop-store .shop-card-art { transition: transform .35s cubic-bezier(.2,.9,.3,1.5); }
+.shop-card:hover .shop-card-art, .shop-store:hover .shop-card-art { transform: scale(1.06) rotate(-2deg); }
+@media (prefers-reduced-motion: reduce) { .shop-card:hover, .shop-store:hover, .shop-card:hover .shop-card-art { transform: none; } }
