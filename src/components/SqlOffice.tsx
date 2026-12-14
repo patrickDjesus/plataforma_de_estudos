@@ -409,6 +409,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
           <div className="min-w-0 space-y-3">
             <IdeWindow
               file={`${p.company.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) || 'empresa'}.db`}
+              peekHint={`${task.concept?.name ?? ''} ${task.message}`}
               goal={<p className="whitespace-pre-wrap">{task.message}</p>}
               actions={
                 <>

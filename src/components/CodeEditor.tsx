@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronUp, Maximize2, Minimize2, Minus, Plus, Target } from 'lucide-react'
+import { BookOpenText, ChevronDown, ChevronUp, Maximize2, Minimize2, Minus, Plus, Target } from 'lucide-react'
 import { Compartment, EditorState, Prec, RangeSet, RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state'
 import { Decoration, EditorView, GutterMarker, ViewPlugin, drawSelection, gutter, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, toggleComment } from '@codemirror/commands'
@@ -10,6 +10,7 @@ import { javascript, localCompletionSource as jsLocal } from '@codemirror/lang-j
 import { sql, SQLite } from '@codemirror/lang-sql'
 import { tags as t } from '@lezer/highlight'
 import { codeCompletions } from '../lib/codeHints'
+import { openNotePeek, PEEK_W, usePeekLocked, usePeekOpen } from './NotePeek'
 
 type Lang = 'python' | 'javascript' | 'sql'
 const LANG_NAME: Record<Lang, string> = { python: 'Python', javascript: 'JavaScript', sql: 'SQL' }
@@ -19,8 +20,17 @@ const LANG_NAME: Record<Lang, string> = { python: 'Python', javascript: 'JavaScr
 const FullCtx = createContext<{ full: boolean; toggle: () => void } | null>(null)
 
 /** Janela escura de editor (bolinhas, nome do arquivo, botões). Pode abrir em tela cheia. */
-export function IdeWindow({ file, actions, children, className = '', goal, fill = false }: { file: string; actions?: ReactNode; children: ReactNode; className?: string; goal?: ReactNode; fill?: boolean }) {
+export function IdeWindow({ file, actions, children, className = '', goal, fill = false, peekHint }: { file: string; actions?: ReactNode; children: ReactNode; className?: string; goal?: ReactNode; fill?: boolean; peekHint?: string }) {
   const [full, setFull] = useState(false)
+  const peek = usePeekOpen()
+  const locked = usePeekLocked()
+  // Tela cheia + Caderno rápido: o editor encolhe e a nota fica do lado
+  const side = full && peek && window.innerWidth >= 1000
+  useEffect(() => {
+    if (!full) return
+    document.body.classList.add('ide-full')
+    return () => document.body.classList.remove('ide-full')
+  }, [full])
   const [goalOpen, setGoalOpen] = useState(true)
   useEffect(() => {
     if (!full) return
@@ -37,7 +47,7 @@ export function IdeWindow({ file, actions, children, className = '', goal, fill 
   }, [full])
   return (
     <FullCtx.Provider value={{ full, toggle: () => setFull((v) => !v) }}>
-      <div className={full ? 'fixed inset-0 z-[80] flex flex-col bg-[#16181d]' : `overflow-hidden rounded-[20px] bg-[#16181d] shadow-[0_20px_40px_-24px_rgba(16,24,40,.8)] ${fill ? 'flex flex-col' : ''} ${className}`}>
+      <div style={side ? { right: PEEK_W } : undefined} className={full ? 'fixed inset-0 z-[80] flex flex-col bg-[#16181d] transition-[right] duration-300' : `overflow-hidden rounded-[20px] bg-[#16181d] shadow-[0_20px_40px_-24px_rgba(16,24,40,.8)] ${fill ? 'flex flex-col' : ''} ${className}`}>
         <div className="flex flex-wrap items-center gap-3 border-b border-white/5 bg-[#1d2027] px-4 py-2.5">
           <span className="flex gap-1.5">
             <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
@@ -46,6 +56,12 @@ export function IdeWindow({ file, actions, children, className = '', goal, fill 
           </span>
           <span className="rounded-lg bg-[#16181d] px-3 py-1 font-mono text-xs text-[#e6e9f2]">{file}</span>
           <span className="ml-auto flex flex-wrap gap-2">
+            {!locked && (
+              <button onClick={() => openNotePeek(peekHint)} aria-label="Caderno" className="inline-flex items-center gap-1.5 rounded-lg bg-[#38bdf8]/15 px-2.5 py-1.5 text-xs font-bold text-[#7dd3fc] transition hover:bg-[#38bdf8]/25" title="Consultar caderno (Ctrl+J)">
+                <BookOpenText size={13} />
+                <span className="hidden sm:inline">Caderno</span>
+              </button>
+            )}
             {actions}
             <button onClick={() => setFull((v) => !v)} className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-[#c9cede] transition hover:bg-white/20" title={full ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}>
               {full ? <Minimize2 size={13} /> : <Maximize2 size={13} />}

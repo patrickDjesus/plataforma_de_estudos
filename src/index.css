@@ -1055,3 +1055,4 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 .peek-body .wikilink { cursor: pointer; }
 .peek-mark { background: #fff1a8; color: inherit; border-radius: 3px; padding: 0 1px; }
 .peek-mark.peek-mark-on { background: #ffc93c; box-shadow: 0 0 0 2px #ffc93c; }
+@media (min-width: 641px) { .ide-full .peek-panel { top: 0; } }

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpenText, Briefcase, CheckCircle2, ChevronDown, Database as DbIcon, Eye, KeyRound, Lightbulb, Loader2, MessageCircleQuestion, Play, RotateCcw, ShieldCheck, Sparkles, Table2, Terminal, Trash2, XCircle } from 'lucide-react'
-import { openNotePeek } from './NotePeek'
+import { Briefcase, CheckCircle2, ChevronDown, Database as DbIcon, Eye, KeyRound, Lightbulb, Loader2, MessageCircleQuestion, Play, RotateCcw, ShieldCheck, Sparkles, Table2, Terminal, Trash2, XCircle } from 'lucide-react'
 import type { Database } from 'sql.js'
 import { db, uid } from '../db/db'
 import type { SqlChallenge } from '../db/types'
@@ -570,6 +569,7 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
         ← Desafios
       </button>
       <IdeWindow
+        peekHint={`${cur.topic} ${cur.title}`}
         file={`${cur.title.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 32) || 'desafio'}.sql`}
         goal={
           <>
@@ -580,9 +580,6 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
         actions={
           <>
             {limit > 0 && <Countdown startedAt={startedAt} minutes={limit} stopped={cur.solved} />}
-            <button onClick={() => openNotePeek(`${cur.topic} ${cur.title}`)} title="Consultar caderno (Ctrl+J)" className={`${ideBtn} bg-[#38bdf8]/15 text-[#7dd3fc] hover:bg-[#38bdf8]/25`}>
-              <BookOpenText size={13} /> Caderno
-            </button>
             {hints.length > 0 && hintLevel < hints.length && (
               <button
                 onClick={() => {

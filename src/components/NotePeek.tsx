@@ -35,7 +35,7 @@ const setOpen = (v: boolean) => {
   }
 }
 export const usePeekOpen = () => useSyncExternalStore(subscribe, () => open)
-const usePeekLocked = () => useSyncExternalStore(subscribe, () => locks > 0)
+export const usePeekLocked = () => useSyncExternalStore(subscribe, () => locks > 0)
 
 /** Abre o Caderno rápido; `hint` (tópico/título do desafio) põe as notas parecidas no topo. */
 export function openNotePeek(hint?: string) {
@@ -138,11 +138,11 @@ export function NotePeekHost() {
   if (!isOpen) return null
   return (
     <>
-      {phone && <div className="fixed inset-0 z-[55] bg-[#0b1026]/40" onClick={() => setOpen(false)} />}
+      {phone && <div className="fixed inset-0 z-[85] bg-[#0b1026]/40" onClick={() => setOpen(false)} />}
       <aside
         role="complementary"
         aria-label="Caderno rápido"
-        className={`peek-in fixed z-[56] flex flex-col overflow-hidden bg-white ${
+        className={`peek-in peek-panel fixed z-[86] flex flex-col overflow-hidden bg-white ${
           phone ? 'inset-x-0 bottom-0 h-[86vh] rounded-t-[22px] shadow-[0_-20px_50px_-20px_rgba(0,0,0,.45)]' : 'top-[68px] right-0 bottom-0 border-l border-line shadow-[-24px_0_50px_-30px_rgba(16,24,40,.4)]'
         }`}
         style={phone ? undefined : { width: PEEK_W }}
@@ -206,7 +206,7 @@ function Picker({ q, setQ, hint, clearHint, onPick }: { q: string; setQ: (s: str
   // Notas parecidas com o desafio: qualquer palavra do assunto (4+ letras) no título ou no texto
   const near = useMemo(() => {
     if (!hint) return []
-    const words = [...new Set(fold(hint).split(/[^a-z0-9]+/).filter((w) => w.length >= 4))]
+    const words = [...new Set(fold(hint).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.has(w)))].slice(0, 30)
     if (!words.length) return []
     return docs
       .map((d) => {
@@ -214,7 +214,7 @@ function Picker({ q, setQ, hint, clearHint, onPick }: { q: string; setQ: (s: str
         const b = fold(d.body ?? '')
         return { d, s: words.reduce((acc, w) => acc + (t.includes(w) ? 4 : b.includes(w) ? 1 : 0), 0) }
       })
-      .filter((x) => x.s > 0)
+      .filter((x) => x.s >= 2)
       .sort((a, b) => b.s - a.s)
       .slice(0, 5)
       .map((x) => byId.get(x.d.id)!)
@@ -370,6 +370,8 @@ function markMatches(root: HTMLElement, query: string): HTMLElement[] {
   }
   return marks
 }
+
+const STOP = new Set('para pelo pela pelos pelas como mais menos cada esse essa esses essas este esta isso isto aqui onde quando quem qual quais todo toda todos todas cliente clientes preciso precisa favor voce voces nosso nossa tambem entao porque depois antes ainda agora sobre entre muito muita valor valores numero retorna devolva receba'.split(' '))
 
 const scrollOf = new Map<string, number>()
 

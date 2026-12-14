@@ -239,6 +239,7 @@ function PipelineView({ initial, onBack }: { initial: SqlChallenge; onBack: () =
       </button>
       <IdeWindow
         file="pipeline.py"
+        peekHint={`${cur.title ?? ''} ${cur.statement}`}
         goal={<p className="whitespace-pre-wrap">{cur.statement}</p>}
         actions={
           <>
