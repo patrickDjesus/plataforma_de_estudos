@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
-import { BookOpen, Coffee, MessageCircleQuestion, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Languages, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
+import { BookOpen, BookOpenText, Coffee, MessageCircleQuestion, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Languages, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
+import { openNotePeek } from './NotePeek'
 import { db, uid } from '../db/db'
 import type { CodeChallenge } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
@@ -964,6 +965,9 @@ function Challenges({ lang }: { lang: Lang }) {
                   <Coffee size={13} /> +10 min · {brl(ITEM.cafe.price)}
                 </button>
               )}
+              <button onClick={() => openNotePeek(`${cur.topic} ${cur.title}`)} title="Consultar caderno (Ctrl+J)" className={`${ideBtn} bg-[#38bdf8]/15 text-[#7dd3fc] hover:bg-[#38bdf8]/25`}>
+                <BookOpenText size={13} /> Caderno
+              </button>
               {cur.hint && (
                 <button
                   onClick={() => {

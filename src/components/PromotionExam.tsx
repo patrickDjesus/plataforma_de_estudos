@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNoPeek } from './NotePeek'
 import { CheckCircle2, Clock3, Loader2, Lock, X } from 'lucide-react'
 import { db, uid } from '../db/db'
 import type { CareerExam } from '../db/types'
@@ -28,6 +29,7 @@ export function PromotionExam({ track, career, color, onClose }: { track: Track;
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<CareerExam | null>(null)
+  useNoPeek(!!qs && !result)
   const box = useRef<HTMLDivElement>(null)
   const finishing = useRef(false)
 

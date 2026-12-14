@@ -14,6 +14,7 @@ import { useTimer } from '../db/hooks'
 import { MascotHost } from './MascotHost'
 import { PaydayHost, WalletPill, WalletSync } from './Wallet'
 import { SearchButton } from './Search'
+import { NotePeekButton, NotePeekHost, PEEK_W, usePeekOpen } from './NotePeek'
 
 /** Nome da aba: com o cronômetro ligado (ou sem espaço) fica só o ícone e o nome abre ao passar o mouse.
  * A coluna da grade vai de 0fr a 1fr, então a abertura acompanha a largura exata do nome.
@@ -57,6 +58,13 @@ export function Layout() {
   const sync = useSyncStatus()
   const phone = useIsPhone()
   const timing = !!useTimer()
+  const peek = usePeekOpen()
+  const [wide, setWide] = useState(() => window.innerWidth >= 1000)
+  useEffect(() => {
+    const on = () => setWide(window.innerWidth >= 1000)
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
 
   // Celular: só Início e Semana; qualquer outra tela volta para o Início
   useEffect(() => {
@@ -90,6 +98,7 @@ export function Layout() {
             
             <div className="flex items-center gap-1.5">
               <SearchButton compact />
+              <NotePeekButton compact />
               <SyncBadge />
               <WalletPill full />
             </div>
@@ -109,6 +118,7 @@ export function Layout() {
         <MascotHost />
         <WalletSync />
         <PaydayHost />
+        <NotePeekHost />
       </div>
     )
 
@@ -141,19 +151,24 @@ export function Layout() {
           </nav>
           <div className="flex shrink-0 items-center gap-2">
             <SearchButton />
+            <NotePeekButton />
             <SyncBadge />
             <WalletPill />
             <TimerPill />
           </div>
         </div>
       </header>
-      {/* A chave muda a cada página: o conteúdo entra com um deslizar suave */}
-      <main key={`/${location.pathname.split('/')[1]}`} className="page-in mx-auto max-w-[1240px] px-4 py-6">
-        <Outlet />
-      </main>
+      {/* A chave muda a cada página: o conteúdo entra com um deslizar suave.
+          Com o Caderno rápido aberto em tela larga, a página encolhe para o lado e fica tudo visível. */}
+      <div className="transition-[padding] duration-300" style={{ paddingRight: peek && wide ? PEEK_W : 0 }}>
+        <main key={`/${location.pathname.split('/')[1]}`} className="page-in mx-auto max-w-[1240px] px-4 py-6">
+          <Outlet />
+        </main>
+      </div>
       <MascotHost />
       <WalletSync />
       <PaydayHost />
+      <NotePeekHost />
     </div>
   )
 }

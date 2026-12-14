@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNoPeek } from '../components/NotePeek'
 import { useNavigate } from 'react-router-dom'
 import { Check, Clock3, Flag, Timer, X } from 'lucide-react'
 import { AREAS, useSettings, useSubjects, useTopics, useWeek } from '../db/hooks'
@@ -35,6 +36,7 @@ export function Simulado() {
   const settings = useSettings()
   const week = useWeek(currentWeekId())
   const [phase, setPhase] = useState<Phase>('config')
+  useNoPeek(phase === 'prova')
   const [size, setSize] = useState(20)
   const [perQ, setPerQ] = useState(3)
   const [chosen, setChosen] = useState<string[]>([])

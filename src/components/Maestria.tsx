@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { useNoPeek } from './NotePeek'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, ChevronDown, GraduationCap } from 'lucide-react'
 import { AREAS, useSettings, useSubjects, useTopics } from '../db/hooks'
@@ -171,6 +172,7 @@ export function PlacementPage() {
   const [score, setScore] = useState<number[]>([])
   const [error, setError] = useState('')
   const [result, setResult] = useState<{ tier: number; before: number } | null>(null)
+  useNoPeek(phase === 'prova')
   const answers = useRef<{ q: RushQ; choice: number }[]>([])
   const box = useRef<HTMLDivElement>(null)
   const wait = placementWait(placements[id])

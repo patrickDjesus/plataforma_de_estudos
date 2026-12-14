@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNoPeek } from './NotePeek'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { CheckCircle2, Eye, Lightbulb, Loader2, Play, ShieldCheck, Trash2, Trophy, Workflow, XCircle } from 'lucide-react'
 import { db, uid } from '../db/db'
@@ -468,6 +469,7 @@ export function MockInterview() {
   const [error, setError] = useState('')
   const [result, setResult] = useState<Mock | null>(null)
   const [mode, setMode] = useState<InterviewMode>('misto')
+  useNoPeek(!!qs && !result)
   // Histórico das entrevistas: sincronizado entre aparelhos (antes ficava só neste navegador)
   const mocks = useKV<Mock[]>('entrevistas', readMocks()) ?? []
   const box = useRef<HTMLDivElement>(null)

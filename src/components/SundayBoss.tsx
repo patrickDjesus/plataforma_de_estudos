@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNoPeek } from './NotePeek'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Heart, Swords, Trophy } from 'lucide-react'
 import { db } from '../db/db'
@@ -172,6 +173,7 @@ export function SundayBossPage() {
   const runs = useKV<BossRun[]>(BOSS_KEY, []) ?? []
   const focus = useWeekFocus()
   const [phase, setPhase] = useState<Phase>('intro')
+  useNoPeek(phase === 'luta')
   const [qs, setQs] = useState<RushQ[]>([])
   const [i, setI] = useState(0)
   const [hp, setHp] = useState(BOSS_HP)
