@@ -1056,3 +1056,5 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 .peek-mark { background: #fff1a8; color: inherit; border-radius: 3px; padding: 0 1px; }
 .peek-mark.peek-mark-on { background: #ffc93c; box-shadow: 0 0 0 2px #ffc93c; }
 @media (min-width: 641px) { .ide-full .peek-panel { top: 0; } }
+.live-dot { animation: live-dot 1.6s ease-in-out infinite; box-shadow: 0 0 0 0 rgba(47,207,155,.6); }
+@keyframes live-dot { 0% { box-shadow: 0 0 0 0 rgba(47,207,155,.6) } 70% { box-shadow: 0 0 0 6px rgba(47,207,155,0) } 100% { box-shadow: 0 0 0 0 rgba(47,207,155,0) } }

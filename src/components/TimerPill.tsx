@@ -3,10 +3,13 @@ import { Check, Pause, Play, Square, Timer } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { useTimer } from '../db/hooks'
-import { elapsedOf, pauseTimer, resumeTimer, stopTimer } from '../db/repo'
+import { currentWeekId, elapsedOf, pauseTimer, resumeTimer, stopTimer } from '../db/repo'
+import { useLiveActivity } from '../db/activity'
+import { showMascot } from '../lib/mascotBus'
+import { toISODate } from '../lib/dates'
 import { fmtClock, fmtDuration } from '../lib/dates'
 import { askConfirm } from './confirm'
-import type { Block } from '../db/types'
+import type { ActivitySource, Block } from '../db/types'
 
 /** Acima disso, o cronômetro provavelmente ficou ligado sem querer. */
 const suspiciousAfter = (block?: Block) => Math.max(3 * 3600, block ? (block.end - block.start) * 60 * 2 : 0)
@@ -24,6 +27,30 @@ async function stopChecked(markDone: boolean, elapsed: number, block?: Block) {
   return stopTimer(markDone, false, all ? undefined : fair)
 }
 
+const LIVE_NAME: Record<ActivitySource, string> = { rush: 'Rush', simulado: 'Simulado', codigo: 'Código', banco: 'Banco', recuperacao: 'Recuperação', ingles: 'Inglês' }
+
+/** Tempo estudado hoje (sessões + o que o relógio automático ainda não gravou) e a meta do dia. */
+function useToday(extra: number) {
+  const live = useLiveActivity()
+  const today = toISODate(new Date())
+  const data = useLiveQuery(async () => {
+    const start = new Date()
+    start.setHours(0, 0, 0, 0)
+    const [sessions, week, blocks] = await Promise.all([
+      db.sessions.where('startedAt').aboveOrEqual(start.getTime()).toArray().catch(async () => (await db.sessions.toArray()).filter((x) => x.startedAt >= start.getTime())),
+      db.weeks.get(currentWeekId()),
+      db.blocks.where('date').equals(today).toArray(),
+    ])
+    const done = sessions.reduce((a, x) => a + x.seconds, 0)
+    const dayIdx = (new Date().getDay() + 6) % 7
+    const goal = week?.dailyMinutes ? (week.dailyMinutes[dayIdx] ?? 0) * 60 : blocks.filter((b) => b.kind === 'study' || b.kind === 'revisao').reduce((a, b) => a + (b.end - b.start) * 60, 0)
+    return { done, goal }
+  }, [today])
+  const running = live.active ? Math.min(6, (Date.now() - live.at) / 1000) : 0
+  const done = (data?.done ?? 0) + live.pending + running + extra
+  return { done, goal: data?.goal ?? 0, live }
+}
+
 /** Pílula escura do cronômetro, com anel mostrando o progresso do bloco. */
 export function TimerPill() {
   const timer = useTimer()
@@ -38,6 +65,23 @@ export function TimerPill() {
   const goal = block ? (block.end - block.start) * 60 : 0
   const progress = goal ? Math.min(1, (elapsed + (block?.studiedSeconds ?? 0)) / goal) : timer ? 1 : 0
   const running = !!timer?.startedAt
+  const today = useToday(timer ? elapsed : 0)
+  const counting = !timer && today.live.active
+  const dayProgress = today.goal ? Math.min(1, today.done / today.goal) : 0
+
+  // Bateu a meta do dia: a Mendi avisa uma vez
+  useEffect(() => {
+    if (!today.goal || today.done < today.goal) return
+    const key = 'mendonca-meta-dia'
+    const day = toISODate(new Date())
+    try {
+      if (localStorage.getItem(key) === day) return
+      localStorage.setItem(key, day)
+    } catch {
+      return
+    }
+    showMascot({ pose: 'comemorando', title: 'Meta do dia batida', text: `Você chegou em ${fmtDuration(today.goal)} de estudo hoje.`, autoHideMs: 6000 })
+  }, [today.done, today.goal])
 
   // Bateu o tempo do bloco: conclui sozinho (você estudou o combinado)
   const autoDone = useRef<string | null>(null)
@@ -49,22 +93,47 @@ export function TimerPill() {
 
   return (
     <div className="flex items-center gap-1 rounded-full bg-[#16181d] py-1 pr-1 pl-1 text-sm font-semibold text-white shadow-[0_8px_20px_-10px_rgba(0,0,0,0.6)]">
-      <span
-        className="grid h-8 w-8 place-items-center rounded-full"
-        style={{ background: `conic-gradient(#7c8cff ${progress * 360}deg, #3a3d46 0deg)` }}
-        title={goal ? `${Math.round(progress * 100)}% do bloco` : undefined}
-      >
-        <span className={`h-5 w-5 rounded-full bg-[#16181d] ${running ? 'animate-pulse' : ''}`} />
-      </span>
+      {timer ? (
+        <span
+          className="grid h-8 w-8 place-items-center rounded-full"
+          style={{ background: `conic-gradient(#7c8cff ${progress * 360}deg, #3a3d46 0deg)` }}
+          title={goal ? `${Math.round(progress * 100)}% do bloco` : undefined}
+        >
+          <span className={`h-5 w-5 rounded-full bg-[#16181d] ${running ? 'animate-pulse' : ''}`} />
+        </span>
+      ) : (
+        <span
+          className="grid h-8 w-8 place-items-center rounded-full"
+          style={{ background: `conic-gradient(${dayProgress >= 1 ? '#ffd34d' : '#2fcf9b'} ${dayProgress * 360}deg, #3a3d46 0deg)` }}
+          title={today.goal ? `Hoje: ${fmtDuration(Math.floor(today.done))} de ${fmtDuration(today.goal)}` : `Hoje: ${fmtDuration(Math.floor(today.done))}`}
+        >
+          <span className="grid h-5 w-5 place-items-center rounded-full bg-[#16181d]">
+            {dayProgress >= 1 ? <Check size={12} className="text-[#ffd34d]" strokeWidth={3} /> : counting ? <span className="live-dot h-2 w-2 rounded-full bg-[#2fcf9b]" /> : null}
+          </span>
+        </span>
+      )}
+      {counting && today.live.source && (
+        <span className="hidden pl-1.5 text-xs font-semibold text-[#7ef0b5] md:inline" title="Contando sozinho enquanto você mexe">
+          {LIVE_NAME[today.live.source]}
+        </span>
+      )}
       {timer && (
         <span className="hidden max-w-36 truncate pl-1.5 text-xs font-medium text-slate-400 md:inline" title={timer.label}>
           {timer.label}
         </span>
       )}
-      <span className={`items-center gap-1.5 rounded-full px-2.5 py-1 tabular-nums ${timer ? 'flex' : 'hidden sm:flex'}`}>
-        <Timer size={15} className="text-slate-400" />
-        {fmtClock(elapsed)}
-      </span>
+      {timer ? (
+        <span className="flex items-center gap-1.5 rounded-full px-2.5 py-1 tabular-nums">
+          <Timer size={15} className="text-slate-400" />
+          {fmtClock(elapsed)}
+        </span>
+      ) : (
+        <span className="hidden items-center gap-1 rounded-full px-2.5 py-1 tabular-nums sm:flex" title="Estudado hoje">
+          <Timer size={15} className={counting ? 'text-[#7ef0b5]' : 'text-slate-400'} />
+          {fmtClock(Math.floor(today.done))}
+          {today.goal > 0 && <span className="text-xs font-medium text-slate-500">/ {fmtDuration(today.goal)}</span>}
+        </span>
+      )}
       {timer && (
         <>
           <button onClick={() => (running ? pauseTimer() : resumeTimer())} className="rounded-full p-1.5 hover:bg-white/10" title={running ? 'Pausar' : 'Continuar'}>

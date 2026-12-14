@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { db } from './db'
 import type { ActivitySource, Subject } from './types'
 import { toISODate } from '../lib/dates'
@@ -54,6 +54,32 @@ async function creditBlock(subjectId: string, day: string, seconds: number) {
   return full ? b : undefined
 }
 
+/* ---- Estado ao vivo (para a pílula do topo mostrar que está contando) ---- */
+
+export interface LiveActivity {
+  source?: ActivitySource
+  /** Contando agora (página visível, mexeu há pouco, sem cronômetro). */
+  active: boolean
+  /** Segundos ainda não gravados na sessão. */
+  pending: number
+  /** Quando `pending` foi medido. */
+  at: number
+}
+let live: LiveActivity = { active: false, pending: 0, at: 0 }
+const liveSubs = new Set<() => void>()
+const setLive = (l: LiveActivity) => {
+  live = l
+  liveSubs.forEach((f) => f())
+}
+export const useLiveActivity = () =>
+  useSyncExternalStore(
+    (f) => {
+      liveSubs.add(f)
+      return () => liveSubs.delete(f)
+    },
+    () => live,
+  )
+
 /** Liga o relógio automático enquanto o componente está na tela. */
 export function useActivityClock(source: ActivitySource, subjectId?: string, enabled = true) {
   const subj = useRef(subjectId)
@@ -78,7 +104,10 @@ export function useActivityClock(source: ActivitySource, subjectId?: string, ena
       const dt = (now - lastTick) / 1000
       lastTick = now
       timerRunning = !!(await db.timer.get('timer').catch(() => undefined))?.startedAt
-      if (document.visibilityState !== 'visible' || now - lastInput > IDLE_MS || timerRunning || dt > 30) return
+      if (document.visibilityState !== 'visible' || now - lastInput > IDLE_MS || timerRunning || dt > 30) {
+        setLive({ source, active: false, pending: acc, at: now })
+        return
+      }
       // Trocou de matéria (Rush): fecha o que era da anterior
       if (subj.current !== accSubj) {
         flush()
@@ -86,6 +115,7 @@ export function useActivityClock(source: ActivitySource, subjectId?: string, ena
       }
       acc += dt
       if (acc >= FLUSH_MS / 1000) flush()
+      setLive({ source, active: true, pending: acc, at: now })
     }, 5000)
     const onHide = () => document.visibilityState === 'hidden' && flush()
     document.addEventListener('visibilitychange', onHide)
@@ -96,6 +126,7 @@ export function useActivityClock(source: ActivitySource, subjectId?: string, ena
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', flush)
       flush()
+      setLive({ active: false, pending: 0, at: Date.now() })
     }
   }, [source, enabled])
 }
