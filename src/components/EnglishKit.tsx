@@ -155,14 +155,31 @@ export function SayIt({ onSubmit, onSkip, onInput, disabled = false, placeholder
   ref.current = text
   const area = useRef<HTMLTextAreaElement>(null)
   const viaMic = useRef(false)
+  // Contra envio duplo: o microfone confere sozinho ao parar e o botão também envia
+  const autoT = useRef<number | undefined>(undefined)
+  const sent = useRef<{ text: string; at: number } | null>(null)
   useEffect(() => {
     if (!disabled) area.current?.focus()
   }, [disabled])
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      window.clearTimeout(autoT.current)
+    }
+  }, [])
   const submit = (t = ref.current) => {
+    window.clearTimeout(autoT.current)
     const v = t.trim()
-    if (!v || disabled) return
+    // Caixa que já saiu da tela (o microfone fecha depois): não manda nada
+    if (!v || disabled || !alive.current) return
+    // Mesmo texto há menos de 5 s: já foi
+    if (sent.current && sent.current.text === v && Date.now() - sent.current.at < 5000) return
+    sent.current = { text: v, at: Date.now() }
     onSubmit(v, viaMic.current)
     viaMic.current = false
+    ref.current = ''
     setText('')
     setPartial('')
     onInput?.(false)
@@ -202,9 +219,15 @@ export function SayIt({ onSubmit, onSkip, onInput, disabled = false, placeholder
               onInput?.(true)
             }
             // parou de falar: confere sozinho
-            else window.setTimeout(() => submit(), 250)
+            else {
+              window.clearTimeout(autoT.current)
+              autoT.current = window.setTimeout(() => submit(), 250)
+            }
           }}
           onFinal={(t) => {
+            // Pedaço final que chega atrasado depois de já ter enviado: não volta para a caixa
+            const last = sent.current
+            if (!ref.current.trim() && last && Date.now() - last.at < 5000 && last.text.toLowerCase().includes(t.trim().toLowerCase())) return
             setText((cur) => join(cur, t))
             ref.current = join(ref.current, t)
           }}

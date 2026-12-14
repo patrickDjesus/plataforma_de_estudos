@@ -239,6 +239,8 @@ export function RolePlay({ scene, level, onClose, onOther }: { scene: Scene; lev
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const reply = (text: string, viaMic: boolean) => {
+    // Já esperando a resposta da Mendi (ou a mesma fala de novo): não manda duas vezes
+    if (busy || msgs.at(-1)?.who === 'eu') return
     if (viaMic) spoken.current = true
     const history: Turn[] = [...msgs.map(({ who, text }) => ({ who, text })), { who: 'eu', text }]
     setMsgs((m) => [...m, { who: 'eu', text }])
