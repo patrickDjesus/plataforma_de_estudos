@@ -450,6 +450,8 @@ export interface SqlTask {
   hint?: string
   /** Comando que aparece pela primeira vez no projeto, explicado (Estagiário e Júnior). */
   concept?: { name: string; text: string; example: string }
+  /** Foco sorteado para este pedido no roteiro do projeto (`FOCUS` em sqlOffice.ts). */
+  focus?: string
   code: string
   done: boolean
   doneAt?: number

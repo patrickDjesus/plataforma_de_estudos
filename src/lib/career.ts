@@ -1,4 +1,5 @@
-import type { CareerExam, CareerMark, CodeChallenge, OfficeProject, OfficeTask, SqlChallenge, SqlProject, SqlTask } from '../db/types'
+import type { CareerExam, CareerMark, CodeChallenge, OfficeProject, OfficeTask, SqlChallenge, SqlProject } from '../db/types'
+import { sqlTopicOf } from './sqlOffice'
 
 export type Track = 'codigo' | 'banco'
 export const ROLES = ['Estagiário', 'Júnior', 'Júnior+', 'Pleno', 'Sênior', 'Tech Lead'] as const
@@ -135,12 +136,6 @@ export const OFFICE_TOPIC: Record<OfficeTask['kind'], string> = {
   otimizar: 'Otimizar',
   revisao: 'Revisar código',
 }
-export const SQL_OFFICE_TOPIC: Record<SqlTask['kind'], string> = {
-  relatorio: 'Relatórios',
-  correcao: 'Corrigir dados',
-  estrutura: 'Estrutura das tabelas',
-  incidente: 'Incidentes',
-}
 
 /** A partir daqui o Empresarial de banco também tem avaliação final do projeto. */
 export const SQL_GRADE_SINCE = new Date(2026, 11, 13).getTime()
@@ -175,7 +170,7 @@ export function careerMarks(track: Track, code: CodeChallenge[], sql: SqlChallen
         const graded = !!p.finishedAt && typeof p.grade === 'number'
         out.push({
           ...t.career,
-          topic: t.career.topic ?? SQL_OFFICE_TOPIC[t.kind],
+          topic: t.career.topic ?? sqlTopicOf(t.solution, t.kind),
           ...(legacy ? {} : graded ? { score: Math.min(t.career.score, p.grade!) } : { pending: true }),
         })
       }

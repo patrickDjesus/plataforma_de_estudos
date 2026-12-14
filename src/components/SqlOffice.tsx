@@ -7,7 +7,7 @@ import { AIError, getAI } from '../lib/ai'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
 import { checkSql, freshDb, loadSql, type Verdict } from '../lib/sqlEngine'
-import { KIND_LABEL, SQL_OFFICE, finalPrompt, managerReplyPrompt, projectPrompt, stateBefore } from '../lib/sqlOffice'
+import { HOOKS, KIND_LABEL, SECTORS, SQL_OFFICE, finalPrompt, managerReplyPrompt, planProject, projectPrompt, stateBefore } from '../lib/sqlOffice'
 import { GradeRing } from './CodeLab'
 import { Scores } from './Scores'
 import { askConfirm } from './confirm'
@@ -37,9 +37,13 @@ export function SqlOffice() {
       const ai = await getAI()
       if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
       await loadSql()
+      // Focos dos 2 últimos projetos: o roteiro novo evita repetir
+      const recent = projects.slice(0, 2).flatMap((x) => x.tasks.map((t) => t.focus ?? ''))
       for (let attempt = 0; attempt < 2; attempt++) {
+        const plan = planProject(level, recent)
+        const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
         const o = await ai.json<{ empresa?: string; setor?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; montagem?: string; pedidos?: RawTask[] }>(
-          projectPrompt(level, projects.map((p) => p.company)),
+          projectPrompt(level, projects.map((p) => p.company), plan, pick(HOOKS), pick(SECTORS)),
           { tier: 'complex', fresh: true },
         )
         if (!o?.empresa || !o.montagem || !Array.isArray(o.pedidos)) continue
@@ -62,7 +66,7 @@ export function SqlOffice() {
           continue
         }
         const want = (SQL_OFFICE[level] ?? SQL_OFFICE.Estagiário).tasks
-        for (const r of o.pedidos.slice(0, want + 1)) {
+        for (const [ri, r] of o.pedidos.slice(0, want + 1).entries()) {
           if (p.tasks.length >= want) break
           if (!r?.mensagem || !r.solucao) continue
           const task: SqlTask = {
@@ -76,6 +80,7 @@ export function SqlOffice() {
             check: r.conferencia?.trim() ? String(r.conferencia) : undefined,
             hint: r.dica ? String(r.dica) : undefined,
             concept: r.conceito?.nome && r.conceito.explicacao ? { name: String(r.conceito.nome), text: String(r.conceito.explicacao), example: String(r.conceito.exemplo ?? '') } : undefined,
+            focus: plan[ri]?.id,
             code: '',
             done: false,
             attempts: 0,

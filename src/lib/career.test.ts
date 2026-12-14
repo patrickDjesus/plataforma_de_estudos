@@ -101,8 +101,10 @@ describe('carreira', () => {
     expect(c.avg).toBe(6)
     expect(c.reqs.find((r) => r.id === 'entregas')!.have).toBe(6)
     expect(c.reqs.find((r) => r.id === 'temas')!.have).toBe(3)
-    const sq = careerMarks('banco', [], [], [], [{ level: 'Estagiário', tasks: [{ kind: 'relatorio', career: { role: 'Estagiário', score: 8, at: T0 } }, { kind: 'correcao', career: { role: 'Estagiário', score: 8, at: T0 + 1 } }] } as unknown as SqlProject])
-    expect(computeCareer(sq).reqs.find((r) => r.id === 'temas')!.have).toBe(2)
+    // No banco o tema vem do comando principal do SQL do pedido, não do tipo
+    const sqt = (solution: string, at: number) => ({ kind: 'relatorio', solution, career: { role: 'Estagiário', score: 8, at } })
+    const sq = careerMarks('banco', [], [], [], [{ level: 'Estagiário', tasks: [sqt('SELECT COUNT(*) FROM p', T0), sqt('SELECT a FROM p JOIN q ON q.id = p.qid', T0 + 1), sqt('SELECT a FROM p WHERE b > 1', T0 + 2), sqt('SELECT SUM(x) FROM p', T0 + 3)] } as unknown as SqlProject])
+    expect(computeCareer(sq).reqs.find((r) => r.id === 'temas')!.have).toBe(3)
   })
 
   it('Empresarial de banco: nota final vira teto; projeto antigo sem nota vale a entrega', () => {
