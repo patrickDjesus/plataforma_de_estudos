@@ -469,13 +469,13 @@ export function elapsedOf(t: TimerState, nowMs = Date.now()): number {
 export async function pauseTimer() {
   const t = await getTimer()
   if (!t || !t.startedAt) return
-  await db.timer.put({ ...t, accumulated: elapsedOf(t), startedAt: null })
+  await db.timer.put({ ...t, accumulated: elapsedOf(t), startedAt: null, autoPaused: undefined })
 }
 
 export async function resumeTimer() {
   const t = await getTimer()
   if (!t || t.startedAt) return
-  await db.timer.put({ ...t, startedAt: Date.now() })
+  await db.timer.put({ ...t, startedAt: Date.now(), autoPaused: undefined })
 }
 
 /** Para o cronômetro e grava a sessão. `markDone` também conclui o bloco. */

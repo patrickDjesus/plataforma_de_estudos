@@ -7,6 +7,7 @@ import { clearPlannedTopics, currentWeekId, removeEmptySeedNotes } from '../db/r
 import { addDays } from '../lib/dates'
 import { isPhoneRoute, useIsPhone } from '../lib/phone'
 import { TimerPill } from './TimerPill'
+import { useTimerPresence } from '../db/timerPresence'
 import { Logo } from './Logo'
 import { SyncBadge } from './SyncBadge'
 import { cloudLoaded, useSyncStatus } from '../lib/cloud'
@@ -58,6 +59,7 @@ export function Layout() {
   const sync = useSyncStatus()
   const phone = useIsPhone()
   const timing = !!useTimer()
+  useTimerPresence()
   const peek = usePeekOpen()
   const [wide, setWide] = useState(() => window.innerWidth >= 1000)
   useEffect(() => {

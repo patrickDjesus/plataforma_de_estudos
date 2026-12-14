@@ -117,11 +117,21 @@ export function TimerPill() {
           {LIVE_NAME[today.live.source]}
         </span>
       )}
-      {timer && (
-        <span className="hidden max-w-36 truncate pl-1.5 text-xs font-medium text-slate-400 md:inline" title={timer.label}>
-          {timer.label}
+      {!timer && !counting && today.live.source && today.live.why && (
+        <span className="hidden pl-1.5 text-xs font-semibold text-[#ffcf6b] md:inline" title="Volta a contar quando você mexer">
+          {today.live.why === 'fora' ? 'Fora do site' : 'Parado'}
         </span>
       )}
+      {timer &&
+        (timer.autoPaused ? (
+          <span className="pl-1.5 text-xs font-semibold text-[#ffcf6b]" title="Pausei porque você saiu. Mexa no site para continuar.">
+            Pausado
+          </span>
+        ) : (
+          <span className="hidden max-w-36 truncate pl-1.5 text-xs font-medium text-slate-400 md:inline" title={timer.label}>
+            {timer.label}
+          </span>
+        ))}
       {timer ? (
         <span className="flex items-center gap-1.5 rounded-full px-2.5 py-1 tabular-nums">
           <Timer size={15} className="text-slate-400" />

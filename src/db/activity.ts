@@ -3,14 +3,15 @@ import { db } from './db'
 import type { ActivitySource, Subject } from './types'
 import { toISODate } from '../lib/dates'
 import { showMascot } from '../lib/mascotBus'
+import { absence, presenceEnd } from '../lib/presence'
 
 /*
  * Tempo de estudo contado sozinho: enquanto você usa o Rush, o Código, o Banco, o Simulado ou a
- * Recuperação (página visível e mexendo nos últimos 90 s), os segundos viram uma sessão do dia.
+ * Recuperação e está presente (`lib/presence.ts`: fora da aba até 25 s, parado até 1 min), os
+ * segundos viram uma sessão do dia.
  * Uma sessão por fonte, matéria e dia (não enche a nuvem). Com o cronômetro de um bloco rodando,
  * não conta de novo.
  */
-const IDLE_MS = 90_000
 const FLUSH_MS = 30_000
 
 /** Matéria da Faculdade que o Código / o Banco alimentam (ajuste manual nos Ajustes ou pelo nome). */
@@ -60,6 +61,8 @@ export interface LiveActivity {
   source?: ActivitySource
   /** Contando agora (página visível, mexeu há pouco, sem cronômetro). */
   active: boolean
+  /** Por que parou: fora da aba / do site, ou sem mexer. */
+  why?: 'fora' | 'parado' | null
   /** Segundos ainda não gravados na sessão. */
   pending: number
   /** Quando `pending` foi medido. */
@@ -86,14 +89,10 @@ export function useActivityClock(source: ActivitySource, subjectId?: string, ena
   subj.current = subjectId
   useEffect(() => {
     if (!enabled) return
-    let lastInput = Date.now()
     let lastTick = Date.now()
     let acc = 0
     let accSubj = subj.current
     let timerRunning = false
-    const onInput = () => (lastInput = Date.now())
-    const evs = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
-    evs.forEach((e) => window.addEventListener(e, onInput, { passive: true }))
     const flush = () => {
       const s = acc
       acc = 0
@@ -101,28 +100,34 @@ export function useActivityClock(source: ActivitySource, subjectId?: string, ena
     }
     const tick = window.setInterval(async () => {
       const now = Date.now()
-      const dt = (now - lastTick) / 1000
+      const prev = lastTick
+      const dt = (now - prev) / 1000
       lastTick = now
       timerRunning = !!(await db.timer.get('timer').catch(() => undefined))?.startedAt
-      if (document.visibilityState !== 'visible' || now - lastInput > IDLE_MS || timerRunning || dt > 30) {
+      // Intervalo enorme = navegador fechado / computador dormindo: não conta
+      if (timerRunning || dt > 30) {
         setLive({ source, active: false, pending: acc, at: now })
         return
       }
-      // Trocou de matéria (Rush): fecha o que era da anterior
-      if (subj.current !== accSubj) {
-        flush()
-        accSubj = subj.current
+      // Conta só até o momento em que você saiu (25 s fora, 1 min parado)
+      const end = presenceEnd(now)
+      const add = end == null ? dt : Math.max(0, Math.min(dt, (end - prev) / 1000))
+      if (add > 0) {
+        // Trocou de matéria (Rush): fecha o que era da anterior
+        if (subj.current !== accSubj) {
+          flush()
+          accSubj = subj.current
+        }
+        acc += add
+        if (acc >= FLUSH_MS / 1000) flush()
       }
-      acc += dt
-      if (acc >= FLUSH_MS / 1000) flush()
-      setLive({ source, active: true, pending: acc, at: now })
+      setLive({ source, active: end == null, why: absence(now), pending: acc, at: now })
     }, 5000)
     const onHide = () => document.visibilityState === 'hidden' && flush()
     document.addEventListener('visibilitychange', onHide)
     window.addEventListener('pagehide', flush)
     return () => {
       window.clearInterval(tick)
-      evs.forEach((e) => window.removeEventListener(e, onInput))
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', flush)
       flush()

@@ -191,6 +191,8 @@ export interface TimerState {
   label: string
   startedAt: number | null // ms; null = pausado
   accumulated: number // segundos acumulados antes do último start
+  /** Pausado sozinho porque você saiu (ms em que parou de contar); volta sozinho quando você mexe. */
+  autoPaused?: number
 }
 
 /** Posição salva de um nó no mapa mental (id do nó: "s:<id>", "t:<id>", "n:<id>"). */
