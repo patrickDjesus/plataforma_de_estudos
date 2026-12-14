@@ -5,6 +5,7 @@ import { db } from '../db/db'
 import { useTimer } from '../db/hooks'
 import { currentWeekId, elapsedOf, pauseTimer, resumeTimer, stopTimer } from '../db/repo'
 import { useLiveActivity } from '../db/activity'
+import { inPlan, plannedSubjects, splitStudy } from '../lib/studyPlan'
 import { showMascot } from '../lib/mascotBus'
 import { toISODate } from '../lib/dates'
 import { fmtClock, fmtDuration } from '../lib/dates'
@@ -41,14 +42,17 @@ function useToday(extra: number) {
       db.weeks.get(currentWeekId()),
       db.blocks.where('date').equals(today).toArray(),
     ])
-    const done = sessions.reduce((a, x) => a + x.seconds, 0)
+    // Só o que está no calendário de hoje enche a meta; o resto é estudo extra
+    const split = splitStudy(sessions, blocks)
     const dayIdx = (new Date().getDay() + 6) % 7
     const goal = week?.dailyMinutes ? (week.dailyMinutes[dayIdx] ?? 0) * 60 : blocks.filter((b) => b.kind === 'study' || b.kind === 'revisao').reduce((a, b) => a + (b.end - b.start) * 60, 0)
-    return { done, goal }
+    return { done: split.plan, extra: split.extra, goal, planned: plannedSubjects(blocks, today) }
   }, [today])
   const running = live.active ? Math.min(6, (Date.now() - live.at) / 1000) : 0
-  const done = (data?.done ?? 0) + live.pending + running + extra
-  return { done, goal: data?.goal ?? 0, live }
+  const liveExtra = !!data && !inPlan({ subjectId: live.subjectId }, data.planned)
+  const now = live.pending + running
+  const done = (data?.done ?? 0) + (liveExtra ? 0 : now) + extra
+  return { done, extra: (data?.extra ?? 0) + (liveExtra ? now : 0), liveExtra, goal: data?.goal ?? 0, live }
 }
 
 /** Pílula escura do cronômetro, com anel mostrando o progresso do bloco. */
@@ -108,13 +112,17 @@ export function TimerPill() {
           title={today.goal ? `Hoje: ${fmtDuration(Math.floor(today.done))} de ${fmtDuration(today.goal)}` : `Hoje: ${fmtDuration(Math.floor(today.done))}`}
         >
           <span className="grid h-5 w-5 place-items-center rounded-full bg-[#16181d]">
-            {dayProgress >= 1 ? <Check size={12} className="text-[#ffd34d]" strokeWidth={3} /> : counting ? <span className="live-dot h-2 w-2 rounded-full bg-[#2fcf9b]" /> : null}
+            {dayProgress >= 1 ? <Check size={12} className="text-[#ffd34d]" strokeWidth={3} /> : counting ? <span className={`live-dot h-2 w-2 rounded-full ${today.liveExtra ? 'bg-[#8fd3ff]' : 'bg-[#2fcf9b]'}`} /> : null}
           </span>
         </span>
       )}
       {counting && today.live.source && (
-        <span className="hidden pl-1.5 text-xs font-semibold text-[#7ef0b5] md:inline" title="Contando sozinho enquanto você mexe">
+        <span
+          className={`hidden pl-1.5 text-xs font-semibold md:inline ${today.liveExtra ? 'text-[#8fd3ff]' : 'text-[#7ef0b5]'}`}
+          title={today.liveExtra ? 'Essa matéria não está no calendário de hoje: conta como estudo extra, fora da meta' : 'Contando sozinho enquanto você mexe'}
+        >
           {LIVE_NAME[today.live.source]}
+          {today.liveExtra ? ' · extra' : ''}
         </span>
       )}
       {!timer && !counting && today.live.source && today.live.why && (
@@ -138,10 +146,14 @@ export function TimerPill() {
           {fmtClock(elapsed)}
         </span>
       ) : (
-        <span className="hidden items-center gap-1 rounded-full px-2.5 py-1 tabular-nums sm:flex" title="Estudado hoje">
+        <span
+          className="hidden items-center gap-1 rounded-full px-2.5 py-1 tabular-nums sm:flex"
+          title={`Hoje, do plano: ${fmtDuration(Math.floor(today.done))}${today.extra >= 60 ? ` · extra: ${fmtDuration(Math.floor(today.extra))}` : ''}`}
+        >
           <Timer size={15} className={counting ? 'text-[#7ef0b5]' : 'text-slate-400'} />
           {fmtClock(Math.floor(today.done))}
           {today.goal > 0 && <span className="text-xs font-medium text-slate-500">/ {fmtDuration(today.goal)}</span>}
+          {today.extra >= 60 && <span className="text-xs font-semibold text-[#8fd3ff]">+{fmtDuration(Math.floor(today.extra))}</span>}
         </span>
       )}
       {timer && (

@@ -128,6 +128,8 @@ export interface Session {
   recall?: string
   /** Tempo contado sozinho fora do cronômetro (Rush, Código, Banco, Recuperação, Simulado). */
   source?: ActivitySource
+  /** Assuntos vistos nesse tempo (ex.: tópicos das questões do Rush), para o calendário mostrar o que foi estudado. */
+  topics?: string[]
 }
 
 export type ActivitySource = 'rush' | 'simulado' | 'codigo' | 'banco' | 'recuperacao' | 'ingles'

@@ -132,6 +132,8 @@ function ActivityClock({ tab }: { tab: Tab }) {
   const source = tab === 'rush' ? 'rush' : tab === 'simulado' ? 'simulado' : tab === 'codigo' ? 'codigo' : tab === 'banco' ? 'banco' : null
   const subjectId =
     source === 'rush' ? S.current?.materia : source === 'codigo' ? trackSubject(subjects, 'codigo', settings.codeSubjectId) : source === 'banco' ? trackSubject(subjects, 'banco', settings.sqlSubjectId) : undefined
-  useActivityClock(source ?? 'rush', subjectId, !!source && (source !== 'rush' || (S.started && S.view === 'rush')))
+  // No Rush a matéria (e o assunto) vêm da questão na tela
+  const topic = source === 'rush' ? S.current?.topico : undefined
+  useActivityClock(source ?? 'rush', subjectId, !!source && (source !== 'rush' || (S.started && S.view === 'rush')), topic)
   return null
 }

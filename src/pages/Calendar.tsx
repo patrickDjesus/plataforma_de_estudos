@@ -17,6 +17,7 @@ import { Capybara } from '../components/Capybara'
 import { useTimer } from '../db/hooks'
 import type { Subject, Topic } from '../db/types'
 import { Fx } from '../components/Fx'
+import { splitStudy, type ExtraStudy } from '../lib/studyPlan'
 
 const PPM = 0.85 // pixels por minuto
 const SNAP = 15
@@ -35,6 +36,12 @@ export function CalendarPage() {
   const weekId = showNext ? nextWeekId : thisWeek
   const week = useWeek(weekId)
   const blocks = useWeekBlocks(weekId)
+  const weekSessions = useLiveQuery(() => {
+    const from = new Date(`${weekId}T00:00:00`).getTime()
+    return db.sessions.where('startedAt').between(from, from + 7 * 86_400_000).toArray()
+  }, [weekId], [])
+  // Estudo de matéria que não estava no calendário do dia: aparece como "Extra"
+  const extras = useMemo(() => splitStudy(weekSessions, blocks).extras.filter((e) => e.seconds >= 60), [weekSessions, blocks])
   const subjects = useSubjectMap()
   const topics = useTopics()
   const topicMap = useMemo(() => new Map(topics.map((t) => [t.id, t])), [topics])
@@ -212,7 +219,7 @@ export function CalendarPage() {
 
         {(view === 'cartoes' || week?.dailyMinutes) && (
           <div className="sm:hidden">
-            <PhoneView dates={dates} todayIso={todayIso} blocks={blocks} subjects={subjects} topicMap={topicMap} onOpen={setSelected} />
+            <PhoneView dates={dates} todayIso={todayIso} blocks={blocks} extras={extras} subjects={subjects} topicMap={topicMap} onOpen={setSelected} />
           </div>
         )}
         {view === 'cartoes' || week?.dailyMinutes ? (
@@ -222,6 +229,7 @@ export function CalendarPage() {
             dates={dates}
             todayIso={todayIso}
             blocks={blocks}
+            extras={extras}
             subjects={subjects}
             topicMap={topicMap}
             onOpen={setSelected}
@@ -378,6 +386,7 @@ function CardsView({
   dates,
   todayIso,
   blocks,
+  extras,
   subjects,
   topicMap,
   onOpen,
@@ -387,6 +396,7 @@ function CardsView({
   dates: string[]
   todayIso: string
   blocks: Block[]
+  extras: ExtraStudy[]
   subjects: Map<string, Subject>
   topicMap: Map<string, Topic>
   onOpen: (b: Block) => void
@@ -395,7 +405,8 @@ function CardsView({
   const [dragId, setDragId] = useState<string | null>(null)
   const [overDate, setOverDate] = useState<string | null>(null)
   const byDay = dates.map((d) => blocks.filter((b) => b.date === d).sort((a, b) => a.start - b.start))
-  const rows = Math.max(4, ...byDay.map((l) => l.length)) + 1
+  const extraDay = dates.map((d) => extras.filter((e) => e.day === d))
+  const rows = Math.max(4, ...byDay.map((l, i) => l.length + extraDay[i].length)) + 1
 
   const drop = async (date: string) => {
     setOverDate(null)
@@ -427,6 +438,7 @@ function CardsView({
                 <div className={`text-[11px] font-bold tracking-wider ${isToday ? 'text-brand' : 'text-muted'}`}>{['SEGUNDA', 'TERÇA', 'QUARTA', 'QUINTA', 'SEXTA', 'SÁBADO', 'DOMINGO'][i]}</div>
                 <div className={`mx-auto mt-1 w-fit rounded-full px-2.5 py-0.5 text-sm font-bold tabular-nums ${isToday ? 'bg-brand text-white' : ''}`}>{fmtDayMonth(date)}</div>
                 {dailyMinutes && <DayGoal goal={dailyMinutes[i] ?? 0} done={list.filter((b) => b.done && (b.kind === 'study' || b.kind === 'revisao')).reduce((a, b) => a + (b.end - b.start), 0)} />}
+                {extraDay[i].length > 0 && <div className="mt-1 text-[11px] font-bold text-sky-600 tabular-nums">+{fmtDuration(extraDay[i].reduce((a, e) => a + e.seconds, 0))} extra</div>}
               </div>
               {list.map((b) => {
                 const subject = b.subjectId ? subjects.get(b.subjectId) : undefined
@@ -497,7 +509,10 @@ function CardsView({
                   </div>
                 )
               })}
-              {Array.from({ length: rows - list.length }, (_, k) => (
+              {extraDay[i].map((e) => (
+                <ExtraCard key={e.subjectId} extra={e} subject={subjects.get(e.subjectId)} />
+              ))}
+              {Array.from({ length: rows - list.length - extraDay[i].length }, (_, k) => (
                 <button
                   key={k}
                   onClick={() => onCreate(date, Math.min(nextStart, 23 * 60))}
@@ -516,7 +531,7 @@ function CardsView({
 }
 
 /** Celular: hoje em destaque, lista completa e botão "Feito"; outros dias dobrados. */
-function PhoneView({ dates, todayIso, blocks, subjects, topicMap, onOpen }: { dates: string[]; todayIso: string; blocks: Block[]; subjects: Map<string, Subject>; topicMap: Map<string, Topic>; onOpen: (b: Block) => void }) {
+function PhoneView({ dates, todayIso, blocks, extras, subjects, topicMap, onOpen }: { dates: string[]; todayIso: string; blocks: Block[]; extras: ExtraStudy[]; subjects: Map<string, Subject>; topicMap: Map<string, Topic>; onOpen: (b: Block) => void }) {
   const [open, setOpen] = useState<string | null>(null)
   const ordered = [...dates].sort((a, b) => (a === todayIso ? -1 : b === todayIso ? 1 : a < todayIso && b >= todayIso ? 1 : a >= todayIso && b < todayIso ? -1 : a.localeCompare(b)))
   const names = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']
@@ -574,10 +589,46 @@ function PhoneView({ dates, todayIso, blocks, subjects, topicMap, onOpen }: { da
                 {!isToday && <span className="ml-1">{expanded ? '▾' : '▸'}</span>}
               </span>
             </button>
-            {expanded && <div className="mt-2 space-y-2">{list.length ? list.map((b) => row(b, isToday)) : <p className="px-1 text-xs text-muted">Nada planejado.</p>}</div>}
+            {expanded && (
+              <div className="mt-2 space-y-2">
+                {list.length ? list.map((b) => row(b, isToday)) : <p className="px-1 text-xs text-muted">Nada planejado.</p>}
+                {extras
+                  .filter((e) => e.day === date)
+                  .map((e) => (
+                    <ExtraCard key={e.subjectId} extra={e} subject={subjects.get(e.subjectId)} />
+                  ))}
+              </div>
+            )}
           </div>
         )
       })}
+    </div>
+  )
+}
+
+const EXTRA_SOURCE: Record<string, string> = { rush: 'Rush', simulado: 'Simulado', codigo: 'Código', banco: 'Banco', recuperacao: 'Recuperação', ingles: 'Inglês' }
+
+/** Estudo extra: tempo de uma matéria que não estava no calendário do dia (fica fora da meta). */
+function ExtraCard({ extra, subject }: { extra: ExtraStudy; subject?: Subject }) {
+  const color = subject?.color ?? '#0ea5e9'
+  const from = extra.sources.map((x) => EXTRA_SOURCE[x] ?? x).join(', ')
+  return (
+    <div
+      className="flex min-h-[84px] flex-col justify-between rounded-2xl p-3"
+      style={{ background: tint(color, 0.08), border: `2px dashed ${tint(color, 0.55)}`, color: `color-mix(in srgb, ${color} 72%, #000)` }}
+      title={`Estudo extra: ${subject?.name ?? 'matéria'} não estava no calendário desse dia, então não entra na meta.${extra.topics.length ? `\nAssuntos: ${extra.topics.join(', ')}` : ''}`}
+    >
+      <div>
+        <div className="flex items-center justify-between gap-1.5">
+          <span className="text-[10px] font-extrabold tracking-wider opacity-75">EXTRA</span>
+          <span className="shrink-0 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-bold">{fmtDuration(extra.seconds)}</span>
+        </div>
+        <div className="mt-0.5 line-clamp-2 text-[13px] leading-snug font-bold break-words">{subject?.name ?? 'Estudo'}</div>
+      </div>
+      <div className="mt-1.5 line-clamp-2 text-[11px] font-semibold opacity-80">
+        {from}
+        {extra.topics.length ? ` · ${extra.topics.slice(-3).join(', ')}` : ''}
+      </div>
     </div>
   )
 }

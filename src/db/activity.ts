@@ -25,15 +25,26 @@ export const activityId = (source: ActivitySource, subjectId: string | undefined
 
 const SOURCE_NAME: Record<ActivitySource, string> = { rush: 'no Rush', simulado: 'no Simulado', codigo: 'no Código', banco: 'no Banco', recuperacao: 'na Recuperação', ingles: 'no Inglês' }
 
-export async function addActivity(source: ActivitySource, subjectId: string | undefined, seconds: number, now = new Date()) {
+/** Junta os assuntos novos aos que a sessão já tinha (no máximo 8, os mais recentes). */
+export const mergeTopics = (old: string[] | undefined, add: string[]) => {
+  const out = [...(old ?? [])]
+  for (const t of add.map((x) => x.trim()).filter(Boolean)) {
+    const i = out.indexOf(t)
+    if (i >= 0) out.splice(i, 1)
+    out.push(t)
+  }
+  return out.slice(-8)
+}
+
+export async function addActivity(source: ActivitySource, subjectId: string | undefined, seconds: number, now = new Date(), topics: string[] = []) {
   if (seconds < 1) return
   const sec = Math.round(seconds)
   const day = toISODate(now)
   const id = activityId(source, subjectId, day)
   const closed = await db.transaction('rw', db.sessions, db.blocks, async () => {
     const cur = await db.sessions.get(id)
-    if (cur) await db.sessions.update(id, { seconds: cur.seconds + sec })
-    else await db.sessions.add({ id, source, subjectId, startedAt: now.getTime() - sec * 1000, seconds: sec })
+    if (cur) await db.sessions.update(id, { seconds: cur.seconds + sec, ...(topics.length ? { topics: mergeTopics(cur.topics, topics) } : {}) })
+    else await db.sessions.add({ id, source, subjectId, startedAt: now.getTime() - sec * 1000, seconds: sec, ...(topics.length ? { topics: mergeTopics([], topics) } : {}) })
     return subjectId ? creditBlock(subjectId, day, sec) : undefined
   })
   if (closed) {
@@ -59,6 +70,8 @@ async function creditBlock(subjectId: string, day: string, seconds: number) {
 
 export interface LiveActivity {
   source?: ActivitySource
+  /** Matéria que está contando agora (decide se é do plano ou extra). */
+  subjectId?: string
   /** Contando agora (página visível, mexeu há pouco, sem cronômetro). */
   active: boolean
   /** Por que parou: fora da aba / do site, ou sem mexer. */
@@ -84,19 +97,24 @@ export const useLiveActivity = () =>
   )
 
 /** Liga o relógio automático enquanto o componente está na tela. */
-export function useActivityClock(source: ActivitySource, subjectId?: string, enabled = true) {
+export function useActivityClock(source: ActivitySource, subjectId?: string, enabled = true, topic?: string) {
   const subj = useRef(subjectId)
   subj.current = subjectId
+  const top = useRef(topic)
+  top.current = topic
   useEffect(() => {
     if (!enabled) return
     let lastTick = Date.now()
     let acc = 0
     let accSubj = subj.current
+    let accTopics: string[] = []
     let timerRunning = false
     const flush = () => {
       const s = acc
+      const t = accTopics
       acc = 0
-      if (s >= 1) void addActivity(source, accSubj, s).catch(() => {})
+      accTopics = []
+      if (s >= 1) void addActivity(source, accSubj, s, new Date(), t).catch(() => {})
     }
     const tick = window.setInterval(async () => {
       const now = Date.now()
@@ -106,7 +124,7 @@ export function useActivityClock(source: ActivitySource, subjectId?: string, ena
       timerRunning = !!(await db.timer.get('timer').catch(() => undefined))?.startedAt
       // Intervalo enorme = navegador fechado / computador dormindo: não conta
       if (timerRunning || dt > 30) {
-        setLive({ source, active: false, pending: acc, at: now })
+        setLive({ source, subjectId: subj.current, active: false, pending: acc, at: now })
         return
       }
       // Conta só até o momento em que você saiu (25 s fora, 1 min parado)
@@ -119,9 +137,10 @@ export function useActivityClock(source: ActivitySource, subjectId?: string, ena
           accSubj = subj.current
         }
         acc += add
+        if (top.current && !accTopics.includes(top.current)) accTopics.push(top.current)
         if (acc >= FLUSH_MS / 1000) flush()
       }
-      setLive({ source, active: end == null, why: absence(now), pending: acc, at: now })
+      setLive({ source, subjectId: subj.current, active: end == null, why: absence(now), pending: acc, at: now })
     }, 5000)
     const onHide = () => document.visibilityState === 'hidden' && flush()
     document.addEventListener('visibilitychange', onHide)
