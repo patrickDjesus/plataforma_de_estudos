@@ -10,6 +10,7 @@ import { ratingFromScore } from '../lib/challenge'
 import { ChallengeModal } from '../components/ChallengeModal'
 import { ReviewTodayButton } from './ReviewToday'
 import type { Flashcard, ReviewRating } from '../db/types'
+import type { RecentItem } from '../lib/recent'
 import { RATING_LABEL } from '../lib/review'
 import { tint } from '../lib/colors'
 import { daysUntil, toISODate } from '../lib/dates'
@@ -23,6 +24,7 @@ import { useMemory } from '../db/mastery'
 import { agoLabel, memoryColor } from '../lib/memory'
 import { SceneBanner, recoveryScene } from '../components/Scenes'
 import { FxText, Fx } from '../components/Fx'
+import { RecentCard, RecentSession, useRecentQueue } from '../components/RecentReview'
 
 type RecTab = 'hoje' | 'lembrar' | 'explicar' | 'erros' | 'cartoes'
 
@@ -45,6 +47,8 @@ export function RecoveryPage() {
     if (aba === 'erros' || aba === 'cartoes' || aba === 'lembrar' || aba === 'explicar' || aba === 'hoje') setTab(aba)
   }, [aba])
   const recall = useRecallQueue()
+  const recent = useRecentQueue().queue.length
+  const [recentRun, setRecentRun] = useState<RecentItem[] | null>(null)
   const errorsDue = useLiveQuery(() => db.errors.filter((e) => !e.resolved && e.due <= today).count(), [today], 0)
   const [modal, setModal] = useState<{ subjectId: string; topicId?: string; origin: 'revisao' | 'demanda' } | null>(null)
 
@@ -57,6 +61,7 @@ export function RecoveryPage() {
   const filtered = filter ? due.filter((c) => c.subjectId === filter) : due
 
   if (session) return <StudySession cards={session} onExit={() => setSession(null)} />
+  if (recentRun) return <RecentSession items={recentRun} onExit={() => setRecentRun(null)} />
 
   const flash = (
     <Card className="p-6">
@@ -115,7 +120,7 @@ export function RecoveryPage() {
           value={tab}
           onChange={setTab}
           items={[
-            { id: 'hoje', label: 'Hoje', icon: <RotateCcw size={15} /> },
+            { id: 'hoje', label: recent ? `Hoje · ${recent}` : 'Hoje', icon: <RotateCcw size={15} /> },
             { id: 'lembrar', label: recall.length ? `Lembrar · ${recall.length}` : 'Lembrar', icon: <PenLine size={15} /> },
             { id: 'explicar', label: 'Explicar', icon: <Mic size={15} /> },
             { id: 'erros', label: errorsDue ? `Erros · ${errorsDue}` : 'Erros', icon: <BookX size={15} /> },
@@ -124,6 +129,7 @@ export function RecoveryPage() {
         />
       </div>
       <div key={tab} className="page-in">
+        {tab === 'hoje' && <div className="mb-5"><RecentCard onStart={setRecentRun} /></div>}
         {tab === 'hoje' && (
           <div className="grid items-start gap-5 lg:grid-cols-[1.3fr_1fr]">
             <div className="space-y-5">

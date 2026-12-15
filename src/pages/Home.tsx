@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { RankMoldura, TitleBadge } from '../components/CosmeticArt'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Crown, Gem, Layers, Settings, ArrowRight, BarChart3, BookOpen, RotateCcw, CalendarCheck2, Check, ChevronRight, Clock3, Flame, Globe2, Play, Target, Trophy, Zap } from 'lucide-react'
+import { Crown, Gem, Layers, Settings, ArrowRight, BarChart3, BookOpen, RotateCcw, CalendarCheck2, Check, ChevronRight, Clock3, Flame, Globe2, History, Play, Target, Trophy, Zap } from 'lucide-react'
+import { useRecentQueue } from '../components/RecentReview'
 import { db } from '../db/db'
 import { noteText } from '../lib/ai'
 import { AREAS, useSessions, useSettings, useSubjectMap, useTimer, useTopics, useWeekBlocks } from '../db/hooks'
@@ -509,6 +510,7 @@ function ReviewsPanel() {
   const topics = useTopics()
   const subjects = useSubjectMap()
   const due = reviews.filter((r) => r.due <= today)
+  const recent = useRecentQueue().queue.length
   const upcoming = reviews.filter((r) => r.due > today).slice(0, 3)
   const [challenge, setChallenge] = useState<(typeof reviews)[number] | null>(null)
   const topicName = (id: string) => topics.find((t) => t.id === id)?.name ?? 'Tópico'
@@ -523,6 +525,14 @@ function ReviewsPanel() {
         <button onClick={() => navigate('/recuperacao')} className="mb-3 flex w-full items-center justify-between rounded-2xl bg-brand-soft px-4 py-2.5 text-left text-sm font-bold text-brand hover:brightness-95">
           <span>🃏 {cardsDue} flashcard{cardsDue === 1 ? '' : 's'} para revisar hoje</span>
           <span className="text-xs">Revisar →</span>
+        </button>
+      )}
+      {recent > 0 && (
+        <button onClick={() => navigate('/recuperacao')} className="mb-3 flex w-full items-center justify-between gap-2 rounded-2xl bg-[#f1ecff] px-4 py-2.5 text-left text-sm font-bold text-[#6a3fd6] hover:brightness-95">
+          <span className="flex items-center gap-2">
+            <History size={16} strokeWidth={2.5} /> {recent} {recent === 1 ? 'coisa que você fez' : 'coisas que você fez'} para revisar
+          </span>
+          <span className="shrink-0 text-xs">Revisar →</span>
         </button>
       )}
       {reviews.length === 0 && (
