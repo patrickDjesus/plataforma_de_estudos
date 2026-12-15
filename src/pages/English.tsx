@@ -2,29 +2,30 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowRight, AudioLines, Check, Dumbbell, Layers3, LineChart, Lock, Plus, Repeat2, Search, Trash2, X, Zap } from 'lucide-react'
 import type { EnError, EnLog, EnPhrase } from '../db/types'
-import { deletePhrase, duePhrases, logEnglish, saveEnglishLevel, saveImersao, useChunksSeen, useDoors, useEnErrors, useEnLogs, useEnglishState, useEnglishSubject, usePhrases, usePortraits, useSoundStats } from '../db/english'
+import { deletePhrase, duePhrases, logEnglish, saveEnglishLevel, saveImersao, useChunksSeen, useDoors, useEnErrors, useEnLogs, useEnglishState, useEnglishSubject, useGrammarStats, usePhrases, usePortraits, useSoundStats } from '../db/english'
 import { useActivityClock } from '../db/activity'
 import { addDays, daysUntil, toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { CEFR, CEFR_NAME, CHUNKS, DOOR_STALE, IMMERSION_LEVEL, MAX_ROUNDS, OUTSIDE, PORTRAIT_DAYS, ROUND_PHRASES, ROUND_TRANSLATIONS, SOUNDS, cefrOf, daySeed, doorAge, englishDone, hoursTo, monthsAtPace, nextLevel, portraitIn, pullLevel, rankSounds, scenesFor, speakTheme, starsOf, type DoorMark, type ErrGroup, type Foco, type OutsideKind, type Scene, type SoundItem, type SoundStat, type Verdict } from '../lib/english'
+import { CEFR, CEFR_NAME, CHUNKS, DOOR_STALE, IMMERSION_LEVEL, MAX_ROUNDS, OUTSIDE, PORTRAIT_DAYS, ROUND_PHRASES, ROUND_TRANSLATIONS, SOUNDS, cefrOf, daySeed, doorAge, englishDone, hoursTo, GRAMMAR, GRAMMAR_ITEMS, monthsAtPace, nextLevel, pickGrammar, portraitIn, pullLevel, rankSounds, scenesFor, speakTheme, starsOf, type DoorMark, type ErrGroup, type Foco, type GrammarPoint, type OutsideKind, type Scene, type SoundItem, type SoundStat, type Verdict } from '../lib/english'
 import { SceneBanner, englishCity } from '../components/Scenes'
 import { Capybara } from '../components/Capybara'
 import { Btn, Card, Tabs, inputCls } from '../components/ui'
 import { CEFR_GRAD, EN_COLOR, EnBtn, LevelBadge, LevelBar, ListenButton } from '../components/EnglishKit'
-import { BridgeArt, ChunksArt, CodeTalkArt, DoorStars, EchoArt, ErrorsArt, FlashArt, ListenArt, OutsideArt, PhrasesArt, PortraitArt, RetellArt, SoundsArt, SpeakArt, TalkArt, TrainArt } from '../components/EnglishArt'
+import { BridgeArt, ChunksArt, CodeTalkArt, DoorStars, EchoArt, ErrorsArt, FlashArt, GrammarArt, ListenArt, OutsideArt, PhrasesArt, PortraitArt, RetellArt, SoundsArt, SpeakArt, TalkArt, TrainArt } from '../components/EnglishArt'
 import { HowItSounds } from '../components/EnglishSound'
 import { BridgeCard, PhraseDrill, SpeakDrill, TranslateDrill, fetchTranslations } from '../components/EnglishDrills'
 import { EchoDrill, ListenDrill, SoundsDrill, SoundsHome } from '../components/EnglishPractice'
 import { RetellDrill, RolePlay, ScenePicker } from '../components/EnglishTalk'
 import { ChunksDrill, ErrorDrill, ErrorsCard, FocoToggle } from '../components/EnglishWords'
 import { EnglishPlacement } from '../components/EnglishPlacement'
+import { GrammarDrill, GrammarHome } from '../components/EnglishGrammar'
 import { CodeExplainDrill, PortraitDrill, WordsCard } from '../components/EnglishMore'
 
 type EnTab = 'hoje' | 'treinos' | 'frases' | 'progresso'
 const TABS: EnTab[] = ['hoje', 'treinos', 'frases', 'progresso']
 /** Treinos que abrem em tela cheia (também pela busca: ?treino=). */
-type Drill = 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte' | 'retrato' | 'codigo'
-const DRILLS: Drill[] = ['fala', 'conversa', 'reconto', 'eco', 'sons', 'escuta', 'pedacos', 'ponte', 'retrato', 'codigo']
+type Drill = 'base' | 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte' | 'retrato' | 'codigo'
+const DRILLS: Drill[] = ['base', 'fala', 'conversa', 'reconto', 'eco', 'sons', 'escuta', 'pedacos', 'ponte', 'retrato', 'codigo']
 type Mode =
   | null
   | { kind: 'treino'; round: number }
@@ -34,6 +35,7 @@ type Mode =
   | { kind: 'erros'; group: ErrGroup }
 
 const DOOR: Record<Drill, { title: string; Art: (p: { size?: number; live?: boolean }) => React.ReactElement; ring: string }> = {
+  base: { title: 'Base da gramática', Art: GrammarArt, ring: '#e0631d' },
   fala: { title: 'Fala de 1 minuto', Art: SpeakArt, ring: '#d6337f' },
   conversa: { title: 'Conversa', Art: TalkArt, ring: '#b5179e' },
   reconto: { title: 'Conte de novo', Art: RetellArt, ring: '#f08c00' },
@@ -48,6 +50,7 @@ const DOOR: Record<Drill, { title: string; Art: (p: { size?: number; live?: bool
 
 const STAGE = {
   frases: { label: 'Frases para lembrar', Art: PhrasesArt },
+  base: { label: 'Base da gramática', Art: GrammarArt },
   traducao: { label: 'Tradução relâmpago', Art: FlashArt },
   fala: { label: 'Fala de 1 minuto', Art: SpeakArt },
 } as const
@@ -151,6 +154,8 @@ export function EnglishPage() {
     const d = DOOR[mode.id]
     const body = (() => {
       switch (mode.id) {
+        case 'base':
+          return <GrammarHome level={level} foco={foco} onClose={close} />
         case 'fala':
           return <FreeSpeak level={level} foco={foco} />
         case 'conversa':
@@ -272,8 +277,8 @@ function PlacementCta({ onStart, onSkip }: { onStart: () => void; onSkip: () => 
 /* ---------------- Hoje ---------------- */
 
 const sumBy = (ls: EnLog[], kinds: string[], k: keyof EnLog) => ls.filter((l) => kinds.includes(l.kind)).reduce((s, l) => s + (Number(l[k]) || 0), 0)
-const PRACTICE = ['traducao', 'frases', 'fala', 'ponte', 'nivel', 'eco', 'sons', 'escuta', 'conversa', 'reconto', 'pedacos', 'erros', 'retrato', 'codigo']
-const PHRASE_KINDS = ['traducao', 'frases', 'pedacos', 'erros']
+const PRACTICE = ['gramatica', 'traducao', 'frases', 'fala', 'ponte', 'nivel', 'eco', 'sons', 'escuta', 'conversa', 'reconto', 'pedacos', 'erros', 'retrato', 'codigo']
+const PHRASE_KINDS = ['gramatica', 'traducao', 'frases', 'pedacos', 'erros']
 
 function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onStart, onPhrases, onOpen, onTrain }: { level: number; foco: Foco; logs: EnLog[]; due: number; errors: EnError[]; soundStats: Record<string, SoundStat>; portraitDue: boolean; onStart: (round: number) => void; onPhrases: () => void; onOpen: (id: Drill, extra?: { scene?: Scene; sound?: SoundItem }) => void; onTrain: (g: ErrGroup) => void }) {
   const today = toISODate(new Date())
@@ -287,8 +292,11 @@ function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onS
   const mins = Math.round(sumBy(todays, PRACTICE, 'seconds') / 60)
   const phrasesToday = sumBy(todays, PHRASE_KINDS, 'items')
   const stuck = sumBy(todays, PRACTICE, 'stuck')
+  const gStats = useGrammarStats()
+  const point = pickGrammar(level, errors, gStats ?? {}, today, daySeed(today) + (rounds + 1) * 31)
   const rows = [
     { k: 'frases' as const, right: `${Math.min(due, ROUND_PHRASES)}` },
+    { k: 'base' as const, right: `${GRAMMAR_ITEMS}`, sub: point.title },
     { k: 'traducao' as const, right: `${ROUND_TRANSLATIONS}` },
     { k: 'fala' as const, right: '1 min', sub: theme },
   ].filter((r) => r.k !== 'frases' || due > 0)
@@ -454,7 +462,15 @@ function TrainHero({ rounds, rows, done, onStart }: { rounds: number; rows: { k:
 /* ---------------- Treino (rodada de 10 min) ---------------- */
 
 function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco: Foco; round: number; onClose: () => void; onMore: () => void }) {
-  const [stage, setStage] = useState<'carregando' | 'frases' | 'traducao' | 'fala' | 'fim'>('carregando')
+  const [stage, setStage] = useState<'carregando' | 'frases' | 'base' | 'traducao' | 'fala' | 'fim'>('carregando')
+  // Ponto de gramática da rodada, puxado pelos erros dele (to be, -s do presente, passado…)
+  const errors = useEnErrors() ?? []
+  const gStats = useGrammarStats()
+  const [point, setPoint] = useState<GrammarPoint | null>(null)
+  useEffect(() => {
+    if (point || !gStats) return
+    setPoint(pickGrammar(level, errors, gStats, toISODate(new Date()), daySeed(toISODate(new Date())) + round * 31))
+  }, [gStats]) // eslint-disable-line react-hooks/exhaustive-deps
   const [list, setList] = useState<EnPhrase[]>([])
   const [lvl, setLvl] = useState(level)
   const today = toISODate(new Date())
@@ -470,7 +486,7 @@ function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco:
   useEffect(() => {
     void duePhrases(ROUND_PHRASES).then((ps) => {
       setList(ps)
-      setStage(ps.length ? 'frases' : 'traducao')
+      setStage(ps.length ? 'frases' : 'base')
     })
   }, [])
 
@@ -494,7 +510,7 @@ function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco:
     }, 150)
   }
 
-  const order = (['frases', 'traducao', 'fala'] as const).filter((k) => k !== 'frases' || list.length > 0)
+  const order = (['frases', 'base', 'traducao', 'fala'] as const).filter((k) => k !== 'frases' || list.length > 0)
   const cur = stage === 'fim' ? order.length : order.indexOf(stage as (typeof order)[number])
   return (
     <Card className="mx-auto max-w-3xl p-5 sm:p-7">
@@ -524,10 +540,11 @@ function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco:
             phrases={list}
             onDone={(r) => {
               add(r)
-              setStage('traducao')
+              setStage('base')
             }}
           />
         )}
+        {stage === 'base' && (point ? <GrammarDrill level={lvl} point={point} foco={foco} onDone={(r) => (add(r), setStage('traducao'))} /> : <div className="h-40" />)}
         {stage === 'traducao' && (
           <TranslateDrill
             level={lvl}
@@ -619,6 +636,7 @@ function TrainingsTab({ foco, seen, soundStats, errors, today, portraitWait, onO
   const doors = useDoors() ?? {}
   const sound = rankSounds(soundStats, errors, today)[0]
   const chip: Record<Drill, string> = {
+    base: `${GRAMMAR.length} pontos`,
     fala: '1 min',
     conversa: '6 falas',
     reconto: '90 s',

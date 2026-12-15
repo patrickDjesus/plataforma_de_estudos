@@ -4,7 +4,7 @@ import { getKV, setKV, useKV } from './kv'
 import type { EnError, EnKind, EnLog, EnPhrase, EnSound, ReviewRating, Subject } from './types'
 import { addDays, toISODate } from '../lib/dates'
 import { scheduleNext } from '../lib/review'
-import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, PORTRAIT_CAP, addErrors, addToDay, addWords, englishDone, errTipo, flattenDay, markDoorIn, normalizeEn, type Chapter, type DoorId, type DoorMark, type EnglishState, type Foco, type Misheard, type Portrait, type SoundStat } from '../lib/english'
+import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, PORTRAIT_CAP, addErrors, addToDay, addWords, englishDone, errTipo, flattenDay, markDoorIn, normalizeEn, type Chapter, type DoorId, type DoorMark, type EnglishState, type Foco, type GrammarStat, type Misheard, type Portrait, type SoundStat } from '../lib/english'
 
 /** A matéria de Inglês (pelo nome; se não achar, a primeira de Idiomas). */
 export function englishSubjectId(subjects: Subject[]): string | undefined {
@@ -146,6 +146,15 @@ export async function saveSoundStat(id: string, n: number, ok: number, now = new
   const all = await getKV<Record<string, SoundStat>>(SOUND_KEY, {})
   const cur = all[id] ?? { n: 0, ok: 0, d: '' }
   await setKV(SOUND_KEY, { ...all, [id]: { n: cur.n + n, ok: cur.ok + ok, d: toISODate(now) } })
+}
+
+const GRAMMAR_KEY = 'en-gramatica'
+/** Base da gramática: como ele foi em cada ponto (`GRAMMAR` em lib/english.ts). */
+export const useGrammarStats = () => useKV<Record<string, GrammarStat>>(GRAMMAR_KEY, {})
+export async function saveGrammarStat(id: string, total: number, ok: number, now = new Date()) {
+  const all = await getKV<Record<string, GrammarStat>>(GRAMMAR_KEY, {})
+  const cur = all[id] ?? { n: 0, ok: 0, t: 0, d: '' }
+  await setKV(GRAMMAR_KEY, { ...all, [id]: { n: cur.n + 1, ok: cur.ok + ok, t: cur.t + total, d: toISODate(now) } })
 }
 
 const CHUNK_KEY = 'en-pedacos'

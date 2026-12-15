@@ -343,6 +343,31 @@ export function ChunksArt({ size = 72, live }: { size?: number; live?: boolean }
   )
 }
 
+/** Base da gramática: blocos do verbo to be se encaixando (am, is, are). */
+export function GrammarArt({ size = 72, live }: { size?: number; live?: boolean }) {
+  const chip = (x: number, y: number, w: number, t: string, fill: string, ink: string) => (
+    <>
+      <rect x={x + 1.5} y={y + 2.5} width={w} height="16" rx="6" fill="#7a3300" opacity=".28" />
+      <rect x={x} y={y} width={w} height="16" rx="6" fill={fill} />
+      {label(x + w / 2, y + 11.8, t, ink, 10)}
+    </>
+  )
+  return (
+    <Base from="#ffbe5c" to="#f0742a" shade="#b14a12" size={size} live={live}>
+      {() => (
+        <>
+          {chip(12, 16, 24, 'am', '#fff', '#e0631d')}
+          <g className="cl-float">{chip(30, 34, 22, 'is', '#ffe08a', '#8a4a00')}</g>
+          {chip(42, 52, 26, 'are', '#fff', '#e0631d')}
+          <path d="M40 22 h18 M58 22 l-4 -3.5 M58 22 l-4 3.5" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" fill="none" opacity=".85" />
+          {star(64, 14, 3.4)}
+          {star(15, 60, 3, 'cl-zap', '#fff')}
+        </>
+      )}
+    </Base>
+  )
+}
+
 /** Erros da semana: alvo com a setinha (o que mais erra). */
 export function ErrorsArt({ size = 72, live }: { size?: number; live?: boolean }) {
   return (

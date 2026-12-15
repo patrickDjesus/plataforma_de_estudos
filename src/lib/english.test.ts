@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHUNKS, SCENES, SOUNDS, addErrors, guessSound, errTipo, groupErrors, nextChunks, pickThemes, rankSounds, scenesFor, wordCheck, addToDay, flattenDay, cefrOf, cefrIndex, englishDone, englishMaestria, hoursTo, judgePrompt, localCheck, monthsAtPace, nextLevel, normalizeEn, parseMisheard, parseSound, phraseRating, placementLevel, pullLevel, similarity, speakPrompt, speakTheme, stressParts, wpmOf } from './english'
+import { CHUNKS, GRAMMAR, pickGrammar, SCENES, SOUNDS, addErrors, guessSound, errTipo, groupErrors, nextChunks, pickThemes, rankSounds, scenesFor, wordCheck, addToDay, flattenDay, cefrOf, cefrIndex, englishDone, englishMaestria, hoursTo, judgePrompt, localCheck, monthsAtPace, nextLevel, normalizeEn, parseMisheard, parseSound, phraseRating, placementLevel, pullLevel, similarity, speakPrompt, speakTheme, stressParts, wpmOf } from './english'
 
 describe('conferência local', () => {
   it('abre contrações e tira pontuação', () => {
@@ -254,5 +254,28 @@ describe('v120: retrato, palavras, série, portas', () => {
     expect(cityTowers(2.5)).toBe(5)
     expect(cityTowers(5.9)).toBe(8)
     expect(cityLit(12.7)).toBe(12)
+  })
+})
+
+describe('pickGrammar', () => {
+  it('no A1 só pega pontos do nível dele', () => {
+    for (let s = 0; s < 30; s++) {
+      const g = pickGrammar(1, [], {}, '2026-12-15', s)
+      expect(g.min).toBeLessThanOrEqual(1.5)
+    }
+  })
+  it('puxa o ponto do erro que mais apareceu', () => {
+    const errs = Array.from({ length: 6 }, () => ({ d: '2026-12-14', t: GRAMMAR.find((g) => g.id === 'did')!.err }))
+    const hits = Array.from({ length: 20 }, (_, s) => pickGrammar(3, errs, {}, '2026-12-15', s)).filter((g) => g.err === errs[0].t)
+    expect(hits.length).toBeGreaterThan(15)
+  })
+  it('não repete o ponto treinado hoje', () => {
+    const first = pickGrammar(2, [], {}, '2026-12-15', 7)
+    const again = pickGrammar(2, [], { [first.id]: { n: 1, ok: 0, t: 4, d: '2026-12-15' } }, '2026-12-15', 7)
+    expect(again.id).not.toBe(first.id)
+  })
+  it('todo ponto tem exemplo e regra', () => {
+    expect(new Set(GRAMMAR.map((g) => g.id)).size).toBe(GRAMMAR.length)
+    for (const g of GRAMMAR) expect(g.ex.length && g.rule.length).toBeTruthy()
   })
 })

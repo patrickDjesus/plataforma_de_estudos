@@ -1069,7 +1069,7 @@ const dayDiff = (from: string, to: string) => Math.round((fromISODate(to).getTim
 
 /* ---------------- Portas dos treinos (memória) ---------------- */
 
-export type DoorId = 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte' | 'retrato' | 'codigo'
+export type DoorId = 'base' | 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte' | 'retrato' | 'codigo'
 /** Última vez numa porta: dia, nota de 0 a 1 e quantas vezes já fez. */
 export interface DoorMark {
   d: string
@@ -1337,3 +1337,78 @@ export const cityLit = (hours: number) => Math.max(0, Math.floor(hours))
 
 /** A partir do B1 a Mendi pode falar em inglês no site. */
 export const IMMERSION_LEVEL = 3
+
+/* ---------------- Base da gramática (to be, presente, passado…) ---------------- */
+
+/** Um ponto de gramática básica: regra curta, exemplos e o tipo de erro que ele corrige. */
+export interface GrammarPoint {
+  id: string
+  title: string
+  rule: string
+  ex: [string, string][]
+  /** Tipo de erro (ERR_TIPOS) que mostra que ele precisa disso. */
+  err: ErrTipo
+  /** Nível em que começa a aparecer e a partir do qual só volta se ele errar. */
+  min: number
+  max: number
+}
+
+export const GRAMMAR: GrammarPoint[] = [
+  { id: 'be', title: 'Verbo to be (presente)', rule: "I am · you/we/they are · he/she/it is. Negativa: isn't / aren't. Pergunta: o verbo vem antes (Are you…? Is it…?).", ex: [['She is tired.', 'Ela está cansada.'], ['Are you ready?', 'Você está pronto?'], ["They aren't here.", 'Eles não estão aqui.']], err: 'concordancia', min: 1, max: 3.5 },
+  { id: 'be-past', title: 'To be no passado', rule: 'was com I, he, she, it · were com you, we, they. Negativa: wasn\'t / weren\'t.', ex: [['I was at home.', 'Eu estava em casa.'], ['They were late.', 'Eles estavam atrasados.'], ['Was it hard?', 'Foi difícil?']], err: 'tempo', min: 1, max: 4 },
+  { id: 'pres-s', title: 'Presente com he/she/it', rule: 'Com he, she, it o verbo ganha -s: he works, she likes, it goes, he has. Com I, you, we, they não muda.', ex: [['He works from home.', 'Ele trabalha de casa.'], ['My code runs fast.', 'Meu código roda rápido.'], ['She has two dogs.', 'Ela tem dois cachorros.']], err: 'concordancia', min: 1, max: 4.5 },
+  { id: 'do-does', title: 'Pergunta e negativa no presente', rule: "Do (I/you/we/they) e does (he/she/it) + verbo SEM -s. Negativa: don't / doesn't + verbo normal.", ex: [['Do you like coffee?', 'Você gosta de café?'], ["She doesn't work here.", 'Ela não trabalha aqui.'], ['Does it make sense?', 'Faz sentido?']], err: 'pergunta', min: 1, max: 4.5 },
+  { id: 'past-ed', title: 'Passado regular (-ed)', rule: 'Ação terminada: verbo + -ed (worked, studied, finished, fixed). Vale igual para todas as pessoas.', ex: [['I finished the report yesterday.', 'Eu terminei o relatório ontem.'], ['We talked for an hour.', 'A gente conversou por uma hora.'], ['She fixed the bug.', 'Ela consertou o bug.']], err: 'tempo', min: 1, max: 4.5 },
+  { id: 'past-irr', title: 'Passado irregular', rule: 'Os mais usados: go → went, have → had, make → made, get → got, see → saw, say → said, take → took, find → found, write → wrote.', ex: [['I went to the gym.', 'Eu fui pra academia.'], ['He got a new job.', 'Ele conseguiu um emprego novo.'], ['We had a meeting.', 'A gente teve uma reunião.']], err: 'tempo', min: 1, max: 5 },
+  { id: 'did', title: 'Pergunta e negativa no passado', rule: "Did + verbo NORMAL (sem -ed). didn't went ✗ → didn't go ✓. Did you see…? ✓", ex: [['Did you see the message?', 'Você viu a mensagem?'], ["I didn't go to class.", 'Eu não fui pra aula.'], ['What did she say?', 'O que ela disse?']], err: 'tempo', min: 1, max: 5 },
+  { id: 'cont', title: 'Agora mesmo (-ing)', rule: 'Acontecendo agora: am/is/are + verbo-ing. I\'m working on it. Não use para gostar/saber/querer (I know ✓, I\'m knowing ✗).', ex: [["I'm studying right now.", 'Tô estudando agora.'], ['What are you doing?', 'O que você tá fazendo?'], ["It's not working.", 'Não tá funcionando.']], err: 'tempo', min: 1, max: 4 },
+  { id: 'future', title: 'Futuro (going to / will)', rule: "going to = plano já decidido (I'm going to travel). will = decisão na hora ou promessa (I'll call you).", ex: [["I'm going to study tonight.", 'Vou estudar hoje à noite.'], ["I'll send it later.", 'Eu mando depois.'], ['Is it going to rain?', 'Vai chover?']], err: 'tempo', min: 1.5, max: 5 },
+  { id: 'there', title: 'There is / there are (tem, existe)', rule: '"Tem" no sentido de existir é there is (1) / there are (vários), não have. There was / there were no passado.', ex: [['There is a bug in the code.', 'Tem um bug no código.'], ['There are two problems.', 'Tem dois problemas.'], ['Is there a bathroom here?', 'Tem banheiro aqui?']], err: 'sujeito', min: 1, max: 4.5 },
+  { id: 'it', title: 'Sujeito sempre presente (it)', rule: 'Em inglês a frase sempre tem sujeito: "É importante" = It\'s important. "Tá chovendo" = It\'s raining.', ex: [["It's important.", 'É importante.'], ["It's late.", 'Tá tarde.'], ["It doesn't matter.", 'Não importa.']], err: 'sujeito', min: 1, max: 4.5 },
+  { id: 'have', title: 'have / has (ter)', rule: 'I/you/we/they have · he/she/it has. Pergunta: Do you have…? Does she have…? (aí volta para have).', ex: [['She has a car.', 'Ela tem um carro.'], ['Do you have time?', 'Você tem tempo?'], ["He doesn't have a laptop.", 'Ele não tem notebook.']], err: 'concordancia', min: 1, max: 4 },
+  { id: 'can', title: 'can / could', rule: "can + verbo normal = consegue/pode (I can help). could = podia, ou pedido educado (Could you…?). Negativa: can't.", ex: [['Can you help me?', 'Você pode me ajudar?'], ["I can't hear you.", 'Não tô te ouvindo.'], ['Could you send me the file?', 'Você poderia me mandar o arquivo?']], err: 'outro', min: 1, max: 4 },
+  { id: 'artigos', title: 'a / an / the', rule: 'a/an = um qualquer (an antes de som de vogal). the = aquele específico. Falando em geral, sem artigo: I like coffee. Profissão leva a: I\'m a developer.', ex: [["I'm a developer.", 'Sou desenvolvedor.'], ['The meeting is at 3.', 'A reunião é às 3.'], ['I love music.', 'Eu amo música.']], err: 'artigo', min: 1, max: 5 },
+  { id: 'prep-tempo', title: 'in / on / at (tempo)', rule: 'at + hora (at 3 pm) · on + dia (on Monday, on May 5th) · in + mês, ano, período (in December, in 2025, in the morning).', ex: [['The class is on Monday.', 'A aula é na segunda.'], ['I wake up at 7.', 'Eu acordo às 7.'], ['She was born in 2001.', 'Ela nasceu em 2001.']], err: 'preposicao', min: 1, max: 5 },
+  { id: 'comp', title: 'Comparar (bigger, more…)', rule: 'Palavra curta: -er (bigger, faster). Longa: more (more important). the -est / the most para o maior. Irregulares: good → better → the best, bad → worse.', ex: [['This query is faster.', 'Essa consulta é mais rápida.'], ['Python is easier than C.', 'Python é mais fácil que C.'], ["It's the best option.", 'É a melhor opção.']], err: 'outro', min: 1.5, max: 5 },
+  { id: 'perfect', title: 'Present perfect (have done)', rule: 'have/has + particípio para algo sem hora dita ou que vem até agora: I\'ve finished. Have you ever…? Com hora dita, use o passado: I finished it yesterday.', ex: [["I've already finished.", 'Já terminei.'], ['Have you ever been to the US?', 'Você já foi pros EUA?'], ["She hasn't replied yet.", 'Ela ainda não respondeu.']], err: 'tempo', min: 2.5, max: 6 },
+  { id: 'for-since', title: 'for / since / ago', rule: 'for + duração (for 2 years) · since + ponto de partida (since 2020) · ago = atrás (2 years ago). "Moro aqui há 2 anos" = I\'ve lived here for 2 years.', ex: [["I've worked here for two years.", 'Trabalho aqui há dois anos.'], ["I've known him since 2019.", 'Conheço ele desde 2019.'], ['I started three months ago.', 'Comecei três meses atrás.']], err: 'preposicao', min: 2, max: 6 },
+]
+
+/** Quantas frases a Base tem por rodada. */
+export const GRAMMAR_ITEMS = 4
+
+/** Como ele foi em cada ponto: id → { vezes, certas, total, último dia }. */
+export type GrammarStat = { n: number; ok: number; t: number; d: string }
+
+/**
+ * Escolhe o ponto de gramática da rodada: pesa os erros dele dos últimos 14 dias do mesmo tipo,
+ * o quanto errou naquele ponto, há quanto tempo não vê e um pouco de sorteio. Ponto "abaixo" do nível
+ * dele (max) só volta se ele errar o tipo.
+ */
+export function pickGrammar(level: number, errors: { d: string; t: string }[], stats: Record<string, GrammarStat>, today: string, seed: number): GrammarPoint {
+  const since = new Date(`${today}T12:00:00`).getTime() - 14 * 86_400_000
+  const recent = errors.filter((e) => new Date(`${e.d}T12:00:00`).getTime() >= since)
+  const errBy = (t: string) => recent.filter((e) => e.t === t).length
+  let rnd = (seed * 9301 + 49297) % 233280
+  const next = () => ((rnd = (rnd * 9301 + 49297) % 233280), rnd / 233280)
+  const scored = GRAMMAR.filter((g) => g.min <= level + 0.5 && (level < g.max || errBy(g.err) > 0)).map((g) => {
+    const s = stats[g.id]
+    const days = s?.d ? Math.max(0, (new Date(`${today}T12:00:00`).getTime() - new Date(`${s.d}T12:00:00`).getTime()) / 86_400_000) : 10
+    const miss = s && s.t ? 1 - s.ok / s.t : 0.5
+    const score = Math.min(errBy(g.err), 6) * 1.5 + miss * 3 + Math.min(days, 10) * 0.4 - (s?.d === today ? 8 : 0) - (s ? 0 : (g.min - 1) * 1.2) + next() * 2
+    return { g, score }
+  })
+  scored.sort((a, b) => b.score - a.score)
+  return scored[0]?.g ?? GRAMMAR[0]
+}
+
+export function grammarPrompt(level: number, g: GrammarPoint, n: number, themes: string[]): string {
+  const c = cefrOf(level)
+  return `Um brasileiro (nível ${c}: ${LEVEL_HINT[c]}) está treinando a BASE da gramática do inglês: ${g.title}.
+Regra: ${g.rule}
+Crie ${n} frases em português do Brasil, do dia a dia dele (${themes.join('; ')}), que OBRIGAM a usar exatamente esse ponto em inglês. Misture afirmativa, negativa e pergunta. Frases curtas (até 10 palavras), nada de livro didático.
+${ENGLISH_RULE}
+"dica": a regra aplicada àquela frase, em uma linha (ex.: "he → works, com -s"). "som": pronúncia real de "en".
+${SOUND_RULE}
+Responda só JSON: {"frases":[{"pt":"...","en":"...","alts":["..."],"dica":"...","som":${SOUND_JSON}}]}`
+}
