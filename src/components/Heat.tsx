@@ -5,6 +5,7 @@ import { getKV, setKV, useKV } from '../db/kv'
 import { HEAT, HEAT_KEY, fmtDuration, heatOf, type HeatPrefs } from '../lib/heat'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { Capybara } from './Capybara'
+import { FireCanvas } from './FireCanvas'
 
 /** Última dificuldade escolhida na trilha (código ou banco). */
 export function useHeatPref(track: 'codigo' | 'banco'): [number, (h: number) => void] {
@@ -85,36 +86,12 @@ export function HeatChip({ heat, dark }: { heat?: number; dark?: boolean }) {
 export function HeatFx({ heat }: { heat?: number }) {
   const lv = heatOf(heat).lv
   if (lv === 1) return null
-  const embers = lv >= 3 ? (lv === 3 ? 6 : lv === 4 ? 10 : 16) : 0
-  const flames = lv >= 4 ? (lv === 4 ? 9 : 14) : 0
+  const fire = [null, null, { h: 0.2, i: 0.22, e: 5 }, { h: 0.55, i: 0.7, e: 9 }, { h: 0.85, i: 1, e: 16 }][lv - 1]
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
       <span className="absolute inset-0" style={{ background: `linear-gradient(180deg, transparent 30%, rgba(220,38,38,${[0, 0.08, 0.18, 0.3, 0.42][lv - 1]}))` }} />
       {lv >= 5 && <span className="heat-alarm absolute inset-0" />}
-      {Array.from({ length: embers }, (_, i) => (
-        <span
-          key={`e${i}`}
-          className="heat-ember absolute bottom-0 rounded-full"
-          style={{ left: `${(i * 37 + 7) % 97}%`, width: 3 + (i % 3), height: 3 + (i % 3), animationDelay: `${(i * 0.37) % 2.4}s`, animationDuration: `${2.2 + (i % 4) * 0.5}s`, background: i % 2 ? '#ffd34d' : '#ff7a3d' }}
-        />
-      ))}
-      {flames > 0 && (
-        <span className="absolute inset-x-0 bottom-0 flex items-end justify-around" style={{ height: lv === 5 ? '62%' : '40%' }}>
-          {Array.from({ length: flames }, (_, i) => (
-            <svg key={`f${i}`} viewBox="0 0 40 70" className="heat-flame -mx-2" style={{ height: `${70 + ((i * 29) % 30)}%`, animationDelay: `${(i * 0.13) % 0.9}s`, animationDuration: `${0.7 + (i % 3) * 0.18}s` }} preserveAspectRatio="none">
-              <defs>
-                <linearGradient id={`hf${i}`} x1="0" y1="1" x2="0" y2="0">
-                  <stop offset="0" stopColor="#ffde59" />
-                  <stop offset=".45" stopColor="#ff7a1a" />
-                  <stop offset="1" stopColor="#e0221b" stopOpacity=".15" />
-                </linearGradient>
-              </defs>
-              <path d="M20 70C6 70 1 58 4 46C7 35 15 30 14 16C22 24 24 32 24 38C28 33 29 26 27 20C36 30 40 43 37 54C34 64 28 70 20 70Z" fill={`url(#hf${i})`} />
-              <path d="M20 70C13 70 10 64 12 57C14 51 18 49 18 42C23 48 27 54 26 60C25 66 23 70 20 70Z" fill="#fff3b0" opacity=".85" />
-            </svg>
-          ))}
-        </span>
-      )}
+      {fire && <FireCanvas height={fire.h} intensity={fire.i} embers={fire.e} />}
     </span>
   )
 }

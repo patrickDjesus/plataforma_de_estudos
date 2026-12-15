@@ -1083,10 +1083,6 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 .heat-flicker { animation: heat-flicker .5s ease-in-out infinite; transform-origin: 50% 90%; }
 @keyframes heat-shake { 0%, 100% { transform: translateX(0) } 20% { transform: translateX(-5px) rotate(-.5deg) } 40% { transform: translateX(5px) rotate(.5deg) } 60% { transform: translateX(-3px) } 80% { transform: translateX(3px) } }
 .heat-shake { animation: heat-shake .45s ease-in-out; }
-@keyframes heat-ember { 0% { transform: translate(0, 0) scale(1); opacity: 0 } 15% { opacity: 1 } 100% { transform: translate(18px, -160px) scale(.3); opacity: 0 } }
-.heat-ember { animation: heat-ember 2.6s ease-out infinite; box-shadow: 0 0 6px 1px rgba(255,140,50,.8); }
-@keyframes heat-flame { 0%, 100% { transform: scaleY(1) scaleX(1) skewX(0) } 33% { transform: scaleY(1.12) scaleX(.94) skewX(3deg) } 66% { transform: scaleY(.92) scaleX(1.05) skewX(-3deg) } }
-.heat-flame { width: 44px; transform-origin: 50% 100%; animation: heat-flame .8s ease-in-out infinite; filter: drop-shadow(0 0 6px rgba(255,120,30,.7)); }
 @keyframes heat-alarm { 0%, 100% { opacity: 0 } 50% { opacity: 1 } }
 .heat-alarm { background: repeating-linear-gradient(-45deg, rgba(0,0,0,.14) 0 14px, transparent 14px 28px); animation: heat-alarm 1.6s ease-in-out infinite; }
 .heat-vignette { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
@@ -1103,4 +1099,4 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 .deliver-pulse { animation: deliver-pulse .5s ease-out; }
 @keyframes deliver-coin { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 1 } 100% { transform: translate(calc(-50% + var(--dx)), -110px) scale(1); opacity: 0 } }
 .deliver-coin { animation: deliver-coin .9s ease-out both; }
-@media (prefers-reduced-motion: reduce) { .heat-flicker, .heat-ember, .heat-flame, .heat-alarm, .heat-v4, .heat-v5, .heat-shake { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .heat-flicker, .heat-alarm, .heat-v4, .heat-v5, .heat-shake { animation: none; } }
