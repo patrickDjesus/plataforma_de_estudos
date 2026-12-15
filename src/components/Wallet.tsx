@@ -60,8 +60,8 @@ export async function buy(itemId: string, extra: Partial<WalletEvent> = {}): Pro
 /** Brechó: vende pela metade, tira de uso e da coleção. */
 export async function sell(itemId: string): Promise<boolean> {
   const it = ITEM[itemId]
-  const value = resalePrice(itemId)
   const w = await walletNow()
+  const value = resalePrice(itemId, w.paid)
   if (!it || !value || !w.owned.has(itemId)) return false
   await db.wallet.add({ id: uid(), at: Date.now(), kind: 'venda', amount: value, item: itemId })
   const s = await db.settings.get('main')

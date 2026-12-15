@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SqlProject } from '../db/types'
-import { HEAT, codeHeatRules, heatOf, heatPay, shownCriteria, sqlHeatRules } from './heat'
-import { walletEarnings } from './wallet'
+import { HEAT, codeHeatRules, heatOf, heatPay, shownCriteria, slowFactor, sqlHeatRules } from './heat'
+import { taskPay, walletEarnings } from './wallet'
 
 describe('heat', () => {
   it('5 níveis, bônus de 0 a 100%', () => {
@@ -27,5 +27,19 @@ describe('heat', () => {
     const sum = (h?: number) => walletEarnings([], [], [], [proj(h)], []).reduce((a, e) => a + e.amount, 0)
     expect(sum()).toBe(110)
     expect(sum(5)).toBe(220)
+  })
+})
+
+describe('demora no pedido', () => {
+  it('até 20 min paga tudo, 1 h paga metade, nunca menos', () => {
+    expect(slowFactor(undefined)).toBe(1)
+    expect(slowFactor(20 * 60_000)).toBe(1)
+    expect(slowFactor(40 * 60_000)).toBeCloseTo(0.75)
+    expect(slowFactor(60 * 60_000)).toBe(0.5)
+    expect(slowFactor(5 * 3600_000)).toBe(0.5)
+  })
+  it('salário do pedido corta pela demora, depois do bônus', () => {
+    expect(taskPay('Júnior', 10, 5, 60 * 60_000)).toBe(110)
+    expect(taskPay('Júnior', 10, 5)).toBe(220)
   })
 })

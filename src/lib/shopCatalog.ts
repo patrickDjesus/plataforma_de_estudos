@@ -43,7 +43,7 @@ export interface ShopItem {
 
 const r = (rarity: Rarity, limited = false) => ({ rarity, limited })
 
-export const SHOP: ShopItem[] = [
+const RAW: ShopItem[] = [
   // Mesa
   { id: 'planta', cat: 'mesa', name: 'Plantinha', price: 150, ...r('comum') },
   { id: 'poster', cat: 'mesa', name: 'Pôster', price: 220, ...r('comum') },
@@ -219,6 +219,10 @@ export const SHOP: ShopItem[] = [
   { id: 'troca', cat: 'conforto', use: 'troca', name: 'Trocar tarefa', price: 80, note: 'Troca a tarefa em andamento' },
   { id: 'folga', cat: 'conforto', use: 'folga', name: 'Dia de folga', price: 800, note: 'Salva a sequência · 1 por semana' },
 ]
+/** Quanto mais raro, muito mais caro (comum fica igual). */
+export const PRICE_MULT: Record<Rarity, number> = { comum: 1, raro: 2.5, epico: 5, lendario: 12 }
+export const priceFor = (base: number, rarity?: Rarity) => (rarity && base ? Math.round((base * PRICE_MULT[rarity]) / 50) * 50 : base)
+export const SHOP: ShopItem[] = RAW.map((i) => ({ ...i, price: priceFor(i.price, i.rarity) }))
 export const ITEM = Object.fromEntries(SHOP.map((i) => [i.id, i])) as Record<string, ShopItem>
 
 /** Opções grátis de cada slot ("o de sempre"). */
@@ -283,11 +287,12 @@ export const setRewardOf = (id: string) => SETS.find((s) => s.reward === id)
 /* ---------------- Brechó ---------------- */
 
 export const RESALE = 0.5
-/** Quanto o brechó paga (metade do preço de tabela). 0 = não compra. */
-export function resalePrice(id: string): number {
+/** Quanto o brechó paga: metade do que você pagou (ou do preço de hoje, se for menor). 0 = não compra. */
+export function resalePrice(id: string, paid?: Map<string, number>): number {
   const it = ITEM[id]
   if (!it || it.secret || it.use || it.cat === 'casa' || !it.price) return 0
-  return Math.round((it.price * RESALE) / 10) * 10
+  const base = Math.min(it.price, paid?.get(id) ?? it.price)
+  return Math.round((base * RESALE) / 10) * 10
 }
 
 /* ---------------- Sorteios (com semente: igual em todo aparelho) ---------------- */
@@ -356,13 +361,22 @@ export function onSaleToday(id: string, day: string): boolean {
 
 /* ---------------- Caixa surpresa ---------------- */
 
-export const BOX_PRICE = 450
+export const BOX_PRICE = 2000
 export const BOX_WEIGHTS: [Rarity, number][] = [
-  ['comum', 55],
-  ['raro', 28],
-  ['epico', 13],
-  ['lendario', 4],
+  ['comum', 62],
+  ['raro', 27],
+  ['epico', 9],
+  ['lendario', 2],
 ]
+
+/** Chance de cada raridade na caixa agora (some a raridade que você já completou). */
+export function boxOdds(owned: Set<string>): [Rarity, number][] {
+  const left = COLLECTIBLE.filter((it) => !owned.has(it.id) && !it.season && !it.secret)
+  const ws = BOX_WEIGHTS.filter(([rr]) => left.some((it) => it.rarity === rr))
+  const tot = ws.reduce((a, [, w]) => a + w, 0)
+  return ws.map(([rr, w]) => [rr, tot ? (w / tot) * 100 : 0])
+}
+export const fmtOdds = (p: number) => (p >= 10 ? Math.round(p) : Math.round(p * 10) / 10).toString().replace('.', ',') + '%'
 
 /** Sorteia um item que você ainda não tem (pode vir exclusivo). null = coleção completa. */
 export function drawBox(owned: Set<string>, rand: () => number = Math.random): string | null {

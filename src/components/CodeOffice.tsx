@@ -4,7 +4,7 @@ import { Bug, CheckCircle2, Eye, Gauge, ClipboardPaste, Copy, Download, Sparkles
 import { db, uid } from '../db/db'
 import type { OfficeLog, OfficeProject, OfficeTask } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
-import { centerOf, confetti, playSfx } from '../lib/sfx'
+import { playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
 import { PY_NOTE } from '../lib/pyRun'
 import { ROLES, deliveryScore } from '../lib/career'
@@ -14,9 +14,11 @@ import { askConfirm } from './confirm'
 import { applyConceptResult, conceptId, conceptState, pickCandidates } from '../lib/concepts'
 import { Boss, bossGender, type BossMood } from './OfficeBoss'
 import { CodeEditor, GradeRing, LANG_NAME, RichText, runCode, type Lang, type RunResult } from './CodeLab'
-import { DeliveryShow, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
+import { DeliveryToast, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
 import { codeHeatRules, heatMood, heatOf, shownCriteria, shownExamples } from '../lib/heat'
-import { pay } from '../lib/wallet'
+import { taskPay } from '../lib/wallet'
+import { taskSeconds, useTaskClock } from '../lib/taskClock'
+import { ProjectFinale } from './ProjectFinale'
 
 /*
  * Modo Empresarial: a IA inventa uma empresa e um sisteminha, e o gerente passa tarefas
@@ -489,8 +491,10 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   const box = useRef<HTMLDivElement>(null)
   const thread = useRef<HTMLDivElement>(null)
   const [show, setShow] = useState<DeliveryInfo | null>(null)
+  const [finale, setFinale] = useState(false)
   const task = p.tasks[view]
   const isCurrent = view === p.current && !p.finishedAt
+  useTaskClock(task?.id, isCurrent && !!task && !task.done)
   const done = p.tasks.filter((t) => t.done).length
   const gender = bossGender(p.manager)
   const first = p.manager.name.split(' ')[0]
@@ -550,9 +554,6 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
       await db.projects.update(p.id, { finishedAt: Date.now(), grade, verdict, tips, current: p.tasks.length, ...(scores ? { scores } : {}) })
       // Vai para a Biblioteca junto com os códigos aprovados
       await db.snippets.add({ id: uid(), createdAt: Date.now(), lang: p.lang, goal: `${p.company}: ${p.product}`, code: finalCode, grade, verdict, tips })
-      playSfx('ok')
-      const [x, y] = centerOf(box.current)
-      confetti(x, y, 110, ['#5b7cff', '#ffd34d', '#ffffff', '#2fcf9b'])
       showMascot({ pose: 'comemorando', title: 'Projeto entregue!', text: `${p.company} agradece. Nota ${grade}.`, autoHideMs: 6000 })
     } catch (e) {
       setError(e instanceof AIError ? e.message : 'Não consegui fechar a avaliação agora. Tente de novo.')
@@ -595,11 +596,12 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
       }
       const hints = (t: OfficeTask) => ((t.log ?? log).some((e) => e.t === 'dica') ? 1 : 0)
       const score = deliveryScore(attempt - 1, hints(task))
+      const ms = Math.round(taskSeconds(task.id) * 1000)
       await patchTask(view, (t) => ({
         feedback: fb,
         attempts: attempt,
         done: t.done || ok,
-        ...(ok && !t.done && !t.career && (ROLES as readonly string[]).includes(p.level) ? { career: { role: p.level, score: deliveryScore(attempt - 1, hints(t)), at: Date.now() } } : {}),
+        ...(ok && !t.done && !t.career && (ROLES as readonly string[]).includes(p.level) ? { career: { role: p.level, score: deliveryScore(attempt - 1, hints(t)), at: Date.now(), ...(ms ? { ms } : {}) } } : {}),
         reviews: [...(t.reviews ?? []), { ok, summary: fb.summary, points: problems }].slice(-6),
         log: [...(t.log ?? log), entry].slice(-60),
       }))
@@ -609,12 +611,16 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
           const id = conceptId(p.lang, task.concept)
           await db.concepts.put(applyConceptResult(await db.concepts.get(id), p.lang, task.concept, task.conceptKind, fb.usedConcept, p.company, Date.now()))
         }
-        if (!task.done) {
-          const prevOk = view > 0 ? [...(p.tasks[view - 1].log ?? [])].reverse().find((e) => e.t === 'revisao' && e.ok)?.at : undefined
-          const started = task.startedAt ?? prevOk ?? p.createdAt
-          setShow({ title: task.title, ms: Date.now() - started, base: task.career ? 0 : pay(p.level, score), heat: p.heat, score, last: view === p.tasks.length - 1 })
+        const last = view === p.tasks.length - 1
+        if (!task.done && !task.career && !last) {
+          const full = taskPay(p.level, score, p.heat)
+          const got = taskPay(p.level, score, p.heat, ms)
+          setShow({ title: task.title, ms, amount: got, slowCut: full - got, at: Date.now() })
         } else playSfx('ok')
-        if (view === p.tasks.length - 1) await finish(src)
+        if (last) {
+          if (!task.done) setFinale(true)
+          await finish(src)
+        }
       } else playSfx('bad')
     } catch (e) {
       setError(e instanceof AIError ? e.message : 'Não consegui revisar agora. Seu código continua salvo; tente de novo.')
@@ -705,7 +711,11 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   return (
     <div ref={box} className="scroll-mt-[84px] space-y-4">
       <HeatVignette heat={p.heat} />
-      <DeliveryShow info={show} onClose={() => setShow(null)} />
+      <DeliveryToast info={show} onDone={() => setShow(null)} />
+      <ProjectFinale
+        info={finale ? { company: p.company, role: p.level, heat: p.heat, grade: p.grade, failed: !!error && loading !== 'final' && typeof p.grade !== 'number', tasks: p.tasks.map((t) => ({ title: t.title, attempts: t.attempts, score: t.career?.score, ms: t.career?.ms })) } : null}
+        onClose={() => setFinale(false)}
+      />
       <StoreBanner project={p} done={done} onBack={onBack} />
 
       {task && (

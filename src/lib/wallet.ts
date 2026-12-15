@@ -1,7 +1,7 @@
 import type { CareerExam, CareerMark, CodeChallenge, OfficeProject, SqlChallenge, SqlProject, WalletEvent } from '../db/types'
 import { ROLES, type Role } from './career'
 import { ITEM, SETS } from './shopCatalog'
-import { heatPay } from './heat'
+import { heatPay, slowFactor } from './heat'
 
 /*
  * Salário do modo carreira. Dinheiro de mentira: não compra cargo, nota nem requisito.
@@ -40,6 +40,11 @@ export interface Earning {
 const isRole = (r: string): r is Role => (ROLES as readonly string[]).includes(r)
 export const pay = (role: string, score: number) => (isRole(role) ? Math.round((RATE[role] * Math.max(0, Math.min(10, score))) / 10) : 0)
 
+/** Salário de um pedido: cargo × nota, mais o bônus da dificuldade, menos a demora. */
+export const taskPay = (role: string, score: number, heat?: number, ms?: number) => Math.round(heatPay(pay(role, score), heat) * slowFactor(ms))
+/** Bônus de projeto do Empresarial. */
+export const projectBonus = (role: string, grade: number, heat?: number) => (isRole(role) ? heatPay(Math.round(RATE[role] * 4 * (grade / 10)), heat) : 0)
+
 /** Tudo o que você já ganhou, lido das entregas (vale também para o que foi feito antes da carteira existir). */
 export function walletEarnings(code: CodeChallenge[], sql: SqlChallenge[], projects: OfficeProject[], sqlProjects: SqlProject[], exams: CareerExam[], prizes: Prize[] = []): Earning[] {
   const out: Earning[] = prizes.filter((p) => p.amount > 0).map((p) => ({ ...p }))
@@ -47,7 +52,7 @@ export function walletEarnings(code: CodeChallenge[], sql: SqlChallenge[], proje
   const mark = (m: CareerMark | undefined, kind: EarnKind, track: 'codigo' | 'banco', heat?: number) => {
     if (!m) return
     tracks[track].push(m)
-    if (!m.fail) out.push({ at: m.at, amount: heatPay(pay(m.role, m.score), heat), kind })
+    if (!m.fail) out.push({ at: m.at, amount: taskPay(m.role, m.score, heat, m.ms), kind })
   }
   for (const c of code) mark(c.career, 'treino', 'codigo')
   for (const c of sql) mark(c.career, c.pipeline ? 'pipeline' : 'desafio_sql', c.pipeline ? 'codigo' : 'banco')
@@ -117,6 +122,8 @@ export interface Wallet {
   earned: number
   savings: number
   owned: Set<string>
+  /** Quanto você pagou em cada item (o brechó paga metade do menor entre isso e o preço de hoje). */
+  paid: Map<string, number>
   home: number
   payslips: Payslip[]
   nextPayday: number
@@ -149,6 +156,7 @@ export function computeWallet(earnings: Earning[], events: WalletEvent[], now = 
   let home = 0
   let week: Earning[] = []
   const owned = new Set<string>()
+  const paid = new Map<string, number>()
   const used: WalletEvent[] = []
   const payslips: Payslip[] = []
   let earned = 0
@@ -172,9 +180,15 @@ export function computeWallet(earnings: Earning[], events: WalletEvent[], now = 
         saldo -= w.amount
         const it = ITEM[w.item ?? '']
         if (w.item === 'caixa') {
-          if (w.ref) owned.add(w.ref)
+          if (w.ref) {
+            owned.add(w.ref)
+            paid.set(w.ref, w.amount)
+          }
         } else if (it?.use) used.push(w)
-        else if (w.item) owned.add(w.item)
+        else if (w.item) {
+          owned.add(w.item)
+          paid.set(w.item, w.amount)
+        }
         if (it?.level) home = Math.max(home, it.level)
       } else if (w.kind === 'venda') {
         if (w.item && owned.has(w.item)) {
@@ -200,6 +214,7 @@ export function computeWallet(earnings: Earning[], events: WalletEvent[], now = 
     earned,
     savings,
     owned,
+    paid,
     home,
     payslips: payslips.reverse(),
     nextPayday: nextFriday(now),

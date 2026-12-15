@@ -34,6 +34,16 @@ export const clampHeat = (h: unknown): HeatLevel => heatOf(Number(h) || 1).lv
 export const heatPay = (base: number, h: number | undefined) => Math.round(base * (1 + heatOf(h).bonus))
 
 /** kv com a última dificuldade escolhida em cada trilha. */
+/** Demora no pedido: até 20 min recebe tudo; depois cai até a metade em 1 h (e para aí). */
+export const SLOW_FREE_MIN = 20
+export const SLOW_HALF_MIN = 60
+export function slowFactor(ms: number | undefined): number {
+  const m = (ms ?? 0) / 60_000
+  if (m <= SLOW_FREE_MIN) return 1
+  if (m >= SLOW_HALF_MIN) return 0.5
+  return 1 - (0.5 * (m - SLOW_FREE_MIN)) / (SLOW_HALF_MIN - SLOW_FREE_MIN)
+}
+
 export const HEAT_KEY = 'empresarial-dificuldade'
 export type HeatPrefs = { codigo?: number; banco?: number }
 

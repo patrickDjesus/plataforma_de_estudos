@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Coins, Flame, Timer } from 'lucide-react'
 import { getKV, setKV, useKV } from '../db/kv'
 import { HEAT, HEAT_KEY, fmtDuration, heatOf, type HeatPrefs } from '../lib/heat'
-import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { Capybara } from './Capybara'
+import { playSfx } from '../lib/sfx'
 import { FireCanvas } from './FireCanvas'
 
 /** Última dificuldade escolhida na trilha (código ou banco). */
@@ -109,7 +108,7 @@ export const heatColors = (heat: number | undefined, from: string, to: string) =
   return h.lv === 1 ? { from, to } : { from: h.from, to: h.to }
 }
 
-function useCountUp(target: number, ms: number, start: boolean) {
+export function useCountUp(target: number, ms: number, start: boolean) {
   const [v, setV] = useState(0)
   useEffect(() => {
     if (!start) return
@@ -129,87 +128,36 @@ function useCountUp(target: number, ms: number, start: boolean) {
 export interface DeliveryInfo {
   title: string
   ms: number
-  base: number
-  heat?: number
-  score: number
-  last?: boolean
+  /** Salário do pedido já com dificuldade e demora. */
+  amount: number
+  /** Quanto a demora tirou (0 = nada). */
+  slowCut: number
+  at: number
 }
 
-/** Tela de pedido entregue: tempo que levou e o salário caindo. */
-export function DeliveryShow({ info, onClose, children }: { info: DeliveryInfo | null; onClose: () => void; children?: ReactNode }) {
-  const h = heatOf(info?.heat)
-  const total = info ? Math.round(info.base * (1 + h.bonus)) : 0
-  const [phase, setPhase] = useState(0)
-  const card = useRef<HTMLDivElement>(null)
-  const ms = useCountUp(info?.ms ?? 0, 1100, phase >= 1)
-  const money = useCountUp(total, 1300, phase >= 2)
+/** Aviso pequeno ao entregar um pedido (a festa grande fica para o fim do projeto). */
+export function DeliveryToast({ info, onDone }: { info: DeliveryInfo | null; onDone: () => void }) {
   useEffect(() => {
     if (!info) return
-    setPhase(0)
-    const a = window.setTimeout(() => setPhase(1), 350)
-    const b = window.setTimeout(() => setPhase(2), 1150)
-    const c = window.setTimeout(() => {
-      setPhase(3)
-      playSfx('cash')
-      const [x, y] = centerOf(card.current)
-      confetti(x, y, h.lv >= 4 ? 90 : 60, h.lv >= 3 ? ['#ff7a1a', '#ffd34d', '#ffffff', '#e0221b'] : ['#38bdf8', '#ffd34d', '#ffffff', '#2fcf9b'])
-    }, 2500)
     playSfx('ok')
-    return () => [a, b, c].forEach((t) => window.clearTimeout(t))
+    const t = window.setTimeout(onDone, 3600)
+    return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [info])
-  useEffect(() => {
-    if (!info) return
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [info, onClose])
+  }, [info?.at])
   if (!info) return null
   return createPortal(
-    <div className="fixed inset-0 z-[90] grid place-items-center bg-[#0b1020]/55 p-4 backdrop-blur-[3px]" onClick={onClose}>
-      <div ref={card} onClick={(e) => e.stopPropagation()} className="deliver-in relative w-full max-w-[420px] overflow-hidden rounded-[28px] bg-white text-center shadow-[0_40px_80px_-30px_rgba(0,0,0,.6)]">
-        <div className="relative overflow-hidden px-6 pt-6 pb-14 text-white" style={{ background: `linear-gradient(135deg, ${h.from}, ${h.to})` }}>
-          <HeatFx heat={info.heat} />
-          <div className="relative text-[11px] font-extrabold tracking-[.16em] uppercase opacity-85">{info.last ? 'Último pedido' : 'Pedido entregue'}</div>
-          <div className="relative mt-1 font-display text-[22px] leading-tight font-extrabold">{info.title}</div>
-        </div>
-        <span className="deliver-check absolute top-[86px] left-1/2 grid h-16 w-16 -translate-x-1/2 place-items-center rounded-full border-4 border-white bg-[#22c55e] text-white shadow-[0_10px_20px_-8px_rgba(34,197,94,.9)]">
-          <Check size={34} strokeWidth={3.4} />
+    <div key={info.at} className="deliver-in pointer-events-none fixed inset-x-0 bottom-24 z-[90] flex justify-center px-4 sm:bottom-8">
+      <div className="flex max-w-full items-center gap-3 rounded-2xl bg-[#141827] py-2.5 pr-4 pl-2.5 text-white shadow-[0_20px_40px_-16px_rgba(0,0,0,.6)]">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#22c55e]">
+          <Check size={20} strokeWidth={3.2} />
         </span>
-        <div className="px-6 pt-12 pb-6">
-          <div className="grid grid-cols-2 gap-3">
-            <div className={`rounded-2xl bg-[#f4f6fb] px-3 py-3 transition ${phase >= 1 ? 'opacity-100' : 'opacity-30'}`}>
-              <div className="flex items-center justify-center gap-1 text-[11px] font-bold tracking-wider text-muted uppercase">
-                <Timer size={13} /> Tempo
-              </div>
-              <div className="mt-1 font-display text-2xl font-extrabold tabular-nums">{fmtDuration(ms)}</div>
-            </div>
-            <div className={`relative rounded-2xl px-3 py-3 transition ${phase >= 2 ? 'bg-[#fff8e1] opacity-100' : 'bg-[#f4f6fb] opacity-30'}`}>
-              <div className="flex items-center justify-center gap-1 text-[11px] font-bold tracking-wider text-[#a16207] uppercase">
-                <Coins size={13} /> Salário
-              </div>
-              <div className={`mt-1 font-display text-2xl font-extrabold text-[#a16207] tabular-nums ${phase >= 3 ? 'deliver-pulse' : ''}`}>R$ {Math.round(money)}</div>
-              {phase >= 3 &&
-                Array.from({ length: 7 }, (_, i) => (
-                  <span key={i} className="deliver-coin absolute top-1/2 left-1/2 h-4 w-4 rounded-full border-2 border-[#d4a017] bg-[#ffd34d]" style={{ ['--dx' as string]: `${(i - 3) * 26}px`, animationDelay: `${i * 0.05}s` }} />
-                ))}
-            </div>
+        <div className="min-w-0">
+          <div className="truncate text-[13px] font-bold">{info.title}</div>
+          <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-white/70">
+            <span className="inline-flex items-center gap-1"><Timer size={12} /> {fmtDuration(info.ms)}</span>
+            <span className="inline-flex items-center gap-1 font-bold text-[#ffd34d]"><Coins size={12} /> +R$ {info.amount}</span>
+            {info.slowCut > 0 && <span className="font-bold text-[#ff8a8a]">−R$ {info.slowCut} demora</span>}
           </div>
-          <div className={`mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-bold transition ${phase >= 3 ? 'opacity-100' : 'opacity-0'}`}>
-            <span className="rounded-full bg-[#eef2ff] px-2.5 py-1 text-[#3e63f2]">Nota {String(info.score).replace('.', ',')}</span>
-            {h.lv > 1 && (
-              <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1" style={{ background: `${h.color}18`, color: h.color }}>
-                <Flame size={12} /> R$ {info.base} {pct(h.bonus)} {h.name}
-              </span>
-            )}
-          </div>
-          <div className="mt-4 flex items-center justify-center gap-3">
-            <Capybara pose={h.lv >= 5 ? 'chorando' : 'comemorando'} size={58} />
-            <button onClick={onClose} className="act-btn rounded-2xl px-6 py-3 font-display font-bold text-white" style={{ background: `linear-gradient(145deg, ${h.from}, ${h.to})` }}>
-              {info.last ? 'Fechar projeto' : 'Bora pro próximo'}
-            </button>
-          </div>
-          {children}
         </div>
       </div>
     </div>,

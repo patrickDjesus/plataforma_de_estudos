@@ -181,7 +181,7 @@ export function FireCanvas({ height, intensity, embers, className = '' }: { heig
     function frame(now: number) {
       raf = 0
       if (!visible || document.hidden) return
-      const dt = Math.min(0.05, (now - last) / 1000)
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000))
       last = now
       step(dt)
       draw()

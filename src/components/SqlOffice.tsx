@@ -16,8 +16,10 @@ import { CodeEditor, IdeWindow } from './CodeEditor'
 import { RoleBanner, useCareer } from './CareerCard'
 import { ROLES, SQL_GRADE_SINCE, deliveryScore } from '../lib/career'
 import { ResultGrid, SchemaPanel, TerminalLog, ideBtn, useLiveDb } from './SqlLab'
-import { DeliveryShow, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
-import { pay } from '../lib/wallet'
+import { DeliveryToast, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
+import { taskPay } from '../lib/wallet'
+import { taskSeconds, useTaskClock } from '../lib/taskClock'
+import { ProjectFinale } from './ProjectFinale'
 import { heatOf } from '../lib/heat'
 
 
@@ -169,6 +171,7 @@ export function SqlOffice() {
 function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () => void }) {
   const [view, setView] = useState(Math.min(p.current, p.tasks.length - 1))
   const task = p.tasks[view]
+  useTaskClock(task?.id, view === p.current && !p.finishedAt && !!task && !task.done)
   const isCurrent = view === p.current && !p.finishedAt
   const [code, setCode] = useState(task?.code || `-- ${task?.title ?? ''}\n`)
   const codeRef = useRef(code)
@@ -182,6 +185,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
   const box = useRef<HTMLDivElement>(null)
   const chatEnd = useRef<HTMLDivElement>(null)
   const [show, setShow] = useState<DeliveryInfo | null>(null)
+  const [finale, setFinale] = useState(false)
 
   useEffect(() => {
     setCode(task?.code || `-- ${task?.title ?? ''}\n`)
@@ -258,15 +262,22 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
         const next = view + 1
         const finished = next >= p.tasks.length
         const score = deliveryScore(task.attempts, hint ? 1 : 0)
-        const mark = (ROLES as readonly string[]).includes(p.level) && !task.career ? { career: { role: p.level, score, at: now } } : {}
+        const ms = Math.round(taskSeconds(task.id) * 1000)
+        const mark = (ROLES as readonly string[]).includes(p.level) && !task.career ? { career: { role: p.level, score, at: now, ...(ms ? { ms } : {}) } } : {}
         await patchTask(view, { done: true, doneAt: now, attempts: task.attempts + 1, code: codeRef.current, log, ...mark }, finished ? { current: next, finishedAt: now } : { current: next })
         if (!finished) await patchTask(next, { log: [{ at: now + 2, who: 'gerente', text: p.tasks[next].message }] })
-        const started = task.log.find((l) => l.who === 'gerente')?.at || p.createdAt
-        setShow({ title: task.title, ms: now - started, base: task.career ? 0 : pay(p.level, score), heat: p.heat, score: task.career ? task.career.score : score, last: finished })
+        if (!task.career) {
+          const full = taskPay(p.level, score, p.heat)
+          const got = taskPay(p.level, score, p.heat, ms)
+          if (!finished) setShow({ title: task.title, ms, amount: got, slowCut: full - got, at: now })
+        }
+        if (finished) {
+          playSfx('ok')
+          window.setTimeout(() => setFinale(true), 900)
+        }
         // Dá tempo de ler a resposta do gerente e passa para o próximo pedido
         if (!finished) window.setTimeout(() => setView(next), 1400)
         if (finished) {
-          showMascot({ pose: 'formado', title: 'Projeto entregue!', text: `Você fechou todos os pedidos da ${p.company}. Agora a avaliação final.`, autoHideMs: 5000 })
           void gradeProject()
         }
       } else {
@@ -287,7 +298,11 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
         ← Empregos
       </button>
       <HeatVignette heat={p.heat} />
-      <DeliveryShow info={show} onClose={() => setShow(null)} />
+      <DeliveryToast info={show} onDone={() => setShow(null)} />
+      <ProjectFinale
+        info={finale ? { company: p.company, role: p.level, heat: p.heat, grade: p.grade, noGrade: !!p.finishedAt && p.finishedAt < SQL_GRADE_SINCE, failed: !!gradeErr, tasks: p.tasks.map((t) => ({ title: t.title, attempts: t.attempts, score: t.career?.score, ms: t.career?.ms })) } : null}
+        onClose={() => setFinale(false)}
+      />
       {/* Faixa da empresa */}
       <div className="relative overflow-hidden rounded-[22px] p-5 text-white" style={{ background: `linear-gradient(110deg, ${heatColors(p.heat, '#38bdf8', '#0b5cad').to}, ${heatColors(p.heat, '#38bdf8', '#0b5cad').from})` }}>
         <HeatFx heat={p.heat} />

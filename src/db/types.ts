@@ -341,6 +341,8 @@ export interface CareerMark {
   fail?: boolean
   /** Calculado (não salvo): tarefa de projeto do Empresarial ainda sem nota final; conta como entrega mas fica fora da média. */
   pending?: boolean
+  /** Empresarial: tempo trabalhando no pedido (só com você presente). Demorar corta o salário do pedido (`slowFactor`). */
+  ms?: number
 }
 
 /** Prova de promoção: 3 tarefas do cargo de cima, 60 min, precisa resolver todas. */

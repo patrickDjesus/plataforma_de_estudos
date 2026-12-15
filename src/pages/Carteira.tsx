@@ -4,7 +4,7 @@ import { ArrowLeft, CalendarClock, Clock, Home as HomeIcon, Lock, PiggyBank, Rec
 import { db } from '../db/db'
 import { useDutyDays } from '../db/daily'
 import { BILLS, HOME_NAMES, ITEM, SHOP, brl, folgaThisWeek, type ShopItem, type OutfitSlot, type Payslip, type Wallet } from '../lib/wallet'
-import { BOX_PRICE, COLLECTIBLE, EQUIP_DEFAULT, RARITY, RARITY_ORDER, SEASONS, SETS, dailyShop, onSaleToday, priceToday, resalePrice, seasonOf, type EquipSlot, type Rarity, type ShopSet } from '../lib/shopCatalog'
+import { BOX_PRICE, COLLECTIBLE, boxOdds, fmtOdds, EQUIP_DEFAULT, RARITY, RARITY_ORDER, SEASONS, SETS, dailyShop, onSaleToday, priceToday, resalePrice, seasonOf, type EquipSlot, type Rarity, type ShopSet } from '../lib/shopCatalog'
 import { dutyStreak } from '../lib/dailyDuty'
 import { themeById } from '../lib/editorThemes'
 import { toISODate } from '../lib/dates'
@@ -297,7 +297,7 @@ export function CarteiraPage() {
 
   /* ---------- estado de um item ---------- */
   const statusOf = (it: ShopItem, sellMode = false): Status => {
-    if (sellMode) return { tag: 'sell', price: resalePrice(it.id) }
+    if (sellMode) return { tag: 'sell', price: resalePrice(it.id, w.paid) }
     const isFree = !it.price && !it.secret
     const has = isFree || w.owned.has(it.id)
     if (it.cat === 'casa') {
@@ -352,12 +352,12 @@ export function CarteiraPage() {
     if (!it.use && it.cat !== 'casa') await useItem(it.id)
   }
   const doSell = async (it: ShopItem) => {
-    const v = resalePrice(it.id)
+    const v = resalePrice(it.id, w.paid)
     if (!(await askConfirm(`Vender ${it.name} por ${brl(v)}? Ele sai da sua coleção.`, true, { title: 'Brechó', yes: 'Vender', no: 'Ficar com ele' }))) return
     if (await sell(it.id)) setOpen(null)
   }
   const openTheBox = async () => {
-    if (!(await askConfirm(`Abrir a Caixa surpresa por ${brl(BOX_PRICE)}? Sai um item que você ainda não tem.`, false, { title: 'Caixa surpresa', yes: 'Abrir', no: 'Agora não' }))) return
+    if (!(await askConfirm(`Abrir a Caixa surpresa por ${brl(BOX_PRICE)}? Sai um item que você ainda não tem. Chances: ${boxOdds(w.owned).map(([r, p]) => `${RARITY[r].name} ${fmtOdds(p)}`).join(' · ')}.`, false, { title: 'Caixa surpresa', yes: 'Abrir', no: 'Agora não' }))) return
     const got = await openBox()
     if (got) setBox(got)
   }
@@ -435,7 +435,7 @@ export function CarteiraPage() {
     if (sellMode) {
       actions.push(
         <ShopBtn key="v" tone="green" onClick={() => doSell(it)} className="flex-1">
-          Vender por {brl(resalePrice(it.id))}
+          Vender por {brl(resalePrice(it.id, w.paid))}
         </ShopBtn>,
       )
     } else {
@@ -470,7 +470,7 @@ export function CarteiraPage() {
           </ShopBtn>,
         )
     }
-    const canSell = !sellMode && w.owned.has(it.id) && resalePrice(it.id) > 0
+    const canSell = !sellMode && w.owned.has(it.id) && resalePrice(it.id, w.paid) > 0
     return (
       <ItemDialog
         name={it.name}
@@ -480,7 +480,7 @@ export function CarteiraPage() {
         preview={preview}
         framed={framed}
         priceLabel={sellMode ? 'O brechó paga' : undefined}
-        price={sellMode ? brl(resalePrice(it.id)) : st.price !== undefined && (st.tag === 'buy' || st.tag === 'poor') ? brl(st.price) : undefined}
+        price={sellMode ? brl(resalePrice(it.id, w.paid)) : st.price !== undefined && (st.tag === 'buy' || st.tag === 'poor') ? brl(st.price) : undefined}
         old={st.old}
         paying={paying}
         onClose={() => setOpen(null)}
@@ -489,7 +489,7 @@ export function CarteiraPage() {
             {actions}
             {canSell && (
               <button onClick={() => setOpen({ ...it, note: '__sell' })} className="w-full pt-1 text-center text-[12px] font-semibold text-muted underline decoration-dotted underline-offset-4 hover:text-ink">
-                Vender no brechó por {brl(resalePrice(it.id))}
+                Vender no brechó por {brl(resalePrice(it.id, w.paid))}
               </button>
             )}
           </>
@@ -501,7 +501,7 @@ export function CarteiraPage() {
   /* ---------- lojas ---------- */
   const storeIds: StoreId[] = [...(season ? (['estacao'] as StoreId[]) : []), 'moveis', 'pets', 'atelie', 'oficina', 'festa', 'tintas', 'cartorio', 'imobiliaria', 'conveniencia', 'brecho']
   const previewIds = (id: StoreId) => {
-    const ids = id === 'brecho' ? [...w.owned].filter((x) => resalePrice(x) > 0).slice(-2) : id === 'estacao' && season ? SEASON_WINDOW[season] : (WINDOW[id] ?? [])
+    const ids = id === 'brecho' ? [...w.owned].filter((x) => resalePrice(x, w.paid) > 0).slice(-2) : id === 'estacao' && season ? SEASON_WINDOW[season] : (WINDOW[id] ?? [])
     return (ids.length ? ids : (WINDOW[id] ?? [])).filter((x) => ITEM[x] || x === 'casa-2')
   }
   const storePreview = (id: StoreId) =>
@@ -525,7 +525,7 @@ export function CarteiraPage() {
     return mine ? `${mine} de ${items.length} são seus` : `${items.length} itens`
   }
 
-  const sellable = view === 'brecho' ? COLLECTIBLE.filter((i) => w.owned.has(i.id) && resalePrice(i.id) > 0) : []
+  const sellable = view === 'brecho' ? COLLECTIBLE.filter((i) => w.owned.has(i.id) && resalePrice(i.id, w.paid) > 0) : []
 
   return (
     <div className="space-y-5">
@@ -701,6 +701,7 @@ function Vitrine({
     return <ItemCard key={it.id} name={it.name} art={art(it)} framed={isFramed(it)} rarity={it.rarity} corner={corner} onClick={() => onItem(it)} tag={<PriceChip state={st.tag} price={st.price ?? it.price} old={st.old} stampText={st.stampText} lockText={st.lockText} />} />
   }
   const canBox = w.saldo >= BOX_PRICE && !boxDone
+  const [odds, setOdds] = useState(false)
   return (
     <Card className="!p-4 sm:!p-5">
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -719,13 +720,31 @@ function Vitrine({
           deal,
           <span className="absolute top-2 left-2 rounded-full bg-gradient-to-br from-[#ff6b7a] to-[#e2364b] px-2 py-0.5 font-display text-[11px] font-extrabold text-white shadow-[0_4px_10px_-4px_#e2364b]">−30%</span>,
         )}
-        <ItemCard
-          name="Caixa surpresa"
-          art={<BoxArt />}
-          rarity="epico"
-          onClick={canBox ? onBox : () => undefined}
-          tag={<PriceChip state={boxDone ? 'locked' : canBox ? 'buy' : 'poor'} lockText="Coleção completa" price={BOX_PRICE} />}
-        />
+        <div className="group relative w-fit" onTouchStart={() => setOdds(true)} onTouchEnd={() => window.setTimeout(() => setOdds(false), 1800)} onMouseEnter={() => setOdds(true)} onMouseLeave={() => setOdds(false)}>
+          <ItemCard
+            name="Caixa surpresa"
+            art={<BoxArt />}
+            rarity="epico"
+            onClick={canBox ? onBox : () => undefined}
+            tag={<PriceChip state={boxDone ? 'locked' : canBox ? 'buy' : 'poor'} lockText="Coleção completa" price={BOX_PRICE} />}
+          />
+          {odds && !boxDone && (
+            <div className="pointer-events-none absolute inset-x-1.5 top-1.5 z-20 rounded-2xl bg-[#141827]/95 p-3 text-white shadow-[0_16px_30px_-12px_rgba(0,0,0,.6)]">
+              <div className="mb-2 text-[10.5px] font-extrabold tracking-[.14em] text-white/60 uppercase">Chances</div>
+              {boxOdds(w.owned).map(([r, p]) => (
+                <div key={r} className="mb-1.5 last:mb-0">
+                  <div className="flex items-center justify-between text-[12px] font-bold">
+                    <span style={{ color: RARITY[r].color }}>{RARITY[r].name}</span>
+                    <span className="tabular-nums">{fmtOdds(p)}</span>
+                  </div>
+                  <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full rounded-full" style={{ width: `${Math.max(3, p)}%`, background: RARITY[r].color }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </Card>
   )
