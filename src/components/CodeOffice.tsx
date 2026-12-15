@@ -14,6 +14,9 @@ import { askConfirm } from './confirm'
 import { applyConceptResult, conceptId, conceptState, pickCandidates } from '../lib/concepts'
 import { Boss, bossGender, type BossMood } from './OfficeBoss'
 import { CodeEditor, GradeRing, LANG_NAME, RichText, runCode, type Lang, type RunResult } from './CodeLab'
+import { DeliveryShow, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
+import { codeHeatRules, heatMood, heatOf, shownCriteria, shownExamples } from '../lib/heat'
+import { pay } from '../lib/wallet'
 
 /*
  * Modo Empresarial: a IA inventa uma empresa e um sisteminha, e o gerente passa tarefas
@@ -134,8 +137,9 @@ const lit = (v: unknown, lang: Lang): string => {
 /** Linha de exemplo: chamada → resultado esperado, na sintaxe da linguagem. */
 const exampleLine = (t: OfficeTask, x: NonNullable<OfficeTask['tests']>[number], lang: Lang) => `${t.fn}(${x.args.map((a) => lit(a, lang)).join(', ')}) → ${lit(x.expected, lang)}`
 
-const projectPrompt = (lang: Lang, level: (typeof LEVELS)[number], sector: string, avoid: string[], novos: string[], revisao: string[], memory = '') => {
+const projectPrompt = (lang: Lang, level: (typeof LEVELS)[number], sector: string, avoid: string[], novos: string[], revisao: string[], memory = '', heat = 1) => {
   const py = lang === 'python'
+  const chaos = codeHeatRules(heat)
   return `${memory ? `O QUE ESSE FUNCIONÁRIO COSTUMA ERRAR (de projetos anteriores, em outras empresas):\n${memory}\n- Faça pelo menos 1 tarefa que cobre exatamente um desses pontos fracos, sem avisar.\n- O gerente ouviu falar dele: em UMA mensagem, comente de leve o ponto fraco ("me falaram que você às vezes esquece a lista vazia, fica de olho").\n\n` : ''}Você é o gerente de uma empresa brasileira inventada e vai passar um PROJETO de programação para um funcionário novo. Ele ainda está aprendendo: já sabe o básico e está entrando no intermediário.
 Linguagem: ${LANG_NAME[lang]}. Cargo do funcionário: ${level.id}. Ramo da empresa: ${sector === 'Qualquer' ? 'escolha um ramo do dia a dia' : sector}.
 ${py ? PY_NOTE : ''}
@@ -165,6 +169,7 @@ Monte:
   "codigoExtra": código que entra no fim do arquivo quando a tarefa começa. Em "nova" e "testes": só UMA linha de comentário (${py ? '#' : '//'} TODO: ...) dizendo o que falta; SEM a assinatura, porque ele escreve a função inteira sozinho, do nome ao return. Por isso a mensagem ou os critérios dessas tarefas dizem o NOME EXATO da função e os parâmetros (nome e tipo). Em "revisao": a função do colega. Nos outros: vazio (a função já está no arquivo).
   "testes": 3 a 5 testes chamando a função só com valores JSON (números, textos, listas, objetos, true/false). Cada teste funciona sozinho, sem depender de outra tarefa ter mudado os dados.
   "dica": uma pista que não entrega a resposta.
+${chaos}
 ${
   novos.length
     ? `- RECURSO NOVO: escolha UM destes que caia bem no projeto: ${novos.join('; ')}. Uma tarefa (não a primeira) deve ter esse recurso como o jeito natural de resolver. Na mensagem dessa tarefa cite só o nome, do jeito que um colega falaria ("usa um enumerate aí que fica mais limpo"), SEM explicar como funciona. Marque essa tarefa com "conceito" (o nome exatamente como na lista) e "conceitoTipo":"novo".`
@@ -218,6 +223,7 @@ REGRAS DA REVISÃO (siga à risca):
 ${t.concept ? `8. Diga em "usouConceito" se o código dele usa \`${t.concept}\`. Isso NÃO aprova nem reprova.${t.conceptKind === 'revisao' ? ' Não cite esse nome na "fala" nem nos "problemas".' : ''}` : ''}
 
 ${VOZ}
+${heatMood(p.heat)}
 ${attempt >= 3 ? `Humor: é a ${attempt}ª entrega e você está perdendo a paciência. Se reprovar, mostre irritação de leve no começo da fala ("Cara, de novo?", "Pô, sério?"), sem xingar de verdade, e continue sendo bem específico.` : 'Humor: tranquilo.'}
 
 Responda SOMENTE com JSON:
@@ -276,6 +282,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
   const career = useCareer('codigo')
   const level = career?.role ?? 'Estagiário'
   const [sector, setSector] = useState('Qualquer')
+  const [heat, setHeat] = useHeatPref('codigo')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -289,7 +296,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
       const cand = pickCandidates(lang, LEVELS.indexOf(lv) + 1, await db.concepts.toArray(), Date.now())
       type Raw = { titulo?: string; tipo?: string; mensagem?: string; criterios?: string[]; funcao?: string; codigoExtra?: string; testes?: { args?: unknown[]; esperado?: unknown }[]; dica?: string; conceito?: string; conceitoTipo?: string }
       const o = await ai.json<{ ramo?: string; empresa?: string; produto?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; arquivo?: string; codigoInicial?: string; tarefas?: Raw[] }>(
-        projectPrompt(lang, lv, sector, projects.map((p) => p.company), cand.novos, cand.revisao, managerMemory(projects, lang)),
+        projectPrompt(lang, lv, sector, projects.map((p) => p.company), cand.novos, cand.revisao, managerMemory(projects, lang), heat),
         { fresh: true, tier: 'complex' },
       )
       // No máximo um conceito novo e uma revisão, e só da lista oferecida
@@ -333,8 +340,9 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
         manager: { name: String(o.gerente?.nome ?? 'Gerente'), role: String(o.gerente?.cargo ?? 'Gerente de projeto'), ...(o.gerente?.genero === 'f' || o.gerente?.genero === 'm' ? { gender: o.gerente.genero } : {}) },
         fileName: file,
         code: withPatch(String(o.codigoInicial ?? ''), tasks[0]),
-        tasks: tasks.map((t, i) => (i === 0 && t.patch ? { ...t, patched: true } : t)),
+        tasks: tasks.map((t, i) => (i === 0 ? { ...t, startedAt: Date.now(), ...(t.patch ? { patched: true } : {}) } : t)),
         current: 0,
+        ...(heat > 1 ? { heat } : {}),
       }
       await db.projects.add(p)
       playSfx('pop')
@@ -349,7 +357,9 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
   return (
     <div className="grid flex-1 items-start gap-5 xl:grid-cols-[1fr_300px]">
       <div>
-        <RoleBanner role={level} from="#6d8bff" to="#3e63f2" />
+        <HeatVignette heat={heat} />
+        <RoleBanner role={level} from="#6d8bff" to="#3e63f2" heat={heat} />
+        <HeatMeter value={heat} onChange={setHeat} />
 
         <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Empresa</div>
         <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -371,7 +381,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
           onClick={create}
           disabled={loading || !career}
           className="act-btn inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold text-white disabled:opacity-70"
-          style={{ background: 'linear-gradient(145deg, #5b7cff, #3e63f2)', boxShadow: '0 12px 22px -12px #3e63f2' }}
+          style={{ background: `linear-gradient(145deg, ${heatColors(heat, '#5b7cff', '#3e63f2').from}, ${heatColors(heat, '#5b7cff', '#3e63f2').to})`, boxShadow: `0 12px 22px -12px ${heatColors(heat, '#5b7cff', '#3e63f2').to}` }}
         >
           {loading ? <Loader2 size={18} className="animate-spin" /> : <Briefcase />}
           {loading ? 'Montando o projeto…' : 'Receber projeto'}
@@ -398,6 +408,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
                     <div className="truncate text-[13px] font-bold">{p.company}</div>
                     <div className="flex items-center gap-2 text-[10.5px] text-[#8a93a8]">
                       <span>{p.level}</span>
+                      {(p.heat ?? 1) > 1 && <span className="font-bold" style={{ color: heatOf(p.heat).from }}>{heatOf(p.heat).name}</span>}
                       {p.finishedAt ? <span className="font-bold text-[#7ef0b5]">entregue · nota {p.grade}</span> : <span>{done}/{p.tasks.length} tarefas</span>}
                     </div>
                   </button>
@@ -477,6 +488,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   const [q, setQ] = useState('')
   const box = useRef<HTMLDivElement>(null)
   const thread = useRef<HTMLDivElement>(null)
+  const [show, setShow] = useState<DeliveryInfo | null>(null)
   const task = p.tasks[view]
   const isCurrent = view === p.current && !p.finishedAt
   const done = p.tasks.filter((t) => t.done).length
@@ -581,7 +593,8 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
         mood: ok ? 'feliz' : attempt >= 3 ? 'bravo' : 'chateado',
         ...(ok && task.concept && task.conceptKind ? { concept: { name: task.concept, kind: task.conceptKind, used: fb.usedConcept } } : {}),
       }
-          const hints = (t: OfficeTask) => ((t.log ?? log).some((e) => e.t === 'dica') ? 1 : 0)
+      const hints = (t: OfficeTask) => ((t.log ?? log).some((e) => e.t === 'dica') ? 1 : 0)
+      const score = deliveryScore(attempt - 1, hints(task))
       await patchTask(view, (t) => ({
         feedback: fb,
         attempts: attempt,
@@ -596,9 +609,11 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
           const id = conceptId(p.lang, task.concept)
           await db.concepts.put(applyConceptResult(await db.concepts.get(id), p.lang, task.concept, task.conceptKind, fb.usedConcept, p.company, Date.now()))
         }
-        playSfx('ok')
-        const [x, y] = centerOf(thread.current)
-        confetti(x, y, 60, ['#5b7cff', '#ffd34d', '#ffffff'])
+        if (!task.done) {
+          const prevOk = view > 0 ? [...(p.tasks[view - 1].log ?? [])].reverse().find((e) => e.t === 'revisao' && e.ok)?.at : undefined
+          const started = task.startedAt ?? prevOk ?? p.createdAt
+          setShow({ title: task.title, ms: Date.now() - started, base: task.career ? 0 : pay(p.level, score), heat: p.heat, score, last: view === p.tasks.length - 1 })
+        } else playSfx('ok')
         if (view === p.tasks.length - 1) await finish(src)
       } else playSfx('bad')
     } catch (e) {
@@ -614,7 +629,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
     if (!nt) return
     const nextCode = withPatch(code, nt)
     setCode(nextCode)
-    await patchTask(i, () => ({ patched: true }), { current: i, code: nextCode })
+    await patchTask(i, (t) => ({ patched: true, startedAt: t.startedAt ?? Date.now() }), { current: i, code: nextCode })
     setView(i)
     setRun(null)
     playSfx('pop')
@@ -689,6 +704,8 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
 
   return (
     <div ref={box} className="scroll-mt-[84px] space-y-4">
+      <HeatVignette heat={p.heat} />
+      <DeliveryShow info={show} onClose={() => setShow(null)} />
       <StoreBanner project={p} done={done} onBack={onBack} />
 
       {task && (
@@ -737,6 +754,16 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
                   <ul className="space-y-2">
                     {task.criteria.map((c, i) => {
                       const st = task.done ? true : crit?.[i]
+                      const hidden = task.done ? [] : task.criteria.map((_, k) => k).filter((k) => k >= shownCriteria(task.criteria.length, p.heat) && crit?.[k] !== false)
+                      if (hidden.includes(i))
+                        return i !== hidden[0] ? null : (
+                          <li key={i} className="flex gap-2.5 text-[14px] leading-snug text-slate-500 italic">
+                            <Lock size={16} className="mt-0.5 shrink-0" style={{ color: heatOf(p.heat).color }} />
+                            <span>
+                              {first} vai cobrar {hidden.length === 1 ? 'mais 1 coisa' : `mais ${hidden.length} coisas`} que não escreveu. Erra e descobre.
+                            </span>
+                          </li>
+                        )
                       return (
                         <li key={i} className="flex gap-2.5 text-[14px] leading-snug">
                           {st === true ? <CheckCircle2 size={18} className="shrink-0 text-[#0f8a63]" /> : st === false ? <XCircle size={18} className="shrink-0 text-[#d92f45]" /> : <span className="mt-px h-[18px] w-[18px] shrink-0 rounded-full border-2 border-slate-300" />}
@@ -752,7 +779,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
                   <div>
                     <div className="mb-2 text-[11px] font-bold tracking-wider text-muted uppercase">Exemplos</div>
                     <div className="space-y-1.5">
-                      {task.tests.slice(0, 4).map((x, i) => {
+                      {task.tests.slice(0, shownExamples(p.heat)).map((x, i) => {
                         const [call, out] = exampleLine(task, x, p.lang).split(' → ')
                         return (
                           <div key={i} className="thin-scroll overflow-x-auto rounded-lg bg-[#f4f5f8] px-3 py-1.5 font-mono text-[12.5px] whitespace-nowrap">
@@ -1012,6 +1039,7 @@ function StoreBanner({ project: p, done, onBack }: { project: OfficeProject; don
   const sign = p.company.length > 18 ? p.company.split(' ').slice(0, 2).join(' ') : p.company
   return (
     <section className="relative min-h-[138px] overflow-hidden rounded-[22px] text-white" style={{ background: `linear-gradient(120deg, ${s.from}, ${s.to})`, boxShadow: `0 18px 30px -22px ${s.to}` }}>
+      <HeatFx heat={p.heat} />
       <svg aria-hidden="true" viewBox="0 0 560 150" preserveAspectRatio="xMaxYMax meet" className="absolute right-0 bottom-0 hidden h-full w-[58%] max-w-[600px] sm:block">
         <g className="of-cloud" fill="#fff" opacity=".35">
           <ellipse cx="40" cy="30" rx="26" ry="8" />
@@ -1066,6 +1094,11 @@ function StoreBanner({ project: p, done, onBack }: { project: OfficeProject; don
             {p.product} · {p.level}
           </div>
           <h2 className="mt-0.5 font-display text-[26px] leading-tight font-extrabold">{p.company}</h2>
+          {(p.heat ?? 1) > 1 && (
+            <div className="mt-1.5">
+              <HeatChip heat={p.heat} dark />
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2.5">
           <div className="flex w-[220px] gap-1">

@@ -1,4 +1,5 @@
 import type { SqlProject, SqlTask } from '../db/types'
+import { heatMood, sqlHeatRules } from './heat'
 
 /*
  * Modo Empresarial de banco de dados: o banco da empresa muda a cada pedido.
@@ -68,7 +69,8 @@ export const SQL_OFFICE: Record<string, { tasks: number; tables: string; rows: s
   },
 }
 
-export const projectPrompt = (role: string, avoid: string[], plan: Focus[] = [], hook = '', sector = '') => {
+export const projectPrompt = (role: string, avoid: string[], plan: Focus[] = [], hook = '', sector = '', heat = 1) => {
+  const chaos = sqlHeatRules(heat)
   const lv = SQL_OFFICE[role] ?? SQL_OFFICE.Estagiário
   const incidente = plan.length ? plan.some((f) => f.tipo === 'incidente') : role !== 'Estagiário' && role !== 'Júnior'
   return `Você cria um projeto de TREINO DE BANCO DE DADOS no estilo "primeiro emprego": uma empresa brasileira inventada e um(a) gerente que faz pedidos em SQL para quem trabalha com dados lá.
@@ -80,7 +82,8 @@ Regras:
 ${plan.length ? `- ROTEIRO OBRIGATÓRIO (um pedido por item, nesta ordem; o comando do foco é o centro do pedido e a "solucao" usa ele):
 ${plan.map((f, i) => `  ${i + 1}. [${f.tipo}] ${f.text}`).join('\n')}
 ` : ''}- ${lv.rules}
-${incidente ? `- Pedido "incidente": a "mudanca" desse pedido SIMULA um acidente (ex.: um colega rodou UPDATE sem WHERE e zerou os preços) e antes disso guarda uma cópia (CREATE TABLE backup_xxx AS SELECT ... da tabela, feita na véspera). A mensagem é de pânico. Ele recupera os dados a partir do backup sem perder o que é de hoje. "resposta": "alteracao", com "conferencia".
+${chaos ? `${chaos}
+` : ''}${incidente ? `- Pedido "incidente": a "mudanca" desse pedido SIMULA um acidente (ex.: um colega rodou UPDATE sem WHERE e zerou os preços) e antes disso guarda uma cópia (CREATE TABLE backup_xxx AS SELECT ... da tabela, feita na véspera). A mensagem é de pânico. Ele recupera os dados a partir do backup sem perder o que é de hoje. "resposta": "alteracao", com "conferencia".
 ` : ''}- "resposta": "consulta" se a resposta é um SELECT; "alteracao" se muda o banco.
 - "solucao": o SQL certo. Para consulta, termina com o SELECT da resposta; se a ordem importa, peça na mensagem e use ORDER BY.
 - "conferencia": só para "alteracao": um SELECT com ORDER BY que mostra se o banco ficou certo. Para consulta, "".
@@ -97,6 +100,7 @@ SQL que o estagiário entregou:
 ${code}
 Resposta certa (NÃO mostre): ${t.solution}
 Resultado: ${ok ? 'CERTO' : `ERRADO: ${reason}`}
+${heatMood(p.heat)}
 ${ok ? 'Agradeça e, se der, comente algo do resultado para o negócio (sem inventar números que não viu).' : 'Diga o que não bateu de forma clara e dê uma pista do que olhar, sem entregar a consulta.'}
 Responda só a fala.`
 

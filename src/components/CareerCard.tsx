@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { HeatChip, HeatFx, heatColors } from './Heat'
+import { heatOf } from '../lib/heat'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { BriefcaseBusiness, Check, Lock, Medal } from 'lucide-react'
 import { db } from '../db/db'
@@ -143,9 +145,12 @@ export function CareerCard({ track, color, themes, onGo }: { track: Track; color
 }
 
 /** Banner do cargo no Empresarial: só o cargo e um crachá balançando. */
-export function RoleBanner({ role, from, to }: { role: string; from: string; to: string }) {
+export function RoleBanner({ role, from: f0, to: t0, heat }: { role: string; from: string; to: string; heat?: number }) {
+  const { from, to } = heatColors(heat, f0, t0)
+  const lv = heatOf(heat).lv
   return (
-    <div className="relative mb-5 flex h-[150px] items-center overflow-hidden rounded-[22px] px-6" style={{ background: `linear-gradient(135deg, ${from}, ${to})` }}>
+    <div className={`relative mb-5 flex h-[150px] items-center overflow-hidden rounded-[22px] px-6 transition-[background] duration-500 ${lv >= 5 ? 'heat-shake' : ''}`} key={lv >= 5 ? 'h5' : 'h'} style={{ background: `linear-gradient(135deg, ${from}, ${to})` }}>
+      <HeatFx heat={heat} />
       {[
         [12, 22, 0],
         [38, 70, 0.8],
@@ -155,7 +160,10 @@ export function RoleBanner({ role, from, to }: { role: string; from: string; to:
         <span key={i} className="rb-float pointer-events-none absolute h-2 w-2 rounded-full bg-white/50" style={{ left: `${l}%`, top: `${t}%`, animationDelay: `${d}s` }} />
       ))}
       <span className="pointer-events-none absolute -right-10 -bottom-16 h-52 w-52 rounded-full bg-white/10" />
-      <div className="relative font-display text-4xl font-extrabold text-white drop-shadow-[0_2px_0_rgba(0,0,0,.12)] sm:text-5xl">{role}</div>
+      <div className="relative">
+        <div className="font-display text-4xl font-extrabold text-white drop-shadow-[0_2px_0_rgba(0,0,0,.12)] sm:text-5xl">{role}</div>
+        {lv > 1 && <div className="mt-1.5"><HeatChip heat={heat} dark /></div>}
+      </div>
       <div className="absolute top-0 right-6 sm:right-14">
         <div className="rb-swing flex flex-col items-center">
           <span className="h-10 w-3 rounded-b-sm" style={{ background: `repeating-linear-gradient(180deg, #ffffff 0 6px, ${to} 6px 12px)` }} />
@@ -165,7 +173,7 @@ export function RoleBanner({ role, from, to }: { role: string; from: string; to:
               <span className="h-1.5 w-6 rounded-full bg-white/70" />
             </div>
             <div className="mx-auto mt-1.5 grid h-[52px] w-[52px] place-items-center overflow-hidden rounded-lg bg-[#eef2f7]">
-              <Capybara pose="focado" size={50} />
+              <Capybara pose={lv >= 5 ? 'chorando' : lv >= 4 ? 'pensando' : 'focado'} size={50} />
             </div>
             <div className="mt-1 truncate px-1 text-center text-[10px] font-extrabold tracking-wide uppercase" style={{ color: to }}>
               {role}

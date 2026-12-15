@@ -4,7 +4,7 @@ import { Briefcase, Building2, CheckCircle2, ChevronDown, GraduationCap, Databas
 import { db, uid } from '../db/db'
 import type { SqlProject, SqlTask } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
-import { centerOf, confetti, playSfx } from '../lib/sfx'
+import { playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
 import { checkSql, freshDb, loadSql, type Verdict } from '../lib/sqlEngine'
 import { HOOKS, KIND_LABEL, SECTORS, SQL_OFFICE, finalPrompt, managerReplyPrompt, planProject, projectPrompt, stateBefore } from '../lib/sqlOffice'
@@ -16,6 +16,9 @@ import { CodeEditor, IdeWindow } from './CodeEditor'
 import { RoleBanner, useCareer } from './CareerCard'
 import { ROLES, SQL_GRADE_SINCE, deliveryScore } from '../lib/career'
 import { ResultGrid, SchemaPanel, TerminalLog, ideBtn, useLiveDb } from './SqlLab'
+import { DeliveryShow, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
+import { pay } from '../lib/wallet'
+import { heatOf } from '../lib/heat'
 
 
 type RawTask = { titulo?: string; tipo?: string; mensagem?: string; resposta?: string; mudanca?: string; solucao?: string; conferencia?: string; dica?: string; conceito?: { nome?: string; explicacao?: string; exemplo?: string } | null }
@@ -28,6 +31,7 @@ export function SqlOffice() {
   const level = career?.role ?? 'Estagiário'
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [heat, setHeat] = useHeatPref('banco')
   const open = projects.find((p) => p.id === openId)
 
   const create = async () => {
@@ -43,7 +47,7 @@ export function SqlOffice() {
         const plan = planProject(level, recent)
         const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
         const o = await ai.json<{ empresa?: string; setor?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; montagem?: string; pedidos?: RawTask[] }>(
-          projectPrompt(level, projects.map((p) => p.company), plan, pick(HOOKS), pick(SECTORS)),
+          projectPrompt(level, projects.map((p) => p.company), plan, pick(HOOKS), pick(SECTORS), heat),
           { tier: 'complex', fresh: true },
         )
         if (!o?.empresa || !o.montagem || !Array.isArray(o.pedidos)) continue
@@ -58,6 +62,7 @@ export function SqlOffice() {
           setup: String(o.montagem),
           tasks: [],
           current: 0,
+          ...(heat > 1 ? { heat } : {}),
         }
         // Cada pedido é conferido de verdade: a solução tem que passar no banco do jeito que ele estará
         try {
@@ -110,13 +115,15 @@ export function SqlOffice() {
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[1fr_340px]">
       <div className="rounded-[22px] border border-line bg-white p-5">
-        <RoleBanner role={level} from="#38bdf8" to="#0b5cad" />
+        <HeatVignette heat={heat} />
+        <RoleBanner role={level} from="#38bdf8" to="#0b5cad" heat={heat} />
+        <HeatMeter value={heat} onChange={setHeat} />
         {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
         <button
           onClick={create}
           disabled={loading || !career}
           className="act-btn inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 font-display text-base font-bold text-white disabled:opacity-70"
-          style={{ background: 'linear-gradient(145deg, #38bdf8, #0b5cad)', boxShadow: '0 12px 22px -12px #0b5cad' }}
+          style={{ background: `linear-gradient(145deg, ${heatColors(heat, '#38bdf8', '#0b5cad').from}, ${heatColors(heat, '#38bdf8', '#0b5cad').to})`, boxShadow: `0 12px 22px -12px ${heatColors(heat, '#38bdf8', '#0b5cad').to}` }}
         >
           {loading ? <Loader2 size={18} className="animate-spin" /> : <Briefcase size={18} />}
           {loading ? 'Contratando você…' : 'Começar num emprego novo'}
@@ -143,7 +150,7 @@ export function SqlOffice() {
                       ))}
                     </div>
                     <div className="mt-1 text-[10.5px] text-[#8a93a8]">
-                      {p.level} · {done}/{p.tasks.length} {p.finishedAt ? (typeof p.grade === 'number' ? `· nota ${p.grade}` : '· concluído') : ''}
+                      {p.level}{(p.heat ?? 1) > 1 ? ` · ${heatOf(p.heat).name}` : ''} · {done}/{p.tasks.length} {p.finishedAt ? (typeof p.grade === 'number' ? `· nota ${p.grade}` : '· concluído') : ''}
                     </div>
                   </button>
                   <button onClick={async () => (await askConfirm(`Apagar o projeto da ${p.company}?`)) && db.sqlProjects.delete(p.id)} className="rounded p-1 text-[#596071] opacity-0 transition group-hover:opacity-100 hover:text-rose-400" title="Apagar">
@@ -174,6 +181,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
   const [learn, setLearn] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const chatEnd = useRef<HTMLDivElement>(null)
+  const [show, setShow] = useState<DeliveryInfo | null>(null)
 
   useEffect(() => {
     setCode(task?.code || `-- ${task?.title ?? ''}\n`)
@@ -249,12 +257,12 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
       if (v.ok) {
         const next = view + 1
         const finished = next >= p.tasks.length
-        const mark = (ROLES as readonly string[]).includes(p.level) && !task.career ? { career: { role: p.level, score: deliveryScore(task.attempts, hint ? 1 : 0), at: now } } : {}
+        const score = deliveryScore(task.attempts, hint ? 1 : 0)
+        const mark = (ROLES as readonly string[]).includes(p.level) && !task.career ? { career: { role: p.level, score, at: now } } : {}
         await patchTask(view, { done: true, doneAt: now, attempts: task.attempts + 1, code: codeRef.current, log, ...mark }, finished ? { current: next, finishedAt: now } : { current: next })
         if (!finished) await patchTask(next, { log: [{ at: now + 2, who: 'gerente', text: p.tasks[next].message }] })
-        playSfx('ok')
-        const [x, y] = centerOf(box.current)
-        confetti(x, y, 60, ['#38bdf8', '#ffd34d', '#ffffff', '#0b5cad'])
+        const started = task.log.find((l) => l.who === 'gerente')?.at || p.createdAt
+        setShow({ title: task.title, ms: now - started, base: task.career ? 0 : pay(p.level, score), heat: p.heat, score: task.career ? task.career.score : score, last: finished })
         // Dá tempo de ler a resposta do gerente e passa para o próximo pedido
         if (!finished) window.setTimeout(() => setView(next), 1400)
         if (finished) {
@@ -278,15 +286,21 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
       <button onClick={onBack} className="text-xs font-bold text-muted hover:text-ink">
         ← Empregos
       </button>
+      <HeatVignette heat={p.heat} />
+      <DeliveryShow info={show} onClose={() => setShow(null)} />
       {/* Faixa da empresa */}
-      <div className="relative overflow-hidden rounded-[22px] p-5 text-white" style={{ background: 'linear-gradient(110deg, #0b5cad, #38bdf8)' }}>
+      <div className="relative overflow-hidden rounded-[22px] p-5 text-white" style={{ background: `linear-gradient(110deg, ${heatColors(p.heat, '#38bdf8', '#0b5cad').to}, ${heatColors(p.heat, '#38bdf8', '#0b5cad').from})` }}>
+        <HeatFx heat={p.heat} />
         <span className="pointer-events-none absolute -top-16 -right-10 h-48 w-48 rounded-full bg-white/10" />
         <div className="relative flex flex-wrap items-center gap-4">
           <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/15">
             <Building2 size={24} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="font-display text-2xl font-extrabold">{p.company}</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-display text-2xl font-extrabold">{p.company}</span>
+              <HeatChip heat={p.heat} dark />
+            </div>
             <div className="text-sm text-white/85">
               {p.sector ? `${p.sector} · ` : ''}
               {p.pitch}

@@ -1,6 +1,7 @@
 import type { CareerExam, CareerMark, CodeChallenge, OfficeProject, SqlChallenge, SqlProject, WalletEvent } from '../db/types'
 import { ROLES, type Role } from './career'
 import { ITEM, SETS } from './shopCatalog'
+import { heatPay } from './heat'
 
 /*
  * Salário do modo carreira. Dinheiro de mentira: não compra cargo, nota nem requisito.
@@ -43,20 +44,20 @@ export const pay = (role: string, score: number) => (isRole(role) ? Math.round((
 export function walletEarnings(code: CodeChallenge[], sql: SqlChallenge[], projects: OfficeProject[], sqlProjects: SqlProject[], exams: CareerExam[], prizes: Prize[] = []): Earning[] {
   const out: Earning[] = prizes.filter((p) => p.amount > 0).map((p) => ({ ...p }))
   const tracks: Record<'codigo' | 'banco', CareerMark[]> = { codigo: [], banco: [] }
-  const mark = (m: CareerMark | undefined, kind: EarnKind, track: 'codigo' | 'banco') => {
+  const mark = (m: CareerMark | undefined, kind: EarnKind, track: 'codigo' | 'banco', heat?: number) => {
     if (!m) return
     tracks[track].push(m)
-    if (!m.fail) out.push({ at: m.at, amount: pay(m.role, m.score), kind })
+    if (!m.fail) out.push({ at: m.at, amount: heatPay(pay(m.role, m.score), heat), kind })
   }
   for (const c of code) mark(c.career, 'treino', 'codigo')
   for (const c of sql) mark(c.career, c.pipeline ? 'pipeline' : 'desafio_sql', c.pipeline ? 'codigo' : 'banco')
   for (const p of projects) {
-    for (const t of p.tasks) mark(t.career, 'empresarial', 'codigo')
-    if (p.finishedAt && isRole(p.level)) out.push({ at: p.finishedAt, amount: Math.round(RATE[p.level] * 4 * ((p.grade ?? 8) / 10)), kind: 'projeto' })
+    for (const t of p.tasks) mark(t.career, 'empresarial', 'codigo', p.heat)
+    if (p.finishedAt && isRole(p.level)) out.push({ at: p.finishedAt, amount: heatPay(Math.round(RATE[p.level] * 4 * ((p.grade ?? 8) / 10)), p.heat), kind: 'projeto' })
   }
   for (const p of sqlProjects) {
-    for (const t of p.tasks) mark(t.career, 'empresarial', 'banco')
-    if (p.finishedAt && isRole(p.level)) out.push({ at: p.finishedAt, amount: Math.round(RATE[p.level] * 4 * ((p.grade ?? 10) / 10)), kind: 'projeto' })
+    for (const t of p.tasks) mark(t.career, 'empresarial', 'banco', p.heat)
+    if (p.finishedAt && isRole(p.level)) out.push({ at: p.finishedAt, amount: heatPay(Math.round(RATE[p.level] * 4 * ((p.grade ?? 10) / 10)), p.heat), kind: 'projeto' })
   }
   for (const e of exams) if (e.passed && isRole(e.next)) out.push({ at: e.at + e.seconds * 1000, amount: RATE[e.next] * 6, kind: 'promocao' })
   // Sequência limpa: a cada 5 entregas seguidas com nota 10 (sem devolução e sem dica)

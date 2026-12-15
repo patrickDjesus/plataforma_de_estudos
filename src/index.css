@@ -1073,3 +1073,34 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 .shop-card .shop-card-art, .shop-store .shop-card-art { transition: transform .35s cubic-bezier(.2,.9,.3,1.5); }
 .shop-card:hover .shop-card-art, .shop-store:hover .shop-card-art { transform: scale(1.06) rotate(-2deg); }
 @media (prefers-reduced-motion: reduce) { .shop-card:hover, .shop-store:hover, .shop-card:hover .shop-card-art { transform: none; } }
+
+/* ---------- Medidor de dificuldade do Empresarial ---------- */
+.heat-range { -webkit-appearance: none; appearance: none; height: 14px; border-radius: 999px; background: linear-gradient(90deg, #22c55e, #eab308 30%, #f97316 55%, #dc2626 78%, #4c0519); outline: none; cursor: pointer; box-shadow: inset 0 1px 3px rgba(0,0,0,.18); }
+.heat-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 4px solid var(--heat-c, #22c55e); box-shadow: 0 6px 14px -4px rgba(0,0,0,.45), 0 0 0 4px rgba(255,255,255,.6); cursor: grab; transition: transform .15s; }
+.heat-range:active::-webkit-slider-thumb { transform: scale(1.15); cursor: grabbing; }
+.heat-range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 4px solid var(--heat-c, #22c55e); box-shadow: 0 6px 14px -4px rgba(0,0,0,.45); cursor: grab; }
+@keyframes heat-flicker { 0%, 100% { transform: scale(1) rotate(-3deg) } 50% { transform: scale(1.12) rotate(3deg) } }
+.heat-flicker { animation: heat-flicker .5s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes heat-shake { 0%, 100% { transform: translateX(0) } 20% { transform: translateX(-5px) rotate(-.5deg) } 40% { transform: translateX(5px) rotate(.5deg) } 60% { transform: translateX(-3px) } 80% { transform: translateX(3px) } }
+.heat-shake { animation: heat-shake .45s ease-in-out; }
+@keyframes heat-ember { 0% { transform: translate(0, 0) scale(1); opacity: 0 } 15% { opacity: 1 } 100% { transform: translate(18px, -160px) scale(.3); opacity: 0 } }
+.heat-ember { animation: heat-ember 2.6s ease-out infinite; box-shadow: 0 0 6px 1px rgba(255,140,50,.8); }
+@keyframes heat-flame { 0%, 100% { transform: scaleY(1) scaleX(1) skewX(0) } 33% { transform: scaleY(1.12) scaleX(.94) skewX(3deg) } 66% { transform: scaleY(.92) scaleX(1.05) skewX(-3deg) } }
+.heat-flame { width: 44px; transform-origin: 50% 100%; animation: heat-flame .8s ease-in-out infinite; filter: drop-shadow(0 0 6px rgba(255,120,30,.7)); }
+@keyframes heat-alarm { 0%, 100% { opacity: 0 } 50% { opacity: 1 } }
+.heat-alarm { background: repeating-linear-gradient(-45deg, rgba(0,0,0,.14) 0 14px, transparent 14px 28px); animation: heat-alarm 1.6s ease-in-out infinite; }
+.heat-vignette { position: fixed; inset: 0; pointer-events: none; z-index: 40; }
+.heat-v3 { box-shadow: inset 0 0 70px 0 rgba(234,106,18,.28); }
+@keyframes heat-pulse { 0%, 100% { box-shadow: inset 0 0 80px 4px rgba(220,38,38,.28) } 50% { box-shadow: inset 0 0 120px 14px rgba(220,38,38,.48) } }
+.heat-v4 { animation: heat-pulse 2.4s ease-in-out infinite; }
+@keyframes heat-pulse5 { 0%, 100% { box-shadow: inset 0 0 110px 14px rgba(190,18,60,.45) } 50% { box-shadow: inset 0 0 170px 34px rgba(220,38,38,.7) } }
+.heat-v5 { animation: heat-pulse5 1.3s ease-in-out infinite; }
+@keyframes deliver-in { 0% { transform: translateY(30px) scale(.9); opacity: 0 } 60% { transform: translateY(-4px) scale(1.02); opacity: 1 } 100% { transform: none } }
+.deliver-in { animation: deliver-in .5s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes deliver-check { 0% { transform: translateX(-50%) scale(0) rotate(-40deg) } 70% { transform: translateX(-50%) scale(1.2) rotate(8deg) } 100% { transform: translateX(-50%) scale(1) } }
+.deliver-check { animation: deliver-check .55s .15s cubic-bezier(.2,.9,.3,1.4) both; }
+@keyframes deliver-pulse { 0% { transform: scale(1) } 40% { transform: scale(1.18) } 100% { transform: scale(1) } }
+.deliver-pulse { animation: deliver-pulse .5s ease-out; }
+@keyframes deliver-coin { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 1 } 100% { transform: translate(calc(-50% + var(--dx)), -110px) scale(1); opacity: 0 } }
+.deliver-coin { animation: deliver-coin .9s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .heat-flicker, .heat-ember, .heat-flame, .heat-alarm, .heat-v4, .heat-v5, .heat-shake { animation: none; } }

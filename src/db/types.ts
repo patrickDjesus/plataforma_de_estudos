@@ -477,6 +477,8 @@ export interface SqlProject {
   tasks: SqlTask[]
   current: number
   finishedAt?: number
+  /** Dificuldade escolhida no medidor (1 Normal … 5 Impossível); paga mais (`HEAT` em lib/heat.ts). */
+  heat?: number
   /** Avaliação final da Mendi (o SQL de todos os pedidos). */
   grade?: number
   verdict?: string
@@ -509,6 +511,8 @@ export interface OfficeTask {
   /** Conceito do banco que a tarefa usa: apresentado pelo nome (novo) ou cobrado sem aviso (revisão). */
   concept?: string
   conceptKind?: 'novo' | 'revisao'
+  /** Quando a tarefa chegou (para o tempo na tela de entrega). */
+  startedAt?: number
   career?: CareerMark
 }
 
@@ -533,6 +537,8 @@ export interface OfficeProject {
   tasks: OfficeTask[]
   current: number
   finishedAt?: number
+  /** Dificuldade escolhida no medidor (1 Normal … 5 Impossível); paga mais (`HEAT` em lib/heat.ts). */
+  heat?: number
   grade?: number
   verdict?: string
   tips?: string[]
