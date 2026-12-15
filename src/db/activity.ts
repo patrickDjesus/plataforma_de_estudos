@@ -3,7 +3,7 @@ import { db } from './db'
 import type { ActivitySource, Subject } from './types'
 import { toISODate } from '../lib/dates'
 import { showMascot } from '../lib/mascotBus'
-import { absence, presenceEnd } from '../lib/presence'
+import { IDLE_MS, absence, holdStep, keepUntilInput, lastInputAt, presenceEnd } from '../lib/presence'
 
 /*
  * Tempo de estudo contado sozinho: enquanto você usa o Rush, o Código, o Banco, o Simulado ou a
@@ -106,10 +106,16 @@ export function useActivityClock(source: ActivitySource, subjectId?: string, ena
     if (!enabled) return
     let lastTick = Date.now()
     let acc = 0
+    // Tempo segurado até você mexer de novo (1 min parado apaga; `holdStep`)
+    let pend = 0
     let accSubj = subj.current
     let accTopics: string[] = []
     let timerRunning = false
-    const flush = () => {
+    const flush = (leaving = false) => {
+      if (leaving) {
+        acc += keepUntilInput(pend, Date.now(), lastInputAt())
+        pend = 0
+      }
       const s = acc
       const t = accTopics
       acc = 0
@@ -124,32 +130,37 @@ export function useActivityClock(source: ActivitySource, subjectId?: string, ena
       timerRunning = !!(await db.timer.get('timer').catch(() => undefined))?.startedAt
       // Intervalo enorme = navegador fechado / computador dormindo: não conta
       if (timerRunning || dt > 30) {
+        pend = 0
         setLive({ source, subjectId: subj.current, active: false, pending: acc, at: now })
         return
       }
-      // Conta só até o momento em que você saiu (25 s fora, 1 min parado)
+      // Conta só até o momento em que você saiu (25 s fora); 1 min parado apaga o minuto
       const end = presenceEnd(now)
       const add = end == null ? dt : Math.max(0, Math.min(dt, (end - prev) / 1000))
-      if (add > 0) {
-        // Trocou de matéria (Rush): fecha o que era da anterior
-        if (subj.current !== accSubj) {
-          flush()
-          accSubj = subj.current
-        }
-        acc += add
-        if (top.current && !accTopics.includes(top.current)) accTopics.push(top.current)
-        if (acc >= FLUSH_MS / 1000) flush()
+      const idle = now - lastInputAt() > IDLE_MS
+      // Trocou de matéria (Rush): fecha o que era da anterior
+      if (add > 0 && subj.current !== accSubj) {
+        acc += pend
+        pend = 0
+        flush()
+        accSubj = subj.current
       }
-      setLive({ source, subjectId: subj.current, active: end == null, why: absence(now), pending: acc, at: now })
+      const h = holdStep({ acc, pend }, add, lastInputAt() > prev, idle)
+      if (h.acc > acc && top.current && !accTopics.includes(top.current)) accTopics.push(top.current)
+      acc = h.acc
+      pend = h.pend
+      if (acc >= FLUSH_MS / 1000) flush()
+      setLive({ source, subjectId: subj.current, active: end == null, why: absence(now), pending: acc + pend, at: now })
     }, 5000)
     const onHide = () => document.visibilityState === 'hidden' && flush()
+    const onLeave = () => flush(true)
     document.addEventListener('visibilitychange', onHide)
-    window.addEventListener('pagehide', flush)
+    window.addEventListener('pagehide', onLeave)
     return () => {
       window.clearInterval(tick)
       document.removeEventListener('visibilitychange', onHide)
-      window.removeEventListener('pagehide', flush)
-      flush()
+      window.removeEventListener('pagehide', onLeave)
+      flush(true)
       setLive({ active: false, pending: 0, at: Date.now() })
     }
   }, [source, enabled])

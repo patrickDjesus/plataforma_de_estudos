@@ -1,3 +1,4 @@
+import { markActive } from './presence'
 /**
  * Ler em voz alta (inglês).
  * - No claude.ai: capacidade `tts` (voz do Claude; não existe no Safari nem nos apps de celular).
@@ -66,11 +67,23 @@ export function getSpeaker(): Promise<Speaker | null> {
   if (cached) return cached
   cached = (async () => {
     const claude = (window as unknown as { claude?: { use(n: string): Promise<unknown> } }).claude
+    let sp: Speaker | null = null
     if (claude?.use) {
       const t = (await claude.use('tts').catch(() => null)) as ClaudeTTS | null
-      if (t) return claudeSpeaker(t)
+      if (t) sp = claudeSpeaker(t)
     }
-    return browserSpeaker()
+    sp ??= browserSpeaker()
+    // Ouvir a voz conta como estar presente (não apaga o tempo de escuta)
+    if (sp) {
+      const base = sp
+      let beat = 0
+      base.onState((on) => {
+        window.clearInterval(beat)
+        markActive()
+        if (on) beat = window.setInterval(markActive, 10_000)
+      })
+    }
+    return sp
   })()
   return cached
 }

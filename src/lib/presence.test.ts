@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AWAY_MS, IDLE_MS, pauseAt, presenceEndOf } from './presence'
+import { AWAY_MS, IDLE_MS, holdStep, keepUntilInput, pauseAt, presenceEndOf } from './presence'
 
 describe('presença', () => {
   const T = 1_000_000
@@ -31,5 +31,28 @@ describe('cronômetro pausa sozinho', () => {
   })
   it('saiu antes de começar: não fica negativo', () => {
     expect(pauseAt(T, T + 90_000, T - 10_000, null)).toBe(T)
+  })
+})
+
+describe('1 min parado apaga o minuto', () => {
+  it('mexeu: o pendente vale', () => {
+    let h = { acc: 0, pend: 0 }
+    h = holdStep(h, 5, false, false)
+    h = holdStep(h, 5, false, false)
+    expect(h).toEqual({ acc: 0, pend: 10 })
+    h = holdStep(h, 5, true, false)
+    expect(h).toEqual({ acc: 15, pend: 0 })
+  })
+  it('parou 1 min: o pendente some', () => {
+    let h = { acc: 20, pend: 0 }
+    for (let i = 0; i < 12; i++) h = holdStep(h, 5, false, false)
+    h = holdStep(h, 5, false, true)
+    expect(h).toEqual({ acc: 20, pend: 0 })
+    h = holdStep(h, 5, true, false)
+    expect(h.acc).toBe(25)
+  })
+  it('saiu da página: vale só até a última mexida', () => {
+    expect(keepUntilInput(30, 100_000, 80_000)).toBe(10)
+    expect(keepUntilInput(10, 100_000, 50_000)).toBe(0)
   })
 })

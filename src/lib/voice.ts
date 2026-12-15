@@ -1,3 +1,4 @@
+import { markActive } from './presence'
 /**
  * "Tomada" de voz: transforma fala em texto.
  * - No claude.ai: capacidade `dictation` (pede permissão uma vez).
@@ -33,8 +34,8 @@ function claudeEngine(d: ClaudeDictation): VoiceEngine {
     start(h, lang = 'pt-BR') {
       cleanup()
       let started = false
-      offs.push(d.onPartial(({ text }) => h.onPartial(text)))
-      offs.push(d.onFinal(({ text }) => h.onFinal(text)))
+      offs.push(d.onPartial(({ text }) => (markActive(), h.onPartial(text))))
+      offs.push(d.onFinal(({ text }) => (markActive(), h.onFinal(text))))
       offs.push(
         d.onState(({ state, reason }) => {
           if (state !== 'idle') started = true
@@ -76,6 +77,7 @@ function browserEngine(Ctor: new () => SR): VoiceEngine {
       rec.continuous = true
       let err: string | undefined
       rec.onresult = (e) => {
+        markActive()
         let partial = ''
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i]
