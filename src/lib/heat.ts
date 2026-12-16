@@ -82,7 +82,7 @@ const SQL_RULES: Record<HeatLevel, string> = {
 - Tudo do nível 3.
 - O(a) gerente se corrige no meio da mensagem ("traz todos os clientes... não, pera, só os que compraram esse mês"). Vale a última versão.
 - Às vezes um segundo chefe se mete na mensagem (cite o nome) pedindo outra coisa; a mensagem deixa claro quem manda e o que vale no fim.
-- O banco tem tabelas parecidas que confundem (clientes e clientes_antigo, pedidos_v2, tmp_relatorio) com 2 a 4 tabelas a mais que o normal; só uma é a certa e as pistas para saber estão nos dados ou na mensagem.
+- O banco tem tabelas parecidas que confundem (clientes e clientes_antigo, pedidos_v2, tmp_relatorio) com 1 ou 2 tabelas a mais que o normal (pequenas: 3 a 5 linhas cada); só uma é a certa e as pistas para saber estão nos dados ou na mensagem.
 - Armadilhas nos dados: duplicados, IDs órfãos, datas em formatos misturados.`,
   5: `NÍVEL DE CAOS 5/5 (Impossível):
 - Tudo do nível 4, no máximo.
@@ -120,9 +120,13 @@ const CODE_RULES: Record<HeatLevel, string> = {
 - Mesmo assim: TRAVA DE NÍVEL. A função tem nome exato e parâmetros ditos em algum lugar da mensagem, e nada de recurso que o cargo não usa.`,
 }
 
+/** O caos deixa o banco maior: sem esse teto a resposta da IA vem cortada e nenhuma empresa passa na conferência. */
+const SQL_SIZE = `TAMANHO (obrigatório): a "montagem" inteira com no máximo 45 linhas de dados somando todas as tabelas; tabelas de confusão/legado com 3 a 5 linhas. Prefira dado sujo em POUCAS linhas a muitas linhas.
+SQLITE (obrigatório): tudo roda em SQLite. Nada de ILIKE, NOW(), TOP, CONCAT(), DATE_FORMAT, SERIAL ou AUTO_INCREMENT; texto com aspas simples; datas como texto 'AAAA-MM-DD' (mesmo as "bagunçadas" precisam ser texto válido). Confira de cabeça que cada "solucao" roda no banco do jeito que ele está naquele pedido (depois das "mudanca" anteriores).`
+
 export function sqlHeatRules(h: number | undefined): string {
   const lv = heatOf(h).lv
-  return lv === 1 ? '' : `${SQL_RULES[lv]}\n${GUARD}`
+  return lv === 1 ? '' : `${SQL_RULES[lv]}\n${GUARD}\n${SQL_SIZE}`
 }
 export function codeHeatRules(h: number | undefined): string {
   const lv = heatOf(h).lv

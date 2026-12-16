@@ -270,3 +270,18 @@ export function sqlTopicOf(sql: string | undefined, kind?: SqlTask['kind']): str
   if (has(/\bORDER\s+BY\b/) || has(/\bLIMIT\b/)) return 'ORDER BY e LIMIT'
   return 'SELECT e WHERE'
 }
+
+/** Conserta a solução de um pedido que não rodou no banco (a IA errou o SQL na hora de montar a empresa). */
+export function repairPrompt(state: string, t: { mensagem: string; resposta: 'consulta' | 'alteracao'; solucao: string; conferencia?: string }, error: string): string {
+  return `Este pedido de um treino de SQL veio com a resposta de referência quebrada. Conserte só o SQL. Tudo roda em SQLite.
+
+Banco do jeito que está antes do pedido:
+${state.slice(0, 7000)}
+
+Pedido do gerente: ${t.mensagem}
+Tipo de resposta: ${t.resposta === 'consulta' ? 'consulta (o último SELECT é a resposta)' : 'alteração no banco (UPDATE/INSERT/DELETE/ALTER) + "conferencia" = SELECT que mostra como o banco ficou'}
+Solução que falhou: ${t.solucao}
+${t.resposta === 'alteracao' ? `Conferência que veio: ${t.conferencia || '(nenhuma)'}\n` : ''}Erro: ${error}
+
+Devolva só JSON: {"solucao":"SQL certo que atende o pedido usando só tabelas e colunas que existem acima"${t.resposta === 'alteracao' ? ',"conferencia":"SELECT ..."' : ''}}`
+}

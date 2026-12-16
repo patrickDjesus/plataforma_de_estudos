@@ -7,7 +7,7 @@ import { AIError, getAI } from '../lib/ai'
 import { playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
 import { checkSql, freshDb, loadSql, type Verdict } from '../lib/sqlEngine'
-import { HOOKS, KIND_LABEL, SECTORS, SQL_OFFICE, finalPrompt, managerReplyPrompt, planProject, projectPrompt, stateBefore } from '../lib/sqlOffice'
+import { HOOKS, KIND_LABEL, SECTORS, SQL_OFFICE, finalPrompt, managerReplyPrompt, planProject, projectPrompt, repairPrompt, stateBefore } from '../lib/sqlOffice'
 import { GradeRing } from './CodeLab'
 import { Scores } from './Scores'
 import { askConfirm } from './confirm'
@@ -45,14 +45,19 @@ export function SqlOffice() {
       await loadSql()
       // Focos dos 2 últimos projetos: o roteiro novo evita repetir
       const recent = projects.slice(0, 2).flatMap((x) => x.tasks.map((t) => t.focus ?? ''))
-      for (let attempt = 0; attempt < 2; attempt++) {
+      // Por que a última tentativa falhou (aparece no erro, para saber o que houve)
+      let why = ''
+      for (let attempt = 0; attempt < 3; attempt++) {
         const plan = planProject(level, recent)
         const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
         const o = await ai.json<{ empresa?: string; setor?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; montagem?: string; pedidos?: RawTask[] }>(
           projectPrompt(level, projects.map((p) => p.company), plan, pick(HOOKS), pick(SECTORS), heat),
           { tier: 'complex', fresh: true },
         )
-        if (!o?.empresa || !o.montagem || !Array.isArray(o.pedidos)) continue
+        if (!o?.empresa || !o.montagem || !Array.isArray(o.pedidos)) {
+          why = 'a resposta da IA veio cortada'
+          continue
+        }
         const p: SqlProject = {
           id: uid(),
           createdAt: Date.now(),
@@ -70,6 +75,7 @@ export function SqlOffice() {
         try {
           ;(await freshDb(p.setup)).close()
         } catch {
+          why = 'o banco da empresa não abriu'
           continue
         }
         const want = (SQL_OFFICE[level] ?? SQL_OFFICE.Estagiário).tasks
@@ -94,19 +100,36 @@ export function SqlOffice() {
             log: [],
           }
           const candidate = { ...p, tasks: [...p.tasks, task] }
-          const v = await checkSql({ kind: task.answer, setup: stateBefore(candidate, candidate.tasks.length - 1), solution: task.solution, check: task.check }, task.solution).catch(() => ({ ok: false }) as Verdict)
+          const state = stateBefore(candidate, candidate.tasks.length - 1)
+          const run = (t: SqlTask) => checkSql({ kind: t.answer, setup: state, solution: t.solution, check: t.check }, t.solution).catch((e) => ({ ok: false, reason: String(e?.message ?? e) }) as Verdict)
+          let v = await run(task)
+          // SQL do gerente quebrado: pede o conserto uma vez em vez de jogar a empresa fora
+          if (!v.ok) {
+            const fix = await ai
+              .json<{ solucao?: string; conferencia?: string }>(repairPrompt(state, { mensagem: task.message, resposta: task.answer, solucao: task.solution, conferencia: task.check }, v.reason ?? 'erro'), { tier: 'quick', fresh: true })
+              .catch(() => null)
+            if (fix?.solucao) {
+              task.solution = String(fix.solucao)
+              if (fix.conferencia) task.check = String(fix.conferencia)
+              v = await run(task)
+            }
+          }
           if (v.ok) p.tasks.push(task)
         }
-        if (p.tasks.length < Math.min(4, want)) continue
+        if (p.tasks.length < Math.min(4, want)) {
+          why = `só ${p.tasks.length} de ${want} pedidos rodaram no banco`
+          continue
+        }
         p.tasks[0].log = [{ at: Date.now(), who: 'gerente', text: p.tasks[0].message }]
         await db.sqlProjects.add(p)
         setOpenId(p.id)
         playSfx('pop')
         return
       }
-      throw new Error()
+      throw new Error(why)
     } catch (e) {
-      setError(e instanceof AIError ? e.message : 'Não consegui montar uma empresa que funcione agora. Tente de novo.')
+      const why = e instanceof Error && !(e instanceof AIError) ? e.message : ''
+      setError(e instanceof AIError ? e.message : `Não consegui montar uma empresa que funcione agora${why ? ` (${why})` : ''}. Tente de novo.`)
     } finally {
       setLoading(false)
     }
