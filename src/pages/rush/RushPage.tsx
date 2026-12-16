@@ -14,12 +14,14 @@ import { Arena, arenaHeat, Banner, BossIntro, ComboMeter, FxLayer, useCountUp } 
 import { generatingFor, rush, runtime, useRuntime, useRush } from './store'
 import { checkAI, ensureFill, errCopy, fill, goNext, onMega, onToast, restartRush, setLookups, sfx, togglePause, toast, type Toast } from './actions'
 import { FxText, Fx } from '../../components/Fx'
+import { useAiStepWatch } from '../../db/aiTrack'
 
 export function RushPage() {
   const S = useRush()
   const R = useRuntime()
   const subjects = useSubjectMap()
   const topics = useTopics()
+  useAiStepWatch()
 
   // nomes para os prompts
   useEffect(() => {
