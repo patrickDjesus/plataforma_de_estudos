@@ -48,7 +48,7 @@ const RAW: ShopItem[] = [
   { id: 'planta', cat: 'mesa', name: 'Plantinha', price: 150, ...r('comum') },
   { id: 'poster', cat: 'mesa', name: 'Pôster', price: 220, ...r('comum') },
   { id: 'quadro', cat: 'mesa', name: 'Quadro de post-its', price: 260, ...r('comum') },
-  { id: 'luminaria', cat: 'mesa', name: 'Luminária', price: 320, ...r('comum') },
+  { id: 'luminaria', cat: 'mesa', name: 'Luminária de vaga-lumes', price: 320, ...r('comum') },
   { id: 'teclado', cat: 'mesa', name: 'Teclado mecânico', price: 480, ...r('raro') },
   { id: 'cafeteira', cat: 'mesa', name: 'Cafeteira', price: 620, ...r('raro') },
   { id: 'monitor', cat: 'mesa', name: 'Segundo monitor', price: 950, ...r('raro') },
@@ -68,6 +68,11 @@ const RAW: ShopItem[] = [
   { id: 'hamster', cat: 'mesa', pet: true, name: 'Hamster na rodinha', price: 700, ...r('comum') },
   { id: 'papagaio', cat: 'mesa', pet: true, name: 'Papagaio', price: 1100, ...r('raro') },
   { id: 'cachorro', cat: 'mesa', pet: true, name: 'Vira-lata caramelo', price: 1500, ...r('raro') },
+  { id: 'porquinho', cat: 'mesa', pet: true, name: 'Porquinho', price: 800, ...r('comum') },
+  { id: 'sapo', cat: 'mesa', pet: true, name: 'Sapinho', price: 900, ...r('comum') },
+  { id: 'galinha', cat: 'mesa', pet: true, name: 'Galinha', price: 1200, ...r('raro') },
+  { id: 'raposa', cat: 'mesa', pet: true, name: 'Raposa', price: 1900, ...r('raro') },
+  { id: 'morcego', cat: 'mesa', pet: true, name: 'Morceguinho', price: 2400, ...r('epico') },
   // Época
   { id: 'pisca', cat: 'mesa', season: 'natal', name: 'Pisca-pisca', price: 400, ...r('comum') },
   { id: 'arvore', cat: 'mesa', season: 'natal', name: 'Árvore de Natal', price: 1800, ...r('epico') },
@@ -75,6 +80,7 @@ const RAW: ShopItem[] = [
   { id: 'abobora', cat: 'mesa', season: 'halloween', name: 'Abóbora', price: 700, ...r('raro') },
   { id: 'mascara', cat: 'mesa', season: 'carnaval', name: 'Máscara de carnaval', price: 650, ...r('raro') },
   { id: 'ovo-pascoa', cat: 'mesa', season: 'pascoa', name: 'Ovo de Páscoa', price: 420, ...r('comum') },
+  { id: 'coelho', cat: 'mesa', season: 'pascoa', name: 'Coelho de chocolate', price: 520, ...r('comum') },
   { id: 'mochila', cat: 'mesa', season: 'aulas', name: 'Mochila', price: 380, ...r('comum') },
 
   // Mendi

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { CafeArt, Cadeira, CadeiraPlastico, Cafeteira, Copinho, Globo, Gato, Aquario, Lava, Luminaria, Monitor, Notebook, Planta, Poster, Quadro, Teclado, TrocaArt, FolgaArt, Trofeu, Vinil } from './DeskItems'
 export { CafeArt, Cadeira, Cafeteira, Globo, Gato, Aquario, Lava, Luminaria, Monitor, Planta, Poster, Quadro, Teclado, TrocaArt, FolgaArt, Trofeu, Vinil }
-import { GLITCH, GlitchImage } from './GlitchArt'
-import { Abobora, Arvore, BandeirinhasArt, BandeirinhasWall, Beta, Cachorro, Caneca, Hamster, LedArt, Mascara, Mochila, Mural, OvoPascoa, Papagaio, PiscaArt, PiscaWall, PlantaViva } from './ShopPets'
+import { GlitchImage } from './GlitchArt'
+import { BandeirinhasArt, BandeirinhasWall, Beta, Cachorro, Caneca, Hamster, LedArt, Mascara, Mochila, Mural, OvoPascoa, Papagaio, PiscaArt, PiscaWall, PlantaViva } from './ShopPets'
 
 /*
  * Desenhos da carteira: itens da mesa (cada um numa caixa 120×120, apoiado em y=108),
@@ -265,7 +265,7 @@ export function DeskScene({ items, home, mendi, plant = 1, promos = [] }: { item
         {/* peitoril: bichinhos e a planta da sequência */}
         {has('hamster') && (
           <Place x={22} bottom={212} w={62}>
-            {GLITCH.hamster ? <GlitchImage id="hamster" /> : <Hamster />}
+            <Hamster />
           </Place>
         )}
         {has('beta') && (
@@ -323,8 +323,8 @@ export function DeskScene({ items, home, mendi, plant = 1, promos = [] }: { item
           </Place>
         )}
         {has('lava') && (
-          <Place x={728} bottom={149} w={58}>
-            <Lava />
+          <Place x={724} bottom={149} w={66}>
+            <GlitchImage id="lava" />
           </Place>
         )}
 
@@ -367,8 +367,8 @@ export function DeskScene({ items, home, mendi, plant = 1, promos = [] }: { item
           </Place>
         )}
         {has('arvore') && (
-          <Place x={132} bottom={426} w={116}>
-            <Arvore />
+          <Place x={14} bottom={432} w={150}>
+            <GlitchImage id="arvore" />
           </Place>
         )}
         {has('led') && (
@@ -400,7 +400,7 @@ export function DeskScene({ items, home, mendi, plant = 1, promos = [] }: { item
         {/* em cima da mesa */}
         {has('luminaria') && (
           <Place x={182} bottom={DESK + 1} w={96}>
-            {GLITCH.luminaria ? <GlitchImage id="luminaria" /> : <Luminaria />}
+            <GlitchImage id="luminaria" />
           </Place>
         )}
         <Place x={has('luminaria') ? 262 : 228} bottom={DESK + 2} w={128}>
@@ -441,7 +441,7 @@ export function DeskScene({ items, home, mendi, plant = 1, promos = [] }: { item
         {/* gato dormindo embaixo da mesa */}
         {has('gato') && (
           <Place x={250} bottom={412} w={112}>
-            {GLITCH.gato ? <GlitchImage id="gato" /> : <Gato />}
+            <GlitchImage id="gato" />
           </Place>
         )}
 
@@ -452,7 +452,39 @@ export function DeskScene({ items, home, mendi, plant = 1, promos = [] }: { item
         )}
         {has('abobora') && (
           <Place x={540} bottom={434} w={58}>
-            {GLITCH.abobora ? <GlitchImage id="abobora" /> : <Abobora />}
+            <GlitchImage id="abobora" />
+          </Place>
+        )}
+
+        {/* bichos do Glitch */}
+        {has('morcego') && (
+          <Place x={366} bottom={104} w={66}>
+            <GlitchImage id="morcego" />
+          </Place>
+        )}
+        {has('galinha') && (
+          <Place x={526} bottom={434} w={70}>
+            <GlitchImage id="galinha" />
+          </Place>
+        )}
+        {has('porquinho') && (
+          <Place x={has('arvore') ? 150 : 70} bottom={440} w={82}>
+            <GlitchImage id="porquinho" />
+          </Place>
+        )}
+        {has('coelho') && (
+          <Place x={368} bottom={434} w={40}>
+            <GlitchImage id="coelho" />
+          </Place>
+        )}
+        {has('raposa') && (
+          <Place x={has('cachorro') ? 470 : 384} bottom={434} w={118}>
+            <GlitchImage id="raposa" />
+          </Place>
+        )}
+        {has('sapo') && (
+          <Place x={has('hamster') || has('beta') ? 116 : 60} bottom={212} w={40}>
+            <GlitchImage id="sapo" />
           </Place>
         )}
 
@@ -485,13 +517,13 @@ export function DeskItemArt({ id, plant = 3, promos }: { id: string; plant?: num
     mural: <Mural promos={promos ?? [{ role: 'Júnior', track: 'codigo' }, { role: 'Júnior', track: 'banco' }, { role: 'Pleno', track: 'codigo' }]} />,
     led: <LedArt />,
     beta: <Beta />,
-    hamster: GLITCH.hamster ? <GlitchImage id="hamster" /> : <Hamster />,
+    hamster: <Hamster />,
     papagaio: <Papagaio />,
     cachorro: <Cachorro />,
     pisca: <PiscaArt />,
-    arvore: <Arvore />,
+    arvore: <GlitchImage id="arvore" />,
     bandeirinhas: <BandeirinhasArt />,
-    abobora: GLITCH.abobora ? <GlitchImage id="abobora" /> : <Abobora />, mascara: <Mascara />, 'ovo-pascoa': <OvoPascoa />, mochila: <Mochila />, planta: <Planta />, poster: <Poster />, quadro: <Quadro />, luminaria: GLITCH.luminaria ? <GlitchImage id="luminaria" /> : <Luminaria />, teclado: <Teclado />, cafeteira: <Cafeteira />, monitor: <Monitor />, cadeira: <Cadeira />, cafe: <CafeArt />, troca: <TrocaArt />, folga: <FolgaArt />, globo: <Globo />, lava: <Lava />, aquario: <Aquario />, trofeu: <Trofeu />, gato: GLITCH.gato ? <GlitchImage id="gato" /> : <Gato />, vinil: <Vinil /> }
+    abobora: <GlitchImage id="abobora" />, mascara: <Mascara />, 'ovo-pascoa': <OvoPascoa />, mochila: <Mochila />, planta: <Planta />, poster: <Poster />, quadro: <Quadro />, luminaria: <GlitchImage id="luminaria" />, teclado: <Teclado />, cafeteira: <Cafeteira />, monitor: <Monitor />, cadeira: <Cadeira />, cafe: <CafeArt />, troca: <TrocaArt />, folga: <FolgaArt />, globo: <Globo />, lava: <GlitchImage id="lava" />, aquario: <Aquario />, trofeu: <Trofeu />, gato: <GlitchImage id="gato" />, vinil: <Vinil />, porquinho: <GlitchImage id="porquinho" />, sapo: <GlitchImage id="sapo" />, raposa: <GlitchImage id="raposa" />, galinha: <GlitchImage id="galinha" />, morcego: <GlitchImage id="morcego" />, coelho: <GlitchImage id="coelho" /> }
   return (
     <svg viewBox="0 0 120 120" className="h-full w-full" aria-hidden="true">
       {map[id]}

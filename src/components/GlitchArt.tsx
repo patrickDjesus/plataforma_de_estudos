@@ -1,15 +1,22 @@
+/**
+ * Arte animada de bichos e enfeites tirada do jogo Glitch (Tiny Speck, domínio público CC0).
+ * Os quadros foram extraídos dos .swf originais e viraram WebP animado.
+ */
 import gato from '../assets/glitch/gato.webp'
 import porquinho from '../assets/glitch/porquinho.webp'
 import luminaria from '../assets/glitch/luminaria.webp'
 import abobora from '../assets/glitch/abobora.webp'
+import lava from '../assets/glitch/lava.webp'
+import arvore from '../assets/glitch/arvore.webp'
+import sapo from '../assets/glitch/sapo.webp'
+import raposa from '../assets/glitch/raposa.webp'
+import galinha from '../assets/glitch/galinha.webp'
+import morcego from '../assets/glitch/morcego.webp'
+import coelho from '../assets/glitch/coelho.webp'
 
-/*
- * Teste: itens da loja com a arte animada do jogo Glitch (Tiny Speck, domínio público CC0,
- * glitchthegame.com). Animações tiradas dos arquivos originais quadro a quadro.
- */
-export const GLITCH: Record<string, string> = { gato, hamster: porquinho, luminaria, abobora }
+export const GLITCH: Record<string, string> = { gato, porquinho, luminaria, abobora, lava, arvore, sapo, raposa, galinha, morcego, coelho }
 
-/** Dentro de um <svg viewBox="0 0 120 120">: a animação apoiada no chão do quadro. */
+/** Item do Glitch dentro de um viewBox 120×120 (cartão da loja ou Place da cena), apoiado embaixo. */
 export function GlitchImage({ id }: { id: string }) {
   return <image href={GLITCH[id]} x="4" y="4" width="112" height="112" preserveAspectRatio="xMidYMax meet" />
 }

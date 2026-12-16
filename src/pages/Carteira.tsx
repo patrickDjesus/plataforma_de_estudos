@@ -90,7 +90,7 @@ function sectionsOf(store: StoreId, season: ReturnType<typeof seasonOf>): Sectio
 const SETS_IN: Partial<Record<StoreId, string[]>> = { moveis: ['cafe', 'gamer', 'madrugada'], pets: ['bicharada'], oficina: ['madrugada'], festa: ['bicharada'], cartorio: ['cafe'] }
 const WINDOW: Partial<Record<StoreId, string[]>> = {
   moveis: ['planta', 'luminaria', 'cafeteira'],
-  pets: ['beta', 'cachorro'],
+  pets: ['raposa', 'sapo'],
   atelie: ['coroa'],
   oficina: ['monitor', 'teclado'],
   festa: ['vit-baloes', 'dan-pulinho'],
@@ -107,7 +107,7 @@ const SEASON_WINDOW: Record<NonNullable<ReturnType<typeof seasonOf>>, string[]> 
   junina: ['bandeirinhas', 'palha'],
   halloween: ['abobora'],
   carnaval: ['mascara', 'cartola'],
-  pascoa: ['ovo-pascoa', 'orelhas'],
+  pascoa: ['coelho', 'ovo-pascoa'],
   aulas: ['mochila', 'capelo'],
 }
 
