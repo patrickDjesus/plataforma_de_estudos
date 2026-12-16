@@ -285,3 +285,13 @@ ${t.resposta === 'alteracao' ? `Conferência que veio: ${t.conferencia || '(nenh
 
 Devolva só JSON: {"solucao":"SQL certo que atende o pedido usando só tabelas e colunas que existem acima"${t.resposta === 'alteracao' ? ',"conferencia":"SELECT ..."' : ''}}`
 }
+
+/** Montagem que não abriu (chave repetida, chave estrangeira órfã, NOT NULL…): tira as chaves
+ * estrangeiras e ignora a linha que quebra uma regra, para o banco abrir mesmo assim. */
+export function looseSetup(setup: string): string {
+  const act = String.raw`(?:\s+ON\s+(?:DELETE|UPDATE)\s+(?:CASCADE|RESTRICT|NO\s+ACTION|SET\s+NULL|SET\s+DEFAULT))*`
+  return setup
+    .replace(new RegExp(String.raw`,\s*(?:CONSTRAINT\s+\w+\s+)?FOREIGN\s+KEY\s*\([^)]*\)\s*REFERENCES\s+["\w]+\s*(?:\([^)]*\))?` + act, 'gi'), '')
+    .replace(new RegExp(String.raw`\s+REFERENCES\s+["\w]+\s*(?:\([^)]*\))?` + act, 'gi'), '')
+    .replace(/\bINSERT\s+INTO\b/gi, 'INSERT OR IGNORE INTO')
+}

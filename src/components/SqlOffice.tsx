@@ -7,7 +7,7 @@ import { AIError, getAI } from '../lib/ai'
 import { playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
 import { checkSql, freshDb, loadSql, type Verdict } from '../lib/sqlEngine'
-import { HOOKS, KIND_LABEL, SECTORS, SQL_OFFICE, finalPrompt, managerReplyPrompt, planProject, projectPrompt, repairPrompt, stateBefore } from '../lib/sqlOffice'
+import { HOOKS, KIND_LABEL, SECTORS, SQL_OFFICE, finalPrompt, managerReplyPrompt, planProject, projectPrompt, looseSetup, repairPrompt, stateBefore } from '../lib/sqlOffice'
 import { GradeRing } from './CodeLab'
 import { Scores } from './Scores'
 import { askConfirm } from './confirm'
@@ -75,8 +75,15 @@ export function SqlOffice() {
         try {
           ;(await freshDb(p.setup)).close()
         } catch {
-          why = 'o banco da empresa não abriu'
-          continue
+          // Dado "sujo" de propósito que quebra uma regra do banco: solta as regras e tenta de novo
+          try {
+            const loose = looseSetup(p.setup)
+            ;(await freshDb(loose)).close()
+            p.setup = loose
+          } catch (e) {
+            why = `o banco da empresa não abriu: ${String((e as Error)?.message ?? e).slice(0, 80)}`
+            continue
+          }
         }
         const want = (SQL_OFFICE[level] ?? SQL_OFFICE.Estagiário).tasks
         for (const [ri, r] of o.pedidos.slice(0, want + 1).entries()) {

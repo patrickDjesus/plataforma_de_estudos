@@ -83,7 +83,7 @@ const SQL_RULES: Record<HeatLevel, string> = {
 - O(a) gerente se corrige no meio da mensagem ("traz todos os clientes... não, pera, só os que compraram esse mês"). Vale a última versão.
 - Às vezes um segundo chefe se mete na mensagem (cite o nome) pedindo outra coisa; a mensagem deixa claro quem manda e o que vale no fim.
 - O banco tem tabelas parecidas que confundem (clientes e clientes_antigo, pedidos_v2, tmp_relatorio) com 1 ou 2 tabelas a mais que o normal (pequenas: 3 a 5 linhas cada); só uma é a certa e as pistas para saber estão nos dados ou na mensagem.
-- Armadilhas nos dados: duplicados, IDs órfãos, datas em formatos misturados.`,
+- Armadilhas nos dados: duplicados (a mesma pessoa/coisa em outra linha, com OUTRO id; nunca repita chave primária), IDs órfãos (só em coluna SEM REFERENCES, as chaves estrangeiras ficam ligadas) e datas em formatos misturados.`,
   5: `NÍVEL DE CAOS 5/5 (Impossível):
 - Tudo do nível 4, no máximo.
 - A mensagem parece áudio de WhatsApp transcrito: longa, sem pontuação direito, com assunto que não tem nada a ver (o almoço, o cachorro, a reunião), e a informação que importa escondida no meio.
