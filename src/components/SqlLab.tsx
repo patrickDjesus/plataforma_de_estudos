@@ -119,13 +119,13 @@ export function ResultGrid({ columns, rows, max = 100 }: { columns: string[]; ro
 type LogEntry = { id: number; out: StepOut[] }
 
 /** Saída do terminal: cada execução empilha o que cada comando devolveu. */
-export function TerminalLog({ log, onClear }: { log: LogEntry[]; onClear: () => void }) {
+export function TerminalLog({ log, onClear, fill = false }: { log: LogEntry[]; onClear: () => void; fill?: boolean }) {
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest' })
   }, [log])
   return (
-    <div className="border-t border-white/5 bg-[#121419]">
+    <div className={`border-t border-white/5 bg-[#121419] ${fill ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
       <div className="flex items-center gap-2 px-4 pt-2.5 pb-1">
         <Terminal size={13} className="text-[#596071]" />
         <span className="text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">Terminal</span>
@@ -135,7 +135,7 @@ export function TerminalLog({ log, onClear }: { log: LogEntry[]; onClear: () => 
           </button>
         )}
       </div>
-      <div className="thin-scroll max-h-[380px] min-h-[110px] space-y-3 overflow-y-auto px-4 pb-4 font-mono text-[12.5px]">
+      <div className={`thin-scroll space-y-3 overflow-y-auto px-4 pb-4 font-mono text-[12.5px] ${fill ? 'min-h-0 flex-1' : 'max-h-[380px] min-h-[110px]'}`}>
         {log.length === 0 && <p className="pt-1 text-[#596071]">Escreva um comando e aperte Ctrl+Enter (ou Rodar).</p>}
         {log.map((e) =>
           e.out.map((o, i) => (

@@ -48,17 +48,17 @@ export function SideTaskModal({
   const mmss = `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, '0')}`
   const c = urgent ? '#ef4444' : '#f97316'
   return createPortal(
-    <div className="fin-dark fixed inset-0 z-[90] overflow-y-auto bg-[rgba(10,6,14,.78)] backdrop-blur-[2px]">
+    <div className="fin-dark fixed inset-0 z-[90] bg-[rgba(10,6,14,.78)] backdrop-blur-[2px]">
       {urgent && <div aria-hidden="true" className="heat-vignette heat-v5" />}
-      <div className="flex min-h-full items-start justify-center px-3 py-6 sm:items-center">
-        <div className="fin-pop relative w-full max-w-[760px] overflow-hidden rounded-[24px] bg-white shadow-[0_30px_60px_-20px_rgba(0,0,0,.6)]">
-          <div className="relative overflow-hidden px-5 py-4 text-white" style={{ background: urgent ? 'linear-gradient(110deg, #7f1d1d, #ef4444)' : 'linear-gradient(110deg, #7c2d12, #f97316)' }}>
+      <div className="flex h-full justify-center sm:p-4">
+        <div className="fin-pop relative flex h-full w-full max-w-[1320px] flex-col overflow-hidden bg-white shadow-[0_30px_60px_-20px_rgba(0,0,0,.6)] sm:rounded-[24px]">
+          <div className="relative shrink-0 overflow-hidden px-4 py-3 text-white sm:px-5" style={{ background: urgent ? 'linear-gradient(110deg, #7f1d1d, #ef4444)' : 'linear-gradient(110deg, #7c2d12, #f97316)' }}>
             {urgent && <span className="heat-alarm absolute inset-0 opacity-60" />}
             <div className="relative flex items-center gap-3">
-              <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/15 ${urgent ? 'curse-alarm' : ''}`}>{urgent ? <Siren size={22} /> : <RotateCcw size={22} />}</span>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/15 ${urgent ? 'curse-alarm' : ''}`}>{urgent ? <Siren size={20} /> : <RotateCcw size={20} />}</span>
               <div className="min-w-0 flex-1">
                 <div className="text-[11px] font-extrabold tracking-[0.2em] text-white/80 uppercase">{urgent ? 'Urgente' : 'Voltou'} · {who}</div>
-                <div className="truncate font-display text-xl font-extrabold">{title}</div>
+                <div className="truncate font-display text-lg font-extrabold sm:text-xl">{title}</div>
               </div>
               {deadline && (
                 <div className="shrink-0 text-right">
@@ -70,18 +70,18 @@ export function SideTaskModal({
               )}
             </div>
           </div>
-          <div className="space-y-3 p-4">
-            <p className="rounded-2xl rounded-tl-md bg-[#f1f4f9] px-3.5 py-2.5 text-sm whitespace-pre-wrap text-slate-800">{message}</p>
+          <div className="thin-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:overflow-hidden sm:p-4">
+            <p className="thin-scroll max-h-[96px] shrink-0 overflow-y-auto rounded-2xl rounded-tl-md bg-[#f1f4f9] px-3.5 py-2.5 text-sm whitespace-pre-wrap text-slate-800">{message}</p>
             {children}
-            {error && <p className="text-sm font-semibold" style={{ color: c }}>{error}</p>}
-            <div className="flex flex-wrap items-center gap-2">
-              <button onClick={onSubmit} disabled={busy} className="act-btn inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-60" style={{ background: `linear-gradient(145deg, ${c}, ${urgent ? '#991b1b' : '#9a3412'})` }}>
-                {busy ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Entregar
-              </button>
-              <button onClick={onGiveUp} className="ml-auto text-[13px] font-semibold text-muted hover:text-rose-600">
-                {urgent ? 'Não vou conseguir' : 'Deixar pra lá'}
-              </button>
-            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-[#eef0f4] px-3 py-3 sm:px-4">
+            <button onClick={onSubmit} disabled={busy} className="act-btn inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-extrabold text-white disabled:opacity-60" style={{ background: `linear-gradient(145deg, ${c}, ${urgent ? '#991b1b' : '#9a3412'})` }}>
+              {busy ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />} Entregar
+            </button>
+            {error && <p className="min-w-0 flex-1 text-sm font-semibold" style={{ color: c }}>{error}</p>}
+            <button onClick={onGiveUp} className="ml-auto text-[13px] font-semibold text-muted hover:text-rose-600">
+              {urgent ? 'Não vou conseguir' : 'Deixar pra lá'}
+            </button>
           </div>
         </div>
       </div>

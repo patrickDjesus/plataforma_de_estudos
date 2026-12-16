@@ -1236,11 +1236,11 @@ function CodeSide({ project: p, side, onPaid }: { project: OfficeProject; side: 
       onSubmit={() => void submit()}
       onGiveUp={() => void give()}
     >
-      <div className="overflow-hidden rounded-2xl">
-        <CodeEditor value={code} onChange={setCode} lang={p.lang} bare />
+      <div className="flex h-[50vh] min-h-0 flex-col overflow-hidden rounded-2xl sm:h-auto sm:min-h-[200px] sm:flex-1">
+        <CodeEditor value={code} onChange={setCode} lang={p.lang} bare fill />
       </div>
       {!dry && !has(p.curses, 'semExemplos') && side.fn && !!side.tests?.length && (
-        <div className="space-y-1">
+        <div className="shrink-0 space-y-1">
           {side.tests.slice(0, 2).map((x, i) => (
             <div key={i} className="thin-scroll overflow-x-auto rounded-lg bg-[#f4f5f8] px-3 py-1.5 font-mono text-[12px] whitespace-nowrap">
               {side.fn}({x.args.map((a) => JSON.stringify(a)).join(', ')}) <span className="text-[#8a93a8]">→</span> <b className="text-[#0f8a63]">{JSON.stringify(x.expected)}</b>
@@ -1249,7 +1249,7 @@ function CodeSide({ project: p, side, onPaid }: { project: OfficeProject; side: 
         </div>
       )}
       {run && !dry && (
-        <div className="overflow-hidden rounded-2xl">
+        <div className="thin-scroll shrink-0 overflow-y-auto rounded-2xl sm:max-h-[38%]">
           <RunPanel run={run} onClose={() => setRun(null)} />
         </div>
       )}

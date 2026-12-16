@@ -37,7 +37,7 @@ function curseAsk(curses: string[]): string {
   if (has(curses, 'urgente'))
     out.push(`Acrescente no JSON "urgente": {"titulo":"curto","quem":"nome e cargo de outra pessoa da empresa (diretor, financeiro, cliente grande)","mensagem":"pedido URGENTE de 1 ou 2 frases que chega no meio do trabalho, com pressa","solucao":"um SELECT simples do nível do cargo que só LÊ as tabelas da montagem"}.`)
   if (has(curses, 'bugVolta'))
-    out.push(`Acrescente no JSON "volta": {"pedido":N (número de um pedido de "consulta" que NÃO seja um dos 2 últimos),"dado":"INSERT de 1 a 3 linhas novas nas tabelas que esse pedido usa, com dado real que pega quem fez a consulta sem cuidado: NULL, espaço sobrando, maiúscula diferente, duplicado ou valor no limite (sem quebrar chave)","mensagem":"o(a) gerente avisando, 1 ou 2 frases, que aquele relatório saiu errado depois que entrou dado novo"}.`)
+    out.push(`Acrescente no JSON "volta": {"pedido":N (número de um pedido de "consulta" que NÃO seja um dos 2 últimos),"dado":"INSERT de 1 a 3 linhas novas nas tabelas que esse pedido usa, com dado real que pega quem fez a consulta sem cuidado: NULL, espaço sobrando, maiúscula diferente, duplicado ou valor no limite (sem quebrar chave)","mensagem":"o(a) gerente avisando, 1 ou 2 frases, que aquele relatório saiu errado depois que entrou dado novo","solucao":"a consulta daquele pedido CONSERTADA para tratar o dado novo (mesmas colunas e mesmo sentido; com os dados antigos dá o mesmo resultado da original), só com comandos do nível do cargo"}. A consulta original daquele pedido TEM que dar resultado errado com o dado novo.`)
   return out.filter(Boolean).length ? `\n${out.filter(Boolean).join('\n')}` : ''
 }
 
@@ -69,7 +69,7 @@ export function SqlOffice() {
       for (let attempt = 0; attempt < 3; attempt++) {
         const plan = planProject(level, recent)
         const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
-        const o = await ai.json<{ empresa?: string; setor?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; montagem?: string; pedidos?: RawTask[]; urgente?: { titulo?: string; quem?: string; mensagem?: string; solucao?: string }; volta?: { pedido?: number; dado?: string; mensagem?: string } }>(
+        const o = await ai.json<{ empresa?: string; setor?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; montagem?: string; pedidos?: RawTask[]; urgente?: { titulo?: string; quem?: string; mensagem?: string; solucao?: string }; volta?: { pedido?: number; dado?: string; mensagem?: string; solucao?: string } }>(
           projectPrompt(level, projects.map((p) => p.company), plan, pick(HOOKS), pick(SECTORS), heat) + curseAsk(curses),
           { tier: 'complex', fresh: true },
         )
@@ -158,9 +158,13 @@ export function SqlOffice() {
         if (has(curses, 'bugVolta')) {
           const of = Math.round(Number(o.volta?.pedido ?? 0)) - 1
           const t = p.tasks[of]
-          const ok = t && t.answer === 'consulta' && of <= p.tasks.length - 3 && o.volta?.dado && o.volta.mensagem
-          const v = ok ? await checkSql({ kind: 'consulta', setup: `${stateBefore(p, of)}\n${String(o.volta!.dado)}`, solution: t.solution }, t.solution).catch(() => null) : null
-          if (v?.ok) p.comeback = { at: of + 2, of, data: String(o.volta!.dado), title: t.title, message: String(o.volta!.mensagem) }
+          const fixed = String(o.volta?.solucao ?? '').trim()
+          const ok = t && t.answer === 'consulta' && of <= p.tasks.length - 3 && o.volta?.dado && o.volta.mensagem && fixed
+          const after = ok ? `${stateBefore(p, of)}\n${String(o.volta!.dado)}` : ''
+          const pass = (setup: string, solution: string, code: string) => checkSql({ kind: 'consulta', setup, solution }, code).then((v) => v.ok).catch(() => false)
+          // O conserto roda com o dado novo, bate com o pedido original nos dados antigos e a consulta original cai na armadilha
+          const good = ok && (await pass(after, fixed, fixed)) && (await pass(stateBefore(p, of), t.solution, fixed)) && !(await pass(after, fixed, t.solution))
+          if (good) p.comeback = { at: of + 2, of, data: String(o.volta!.dado), title: t.title, message: String(o.volta!.mensagem), solution: fixed }
           else curses = curses.filter((c) => c !== 'bugVolta')
         }
         if (curses.length) p.curses = curses
@@ -464,7 +468,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
     if (!back || back.shownAt || back.paidAt || back.failedAt || p.finishedAt || !isCurrent || view < back.at) return
     const old = p.tasks[back.of]
     const t = window.setTimeout(async () => {
-      const v = await checkSql({ kind: 'consulta', setup: `${stateBefore(p, back.of)}\n${back.data}`, solution: old.solution }, old.code).catch(() => null)
+      const v = await checkSql({ kind: 'consulta', setup: `${stateBefore(p, back.of)}\n${back.data}`, solution: back.solution ?? old.solution }, old.code).catch(() => null)
       const now = Date.now()
       if (v?.ok) {
         await db.sqlProjects.update(p.id, { comeback: { ...back, shownAt: now, paidAt: now, held: true } })
@@ -490,7 +494,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
       <HeatVignette heat={p.heat} />
       <DeliveryToast info={show} onDone={() => setShow(null)} />
       {urgentOpen && urgent && <SqlSide key="u" kind="urgente" project={p} side={urgent} setup={stateBefore(p, urgent.at)} solution={urgent.solution ?? ''} onPaid={(amount) => setShow({ title: urgent.title, ms: 0, amount, slowCut: 0, at: Date.now() })} />}
-      {backOpen && back && <SqlSide key="v" kind="volta" project={p} side={back} setup={`${stateBefore(p, back.of)}\n${back.data}`} solution={p.tasks[back.of].solution} start={p.tasks[back.of].code} onPaid={(amount) => setShow({ title: back.title, ms: 0, amount, slowCut: 0, at: Date.now() })} />}
+      {backOpen && back && <SqlSide key="v" kind="volta" project={p} side={back} setup={`${stateBefore(p, back.of)}\n${back.data}`} solution={back.solution ?? p.tasks[back.of].solution} checkSetup={back.solution ? undefined : stateBefore(p, back.of)} start={p.tasks[back.of].code} onPaid={(amount) => setShow({ title: back.title, ms: 0, amount, slowCut: 0, at: Date.now() })} />}
       <ProjectFinale
         info={finale ? { company: p.company, role: p.level, heat: p.heat, grade: p.grade, noGrade: !!p.finishedAt && p.finishedAt < SQL_GRADE_SINCE, failed: !!gradeErr, tasks: p.tasks.map((t) => ({ title: t.title, attempts: t.attempts, score: t.career?.score, ms: t.career?.ms })), curses: cs, side: sidePaid } : null}
         onClose={() => setFinale(false)}
@@ -744,7 +748,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
 }
 
 /** Pedido urgente ou relatório que voltou: janela com editor e terminal próprios. */
-function SqlSide({ kind, project: p, side, setup, solution, start, onPaid }: { kind: 'urgente' | 'volta'; project: SqlProject; side: SideTask; setup: string; solution: string; start?: string; onPaid: (amount: number) => void }) {
+function SqlSide({ kind, project: p, side, setup, solution, checkSetup, start, onPaid }: { kind: 'urgente' | 'volta'; project: SqlProject; side: SideTask; setup: string; solution: string; checkSetup?: string; start?: string; onPaid: (amount: number) => void }) {
   const [code, setCode] = useState(side.code || start || '-- \n')
   const codeRef = useRef(code)
   codeRef.current = code
@@ -761,7 +765,8 @@ function SqlSide({ kind, project: p, side, setup, solution, start, onPaid }: { k
     setBusy(true)
     setErr('')
     try {
-      const v = await checkSql({ kind: 'consulta', setup, solution }, codeRef.current)
+      // Relatório que voltou de projeto antigo (sem gabarito consertado): confere o sentido nos dados de antes
+      const v = await checkSql({ kind: 'consulta', setup: checkSetup ?? setup, solution }, codeRef.current)
       if (v.ok) {
         await save({ paidAt: Date.now() })
         playSfx('ok')
@@ -792,29 +797,31 @@ function SqlSide({ kind, project: p, side, setup, solution, start, onPaid }: { k
       onSubmit={() => void submit()}
       onGiveUp={() => void give()}
     >
-      <div className="overflow-hidden rounded-2xl bg-[#16181d]">
-        <div className="grid sm:grid-cols-[220px_minmax(0,1fr)]">
-          <div className="thin-scroll max-h-[200px] overflow-y-auto border-b border-white/5 p-3 sm:max-h-[380px] sm:border-r sm:border-b-0">
-            {has(p.curses, 'esquema') ? (
-              live.schema.map((t) => (
-                <div key={t.name} className="py-0.5 font-mono text-[12px] font-bold text-white">
-                  {t.name}
-                </div>
-              ))
-            ) : (
-              <SchemaPanel schema={live.schema} onPeek={(t) => live.run(`SELECT * FROM ${t} LIMIT 50;`)} />
-            )}
+      <div className="flex flex-col overflow-hidden rounded-2xl bg-[#16181d] sm:grid sm:min-h-0 sm:flex-1 sm:grid-cols-[240px_minmax(0,1fr)] sm:grid-rows-[minmax(0,1fr)]">
+        <div className="thin-scroll max-h-[180px] overflow-y-auto border-b border-white/5 p-3 sm:max-h-none sm:border-r sm:border-b-0">
+          {has(p.curses, 'esquema') ? (
+            live.schema.map((t) => (
+              <div key={t.name} className="py-0.5 font-mono text-[12px] font-bold text-white">
+                {t.name}
+              </div>
+            ))
+          ) : (
+            <SchemaPanel schema={live.schema} onPeek={(t) => live.run(`SELECT * FROM ${t} LIMIT 50;`)} />
+          )}
+        </div>
+        <div className="flex min-h-0 min-w-0 flex-col">
+          <div className="flex h-[46vh] min-h-0 flex-col sm:h-auto sm:min-h-[180px] sm:flex-1">
+            <CodeEditor value={code} onChange={setCode} lang="sql" bare fill onRun={() => live.run(codeRef.current)} schema={has(p.curses, 'esquema') ? Object.fromEntries(Object.keys(schema).map((k) => [k, []])) : schema} />
           </div>
-          <div className="min-w-0">
-            <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={() => live.run(codeRef.current)} schema={has(p.curses, 'esquema') ? Object.fromEntries(Object.keys(schema).map((k) => [k, []])) : schema} />
-            <div className="flex justify-end border-t border-white/5 p-2">
-              <button onClick={() => live.run(codeRef.current)} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`}>
-                <Play size={13} fill="currentColor" /> Rodar
-              </button>
-            </div>
+          <div className="flex justify-end border-t border-white/5 p-2">
+            <button onClick={() => live.run(codeRef.current)} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`}>
+              <Play size={13} fill="currentColor" /> Rodar
+            </button>
+          </div>
+          <div className="flex h-[260px] min-h-0 flex-col sm:h-[40%] sm:shrink-0">
+            <TerminalLog log={live.log} onClear={() => live.setLog([])} fill />
           </div>
         </div>
-        <TerminalLog log={live.log} onClear={() => live.setLog([])} />
       </div>
     </SideTaskModal>
   )
