@@ -16,5 +16,5 @@ export default defineConfig(({ mode }) => ({
     alias: mode === 'artifact' ? { '@supabase/supabase-js': fileURLToPath(new URL('./src/lib/stubs/supabase-empty.ts', import.meta.url)) } : {},
   },
   // ...e precisa sair num único app.js
-  build: mode === 'artifact' ? { rolldownOptions: { output: { inlineDynamicImports: true } } } : {},
+  build: mode === 'artifact' ? { rolldownOptions: { output: { inlineDynamicImports: true } }, assetsInlineLimit: (file: string) => (file.endsWith('.webp') ? true : undefined) } : {},
 }))
