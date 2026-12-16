@@ -15,6 +15,8 @@ const SEQS: Record<string, Note[]> = {
   skip: [[600, 0, 0.06, 'sine'], [900, 0.05, 0.06, 'sine'], [1300, 0.1, 0.1, 'sine']],
   blip: [[1500, 0, 0.03, 'sine']],
   gift: [[988, 0, 0.1, 'triangle'], [1319, 0.1, 0.1, 'triangle'], [1568, 0.2, 0.25, 'triangle']],
+  flip: [[320, 0, 0.05, 'triangle'], [520, 0.03, 0.07, 'triangle']],
+  curse: [[98, 0, 0.5, 'sawtooth'], [131, 0.06, 0.5, 'sine'], [156, 0.12, 0.6, 'sine'], [92, 0.3, 0.7, 'sine']],
   cash: [[1568, 0, 0.05, 'square'], [2093, 0.05, 0.05, 'square'], [2637, 0.12, 0.35, 'triangle'], [3136, 0.16, 0.4, 'sine']],
 }
 export type Sfx = keyof typeof SEQS

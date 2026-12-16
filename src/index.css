@@ -1114,3 +1114,29 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 @keyframes fin-wait { 0%, 100% { opacity: .4 } 50% { opacity: 1 } }
 .fin-wait { animation: fin-wait 1.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .fin-dark, .fin-title, .fin-in, .fin-pop, .fin-stamp, .fin-wait { animation: none; } }
+
+/* Cartas de maldição do Empresarial */
+.curse-card { position: relative; perspective: 900px; flex: none; }
+.curse-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .75s cubic-bezier(.3, 1.35, .5, 1); }
+.curse-inner.is-flipped { transform: rotateY(180deg); }
+.curse-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: .9em; overflow: hidden; box-shadow: 0 .8em 1.6em -.8em rgba(0,0,0,.7); }
+.curse-front { transform: rotateY(180deg); }
+@keyframes curse-deal { 0% { transform: translateY(-70vh) rotate(-28deg) scale(.6); opacity: 0 } 70% { transform: translateY(10px) rotate(3deg) scale(1.02); opacity: 1 } 100% { transform: none; opacity: 1 } }
+.curse-deal { animation: curse-deal .65s cubic-bezier(.2, .9, .3, 1.1) both; }
+@keyframes curse-aura { 0%, 100% { box-shadow: 0 0 1.1em -.2em var(--rc), 0 .8em 1.6em -.8em rgba(0,0,0,.7) } 50% { box-shadow: 0 0 2.4em .2em var(--rc), 0 .8em 1.6em -.8em rgba(0,0,0,.7) } }
+.curse-aura { animation: curse-aura 2.4s ease-in-out infinite; }
+.curse-shine::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.35) 48%, transparent 60%); background-size: 260% 100%; animation: curse-shine 3.2s ease-in-out infinite; mix-blend-mode: overlay; }
+@keyframes curse-shine { 0% { background-position: 130% 0 } 60%, 100% { background-position: -130% 0 } }
+.curse-burst { position: absolute; left: 50%; top: 50%; width: 60%; aspect-ratio: 1; border-radius: 999px; border: .25em solid var(--rc); transform: translate(-50%, -50%) scale(.2); opacity: 0; pointer-events: none; animation: curse-burst .9s .35s ease-out both; }
+@keyframes curse-burst { 0% { transform: translate(-50%, -50%) scale(.2); opacity: .9 } 100% { transform: translate(-50%, -50%) scale(2.6); opacity: 0 } }
+@keyframes curse-blink { 0%, 100% { opacity: 1 } 50% { opacity: .25 } }
+.curse-blink { animation: curse-blink 1s ease-in-out infinite; }
+@keyframes curse-flame { 0%, 100% { transform: scaleY(1) } 50% { transform: scaleY(1.08) skewX(-2deg) } }
+.curse-flame { transform-box: fill-box; transform-origin: bottom; animation: curse-flame .9s ease-in-out infinite; }
+@keyframes curse-pupil { 0%, 100% { transform: scale(1) } 50% { transform: scale(.82) } }
+.curse-pupil { transform-box: fill-box; transform-origin: center; animation: curse-pupil 2.2s ease-in-out infinite; }
+.curse-mini { display: inline-block; }
+button:hover .curse-mini { transform: translateY(-3px) !important; }
+@keyframes curse-alarm { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,.6) } 50% { box-shadow: 0 0 0 10px rgba(239,68,68,0) } }
+.curse-alarm { animation: curse-alarm 1.1s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .curse-inner { transition: none; } .curse-deal, .curse-aura, .curse-shine::after, .curse-burst, .curse-blink, .curse-flame, .curse-pupil, .curse-alarm { animation: none; } }

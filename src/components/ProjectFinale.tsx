@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CheckCheck, Clock, Coins, Flame, Gauge, Hourglass, RotateCcw, Star, Zap } from 'lucide-react'
-import { fmtDuration, heatOf, slowFactor } from '../lib/heat'
-import { pay, projectBonus, taskPay } from '../lib/wallet'
+import { fmtDuration, heatOf } from '../lib/heat'
+import { boost, pay, projectBonus, taskPay } from '../lib/wallet'
+import { curseBonus, has } from '../lib/curses'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { Capybara } from './Capybara'
 import { FireCanvas } from './FireCanvas'
@@ -32,6 +33,10 @@ export interface FinaleInfo {
   noGrade?: boolean
   /** A avaliação final falhou (dá para pedir de novo na tela do projeto). */
   failed?: boolean
+  /** Cartas de maldição do projeto. */
+  curses?: string[]
+  /** Pedidos extras pagos (urgente, relatório que voltou). */
+  side?: number
 }
 
 const STEP_MS = 650
@@ -80,15 +85,20 @@ export function ProjectFinale({ info, onClose }: { info: FinaleInfo | null; onCl
     const time = times.reduce((a, m) => a + m, 0)
     const fastest = times.length ? Math.min(...times) : 0
     const role = info?.role ?? ''
+    const cs = info?.curses
+    const idx = ts.map((t, i) => ({ t, last: i === ts.length - 1 })).filter((x) => typeof x.t.score === 'number')
     const base = scored.reduce((a, t) => a + pay(role, t.score ?? 0), 0)
-    const paid = scored.reduce((a, t) => a + taskPay(role, t.score ?? 0, info?.heat, t.ms), 0)
-    const noSlow = scored.reduce((a, t) => a + taskPay(role, t.score ?? 0, info?.heat), 0)
-    const slowCut = noSlow - paid
-    const heatExtra = noSlow - base
-    const slowTasks = scored.filter((t) => slowFactor(t.ms) < 1).length
+    const heatOnly = scored.reduce((a, t) => a + boost(pay(role, t.score ?? 0), info?.heat), 0)
+    const withCurses = scored.reduce((a, t) => a + boost(pay(role, t.score ?? 0), info?.heat, cs), 0)
+    const paid = idx.reduce((a, x) => a + taskPay(role, x.t.score ?? 0, info?.heat, x.t.ms, { curses: cs, last: x.last }), 0)
+    const slowCut = withCurses - paid
+    const heatExtra = heatOnly - base
+    const curseExtra = withCurses - heatOnly
+    const slowTasks = idx.filter((x) => taskPay(role, 10, info?.heat, x.t.ms, { curses: cs, last: x.last }) < taskPay(role, 10, info?.heat, 0, { curses: cs })).length
     const grade = typeof info?.grade === 'number' ? info.grade : info?.noGrade ? Math.round(avg) : undefined
-    const bonus = typeof grade === 'number' ? projectBonus(role, grade, info?.heat) : 0
-    return { n: ts.length, avg, first, returns, time, fastest, base, paid, slowCut, heatExtra, slowTasks, grade, bonus, sum: paid + bonus }
+    const bonus = typeof grade === 'number' ? projectBonus(role, grade, info?.heat, cs) : 0
+    const side = info?.side ?? 0
+    return { n: ts.length, avg, first, returns, time, fastest, base, paid, slowCut, heatExtra, curseExtra, slowTasks, grade, bonus, side, sum: paid + bonus + side }
   }, [info])
 
   // Linha do tempo: 1 título, 2..8 estatísticas, 9 total, 10 carimbo
@@ -179,7 +189,9 @@ export function ProjectFinale({ info, onClose }: { info: FinaleInfo | null; onCl
           <div className="space-y-1 text-[13px]">
             <div className="flex justify-between text-white/70"><span>Pedidos</span><span className="tabular-nums">{brl(st.base)}</span></div>
             {st.heatExtra > 0 && <div className="flex justify-between" style={{ color: '#ffb27a' }}><span>Dificuldade {h.name}</span><span className="tabular-nums">+{brl(st.heatExtra)}</span></div>}
-            {st.slowCut > 0 && <div className="flex justify-between text-[#ff8a8a]"><span>Demora ({st.slowTasks} {st.slowTasks === 1 ? 'pedido' : 'pedidos'})</span><span className="tabular-nums">−{brl(st.slowCut)}</span></div>}
+            {st.curseExtra > 0 && <div className="flex justify-between" style={{ color: '#f0abfc' }}><span>Maldições (+{Math.round(curseBonus(info.curses) * 100)}%)</span><span className="tabular-nums">+{brl(st.curseExtra)}</span></div>}
+            {st.side > 0 && <div className="flex justify-between" style={{ color: '#fca5a5' }}><span>Pedidos extras</span><span className="tabular-nums">+{brl(st.side)}</span></div>}
+            {st.slowCut > 0 && <div className="flex justify-between text-[#ff8a8a]"><span>{has(info.curses, 'incidente18h') ? 'Demora e incidente' : 'Demora'} ({st.slowTasks} {st.slowTasks === 1 ? 'pedido' : 'pedidos'})</span><span className="tabular-nums">−{brl(st.slowCut)}</span></div>}
             <div className="flex justify-between text-white/70"><span>Bônus do projeto</span><span className="tabular-nums">{typeof st.grade === 'number' ? `+${brl(st.bonus)}` : '…'}</span></div>
           </div>
           <div className="mt-3 flex items-end justify-between border-t border-white/10 pt-3">

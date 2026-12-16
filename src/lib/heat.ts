@@ -37,11 +37,14 @@ export const heatPay = (base: number, h: number | undefined) => Math.round(base 
 /** Demora no pedido: até 20 min recebe tudo; depois cai até a metade em 1 h (e para aí). */
 export const SLOW_FREE_MIN = 20
 export const SLOW_HALF_MIN = 60
-export function slowFactor(ms: number | undefined): number {
+/** Carta "Prazo pela metade": 10 min sem corte, metade em 30 min. */
+export const slowLimits = (short = false) => (short ? { free: SLOW_FREE_MIN / 2, half: SLOW_HALF_MIN / 2 } : { free: SLOW_FREE_MIN, half: SLOW_HALF_MIN })
+export function slowFactor(ms: number | undefined, short = false): number {
   const m = (ms ?? 0) / 60_000
-  if (m <= SLOW_FREE_MIN) return 1
-  if (m >= SLOW_HALF_MIN) return 0.5
-  return 1 - (0.5 * (m - SLOW_FREE_MIN)) / (SLOW_HALF_MIN - SLOW_FREE_MIN)
+  const { free, half } = slowLimits(short)
+  if (m <= free) return 1
+  if (m >= half) return 0.5
+  return 1 - (0.5 * (m - free)) / (half - free)
 }
 
 export const HEAT_KEY = 'empresarial-dificuldade'

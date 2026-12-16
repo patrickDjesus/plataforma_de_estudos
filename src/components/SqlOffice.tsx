@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Briefcase, Building2, CheckCircle2, ChevronDown, GraduationCap, Database as DbIcon, Lightbulb, Loader2, Lock, MessageCircleQuestion, Play, RotateCcw, Send, Trash2 } from 'lucide-react'
 import { db, uid } from '../db/db'
-import type { SqlProject, SqlTask } from '../db/types'
+import type { SideTask, SqlProject, SqlTask } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
 import { playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
@@ -17,13 +17,29 @@ import { RoleBanner, useCareer } from './CareerCard'
 import { ROLES, SQL_GRADE_SINCE, deliveryScore } from '../lib/career'
 import { ResultGrid, SchemaPanel, TerminalLog, ideBtn, useLiveDb } from './SqlLab'
 import { DeliveryToast, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
-import { taskPay } from '../lib/wallet'
+import { sidePay, taskPay } from '../lib/wallet'
 import { taskSeconds, useTaskClock } from '../lib/taskClock'
 import { ProjectFinale } from './ProjectFinale'
 import { heatOf } from '../lib/heat'
+import { INCIDENT_MIN, RUN_LIMIT, URGENT_MIN, backupCost, cleanCurses, cursePromptRules, drawCurses, has } from '../lib/curses'
+import { CurseOdds, CurseReveal, CurseStrip, TaskTimer } from './Curses'
+import { SideTaskModal } from './SideTask'
+import { useNoPeek } from './NotePeek'
+import { payFee } from './Wallet'
+import { RATE } from '../lib/wallet'
 
 
 type RawTask = { titulo?: string; tipo?: string; mensagem?: string; resposta?: string; mudanca?: string; solucao?: string; conferencia?: string; dica?: string; conceito?: { nome?: string; explicacao?: string; exemplo?: string } | null }
+
+/** O que as cartas pedem a mais para a IA na hora de montar a empresa. */
+function curseAsk(curses: string[]): string {
+  const out = [cursePromptRules(curses, 'banco')]
+  if (has(curses, 'urgente'))
+    out.push(`Acrescente no JSON "urgente": {"titulo":"curto","quem":"nome e cargo de outra pessoa da empresa (diretor, financeiro, cliente grande)","mensagem":"pedido URGENTE de 1 ou 2 frases que chega no meio do trabalho, com pressa","solucao":"um SELECT simples do nível do cargo que só LÊ as tabelas da montagem"}.`)
+  if (has(curses, 'bugVolta'))
+    out.push(`Acrescente no JSON "volta": {"pedido":N (número de um pedido de "consulta" que NÃO seja um dos 2 últimos),"dado":"INSERT de 1 a 3 linhas novas nas tabelas que esse pedido usa, com dado real que pega quem fez a consulta sem cuidado: NULL, espaço sobrando, maiúscula diferente, duplicado ou valor no limite (sem quebrar chave)","mensagem":"o(a) gerente avisando, 1 ou 2 frases, que aquele relatório saiu errado depois que entrou dado novo"}.`)
+  return out.filter(Boolean).length ? `\n${out.filter(Boolean).join('\n')}` : ''
+}
 
 /** Modo Empresarial de banco: uma empresa, um(a) gerente e pedidos em SQL que mudam o banco. */
 export function SqlOffice() {
@@ -35,6 +51,7 @@ export function SqlOffice() {
   const [error, setError] = useState('')
   const [heat, setHeat] = useHeatPref('banco')
   const open = projects.find((p) => p.id === openId)
+  const [reveal, setReveal] = useState<{ ids: string[]; heat: number } | null>(null)
 
   const create = async () => {
     setLoading(true)
@@ -47,11 +64,13 @@ export function SqlOffice() {
       const recent = projects.slice(0, 2).flatMap((x) => x.tasks.map((t) => t.focus ?? ''))
       // Por que a última tentativa falhou (aparece no erro, para saber o que houve)
       let why = ''
+      // Cartas de maldição: sorteadas uma vez (as tentativas não sorteiam de novo)
+      let curses = drawCurses('banco', heat)
       for (let attempt = 0; attempt < 3; attempt++) {
         const plan = planProject(level, recent)
         const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
-        const o = await ai.json<{ empresa?: string; setor?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; montagem?: string; pedidos?: RawTask[] }>(
-          projectPrompt(level, projects.map((p) => p.company), plan, pick(HOOKS), pick(SECTORS), heat),
+        const o = await ai.json<{ empresa?: string; setor?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; montagem?: string; pedidos?: RawTask[]; urgente?: { titulo?: string; quem?: string; mensagem?: string; solucao?: string }; volta?: { pedido?: number; dado?: string; mensagem?: string } }>(
+          projectPrompt(level, projects.map((p) => p.company), plan, pick(HOOKS), pick(SECTORS), heat) + curseAsk(curses),
           { tier: 'complex', fresh: true },
         )
         if (!o?.empresa || !o.montagem || !Array.isArray(o.pedidos)) {
@@ -127,9 +146,28 @@ export function SqlOffice() {
           why = `só ${p.tasks.length} de ${want} pedidos rodaram no banco`
           continue
         }
+        // Pedido urgente: SELECT que só lê, conferido no banco do pedido em que ele chega
+        if (has(curses, 'urgente')) {
+          const at = 1 + Math.floor(Math.random() * Math.max(1, p.tasks.length - 2))
+          const u = o.urgente
+          const v = u?.mensagem && u.solucao ? await checkSql({ kind: 'consulta', setup: stateBefore(p, at), solution: String(u.solucao) }, String(u.solucao)).catch(() => null) : null
+          if (v?.ok && u) p.urgent = { at, title: String(u.titulo ?? 'Urgente'), message: `${u.quem ? `${String(u.quem)}: ` : ''}${String(u.mensagem)}`, solution: String(u.solucao) }
+          else curses = curses.filter((c) => c !== 'urgente')
+        }
+        // Bug que volta: dado novo que entra depois e reabre um relatório já aprovado
+        if (has(curses, 'bugVolta')) {
+          const of = Math.round(Number(o.volta?.pedido ?? 0)) - 1
+          const t = p.tasks[of]
+          const ok = t && t.answer === 'consulta' && of <= p.tasks.length - 3 && o.volta?.dado && o.volta.mensagem
+          const v = ok ? await checkSql({ kind: 'consulta', setup: `${stateBefore(p, of)}\n${String(o.volta!.dado)}`, solution: t.solution }, t.solution).catch(() => null) : null
+          if (v?.ok) p.comeback = { at: of + 2, of, data: String(o.volta!.dado), title: t.title, message: String(o.volta!.mensagem) }
+          else curses = curses.filter((c) => c !== 'bugVolta')
+        }
+        if (curses.length) p.curses = curses
         p.tasks[0].log = [{ at: Date.now(), who: 'gerente', text: p.tasks[0].message }]
         await db.sqlProjects.add(p)
         setOpenId(p.id)
+        if (curses.length) setReveal({ ids: curses, heat })
         playSfx('pop')
         return
       }
@@ -142,14 +180,22 @@ export function SqlOffice() {
     }
   }
 
-  if (open) return <ProjectView key={open.id} project={open} onBack={() => setOpenId(null)} />
+  if (open)
+    return (
+      <>
+        <ProjectView key={open.id} project={open} onBack={() => setOpenId(null)} />
+        {reveal && <CurseReveal ids={reveal.ids} heat={reveal.heat} onClose={() => setReveal(null)} />}
+      </>
+    )
 
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[1fr_340px]">
       <div className="rounded-[22px] border border-line bg-white p-5">
         <HeatVignette heat={heat} />
         <RoleBanner role={level} from="#38bdf8" to="#0b5cad" heat={heat} />
-        <HeatMeter value={heat} onChange={setHeat} />
+        <HeatMeter value={heat} onChange={setHeat}>
+          <CurseOdds track="banco" heat={heat} />
+        </HeatMeter>
         {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
         <button
           onClick={create}
@@ -198,16 +244,76 @@ export function SqlOffice() {
   )
 }
 
+/* Banco de produção: o banco de cada pedido fica salvo no aparelho (o que ele rodou continua lá). */
+const snapKey = (id: string) => `mendonca-prod-${id}`
+function saveSnap(id: string, bytes: Uint8Array) {
+  try {
+    let bin = ''
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+    localStorage.setItem(snapKey(id), btoa(bin))
+  } catch {
+    /* sem espaço: fica só na memória */
+  }
+}
+function loadSnap(id: string): Uint8Array | null {
+  try {
+    const b = localStorage.getItem(snapKey(id))
+    if (!b) return null
+    const bin = atob(b)
+    const out = new Uint8Array(bin.length)
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+    return out
+  } catch {
+    return null
+  }
+}
+const clearSnap = (id: string) => {
+  try {
+    localStorage.removeItem(snapKey(id))
+  } catch {
+    /* nada */
+  }
+}
+async function prodDb(id: string, setup: string) {
+  const b = loadSnap(id)
+  if (!b) return freshDb(setup)
+  const SQL = await loadSql()
+  const d = new SQL.Database(b)
+  d.exec('PRAGMA foreign_keys = ON;')
+  return d
+}
+
+const DRY = ['Não bateu. Confere de novo.', 'Tá errado isso aí.', 'Ainda não. Olha com calma.', 'Não é isso.']
+
 function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () => void }) {
   const [view, setView] = useState(Math.min(p.current, p.tasks.length - 1))
   const task = p.tasks[view]
-  useTaskClock(task?.id, view === p.current && !p.finishedAt && !!task && !task.done)
+  const cs = cleanCurses(p.curses)
   const isCurrent = view === p.current && !p.finishedAt
+  const urgent = p.urgent
+  const urgentOpen = !!urgent?.shownAt && !urgent.paidAt && !urgent.failedAt && !p.finishedAt
+  const back = p.comeback
+  const backOpen = !urgentOpen && !!back?.shownAt && !back.paidAt && !back.failedAt && !p.finishedAt
+  useTaskClock(task?.id, view === p.current && !p.finishedAt && !!task && !task.done && !urgentOpen && !backOpen)
+  useNoPeek(has(cs, 'semCaderno') && !p.finishedAt)
+  const prod = has(cs, 'producao') && isCurrent && !!task && !task.done
+  const hideSchema = has(cs, 'esquema') && !p.finishedAt
+  const limited = has(cs, 'tresRodadas') && isCurrent && !!task && !task.done
+  const runsLeft = limited ? Math.max(0, RUN_LIMIT - (task.runs ?? 0)) : Infinity
+  const backup = backupCost((RATE as Record<string, number>)[p.level] ?? 60)
   const [code, setCode] = useState(task?.code || `-- ${task?.title ?? ''}\n`)
   const codeRef = useRef(code)
   codeRef.current = code
   const setup = useMemo(() => stateBefore(p, view), [p, view])
-  const live = useLiveDb(() => freshDb(setup), `${p.id}-${view}`)
+  const live = useLiveDb(() => (prod ? prodDb(task.id, setup) : freshDb(setup)), `${p.id}-${view}-${prod ? 'p' : 'n'}`)
+  /** Roda no terminal (conta as execuções e guarda o banco de produção). */
+  const runSql = (sql: string) => {
+    if (!sql.trim() || runsLeft <= 0) return null
+    const out = live.run(sql)
+    if (limited) void patchTask(view, { runs: (task.runs ?? 0) + 1 })
+    if (prod && live.db.current) saveSnap(task.id, live.db.current.export())
+    return out
+  }
   const [busy, setBusy] = useState<'' | 'entregar' | 'ajuda'>('')
   const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [hint, setHint] = useState(false)
@@ -216,6 +322,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
   const chatEnd = useRef<HTMLDivElement>(null)
   const [show, setShow] = useState<DeliveryInfo | null>(null)
   const [finale, setFinale] = useState(false)
+  const [backupErr, setBackupErr] = useState('')
 
   useEffect(() => {
     setCode(task?.code || `-- ${task?.title ?? ''}\n`)
@@ -270,6 +377,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
   const mood: BossMood = busy === 'entregar' ? 'pensando' : task?.done ? 'feliz' : lastAnswer && !lastAnswer.ok ? (task.attempts >= 3 ? 'bravo' : 'chateado') : 'neutro'
 
   const managerSays = async (ok: boolean, reason: string) => {
+    if (!ok && has(cs, 'qaSeco')) return DRY[Math.floor(Math.random() * DRY.length)]
     try {
       const ai = await getAI()
       if (!ai) throw new Error()
@@ -283,7 +391,10 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
     if (!task || !isCurrent) return
     setBusy('entregar')
     try {
-      const v = await checkSql({ kind: task.answer, setup, solution: task.solution, check: task.check }, codeRef.current)
+      const ch = { kind: task.answer, setup, solution: task.solution, check: task.check }
+      // Produção: entrega roda no banco de verdade dele
+      const v = prod && live.db.current ? await checkSql(ch, codeRef.current, live.db.current, live.run(codeRef.current) ?? []) : await checkSql(ch, codeRef.current)
+      if (prod && live.db.current) saveSnap(task.id, live.db.current.export())
       setVerdict(v)
       const now = Date.now()
       const fala = await managerSays(v.ok, v.reason ?? '')
@@ -296,9 +407,26 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
         const mark = (ROLES as readonly string[]).includes(p.level) && !task.career ? { career: { role: p.level, score, at: now, ...(ms ? { ms } : {}) } } : {}
         await patchTask(view, { done: true, doneAt: now, attempts: task.attempts + 1, code: codeRef.current, log, ...mark }, finished ? { current: next, finishedAt: now } : { current: next })
         if (!finished) await patchTask(next, { log: [{ at: now + 2, who: 'gerente', text: p.tasks[next].message }] })
+        // Produção: o próximo pedido começa no banco do jeito que você deixou
+        if (prod && live.db.current) {
+          if (!finished) {
+            const SQL = await loadSql()
+            const d = new SQL.Database(live.db.current.export())
+            try {
+              if (p.tasks[next].patch) d.exec(p.tasks[next].patch!)
+              saveSnap(p.tasks[next].id, d.export())
+            } catch {
+              /* a mudança não entrou no banco dele: o próximo começa limpo */
+            } finally {
+              d.close()
+            }
+          }
+          clearSnap(task.id)
+        }
         if (!task.career) {
-          const full = taskPay(p.level, score, p.heat)
-          const got = taskPay(p.level, score, p.heat, ms)
+          const mods = { curses: cs, last: finished }
+          const full = taskPay(p.level, score, p.heat, 0, { curses: cs })
+          const got = taskPay(p.level, score, p.heat, ms, mods)
           if (!finished) setShow({ title: task.title, ms, amount: got, slowCut: full - got, at: now })
         }
         if (finished) {
@@ -319,7 +447,39 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
     }
   }
 
-  const sqlSchema = useMemo(() => Object.fromEntries(live.schema.map((t) => [t.name, t.columns.map((c) => c.name)])), [live.schema])
+  const sqlSchema = useMemo(() => Object.fromEntries(live.schema.map((t) => [t.name, hideSchema ? [] : t.columns.map((c) => c.name)])), [live.schema, hideSchema])
+
+  // Urgente: chega uns 70 s depois de abrir o pedido marcado (ou o seguinte, se passou rápido)
+  useEffect(() => {
+    if (!urgent || urgent.shownAt || urgent.paidAt || urgent.failedAt || p.finishedAt || !isCurrent || view < urgent.at) return
+    const t = window.setTimeout(() => {
+      void db.sqlProjects.update(p.id, { urgent: { ...urgent, shownAt: Date.now() } })
+      playSfx('boss')
+    }, 70_000)
+    return () => window.clearTimeout(t)
+  }, [urgent, p.id, p.finishedAt, isCurrent, view])
+
+  // Bug que volta: o dado novo entra; se a consulta dele aguentou, ganha; se não, ele conserta
+  useEffect(() => {
+    if (!back || back.shownAt || back.paidAt || back.failedAt || p.finishedAt || !isCurrent || view < back.at) return
+    const old = p.tasks[back.of]
+    const t = window.setTimeout(async () => {
+      const v = await checkSql({ kind: 'consulta', setup: `${stateBefore(p, back.of)}\n${back.data}`, solution: old.solution }, old.code).catch(() => null)
+      const now = Date.now()
+      if (v?.ok) {
+        await db.sqlProjects.update(p.id, { comeback: { ...back, shownAt: now, paidAt: now, held: true } })
+        showMascot({ pose: 'comemorando', title: 'Aguentou!', text: `Entrou dado novo e o seu "${old.title}" continuou certo.`, autoHideMs: 6000 })
+        setShow({ title: `${old.title} aguentou`, ms: 0, amount: sidePay(p.level, p.heat, p.curses), slowCut: 0, at: now })
+      } else {
+        await db.sqlProjects.update(p.id, { comeback: { ...back, shownAt: now } })
+        playSfx('bad')
+      }
+    }, 15_000)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [back, p.id, p.finishedAt, isCurrent, view])
+
+  const sidePaid = (p.urgent?.paidAt ? sidePay(p.level, p.heat, p.curses) : 0) + (p.comeback?.paidAt ? sidePay(p.level, p.heat, p.curses) : 0)
   const done = p.tasks.filter((t) => t.done).length
 
   return (
@@ -329,8 +489,10 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
       </button>
       <HeatVignette heat={p.heat} />
       <DeliveryToast info={show} onDone={() => setShow(null)} />
+      {urgentOpen && urgent && <SqlSide key="u" kind="urgente" project={p} side={urgent} setup={stateBefore(p, urgent.at)} solution={urgent.solution ?? ''} onPaid={(amount) => setShow({ title: urgent.title, ms: 0, amount, slowCut: 0, at: Date.now() })} />}
+      {backOpen && back && <SqlSide key="v" kind="volta" project={p} side={back} setup={`${stateBefore(p, back.of)}\n${back.data}`} solution={p.tasks[back.of].solution} start={p.tasks[back.of].code} onPaid={(amount) => setShow({ title: back.title, ms: 0, amount, slowCut: 0, at: Date.now() })} />}
       <ProjectFinale
-        info={finale ? { company: p.company, role: p.level, heat: p.heat, grade: p.grade, noGrade: !!p.finishedAt && p.finishedAt < SQL_GRADE_SINCE, failed: !!gradeErr, tasks: p.tasks.map((t) => ({ title: t.title, attempts: t.attempts, score: t.career?.score, ms: t.career?.ms })) } : null}
+        info={finale ? { company: p.company, role: p.level, heat: p.heat, grade: p.grade, noGrade: !!p.finishedAt && p.finishedAt < SQL_GRADE_SINCE, failed: !!gradeErr, tasks: p.tasks.map((t) => ({ title: t.title, attempts: t.attempts, score: t.career?.score, ms: t.career?.ms })), curses: cs, side: sidePaid } : null}
         onClose={() => setFinale(false)}
       />
       {/* Faixa da empresa */}
@@ -362,23 +524,37 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
         </div>
       </div>
 
+      <CurseStrip ids={cs} heat={p.heat} />
       {/* Pedidos */}
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {p.tasks.map((t, i) => {
-          const locked = i > p.current
+          const forgot = has(cs, 'memoria') && !p.finishedAt && t.done && i !== view
+          const locked = i > p.current || forgot
           const on = i === view
           return (
             <button
               key={t.id}
               disabled={locked}
               onClick={() => setView(i)}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold transition ${on ? 'bg-[#121826] text-white' : t.done ? 'bg-[#e8f4ff] text-[#0b5cad] hover:brightness-95' : locked ? 'border border-line text-[#a5adbf]' : 'bg-[#eef2ff] text-[#3e63f2]'}`}
+              title={forgot ? 'Memória curta: o que foi entregue fica trancado' : undefined}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold transition ${on ? 'bg-[#121826] text-white' : forgot ? 'bg-[#f3e8ff] text-[#9d7bbf]' : t.done ? 'bg-[#e8f4ff] text-[#0b5cad] hover:brightness-95' : locked ? 'border border-line text-[#a5adbf]' : 'bg-[#eef2ff] text-[#3e63f2]'}`}
             >
               {t.done ? <CheckCircle2 size={13} /> : locked ? <Lock size={11} /> : null}
-              {i + 1}. {locked ? 'Bloqueado' : t.title}
+              {i + 1}. {forgot ? 'Esquecido' : locked ? 'Bloqueado' : t.title}
             </button>
           )
         })}
+        {task && isCurrent && !task.done && (
+          <span className="ml-auto flex flex-wrap items-center gap-1.5">
+            {limited && (
+              <span className={`rounded-full px-2.5 py-1 text-[12px] font-extrabold ${runsLeft ? 'bg-[#eef2ff] text-[#3e63f2]' : 'bg-[#ffecef] text-[#c9273b]'}`}>
+                {runsLeft ? `${runsLeft} execuç${runsLeft === 1 ? 'ão' : 'ões'}` : 'Sem execuções'}
+              </span>
+            )}
+            {prod && <span className="curse-alarm rounded-full bg-[#7f1d1d] px-2.5 py-1 text-[11px] font-extrabold tracking-wider text-white uppercase">Produção</span>}
+            <TaskTimer taskId={task.id} on={!urgentOpen && !backOpen} short={has(cs, 'prazoCurto')} hardMin={has(cs, 'incidente18h') && view === p.tasks.length - 1 ? INCIDENT_MIN : undefined} />
+          </span>
+        )}
       </div>
 
       {task && (
@@ -477,23 +653,30 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
               goal={<p className="whitespace-pre-wrap">{task.message}</p>}
               actions={
                 <>
-                  {task.hint && !task.done && (
+                  {task.hint && !task.done && !has(cs, 'ferias') && (
                     <button onClick={() => setHint((v) => !v)} className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`}>
                       <Lightbulb size={13} /> Dica
                     </button>
                   )}
                   <button
                     onClick={async () => {
-                      if (await askConfirm('Voltar o banco para como estava quando o pedido chegou? (seu SQL fica)', false)) {
-                        await live.reset()
-                        live.setLog([])
-                      }
+                      if (prod) {
+                        if (!(await askConfirm(`Restaurar o backup do banco de produção custa R$ ${backup}. Continuar?`, false))) return
+                        if (!(await payFee(backup, 'backup-producao'))) {
+                          setBackupErr('Sem saldo para o backup. Conserte o banco na mão.')
+                          return
+                        }
+                        clearSnap(task.id)
+                      } else if (!(await askConfirm('Voltar o banco para como estava quando o pedido chegou? (seu SQL fica)', false))) return
+                      setBackupErr('')
+                      await live.reset()
+                      live.setLog([])
                     }}
-                    className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}
+                    className={`${ideBtn} ${prod ? 'bg-[#7f1d1d] text-white hover:brightness-125' : 'bg-white/10 text-white hover:bg-white/20'}`}
                   >
-                    <RotateCcw size={13} /> Resetar banco
+                    <RotateCcw size={13} /> {prod ? `Backup · R$ ${backup}` : 'Resetar banco'}
                   </button>
-                  <button onClick={() => live.run(codeRef.current)} disabled={!live.ready} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`} title="Ctrl+Enter">
+                  <button onClick={() => runSql(codeRef.current)} disabled={!live.ready || runsLeft <= 0} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110 disabled:opacity-40`} title="Ctrl+Enter">
                     <Play size={13} fill="currentColor" /> Rodar
                   </button>
                   {isCurrent && (
@@ -509,14 +692,29 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
                   <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">
                     <DbIcon size={12} /> Tabelas
                   </div>
-                  {live.err ? <p className="text-sm text-rose-300">{live.err}</p> : <SchemaPanel schema={live.schema} onPeek={(t) => live.run(`SELECT * FROM ${t} LIMIT 50;`)} />}
+                  {live.err ? (
+                    <p className="text-sm text-rose-300">{live.err}</p>
+                  ) : hideSchema ? (
+                    <div className="space-y-1.5">
+                      {live.schema.map((t) => (
+                        <div key={t.name} className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[.03] px-2.5 py-1.5 font-mono text-[12.5px] font-bold text-white">
+                          <Lock size={11} className="shrink-0 text-[#c084fc]" /> {t.name}
+                        </div>
+                      ))}
+                      <p className="pt-1 text-[11px] text-[#8a93a8]">Esquema escondido: as colunas você descobre rodando.</p>
+                    </div>
+                  ) : (
+                    <SchemaPanel schema={live.schema} onPeek={(t) => runSql(`SELECT * FROM ${t} LIMIT 50;`)} />
+                  )}
                 </div>
-                <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={() => live.run(codeRef.current)} schema={sqlSchema} readOnly={task.done && !isCurrent} />
+                <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={() => runSql(codeRef.current)} schema={sqlSchema} readOnly={task.done && !isCurrent} />
               </div>
               <TerminalLog log={live.log} onClear={() => live.setLog([])} />
             </IdeWindow>
 
-            {verdict && !verdict.ok && verdict.expected && (
+            {backupErr && <p className="text-sm font-semibold text-rose-600">{backupErr}</p>}
+            {prod && <p className="text-[12.5px] font-semibold text-[#9f1239]">Banco de produção: o que você roda fica, e a entrega roda aqui também.</p>}
+            {verdict && !verdict.ok && verdict.expected && !has(cs, 'qaSeco') && (
               <div className="capi-pop grid gap-3 rounded-[20px] border-2 border-[#ffe08a] bg-white p-4 md:grid-cols-2">
                 <p className="text-sm font-semibold text-[#7a4a00] md:col-span-2">
                   <MessageCircleQuestion size={15} className="mr-1 inline" />
@@ -542,5 +740,82 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
         </div>
       )}
     </div>
+  )
+}
+
+/** Pedido urgente ou relatório que voltou: janela com editor e terminal próprios. */
+function SqlSide({ kind, project: p, side, setup, solution, start, onPaid }: { kind: 'urgente' | 'volta'; project: SqlProject; side: SideTask; setup: string; solution: string; start?: string; onPaid: (amount: number) => void }) {
+  const [code, setCode] = useState(side.code || start || '-- \n')
+  const codeRef = useRef(code)
+  codeRef.current = code
+  const live = useLiveDb(() => freshDb(setup), `${p.id}-${kind}`)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const field = kind === 'urgente' ? 'urgent' : 'comeback'
+  const save = (patch: Partial<SideTask>) => {
+    const next = { ...side, ...patch, code: codeRef.current }
+    return field === 'urgent' ? db.sqlProjects.update(p.id, { urgent: next }) : db.sqlProjects.update(p.id, { comeback: { ...p.comeback!, ...next } })
+  }
+  const dry = has(p.curses, 'qaSeco')
+  const submit = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      const v = await checkSql({ kind: 'consulta', setup, solution }, codeRef.current)
+      if (v.ok) {
+        await save({ paidAt: Date.now() })
+        playSfx('ok')
+        onPaid(sidePay(p.level, p.heat, p.curses))
+      } else {
+        setErr(dry ? 'Não bateu.' : v.reason ?? 'Não bateu.')
+        playSfx('bad')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+  const give = async () => {
+    await save({ failedAt: Date.now() })
+    playSfx('bad')
+  }
+  const schema = useMemo(() => Object.fromEntries(live.schema.map((t) => [t.name, t.columns.map((c) => c.name)])), [live.schema])
+  return (
+    <SideTaskModal
+      kind={kind}
+      who={kind === 'urgente' ? 'chegou agora' : p.manager.name}
+      title={kind === 'urgente' ? side.title : `${side.title} saiu errado`}
+      message={side.message}
+      deadline={kind === 'urgente' && side.shownAt ? side.shownAt + URGENT_MIN * 60_000 : undefined}
+      onTimeout={() => void give()}
+      error={err}
+      busy={busy}
+      onSubmit={() => void submit()}
+      onGiveUp={() => void give()}
+    >
+      <div className="overflow-hidden rounded-2xl bg-[#16181d]">
+        <div className="grid sm:grid-cols-[220px_minmax(0,1fr)]">
+          <div className="thin-scroll max-h-[200px] overflow-y-auto border-b border-white/5 p-3 sm:max-h-[380px] sm:border-r sm:border-b-0">
+            {has(p.curses, 'esquema') ? (
+              live.schema.map((t) => (
+                <div key={t.name} className="py-0.5 font-mono text-[12px] font-bold text-white">
+                  {t.name}
+                </div>
+              ))
+            ) : (
+              <SchemaPanel schema={live.schema} onPeek={(t) => live.run(`SELECT * FROM ${t} LIMIT 50;`)} />
+            )}
+          </div>
+          <div className="min-w-0">
+            <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={() => live.run(codeRef.current)} schema={has(p.curses, 'esquema') ? Object.fromEntries(Object.keys(schema).map((k) => [k, []])) : schema} />
+            <div className="flex justify-end border-t border-white/5 p-2">
+              <button onClick={() => live.run(codeRef.current)} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`}>
+                <Play size={13} fill="currentColor" /> Rodar
+              </button>
+            </div>
+          </div>
+        </div>
+        <TerminalLog log={live.log} onClear={() => live.setLog([])} />
+      </div>
+    </SideTaskModal>
   )
 }

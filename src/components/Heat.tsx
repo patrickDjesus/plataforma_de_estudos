@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Coins, Flame, Timer } from 'lucide-react'
 import { getKV, setKV, useKV } from '../db/kv'
@@ -21,7 +21,7 @@ export function useHeatPref(track: 'codigo' | 'banco'): [number, (h: number) => 
 const pct = (b: number) => `+${Math.round(b * 100)}%`
 
 /** Medidor de arrastar: quanto mais para a direita, mais caos (e mais salário). */
-export function HeatMeter({ value, onChange }: { value: number; onChange: (h: number) => void }) {
+export function HeatMeter({ value, onChange, children }: { value: number; onChange: (h: number) => void; children?: ReactNode }) {
   const h = heatOf(value)
   const [bump, setBump] = useState(0)
   return (
@@ -66,6 +66,7 @@ export function HeatMeter({ value, onChange }: { value: number; onChange: (h: nu
         ))}
       </div>
       <p className="mt-2 text-sm text-slate-600">{h.tag}</p>
+      {children}
     </div>
   )
 }

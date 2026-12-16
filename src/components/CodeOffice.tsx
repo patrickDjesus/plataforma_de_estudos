@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Bug, CheckCircle2, Eye, Gauge, ClipboardPaste, Copy, Download, Sparkles, Dices, Dumbbell, Gamepad2, GraduationCap, HeartPulse, Landmark, Loader2, Lock, Plus, Send, Store, Trash2, Truck, UtensilsCrossed, Wrench, XCircle } from 'lucide-react'
 import { db, uid } from '../db/db'
-import type { OfficeLog, OfficeProject, OfficeTask } from '../db/types'
+import type { OfficeLog, OfficeProject, OfficeTask, SideTask } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
 import { playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
@@ -16,7 +16,11 @@ import { Boss, bossGender, type BossMood } from './OfficeBoss'
 import { CodeEditor, GradeRing, LANG_NAME, RichText, runCode, type Lang, type RunResult } from './CodeLab'
 import { DeliveryToast, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
 import { codeHeatRules, heatMood, heatOf, shownCriteria, shownExamples } from '../lib/heat'
-import { taskPay } from '../lib/wallet'
+import { sidePay, taskPay } from '../lib/wallet'
+import { INCIDENT_MIN, URGENT_MIN, cleanCurses, cursePromptRules, drawCurses, has } from '../lib/curses'
+import { CurseOdds, CurseReveal, CurseStrip, TaskTimer } from './Curses'
+import { SideTaskModal } from './SideTask'
+import { useNoPeek } from './NotePeek'
 import { taskSeconds, useTaskClock } from '../lib/taskClock'
 import { ProjectFinale } from './ProjectFinale'
 
@@ -267,6 +271,16 @@ Responda SOMENTE com JSON: {"nota":8,"notas":{"clareza":8,"bordas":7,"organizaca
 
 /* ---------------- Peças ---------------- */
 
+/** O que as cartas pedem a mais para a IA na hora de montar o projeto. */
+function curseAskCode(curses: string[], lang: Lang): string {
+  const out = [cursePromptRules(curses, 'codigo')]
+  if (has(curses, 'urgente'))
+    out.push(`Acrescente no JSON "urgente": {"titulo":"curto","quem":"nome e cargo de outra pessoa da empresa","mensagem":"pedido URGENTE de 1 ou 2 frases, que chega no meio do trabalho: uma função PEQUENA e independente do arquivo (5 a 12 linhas), do nível do cargo, dizendo o nome exato e os parâmetros","funcao":"nome","testes":[3 testes {"args":[],"esperado":...}],"solucao":"a função completa em ${LANG_NAME[lang]} que passa nos 3 testes"}.`)
+  return out.filter(Boolean).length ? `\n${out.filter(Boolean).join('\n')}` : ''
+}
+
+const DRY = ['Voltou. Confere de novo.', 'Não passou. Olha com calma.', 'Ainda não é isso.', 'Tá errado. Testa mais.']
+
 
 const withPatch = (code: string, t: OfficeTask | undefined) => (t && t.patch && !t.patched ? `${code.trimEnd()}\n\n${t.patch.trim()}\n` : code)
 
@@ -276,11 +290,21 @@ export function Office({ lang }: { lang: Lang }) {
   const projects = useLiveQuery(() => db.projects.orderBy('createdAt').reverse().toArray(), [], [])
   const [openId, setOpenId] = useState<string | null>(null)
   const open = projects.find((p) => p.id === openId)
-  if (open) return <ProjectView key={open.id} project={open} onBack={() => setOpenId(null)} />
-  return <OfficeHome lang={lang} projects={projects} onOpen={setOpenId} />
+  const [reveal, setReveal] = useState<{ ids: string[]; heat: number } | null>(null)
+  if (open)
+    return (
+      <>
+        <ProjectView key={open.id} project={open} onBack={() => setOpenId(null)} />
+        {reveal && <CurseReveal ids={reveal.ids} heat={reveal.heat} onClose={() => setReveal(null)} />}
+      </>
+    )
+  return <OfficeHome lang={lang} projects={projects} onOpen={(id, r) => {
+    setOpenId(id)
+    if (r) setReveal(r)
+  }} />
 }
 
-function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficeProject[]; onOpen: (id: string) => void }) {
+function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficeProject[]; onOpen: (id: string, reveal?: { ids: string[]; heat: number }) => void }) {
   const career = useCareer('codigo')
   const level = career?.role ?? 'Estagiário'
   const [sector, setSector] = useState('Qualquer')
@@ -296,9 +320,10 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
       if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
       const lv = LEVELS.find((l) => l.id === level)!
       const cand = pickCandidates(lang, LEVELS.indexOf(lv) + 1, await db.concepts.toArray(), Date.now())
+      let curses = drawCurses('codigo', heat)
       type Raw = { titulo?: string; tipo?: string; mensagem?: string; criterios?: string[]; funcao?: string; codigoExtra?: string; testes?: { args?: unknown[]; esperado?: unknown }[]; dica?: string; conceito?: string; conceitoTipo?: string }
-      const o = await ai.json<{ ramo?: string; empresa?: string; produto?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; arquivo?: string; codigoInicial?: string; tarefas?: Raw[] }>(
-        projectPrompt(lang, lv, sector, projects.map((p) => p.company), cand.novos, cand.revisao, managerMemory(projects, lang), heat),
+      const o = await ai.json<{ ramo?: string; empresa?: string; produto?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; arquivo?: string; codigoInicial?: string; tarefas?: Raw[]; urgente?: { titulo?: string; quem?: string; mensagem?: string; funcao?: string; testes?: { args?: unknown[]; esperado?: unknown }[]; solucao?: string } }>(
+        projectPrompt(lang, lv, sector, projects.map((p) => p.company), cand.novos, cand.revisao, managerMemory(projects, lang), heat) + curseAskCode(curses, lang),
         { fresh: true, tier: 'complex' },
       )
       // No máximo um conceito novo e uma revisão, e só da lista oferecida
@@ -346,9 +371,19 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
         current: 0,
         ...(heat > 1 ? { heat } : {}),
       }
+      // Urgente: função pequena que só entra se a solução da IA passa nos próprios testes
+      if (has(curses, 'urgente')) {
+        const u = o.urgente
+        const tests = (u?.testes ?? []).filter((x) => Array.isArray(x?.args)).map((x) => ({ args: x.args!, expected: x.esperado }))
+        const r = u?.funcao && u.solucao && u.mensagem && tests.length >= 2 ? await runCode(lang, String(u.solucao), String(u.funcao), tests).catch(() => null) : null
+        if (r && !r.error && r.results.length && r.results.every((x) => x.ok))
+          p.urgent = { at: 1 + Math.floor(Math.random() * Math.max(1, tasks.length - 2)), title: String(u!.titulo ?? 'Urgente'), message: `${u!.quem ? `${String(u!.quem)}: ` : ''}${String(u!.mensagem)}`, fn: String(u!.funcao), tests }
+        else curses = curses.filter((c) => c !== 'urgente')
+      }
+      if (curses.length) p.curses = curses
       await db.projects.add(p)
       playSfx('pop')
-      onOpen(p.id)
+      onOpen(p.id, curses.length ? { ids: curses, heat } : undefined)
     } catch (e) {
       setError(e instanceof AIError ? e.message : 'Não consegui montar o projeto agora. Tente de novo.')
     } finally {
@@ -361,7 +396,9 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
       <div>
         <HeatVignette heat={heat} />
         <RoleBanner role={level} from="#6d8bff" to="#3e63f2" heat={heat} />
-        <HeatMeter value={heat} onChange={setHeat} />
+        <HeatMeter value={heat} onChange={setHeat}>
+          <CurseOdds track="codigo" heat={heat} />
+        </HeatMeter>
 
         <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Empresa</div>
         <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -494,7 +531,22 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   const [finale, setFinale] = useState(false)
   const task = p.tasks[view]
   const isCurrent = view === p.current && !p.finishedAt
-  useTaskClock(task?.id, isCurrent && !!task && !task.done)
+  const cs = cleanCurses(p.curses)
+  const urgent = p.urgent
+  const urgentOpen = !!urgent?.shownAt && !urgent.paidAt && !urgent.failedAt && !p.finishedAt
+  useTaskClock(task?.id, isCurrent && !!task && !task.done && !urgentOpen)
+  useNoPeek(has(cs, 'semCaderno') && !p.finishedAt)
+  const dry = has(cs, 'qaSeco')
+  const away = has(cs, 'ferias')
+  // Urgente: chega uns 70 s depois de pegar a tarefa marcada (ou a seguinte)
+  useEffect(() => {
+    if (!urgent || urgent.shownAt || urgent.paidAt || urgent.failedAt || p.finishedAt || !isCurrent || view < urgent.at) return
+    const t = window.setTimeout(() => {
+      void db.projects.update(p.id, { urgent: { ...urgent, shownAt: Date.now() } })
+      playSfx('boss')
+    }, 70_000)
+    return () => window.clearTimeout(t)
+  }, [urgent, p.id, p.finishedAt, isCurrent, view])
   const done = p.tasks.filter((t) => t.done).length
   const gender = bossGender(p.manager)
   const first = p.manager.name.split(' ')[0]
@@ -523,7 +575,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
     : []
   const lastReview = [...log].reverse().find((e) => e.t === 'revisao') as Extract<OfficeLog, { t: 'revisao' }> | undefined
   const mood: BossMood = loading === 'entregar' ? 'pensando' : task?.done ? 'feliz' : lastReview ? lastReview.mood : 'neutro'
-  const crit = task?.feedback?.criteria
+  const crit = dry && !task?.feedback?.ok ? undefined : task?.feedback?.criteria
 
   useEffect(() => {
     const el = thread.current
@@ -574,7 +626,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
       let ran = ''
       if (task.fn) {
         const r = await runCode(p.lang, src, task.fn, task.tests)
-        setRun(r)
+        setRun(dry ? null : r)
         ran = r.error ? `Erro: ${r.error}` : r.results.map((x) => `${x.label} → ${x.got} (esperado ${x.expected}) ${x.ok ? 'OK' : 'ERRADO'}`).join('\n')
       }
       const ai = await getAI()
@@ -582,8 +634,8 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
       const o = await ai.json<{ aprovado?: boolean; criterios?: unknown[]; fala?: string; problemas?: unknown[]; extra?: string; usouConceito?: boolean }>(reviewPrompt(p, task, src, ran, attempt), { fresh: true, tier: 'complex' })
       const crit = task.criteria.map((_, i) => (Array.isArray(o?.criterios) ? o.criterios[i] !== false : true))
       const ok = !!o?.aprovado && crit.every(Boolean)
-      const problems = ok ? [] : Array.isArray(o?.problemas) ? o.problemas.map(String).filter(Boolean).slice(0, 6) : []
-      const fb = { ok, summary: String(o?.fala ?? ''), points: problems, next: '', criteria: crit, extra: o?.extra ? String(o.extra) : '', usedConcept: !!o?.usouConceito }
+      const problems = ok || dry ? [] : Array.isArray(o?.problemas) ? o.problemas.map(String).filter(Boolean).slice(0, 6) : []
+      const fb = { ok, summary: !ok && dry ? DRY[Math.floor(Math.random() * DRY.length)] : String(o?.fala ?? ''), points: problems, next: '', criteria: crit, extra: o?.extra ? String(o.extra) : '', usedConcept: !!o?.usouConceito }
       const entry: OfficeLog = {
         t: 'revisao',
         at: Date.now(),
@@ -613,8 +665,8 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
         }
         const last = view === p.tasks.length - 1
         if (!task.done && !task.career && !last) {
-          const full = taskPay(p.level, score, p.heat)
-          const got = taskPay(p.level, score, p.heat, ms)
+          const full = taskPay(p.level, score, p.heat, 0, { curses: cs })
+          const got = taskPay(p.level, score, p.heat, ms, { curses: cs, last })
           setShow({ title: task.title, ms, amount: got, slowCut: full - got, at: Date.now() })
         } else playSfx('ok')
         if (last) {
@@ -713,10 +765,19 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
       <HeatVignette heat={p.heat} />
       <DeliveryToast info={show} onDone={() => setShow(null)} />
       <ProjectFinale
-        info={finale ? { company: p.company, role: p.level, heat: p.heat, grade: p.grade, failed: !!error && loading !== 'final' && typeof p.grade !== 'number', tasks: p.tasks.map((t) => ({ title: t.title, attempts: t.attempts, score: t.career?.score, ms: t.career?.ms })) } : null}
+        info={finale ? { company: p.company, role: p.level, heat: p.heat, grade: p.grade, failed: !!error && loading !== 'final' && typeof p.grade !== 'number', tasks: p.tasks.map((t) => ({ title: t.title, attempts: t.attempts, score: t.career?.score, ms: t.career?.ms })), curses: cs, side: urgent?.paidAt ? sidePay(p.level, p.heat, p.curses) : 0 } : null}
         onClose={() => setFinale(false)}
       />
       <StoreBanner project={p} done={done} onBack={onBack} />
+      {urgentOpen && urgent && <CodeSide project={p} side={urgent} onPaid={(amount) => setShow({ title: urgent.title, ms: 0, amount, slowCut: 0, at: Date.now() })} />}
+      {(cs.length > 0 || (task && isCurrent && !task.done)) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <CurseStrip ids={cs} heat={p.heat} />
+          </div>
+          {task && isCurrent && !task.done && <TaskTimer taskId={task.id} on={!urgentOpen} short={has(cs, 'prazoCurto')} hardMin={has(cs, 'incidente18h') && view === p.tasks.length - 1 ? INCIDENT_MIN : undefined} />}
+        </div>
+      )}
 
       {task && (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -785,7 +846,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
                     })}
                   </ul>
                 </div>
-                {task.fn && !!task.tests?.length && (
+                {task.fn && !!task.tests?.length && !has(cs, 'semExemplos') && (
                   <div>
                     <div className="mb-2 text-[11px] font-bold tracking-wider text-muted uppercase">Exemplos</div>
                     <div className="space-y-1.5">
@@ -866,7 +927,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
                     {loading === 'entregar' ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />} {loading === 'entregar' ? 'Revisando…' : 'Entregar'}
                   </button>
                   {pastedLines > 0 && <span className="text-[13px] text-muted">{pastedLines} linhas coladas</span>}
-                  {task.hint && !hintUsed && (
+                  {task.hint && !hintUsed && !away && (
                     <button type="button" onClick={() => void askHint()} className="ml-auto text-[13px] font-semibold text-muted hover:text-[#b7791f]">
                       Travou? Pedir uma luz {gender === 'f' ? 'pra' : 'pro'} {first}
                     </button>
@@ -981,7 +1042,8 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
               {error && <p className="text-center text-[13px] font-semibold text-rose-600">{error}</p>}
             </div>
 
-            {canDeliver && (
+            {canDeliver && away && <p className="border-t border-[#eef0f4] p-3 text-center text-[12.5px] font-semibold text-muted">{first} está de férias. Sem perguntas neste projeto.</p>}
+            {canDeliver && !away && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault()
@@ -1122,5 +1184,75 @@ function StoreBanner({ project: p, done, onBack }: { project: OfficeProject; don
         </div>
       </div>
     </section>
+  )
+}
+
+/** Pedido urgente do Código: função pequena escrita aqui mesmo, conferida pelos testes. */
+function CodeSide({ project: p, side, onPaid }: { project: OfficeProject; side: SideTask; onPaid: (amount: number) => void }) {
+  const [code, setCode] = useState(side.code ?? '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [run, setRun] = useState<RunResult | null>(null)
+  const dry = has(p.curses, 'qaSeco')
+  const save = (patch: Partial<SideTask>) => db.projects.update(p.id, { urgent: { ...side, ...patch, code } })
+  const test = async () => {
+    const r = await runCode(p.lang, code, side.fn, side.tests)
+    setRun(r)
+    return r
+  }
+  const submit = async () => {
+    if (!code.trim()) return
+    setBusy(true)
+    setErr('')
+    try {
+      const r = await test()
+      const ok = !r.error && r.results.length > 0 && r.results.every((x) => x.ok)
+      if (ok) {
+        await save({ paidAt: Date.now() })
+        playSfx('ok')
+        onPaid(sidePay(p.level, p.heat, p.curses))
+      } else {
+        setErr(dry ? 'Não passou.' : r.error ? `Erro: ${r.error}` : `Passou em ${r.results.filter((x) => x.ok).length} de ${r.results.length} testes.`)
+        playSfx('bad')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+  const give = async () => {
+    await save({ failedAt: Date.now() })
+    playSfx('bad')
+  }
+  return (
+    <SideTaskModal
+      kind="urgente"
+      who="chegou agora"
+      title={side.title}
+      message={side.message}
+      deadline={side.shownAt ? side.shownAt + URGENT_MIN * 60_000 : undefined}
+      onTimeout={() => void give()}
+      error={err}
+      busy={busy}
+      onSubmit={() => void submit()}
+      onGiveUp={() => void give()}
+    >
+      <div className="overflow-hidden rounded-2xl">
+        <CodeEditor value={code} onChange={setCode} lang={p.lang} bare />
+      </div>
+      {!dry && !has(p.curses, 'semExemplos') && side.fn && !!side.tests?.length && (
+        <div className="space-y-1">
+          {side.tests.slice(0, 2).map((x, i) => (
+            <div key={i} className="thin-scroll overflow-x-auto rounded-lg bg-[#f4f5f8] px-3 py-1.5 font-mono text-[12px] whitespace-nowrap">
+              {side.fn}({x.args.map((a) => JSON.stringify(a)).join(', ')}) <span className="text-[#8a93a8]">→</span> <b className="text-[#0f8a63]">{JSON.stringify(x.expected)}</b>
+            </div>
+          ))}
+        </div>
+      )}
+      {run && !dry && (
+        <div className="overflow-hidden rounded-2xl">
+          <RunPanel run={run} onClose={() => setRun(null)} />
+        </div>
+      )}
+    </SideTaskModal>
   )
 }

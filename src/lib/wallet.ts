@@ -1,7 +1,8 @@
 import type { CareerExam, CareerMark, CodeChallenge, OfficeProject, SqlChallenge, SqlProject, WalletEvent } from '../db/types'
 import { ROLES, type Role } from './career'
 import { ITEM, SETS } from './shopCatalog'
-import { heatPay, slowFactor } from './heat'
+import { heatOf, slowFactor } from './heat'
+import { INCIDENT_MIN, curseBonus, has } from './curses'
 
 /*
  * Salário do modo carreira. Dinheiro de mentira: não compra cargo, nota nem requisito.
@@ -41,28 +42,41 @@ const isRole = (r: string): r is Role => (ROLES as readonly string[]).includes(r
 export const pay = (role: string, score: number) => (isRole(role) ? Math.round((RATE[role] * Math.max(0, Math.min(10, score))) / 10) : 0)
 
 /** Salário de um pedido: cargo × nota, mais o bônus da dificuldade, menos a demora. */
-export const taskPay = (role: string, score: number, heat?: number, ms?: number) => Math.round(heatPay(pay(role, score), heat) * slowFactor(ms))
+/** Adicional da dificuldade + das cartas de maldição. */
+export const boost = (base: number, heat?: number, curses?: readonly string[]) => Math.round(base * (1 + heatOf(heat).bonus + curseBonus(curses)))
+/** Cartas que mexem no salário de um pedido: prazo curto e o incidente das 18h no último. */
+export type PayMods = { curses?: readonly string[]; last?: boolean }
+export const lateCut = (ms: number | undefined, mods?: PayMods) => (mods?.last && has(mods.curses, 'incidente18h') && (ms ?? 0) > INCIDENT_MIN * 60_000 ? 0.5 : 1)
+export const taskPay = (role: string, score: number, heat?: number, ms?: number, mods?: PayMods) =>
+  Math.round(boost(pay(role, score), heat, mods?.curses) * slowFactor(ms, has(mods?.curses, 'prazoCurto')) * lateCut(ms, mods))
 /** Bônus de projeto do Empresarial. */
-export const projectBonus = (role: string, grade: number, heat?: number) => (isRole(role) ? heatPay(Math.round(RATE[role] * 4 * (grade / 10)), heat) : 0)
+export const projectBonus = (role: string, grade: number, heat?: number, curses?: readonly string[]) => (isRole(role) ? boost(Math.round(RATE[role] * 4 * (grade / 10)), heat, curses) : 0)
+/** Pedido urgente atendido / relatório que aguentou o dado novo: metade de uma entrega 10. */
+export const sidePay = (role: string, heat?: number, curses?: readonly string[]) => boost(Math.round(pay(role, 10) / 2), heat, curses)
 
 /** Tudo o que você já ganhou, lido das entregas (vale também para o que foi feito antes da carteira existir). */
 export function walletEarnings(code: CodeChallenge[], sql: SqlChallenge[], projects: OfficeProject[], sqlProjects: SqlProject[], exams: CareerExam[], prizes: Prize[] = []): Earning[] {
   const out: Earning[] = prizes.filter((p) => p.amount > 0).map((p) => ({ ...p }))
   const tracks: Record<'codigo' | 'banco', CareerMark[]> = { codigo: [], banco: [] }
-  const mark = (m: CareerMark | undefined, kind: EarnKind, track: 'codigo' | 'banco', heat?: number) => {
+  const mark = (m: CareerMark | undefined, kind: EarnKind, track: 'codigo' | 'banco', heat?: number, mods?: PayMods) => {
     if (!m) return
     tracks[track].push(m)
-    if (!m.fail) out.push({ at: m.at, amount: taskPay(m.role, m.score, heat, m.ms), kind })
+    if (!m.fail) out.push({ at: m.at, amount: taskPay(m.role, m.score, heat, m.ms, mods), kind })
+  }
+  const side = (p: OfficeProject | SqlProject) => {
+    for (const s of [p.urgent, 'comeback' in p ? p.comeback : undefined]) if (s?.paidAt && isRole(p.level)) out.push({ at: s.paidAt, amount: sidePay(p.level, p.heat, p.curses), kind: 'empresarial' })
   }
   for (const c of code) mark(c.career, 'treino', 'codigo')
   for (const c of sql) mark(c.career, c.pipeline ? 'pipeline' : 'desafio_sql', c.pipeline ? 'codigo' : 'banco')
   for (const p of projects) {
-    for (const t of p.tasks) mark(t.career, 'empresarial', 'codigo', p.heat)
-    if (p.finishedAt && isRole(p.level)) out.push({ at: p.finishedAt, amount: heatPay(Math.round(RATE[p.level] * 4 * ((p.grade ?? 8) / 10)), p.heat), kind: 'projeto' })
+    p.tasks.forEach((t, i) => mark(t.career, 'empresarial', 'codigo', p.heat, { curses: p.curses, last: i === p.tasks.length - 1 }))
+    side(p)
+    if (p.finishedAt && isRole(p.level)) out.push({ at: p.finishedAt, amount: projectBonus(p.level, p.grade ?? 8, p.heat, p.curses), kind: 'projeto' })
   }
   for (const p of sqlProjects) {
-    for (const t of p.tasks) mark(t.career, 'empresarial', 'banco', p.heat)
-    if (p.finishedAt && isRole(p.level)) out.push({ at: p.finishedAt, amount: heatPay(Math.round(RATE[p.level] * 4 * ((p.grade ?? 10) / 10)), p.heat), kind: 'projeto' })
+    p.tasks.forEach((t, i) => mark(t.career, 'empresarial', 'banco', p.heat, { curses: p.curses, last: i === p.tasks.length - 1 }))
+    side(p)
+    if (p.finishedAt && isRole(p.level)) out.push({ at: p.finishedAt, amount: projectBonus(p.level, p.grade ?? 10, p.heat, p.curses), kind: 'projeto' })
   }
   for (const e of exams) if (e.passed && isRole(e.next)) out.push({ at: e.at + e.seconds * 1000, amount: RATE[e.next] * 6, kind: 'promocao' })
   // Sequência limpa: a cada 5 entregas seguidas com nota 10 (sem devolução e sem dica)

@@ -120,11 +120,12 @@ export interface Verdict {
 const lastRows = (out: StepOut[]) => [...out].reverse().find((o) => o.kind === 'rows') as Extract<StepOut, { kind: 'rows' }> | undefined
 
 /** Confere a resposta num banco novo, comparando com a solução. */
-export async function checkSql(ch: { kind: 'consulta' | 'alteracao'; setup: string; solution: string; check?: string }, code: string): Promise<Verdict> {
-  const mine = await freshDb(ch.setup)
+export async function checkSql(ch: { kind: 'consulta' | 'alteracao'; setup: string; solution: string; check?: string }, code: string, onDb?: Database, ran?: StepOut[]): Promise<Verdict> {
+  // Banco de produção: roda no banco de verdade dele (o que ele estragou continua estragado)
+  const mine = onDb ?? (await freshDb(ch.setup))
   const ref = await freshDb(ch.setup)
   try {
-    const outMine = runScript(mine, code)
+    const outMine = ran ?? runScript(mine, code)
     const err = outMine.find((o) => o.kind === 'error')
     if (err && err.kind === 'error') return { ok: false, reason: err.message }
     const outRef = runScript(ref, ch.solution)
@@ -149,7 +150,7 @@ export async function checkSql(ch: { kind: 'consulta' | 'alteracao'; setup: stri
     if (sameRows(g.rows, e.rows, /order\s+by/i.test(q)) && g.columns.length === e.columns.length) return { ok: true, got: g, expected: e }
     return { ok: false, reason: 'O banco não ficou como pedido. Compare o que está nele com o esperado.', got: g, expected: e }
   } finally {
-    mine.close()
+    if (!onDb) mine.close()
     ref.close()
   }
 }

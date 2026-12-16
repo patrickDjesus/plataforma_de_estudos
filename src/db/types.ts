@@ -456,6 +456,8 @@ export interface SqlTask {
   concept?: { name: string; text: string; example: string }
   /** Foco sorteado para este pedido no roteiro do projeto (`FOCUS` em sqlOffice.ts). */
   focus?: string
+  /** Carta "Só 3 execuções": quantas vezes já rodou. */
+  runs?: number
   code: string
   done: boolean
   doneAt?: number
@@ -463,6 +465,26 @@ export interface SqlTask {
   /** Conversa com o gerente: entregas e respostas. */
   log: { at: number; who: 'gerente' | 'voce'; text: string; ok?: boolean }[]
   career?: CareerMark
+}
+
+/** Pedido extra de uma carta de maldição (urgente ou bug que volta). */
+export interface SideTask {
+  /** Índice do pedido em que aparece. */
+  at: number
+  title: string
+  message: string
+  /** Banco: SQL de referência. Código: nome da função e testes. */
+  solution?: string
+  fn?: string
+  tests?: { args: unknown[]; expected: unknown }[]
+  code?: string
+  shownAt?: number
+  /** Resolvido (pago). */
+  paidAt?: number
+  /** Passou do tempo ou desistiu. */
+  failedAt?: number
+  /** Bug que volta: o SQL dele aguentou sozinho. */
+  held?: boolean
 }
 
 /** Projeto do modo Empresarial de banco: uma empresa inventada com um banco que muda a cada pedido. */
@@ -481,6 +503,13 @@ export interface SqlProject {
   finishedAt?: number
   /** Dificuldade escolhida no medidor (1 Normal … 5 Impossível); paga mais (`HEAT` em lib/heat.ts). */
   heat?: number
+  /** Cartas de maldição sorteadas ao pegar o projeto (`CURSES` em lib/curses.ts). */
+  curses?: string[]
+  /** Carta "Urgente!": pedido que interrompe o pedido `at`. */
+  urgent?: SideTask
+  /** Carta "Bug que volta": dado novo que reabre o pedido `of` quando o pedido `at` chega. */
+  comeback?: SideTask & { of: number; data: string }
+
   /** Avaliação final da Mendi (o SQL de todos os pedidos). */
   grade?: number
   verdict?: string
@@ -541,6 +570,11 @@ export interface OfficeProject {
   finishedAt?: number
   /** Dificuldade escolhida no medidor (1 Normal … 5 Impossível); paga mais (`HEAT` em lib/heat.ts). */
   heat?: number
+  /** Cartas de maldição sorteadas ao pegar o projeto (`CURSES` em lib/curses.ts). */
+  curses?: string[]
+  /** Carta "Urgente!": pedido que interrompe o pedido `at`. */
+  urgent?: SideTask
+
   grade?: number
   verdict?: string
   tips?: string[]

@@ -57,6 +57,15 @@ export async function buy(itemId: string, extra: Partial<WalletEvent> = {}): Pro
   return true
 }
 
+/** Taxa do Empresarial (backup do banco de produção): confere o saldo. */
+export async function payFee(amount: number, ref: string): Promise<boolean> {
+  const w = await walletNow()
+  if (w.saldo < amount) return false
+  await db.wallet.add({ id: uid(), at: Date.now(), kind: 'compra', amount: Math.round(amount), ref })
+  playSfx('cash')
+  return true
+}
+
 /** Brechó: vende pela metade, tira de uso e da coleção. */
 export async function sell(itemId: string): Promise<boolean> {
   const it = ITEM[itemId]
