@@ -89,7 +89,7 @@ ${text}
 ${DIFFICULTY_TEXT[opts.difficulty ?? 'medio']}
 ${opts.exam ? `Prova alvo: ${opts.exam}. Imite o estilo, o formato e o nível dessa prova.\n` : ''}
 ${opts.request?.trim() ? `Pedido do estudante (siga com prioridade, desde que seja sobre estudo): "${opts.request.trim().slice(0, 400)}"\n\n` : ''}Crie exatamente ${count} itens usando estes tipos. ${repeat}
-${types.map((t) => (t === 'multipla' && opts.vestibular ? '- "multipla": questão no estilo de vestibular/ENEM: enunciado com um pequeno contexto (situação, dado ou trecho) e 5 alternativas plausíveis, só uma correta. Campos: question (enunciado completo), options (5 textos, sem letras), correct (índice 0 a 4), explanation (por que a correta está certa).' : TYPE_SPEC[t])).join('\n')}
+${types.map((t) => (t === 'multipla' && opts.vestibular ? '- "multipla": questão no estilo de vestibular/ENEM: enunciado com um pequeno contexto (situação, dado ou trecho) e 5 alternativas plausíveis, só uma correta; em teoria, os 4 distratores seguem o padrão ENEM, todos sutis e do mesmo tamanho da correta: um extrapola a ideia, um é verdadeiro mas não responde à pergunta, um reduz a ideia a uma parte só e um contradiz o conceito. Campos: question (enunciado completo), options (5 textos, sem letras), correct (índice 0 a 4), explanation (por que a correta está certa).' : TYPE_SPEC[t])).join('\n')}
 
 Responda apenas com JSON neste formato:
 {"items": [{"type": "${types[0]}", ...campos do tipo}]}`

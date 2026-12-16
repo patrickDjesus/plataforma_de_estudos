@@ -332,13 +332,22 @@ export function planBatch(S: RushState, n: number, topicName: (id: string) => st
 }
 
 // ---------- Prompts ----------
+/** Alternativas no padrão ENEM: cada distrator é um tipo de erro de leitura, sempre sutil. */
+export const ENEM_ALTS = `- Múltipla de TEORIA no padrão ENEM: 1 correta e 4 distratores, um de cada tipo, em posições sorteadas:
+  1) EXTRAPOLA: parte da ideia certa, mas vai além do que o texto/conceito permite (generaliza, troca "pode" por "sempre", "contribui" por "determina").
+  2) FORA DO CONTEXTO: afirmação verdadeira sobre o assunto, mas que não responde ao que foi perguntado.
+  3) REDUZ: simplifica demais, fica com só uma parte da ideia ou um só fator, como se fosse a explicação inteira.
+  4) ERRADA: contradiz o conceito ou inverte causa e efeito.
+  Tudo SUTIL: os distratores usam o vocabulário do enunciado, têm o mesmo tom e tamanho da correta e só se separam dela por um detalhe (uma palavra, um quantificador, um recorte). Nada de alternativa absurda ou de "sempre/nunca" gritante; a correta não pode ser a mais longa nem a única cheia de ressalvas. Em "erros", comece pelo tipo e diga o detalhe: "Extrapola: ...", "Fora do contexto: ...", "Reduz: ...", "Errada: ...".
+- Múltipla de CONTA: distratores vindos de erros comuns de verdade (esquecer conversão, trocar sinal, usar a fórmula errada, parar um passo antes), com valores próximos do certo.`
+
 const RULES = `Regras:
 - Português do Brasil (em Inglês, texto-base e alternativas podem ser em inglês; pergunta e resolução em português).
 - Resposta única e verificável. Refaça a conta antes de escrever: gabarito, valor, alternativa correta e resolução têm que bater.
 - Contas com resultado razoável (até 3 algarismos significativos). Diga no enunciado se usar g = 10 m/s², π ≈ 3,14 etc.
 - Fórmulas em LaTeX entre $...$, barra invertida dupla dentro do JSON (ex.: "$\\\\frac{v^2}{2a}$"). Dinheiro em "reais", nunca $.
-- Texto puro, sem markdown. Seja enxuto: enunciado só com o necessário (até ~70 palavras, salvo texto-base), resolução com no máximo 4 passos curtos, "erros" com até 8 palavras cada, "ideia" e "dica" com até 15 palavras.
-- Distratores vindos de erros comuns de verdade (confundir conceitos, esquecer conversão, trocar sinal).`
+- Texto puro, sem markdown. Questões curtas: enunciado só com o necessário (até ~45 palavras, salvo texto-base curto), alternativas com até ~20 palavras e de tamanho parecido entre si, resolução com no máximo 4 passos curtos, "erros" com até 10 palavras cada, "ideia" e "dica" com até 15 palavras.
+${ENEM_ALTS}`
 
 function schema(names: string) {
   return `Responda SOMENTE com um array JSON, sem texto fora dele. Cada item:
