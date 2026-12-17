@@ -1106,7 +1106,7 @@ function Challenges({ lang }: { lang: Lang }) {
             {showSolution && cur.solution && <pre className="capi-pop thin-scroll mt-4 overflow-x-auto rounded-xl bg-black/30 px-3.5 py-3 font-mono text-[12.5px] leading-[1.55] text-[#e6e9f2]">{cur.changed && cur.change ? cur.change.solution : cur.solution}</pre>}
           </div>
           {started ? (
-            <CodeEditor value={code} onChange={setCode} lang={cur.lang} bare onRun={() => void doRun()} />
+            <CodeEditor value={code} onChange={setCode} lang={cur.lang} bare onRun={() => void doRun()} onSubmit={() => !loading && code.trim() && void deliver()} />
           ) : (
             <div className="flex flex-col items-center justify-center gap-3 p-8 text-center">
               <TimerIcon size={28} className="text-[#8a93a8]" />

@@ -307,7 +307,7 @@ function PipelineView({ initial, onBack }: { initial: SqlChallenge; onBack: () =
               {inT ? <ResultGrid columns={inT.columns} rows={inT.rows} max={12} /> : <p className="text-xs text-[#596071]">Carregando…</p>}
             </div>
           </div>
-          <CodeEditor value={code} onChange={setCode} lang="python" bare onRun={() => void runNow()} />
+          <CodeEditor value={code} onChange={setCode} lang="python" bare onRun={() => void runNow()} onSubmit={() => !busy && expected && conferir()} />
         </div>
         <div className="space-y-2 border-t border-white/5 bg-[#121419] px-4 py-3 font-mono text-[12.5px]">
           <div className="text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">3. Carga (o que sua função devolveu)</div>
@@ -725,7 +725,7 @@ export function InterviewSql({ c, solved, onSolved }: { c: SqlChallenge; solved:
             </div>
             <SchemaPanel schema={live.schema} onPeek={(t) => live.run(`SELECT * FROM ${t} LIMIT 50;`)} />
           </div>
-          <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={() => live.run(codeRef.current)} schema={sqlSchema} />
+          <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={() => live.run(codeRef.current)} onSubmit={() => void check()} schema={sqlSchema} />
         </div>
         <TerminalLog log={live.log} onClear={() => live.setLog([])} />
       </IdeWindow>

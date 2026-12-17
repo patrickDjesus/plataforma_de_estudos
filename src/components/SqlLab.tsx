@@ -616,7 +616,7 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
             >
               <RotateCcw size={13} /> Resetar banco
             </button>
-            <button onClick={runNow} disabled={!live.ready} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`} title="Ctrl+Enter">
+            <button onClick={runNow} disabled={!live.ready} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`} title="Shift+Enter">
               <Play size={13} fill="currentColor" /> Rodar
             </button>
             <button onClick={conferir} disabled={!!busy || !code.trim()} className={`${ideBtn} bg-[#38bdf8] text-[#06233a] hover:brightness-110`}>
@@ -655,7 +655,7 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
             </div>
           </div>
           <div className="flex min-w-0 flex-col">
-            <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={runNow} schema={sqlSchema} />
+            <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={runNow} onSubmit={() => !busy && code.trim() && conferir()} schema={sqlSchema} />
           </div>
         </div>
         <TerminalLog log={live.log} onClear={() => live.setLog([])} />
@@ -806,7 +806,7 @@ function Sandbox() {
           >
             <Trash2 size={13} /> Apagar banco
           </button>
-          <button onClick={() => run(codeRef.current)} disabled={!live.ready} className={`${ideBtn} bg-[#38bdf8] text-[#06233a] hover:brightness-110`} title="Ctrl+Enter">
+          <button onClick={() => run(codeRef.current)} disabled={!live.ready} className={`${ideBtn} bg-[#38bdf8] text-[#06233a] hover:brightness-110`} title="Shift+Enter">
             <Play size={13} fill="currentColor" /> Rodar
           </button>
         </>

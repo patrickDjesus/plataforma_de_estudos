@@ -894,7 +894,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
                 {step(3, canDeliver)}
                 <div className="min-w-0">
                   <h3 className="font-display text-[17px] font-bold">Cole aqui o arquivo inteiro e entregue</h3>
-                  <p className="text-[13px] text-muted">Ctrl+A no VS Code, Ctrl+C, e cola aqui. {p.manager.name.split(' ')[0]} revisa só a tarefa de agora.</p>
+                  <p className="text-[13px] text-muted">Ctrl+A no VS Code, Ctrl+C, cola aqui e Ctrl+Enter entrega. {p.manager.name.split(' ')[0]} revisa só a tarefa de agora.</p>
                 </div>
                 {canDeliver && (
                   <button onClick={() => void pasteFromClipboard()} className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-[13px] font-bold text-slate-700 hover:bg-slate-50">
@@ -905,6 +905,13 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
               <textarea
                 value={paste}
                 onChange={(e) => setPaste(e.target.value)}
+                onKeyDown={(e) => {
+                  // Ctrl+Enter entrega o que foi colado
+                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && paste.trim() && !loading) {
+                    e.preventDefault()
+                    void deliver(paste)
+                  }
+                }}
                 disabled={!canDeliver}
                 spellCheck={false}
                 aria-label="Código para entregar"
@@ -1237,7 +1244,7 @@ function CodeSide({ project: p, side, onPaid }: { project: OfficeProject; side: 
       onGiveUp={() => void give()}
     >
       <div className="flex h-[50vh] min-h-0 flex-col overflow-hidden rounded-2xl sm:h-auto sm:min-h-[200px] sm:flex-1">
-        <CodeEditor value={code} onChange={setCode} lang={p.lang} bare fill />
+        <CodeEditor value={code} onChange={setCode} lang={p.lang} bare fill onRun={() => void test()} onSubmit={() => !busy && void submit()} />
       </div>
       {!dry && !has(p.curses, 'semExemplos') && side.fn && !!side.tests?.length && (
         <div className="shrink-0 space-y-1">

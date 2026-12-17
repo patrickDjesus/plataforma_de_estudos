@@ -680,7 +680,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
                   >
                     <RotateCcw size={13} /> {prod ? `Backup · R$ ${backup}` : 'Resetar banco'}
                   </button>
-                  <button onClick={() => runSql(codeRef.current)} disabled={!live.ready || runsLeft <= 0} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110 disabled:opacity-40`} title="Ctrl+Enter">
+                  <button onClick={() => runSql(codeRef.current)} disabled={!live.ready || runsLeft <= 0} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110 disabled:opacity-40`} title="Shift+Enter">
                     <Play size={13} fill="currentColor" /> Rodar
                   </button>
                   {isCurrent && (
@@ -711,7 +711,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
                     <SchemaPanel schema={live.schema} onPeek={(t) => runSql(`SELECT * FROM ${t} LIMIT 50;`)} />
                   )}
                 </div>
-                <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={() => runSql(codeRef.current)} schema={sqlSchema} readOnly={task.done && !isCurrent} />
+                <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={() => runSql(codeRef.current)} onSubmit={() => !busy && code.trim() && void deliver()} schema={sqlSchema} readOnly={task.done && !isCurrent} />
               </div>
               <TerminalLog log={live.log} onClear={() => live.setLog([])} />
             </IdeWindow>
@@ -811,7 +811,7 @@ function SqlSide({ kind, project: p, side, setup, solution, checkSetup, start, o
         </div>
         <div className="flex min-h-0 min-w-0 flex-col">
           <div className="flex h-[46vh] min-h-0 flex-col sm:h-auto sm:min-h-[180px] sm:flex-1">
-            <CodeEditor value={code} onChange={setCode} lang="sql" bare fill onRun={() => live.run(codeRef.current)} schema={has(p.curses, 'esquema') ? Object.fromEntries(Object.keys(schema).map((k) => [k, []])) : schema} />
+            <CodeEditor value={code} onChange={setCode} lang="sql" bare fill onRun={() => live.run(codeRef.current)} onSubmit={() => void submit()} schema={has(p.curses, 'esquema') ? Object.fromEntries(Object.keys(schema).map((k) => [k, []])) : schema} />
           </div>
           <div className="flex justify-end border-t border-white/5 p-2">
             <button onClick={() => live.run(codeRef.current)} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`}>

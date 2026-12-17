@@ -307,6 +307,7 @@ export function CodeEditor({
   readOnly = false,
   fill = false,
   onRun,
+  onSubmit,
   schema,
 }: {
   value: string
@@ -319,8 +320,10 @@ export function CodeEditor({
   onMarker?: (step: number) => void
   readOnly?: boolean
   fill?: boolean
-  /** Ctrl+Enter roda (terminal SQL). */
+  /** Shift+Enter ou Ctrl+Enter roda. */
   onRun?: () => void
+  /** Ctrl+Shift+Enter entrega / confere. */
+  onSubmit?: () => void
   /** Tabelas e colunas, para o SQL sugerir ao digitar. */
   schema?: Record<string, string[]>
 }) {
@@ -330,6 +333,8 @@ export function CodeEditor({
   const onMarkerRef = useRef(onMarker)
   const onRunRef = useRef(onRun)
   onRunRef.current = onRun
+  const onSubmitRef = useRef(onSubmit)
+  onSubmitRef.current = onSubmit
   onChangeRef.current = onChange
   onMarkerRef.current = onMarker
   const langComp = useRef(new Compartment())
@@ -392,7 +397,9 @@ export function CodeEditor({
           keymap.of([
             { key: 'Tab', run: (vw) => (completionStatus(vw.state) === 'active' ? acceptCompletion(vw) : indentMore(vw)), shift: indentLess },
             { key: 'Mod-/', run: toggleComment },
+            { key: 'Mod-Shift-Enter', run: () => (onSubmitRef.current ? (onSubmitRef.current(), true) : false) },
             { key: 'Mod-Enter', run: () => (onRunRef.current ? (onRunRef.current(), true) : false) },
+            { key: 'Shift-Enter', run: () => (onRunRef.current ? (onRunRef.current(), true) : false) },
             { key: 'Mod-=', run: () => (zoomRef.current(1), true) },
             { key: 'Mod-+', run: () => (zoomRef.current(1), true) },
             { key: 'Mod--', run: () => (zoomRef.current(-1), true) },
@@ -466,7 +473,7 @@ export function CodeEditor({
           Ln {pos.line}, Col {pos.col}
         </span>
         <span className="hidden sm:inline">{LANG_NAME[lang]}</span>
-        {!readOnly && <span className="hidden min-w-0 truncate text-[#596071] md:inline">{lang === 'sql' ? 'Ctrl+Enter roda · Tab completa · Ctrl+Espaço sugere' : 'Tab completa · Ctrl+/ comenta · Ctrl+Espaço sugere'}</span>}
+        {!readOnly && <span className="hidden min-w-0 truncate text-[#596071] md:inline">{[onRun && 'Shift+Enter roda', onSubmit && 'Ctrl+Shift+Enter entrega', 'Ctrl+/ comenta', 'Ctrl+Espaço sugere'].filter(Boolean).join(' · ')}</span>}
         <span className="ml-auto flex items-center gap-1">
           <button type="button" onClick={() => zoom(-1)} className="grid h-5 w-5 place-items-center rounded hover:bg-white/10 hover:text-white" title="Diminuir (Ctrl -)">
             <Minus size={12} />
