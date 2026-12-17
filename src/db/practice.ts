@@ -3,6 +3,7 @@ import type { ErrorEntry, Practice } from './types'
 import { addDays, toISODate } from '../lib/dates'
 import type { LastInfo, RushQ } from '../lib/rush'
 import { userAnswerText } from '../lib/rush'
+import { storeQ } from '../lib/errorReview'
 
 /** Soma uma questão do Rush ao registro do dia (por matéria e tópico). */
 export async function logRushAnswer(subjectId: string, topicId: string | undefined, correct: boolean, when = new Date()) {
@@ -47,7 +48,7 @@ export async function logRushError(q: RushQ, last: LastInfo | null) {
   const old = await db.errors.get(id)
   if (old) {
     // Errou de novo o mesmo conceito: conta e volta para a revisão
-    await db.errors.update(id, { misses: (old.misses ?? 1) + 1, ...(old.resolved ? { resolved: false, streak: 0, due: addDays(today, 1) } : {}) })
+    await db.errors.update(id, { misses: (old.misses ?? 1) + 1, ...(old.rq ? {} : { rq: storeQ(q) }), ...(old.resolved ? { resolved: false, streak: 0, due: addDays(today, 1) } : {}) })
     return
   }
   const question = q.formato === 'multipla' ? `${q.enunciado}\n${q.alternativas.map((a, i) => `${'ABCDE'[i]}) ${a}`).join('\n')}` : q.enunciado
@@ -67,6 +68,7 @@ export async function logRushError(q: RushQ, last: LastInfo | null) {
     streak: 0,
     resolved: false,
     history: [],
+    rq: storeQ(q),
   }
   await db.errors.add(e)
 }
@@ -98,5 +100,6 @@ export async function logSimuladoError(q: RushQ, choice: number | null) {
     streak: 0,
     resolved: false,
     history: [],
+    rq: storeQ(q),
   })
 }

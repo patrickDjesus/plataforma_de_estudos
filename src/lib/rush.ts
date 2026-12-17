@@ -341,7 +341,7 @@ export const ENEM_ALTS = `- Múltipla de TEORIA no padrão ENEM: 1 correta e 4 d
   Tudo SUTIL: os distratores usam o vocabulário do enunciado, têm o mesmo tom e tamanho da correta e só se separam dela por um detalhe (uma palavra, um quantificador, um recorte). Nada de alternativa absurda ou de "sempre/nunca" gritante; a correta não pode ser a mais longa nem a única cheia de ressalvas. Em "erros", comece pelo tipo e diga o detalhe: "Extrapola: ...", "Fora do contexto: ...", "Reduz: ...", "Errada: ...".
 - Múltipla de CONTA: distratores vindos de erros comuns de verdade (esquecer conversão, trocar sinal, usar a fórmula errada, parar um passo antes), com valores próximos do certo.`
 
-const RULES = `Regras:
+export const RULES = `Regras:
 - Português do Brasil (em Inglês, texto-base e alternativas podem ser em inglês; pergunta e resolução em português).
 - Resposta única e verificável. Refaça a conta antes de escrever: gabarito, valor, alternativa correta e resolução têm que bater.
 - Contas com resultado razoável (até 3 algarismos significativos). Diga no enunciado se usar g = 10 m/s², π ≈ 3,14 etc.
@@ -349,7 +349,7 @@ const RULES = `Regras:
 - Texto puro, sem markdown. Questões curtas: enunciado só com o necessário (até ~45 palavras, salvo texto-base curto), alternativas com até ~20 palavras e de tamanho parecido entre si, resolução com no máximo 4 passos curtos, "erros" com até 10 palavras cada, "ideia" e "dica" com até 15 palavras.
 ${ENEM_ALTS}`
 
-function schema(names: string) {
+export function schema(names: string) {
   return `Responda SOMENTE com um array JSON, sem texto fora dele. Cada item:
 {"materia": um de [${names}], "topico": assunto curto (ex.: "Genética"), "conceito": rótulo específico (ex.: "1ª Lei de Mendel – Aa x Aa"), "tipo": "conta"|"teoria", "formato": "aberta"|"multipla", "enunciado": string, "alternativas": 5 strings se multipla (sem letra na frente) senão [], "correta": índice 0–4 ou null, "gabarito": resposta final curta com unidade, "unidade": unidade pra digitar ou "", "valor": número da resposta nessa unidade ou null, "tolerancia": erro relativo aceito (ex.: 0.02), "resolucao": passos numerados separados por \\n, "erros": 5 strings se multipla (erro que leva a cada alternativa; "" na correta) senão [], "ideia": ideia-chave numa frase, "dica": dica curta sem entregar a resposta, "dificuldade": inteiro 0–10}`
 }

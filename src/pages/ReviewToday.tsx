@@ -144,6 +144,7 @@ export function ReviewTodayPage() {
     return (
       <Shell>
         <ReviewCard
+          key={e.id}
           e={e}
           subjects={subjects}
           position={`${ei + 1}/${F.errors.length}`}

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, BookX, Check, Eye, Trash2, X } from 'lucide-react'
+import { ArrowLeft, BookX, Trash2 } from 'lucide-react'
 import { db } from '../db/db'
 import { useSubjectMap } from '../db/hooks'
-import { deleteErrorEntry, reviewErrorEntry, setErrorReason } from '../db/repo'
-import type { ErrorEntry, ErrorReason } from '../db/types'
+import { deleteErrorEntry } from '../db/repo'
+import { ReviewCard } from '../components/ErrorReview'
+import type { ErrorReason } from '../db/types'
 import { CATEGORY_LABEL, REASON_LABEL, groupErrors, type ErrorGroup } from '../lib/errors'
 import { toISODate } from '../lib/dates'
 import { Capybara } from '../components/Capybara'
@@ -169,69 +170,4 @@ function Stat({ label, value, color }: { label: string; value: number; color: st
   )
 }
 
-export function ReviewCard({ e, subjects, position, onNext }: { e: ErrorEntry; subjects: ReturnType<typeof useSubjectMap>; position: string; onNext: () => void }) {
-  const [shown, setShown] = useState(false)
-  const s = e.subjectId ? subjects.get(e.subjectId) : undefined
-  const color = s?.color ?? '#0284c7'
-  const answer = async (ok: boolean) => {
-    await reviewErrorEntry(e.id, ok)
-    onNext()
-  }
-  return (
-    <div className="page-in mx-auto max-w-2xl">
-      <div className="overflow-hidden rounded-[28px] border border-line bg-white shadow-[0_24px_50px_-28px_rgba(16,24,40,0.4)]">
-        <div className="flex items-center justify-between gap-2 px-6 py-3 text-xs font-semibold" style={{ background: `${color}14`, color }}>
-          <span className="flex items-center gap-2">
-            {s && <SubjectIcon subject={s} size={22} />} {s?.name ?? 'Treino de escrita'} · {SOURCE_LABEL[e.source]}
-            {e.category ? ` · ${CATEGORY_LABEL[e.category]}` : ''}
-          </span>
-          <span className="text-muted">
-            {position} · acertos seguidos: {e.streak}/2
-          </span>
-        </div>
-        <div className="px-7 py-8">
-          <p className="text-center font-display text-xl leading-snug font-bold">{e.question}</p>
-          {!shown ? (
-            <button onClick={() => setShown(true)} className="mx-auto mt-6 flex items-center gap-2 rounded-2xl bg-ink px-6 py-3 font-bold text-white hover:bg-black">
-              <Eye size={18} /> Pensei na resposta, mostrar
-            </button>
-          ) : (
-            <div className="capi-pop mt-6 space-y-3">
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div className="rounded-2xl bg-rose-50 p-3.5 text-sm">
-                  <div className="text-[11px] font-bold text-rose-600 uppercase">Você tinha respondido</div>
-                  <div className="font-semibold">{e.yourAnswer || '—'}</div>
-                </div>
-                <div className="rounded-2xl bg-emerald-50 p-3.5 text-sm">
-                  <div className="text-[11px] font-bold text-emerald-700 uppercase">Certo</div>
-                  <div className="font-semibold">{e.correctAnswer}</div>
-                </div>
-              </div>
-              {e.explanation && <p className="text-sm text-slate-600"><Fx name="chat" /> {e.explanation}</p>}
-              {!e.reason && (
-                <div>
-                  <div className="mb-1.5 text-xs font-semibold text-muted">Por que você errou da primeira vez?</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(Object.keys(REASON_LABEL) as ErrorReason[]).map((r) => (
-                      <button key={r} onClick={() => setErrorReason(e.id, r)} className="rounded-full bg-[#f1f2f5] px-3 py-1.5 text-xs font-semibold hover:bg-[#e8e9ee]">
-                        <FxText text={REASON_LABEL[r].emoji} /> {REASON_LABEL[r].label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                <button onClick={() => answer(false)} className="flex items-center justify-center gap-2 rounded-2xl bg-rose-50 py-3 font-bold text-rose-700 hover:bg-rose-100">
-                  <X size={18} /> Errei de novo
-                </button>
-                <button onClick={() => answer(true)} className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-50 py-3 font-bold text-emerald-700 hover:bg-emerald-100">
-                  <Check size={18} /> Acertei agora
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
+export { ReviewCard } from '../components/ErrorReview'

@@ -15,6 +15,7 @@ import { RATING_LABEL } from '../lib/review'
 import { tint } from '../lib/colors'
 import { daysUntil, toISODate } from '../lib/dates'
 import { Capybara } from '../components/Capybara'
+import { MathText } from '../components/MathText'
 import { SubjectIcon } from '../components/SubjectIcon'
 import { Btn, Card, Tabs } from '../components/ui'
 import { ErrorsPage } from './Errors'
@@ -240,9 +241,13 @@ export function StudySession({ cards, onExit }: { cards: Flashcard[]; onExit: ()
           <SubjectIcon subject={s} size={22} /> {s?.name}
           {t ? ` · ${t.name}` : ''}
         </div>
-        <div className="flex min-h-[180px] items-center justify-center px-8 py-10 text-center font-display text-2xl leading-snug font-bold">{card.front}</div>
+        <div className="flex min-h-[160px] items-center justify-center px-6 py-8 text-center sm:px-8">
+          <MathText text={card.front} className="font-display text-xl leading-snug font-bold whitespace-pre-wrap sm:text-2xl" />
+        </div>
         {show ? (
-          <div className="border-t border-dashed border-line bg-[#fafbfc] px-8 py-8 text-center text-lg leading-relaxed">{card.back}</div>
+          <div className="border-t border-dashed border-line bg-[#fafbfc] px-6 py-6 text-center sm:px-8">
+            <MathText text={card.back} className="text-base leading-relaxed whitespace-pre-wrap sm:text-lg" />
+          </div>
         ) : (
           <div className="border-t border-line p-4">
             <button onClick={() => setShow(true)} className="w-full rounded-2xl bg-ink py-3.5 font-bold text-white hover:bg-black">

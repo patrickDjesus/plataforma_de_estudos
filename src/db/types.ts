@@ -296,6 +296,23 @@ export interface ErrorEntry {
   streak: number
   resolved: boolean
   history: { date: string; ok: boolean }[]
+  /** Questão inteira (Rush/Simulado), para revisar com alternativas de verdade. */
+  rq?: StoredQ
+}
+
+/** Questão guardada no erro. */
+export interface StoredQ {
+  enunciado: string
+  alternativas: string[]
+  correta: number | null
+  erros: string[]
+  gabarito: string
+  resolucao: string
+  ideia: string
+  tipo?: 'conta' | 'teoria'
+  conceito?: string
+  topico?: string
+  dificuldade?: number
 }
 
 export interface WritingDeviation {

@@ -4,7 +4,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, FileQuestion } from 'lucide-react'
 import { db } from '../db/db'
 import { useSettings, useSubjectMap, useSubjects, useTopics } from '../db/hooks'
-import { trackSubject, useActivityClock } from '../db/activity'
+import { aiHostSubject, trackSubject, useActivityClock } from '../db/activity'
+import { AI_SUBJECT_ID } from '../lib/aiTrack'
 import { useRush } from './rush/store'
 import type { Challenge } from '../db/types'
 import { ResultView } from '../components/ChallengeRunner'
@@ -133,7 +134,10 @@ function ActivityClock({ tab }: { tab: Tab }) {
   const subjectId =
     source === 'rush' ? S.current?.materia : source === 'codigo' ? trackSubject(subjects, 'codigo', settings.codeSubjectId) : source === 'banco' ? trackSubject(subjects, 'banco', settings.sqlSubjectId) : undefined
   // No Rush a matéria (e o assunto) vêm da questão na tela
-  const topic = source === 'rush' ? S.current?.topico : undefined
-  useActivityClock(source ?? 'rush', subjectId, !!source && (source !== 'rush' || (S.started && S.view === 'rush')), topic)
+  const isAi = source === 'rush' && subjectId === AI_SUBJECT_ID
+  const host = isAi ? aiHostSubject(subjects, settings.sqlSubjectId) : undefined
+  const topic = source === 'rush' ? (isAi && S.current?.topico ? `IA: ${S.current.topico}` : S.current?.topico) : undefined
+  // Trilha IA conta como Engenharia de Dados
+  useActivityClock(source ?? 'rush', host ?? subjectId, !!source && (source !== 'rush' || (S.started && S.view === 'rush')), topic)
   return null
 }
