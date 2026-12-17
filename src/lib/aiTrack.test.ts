@@ -34,3 +34,17 @@ describe('trilha de IA', () => {
     expect(new Set(all).size).toBe(all.length)
   })
 })
+
+import { defaultRushState, hydrateRush, planBatch } from './rush'
+import { AI_LEVEL, AI_MAX_DIF } from './aiTrack'
+it('Trilha IA: dificuldade baixa e nível antigo trocado', () => {
+  const S = defaultRushState()
+  S.started = true
+  S.cfg.subjects = [{ id: 'trilha-ia', focus: '', topicIds: [] }]
+  S.cfg.level = AI_LEVEL
+  S.level = 6
+  S.stats.done = 20
+  expect(Math.max(...planBatch(S, 5, () => undefined).map((p) => p.d))).toBeLessThanOrEqual(AI_MAX_DIF)
+  const old = hydrateRush({ ...S, cfg: { ...S.cfg, level: 'faculdade de computação, trilha para desenvolver uma IA no TCC: x' } })
+  expect(old.cfg.level).toBe(AI_LEVEL)
+})

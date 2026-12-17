@@ -91,7 +91,11 @@ export const aiTopicId = (slug: string) => `${AI_SUBJECT_ID}-${slug}`
 
 /** Nível que vai para o prompt do Rush. */
 export const AI_LEVEL =
-  'faculdade de computação, trilha para desenvolver uma IA no TCC: questões que constroem a intuição passo a passo, com números pequenos e exemplos em Python puro; explique todo termo novo na resolução'
+  'INICIANTE em IA (faculdade de computação, nunca estudou IA; trilha para o TCC). Linguagem do dia a dia: todo termo técnico é explicado no próprio enunciado em poucas palavras; nada de notação com letras (X, W, θ, matrizes simbólicas), use palavras e exemplos concretos com números pequenos (ex.: 3 alunos, notas 6 e 8); uma ideia por questão; enunciado curto; alternativas simples. Comece pelo "para que serve" e pela intuição antes da fórmula.'
+/** Texto antigo do nível (Rush em andamento é atualizado ao abrir). */
+export const AI_LEVEL_OLD = 'faculdade de computação, trilha para desenvolver uma IA no TCC'
+/** Dificuldade máxima das questões da trilha no Rush (ele achou difícil demais). */
+export const AI_MAX_DIF = 3
 
 export interface StepState {
   step: AiStep
