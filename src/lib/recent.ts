@@ -165,9 +165,10 @@ export interface RecentQ {
 
 export function recentPrompt(items: RecentItem[]): string {
   const blocks = items.map((i) => `### ID ${i.id} (${RECENT_KIND[i.kind]}: ${i.title})\n${i.material}`).join('\n\n')
-  return `Você é a Mendi, tutora. O aluno fez estas coisas nos últimos dias no site de estudos. Crie uma revisão que OBRIGA ele a lembrar do que ELE MESMO fez (não teoria genérica).
+  return `Você é a Mendi, tutora. O aluno fez estas coisas nos últimos dias no site de estudos. Crie uma revisão que faz ele relembrar o que APRENDEU fazendo essas coisas (os comandos, o raciocínio, as ideias), partindo do que ELE MESMO fez.
 Para CADA item, crie 2 perguntas de múltipla escolha (4 opções, só 1 certa), em português do Brasil:
-- Código/SQL: use o código DELE. Tipos bons: "complete a lacuna" (mostre o trecho dele com ____ no lugar de algo importante: um comando, uma condição, um JOIN, um GROUP BY, a chamada certa); "o que esse código retorna para a entrada X" (calcule com cuidado); "por que ele precisou de X aqui"; "qual era o pedido". Coloque o trecho em "code" quando a pergunta depende dele. Nunca mostre a resposta dentro do trecho.
+- Código/SQL: use o código DELE para revisar o RACIOCÍNIO e os COMANDOS que ele usou. Tipos bons: "complete a lacuna" com ____ no lugar de um COMANDO ou CLÁUSULA (WHERE, JOIN … ON, GROUP BY, HAVING, ORDER BY, a função, a condição do if, o laço); "o que esse trecho retorna" (mostre no "code" ou no enunciado TODOS os dados de entrada necessários e calcule com cuidado); "por que ele precisou de X aqui"; "o que mudaria se trocasse X por Y". Coloque o trecho em "code" quando a pergunta depende dele. Nunca mostre a resposta dentro do trecho.
+- PROIBIDO perguntar dados decorados do exercício: ids, valores, preços, quantidades, datas, nomes de clientes/produtos, nomes de tabelas ou colunas inventados, números de linha. Lacuna nunca fica no lugar de um valor literal (número, texto entre aspas, data). Teste: alguém que entendeu o conceito, mas NÃO lembra os dados do exercício, tem que conseguir responder só olhando a pergunta.
 - Nota: pergunte as ideias principais que ele escreveu (definição, causa, exemplo, fórmula), como lembraria numa prova.
 Opções erradas plausíveis (erros que um estudante cometeria), do mesmo tamanho da certa. "porque": 1 frase curta.
 Itens:
@@ -175,6 +176,23 @@ Itens:
 ${blocks}
 
 Responda só JSON: {"perguntas":[{"item":"ID exato","q":"...","code":"trecho ou vazio","opcoes":["...","...","...","..."],"certa":0,"porque":"..."}]}`
+}
+
+/**
+ * Lacuna que esconde dado decorado do exercício (id, preço, quantidade, data): ninguém lembra isso.
+ * Pega lacuna dentro de VALUES, entre aspas ou depois de = / IN, e resposta certa que é quase só número.
+ */
+export function asksMemorizedData(code: string, q: string, answer: string): boolean {
+  const text = `${q}\n${code}`
+  if (!text.includes('____')) return false
+  if (/VALUES\s*\([^)]*____/i.test(code) || /'[^'\n]*____[^'\n]*'/.test(text)) return true
+  if (/(=|<>|!=|<|>|\bIN\s*\(|\bLIMIT)\s*____/i.test(code)) {
+    const t = answer.replace(/\(.*?\)/g, '').replace(/\s+/g, '')
+    if (t && /^[\d.,;e'"\-/:]+$/i.test(t)) return true
+  }
+  const plain = answer.replace(/\(.*?\)/g, '').replace(/\s+/g, '')
+  const digits = (plain.match(/\d/g) || []).length
+  return plain.length > 0 && digits / plain.length >= 0.5
 }
 
 /** Confere a resposta da IA: só fica pergunta com 4 opções, certa válida e item conhecido. */
@@ -191,6 +209,7 @@ export function parseRecentQs(raw: unknown, items: RecentItem[]): RecentQ[] {
     const q = String(o.q ?? '').trim()
     if (!ids.has(item) || !q || opcoes.length < 2 || opcoes.some((v) => !v) || !Number.isInteger(certa) || certa < 0 || certa >= opcoes.length) continue
     const code = String(o.code ?? '').trim()
+    if (asksMemorizedData(code, q, opcoes[certa])) continue
     out.push({ item, q, code: code || undefined, opcoes: opcoes.slice(0, 5), certa, porque: String(o.porque ?? '').trim() })
   }
   // mantém a ordem dos itens (as 2 do mesmo item juntas)
