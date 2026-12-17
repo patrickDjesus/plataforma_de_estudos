@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ide } from './ideButton'
 import { useNoPeek } from './NotePeek'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { CheckCircle2, Eye, Lightbulb, Loader2, Play, ShieldCheck, Trash2, Trophy, Workflow, XCircle } from 'lucide-react'
@@ -15,7 +16,7 @@ import { CodeEditor, IdeWindow } from './CodeEditor'
 import { useCareer } from './CareerCard'
 import { PIPELINE_LEVEL, ROLES, deliveryScore } from '../lib/career'
 import { Countdown, FnChip, blankStart, challengePrompt, runCode, type RunResult } from './CodeLab'
-import { ResultGrid, SchemaPanel, TerminalLog, ideBtn, sqlChallengePrompt, useLiveDb } from './SqlLab'
+import { ResultGrid, SchemaPanel, TerminalLog, sqlChallengePrompt, useLiveDb } from './SqlLab'
 
 /* ======================= Pipeline (Python + SQL) ======================= */
 
@@ -252,7 +253,7 @@ function PipelineView({ initial, onBack }: { initial: SqlChallenge; onBack: () =
                     void db.sql.update(cur.id, { usedHints: 1 })
                   }
                 }}
-                className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`}
+                {...ide('hint')}
               >
                 <Lightbulb size={13} /> Dica
               </button>
@@ -271,14 +272,14 @@ function PipelineView({ initial, onBack }: { initial: SqlChallenge; onBack: () =
                   }
                 }
               }}
-              className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}
+              {...ide('ghost')}
             >
               <Eye size={13} /> Solução
             </button>
-            <button onClick={runNow} disabled={busy || !rows} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`}>
+            <button onClick={runNow} disabled={busy || !rows} {...ide('run')}>
               {busy ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} fill="currentColor" />} Rodar
             </button>
-            <button onClick={conferir} disabled={busy || !expected} className={`${ideBtn} bg-[#3fd6d0] text-[#06322f] hover:brightness-110`}>
+            <button onClick={conferir} disabled={busy || !expected} {...ide('teal')}>
               <ShieldCheck size={13} /> Conferir
             </button>
           </>
@@ -645,7 +646,7 @@ export function InterviewCode({ c, solved, onSolved }: { c: CodeChallenge; solve
     <IdeWindow
       file={`${c.fn ?? 'solucao'}.py`}
       actions={
-        <button onClick={go} disabled={busy || solved} className={`${ideBtn} bg-[#2fcf9b] text-[#08321f] hover:brightness-110`}>
+        <button onClick={go} disabled={busy || solved} {...ide('ok')}>
           {busy ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} fill="currentColor" />} {solved ? 'Resolvido' : 'Rodar testes'}
         </button>
       }
@@ -708,10 +709,10 @@ export function InterviewSql({ c, solved, onSolved }: { c: SqlChallenge; solved:
         file="entrevista.sql"
         actions={
           <>
-            <button onClick={() => live.run(codeRef.current)} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`}>
+            <button onClick={() => live.run(codeRef.current)} {...ide('run')}>
               <Play size={13} fill="currentColor" /> Rodar
             </button>
-            <button onClick={check} disabled={solved} className={`${ideBtn} bg-[#38bdf8] text-[#06233a] hover:brightness-110`}>
+            <button onClick={check} disabled={solved} {...ide('send')}>
               <ShieldCheck size={13} /> {solved ? 'Resolvido' : 'Conferir'}
             </button>
           </>

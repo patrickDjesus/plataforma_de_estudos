@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ide } from './ideButton'
 import { BookOpenText, ChevronDown, ChevronUp, Maximize2, Minimize2, Minus, Plus, Target } from 'lucide-react'
 import { Compartment, EditorState, Prec, RangeSet, RangeSetBuilder, StateEffect, StateField, type Extension } from '@codemirror/state'
 import { Decoration, EditorView, GutterMarker, ViewPlugin, drawSelection, gutter, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, type DecorationSet, type ViewUpdate } from '@codemirror/view'
@@ -57,13 +58,13 @@ export function IdeWindow({ file, actions, children, className = '', goal, fill 
           <span className="rounded-lg bg-[#16181d] px-3 py-1 font-mono text-xs text-[#e6e9f2]">{file}</span>
           <span className="ml-auto flex flex-wrap gap-2">
             {!locked && (
-              <button onClick={() => openNotePeek(peekHint)} aria-label="Caderno" className="inline-flex items-center gap-1.5 rounded-lg bg-[#38bdf8]/15 px-2.5 py-1.5 text-xs font-bold text-[#7dd3fc] transition hover:bg-[#38bdf8]/25" title="Consultar caderno (Ctrl+J)">
+              <button onClick={() => openNotePeek(peekHint)} aria-label="Caderno" {...ide('ghost')} title="Consultar caderno (Ctrl+J)">
                 <BookOpenText size={13} />
                 <span className="hidden sm:inline">Caderno</span>
               </button>
             )}
             {actions}
-            <button onClick={() => setFull((v) => !v)} className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-bold text-[#c9cede] transition hover:bg-white/20" title={full ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}>
+            <button onClick={() => setFull((v) => !v)} {...ide('ghost')} title={full ? 'Sair da tela cheia (Esc)' : 'Tela cheia'}>
               {full ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
               <span className="hidden sm:inline">{full ? 'Sair' : 'Tela cheia'}</span>
             </button>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ide } from './ideButton'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router-dom'
 import { BookOpen, BrainCircuit, Coffee, MessageCircleQuestion, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Languages, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
@@ -553,7 +554,6 @@ function DoorMine() {
 }
 
 /** Janela escura de editor, com bolinhas no topo e ações à direita. */
-export const ideBtn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-40'
 const slug = (t: string, lang: Lang) =>
   t
     .normalize('NFD')
@@ -967,7 +967,7 @@ function Challenges({ lang }: { lang: Lang }) {
                   onClick={async () => {
                     if (await buy('cafe', { ref: cur.id })) persist({ coffee: true })
                   }}
-                  className={`${ideBtn} bg-[#ff8a5c]/15 text-[#ffb08f] hover:bg-[#ff8a5c]/25 disabled:opacity-40`}
+                  {...ide('warn')}
                 >
                   <Coffee size={13} /> +10 min · {brl(ITEM.cafe.price)}
                 </button>
@@ -978,7 +978,7 @@ function Challenges({ lang }: { lang: Lang }) {
                     setShowHint((v) => !v)
                     if (!cur.usedHint && !cur.solved) persist({ usedHint: true })
                   }}
-                  className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`}
+                  {...ide('hint')}
                 >
                   <Lightbulb size={13} /> Dica
                 </button>
@@ -994,18 +994,18 @@ function Challenges({ lang }: { lang: Lang }) {
                       if (!cur.solved && !cur.sawSolution) persist({ sawSolution: true, ...(counts ? { career: { role: cur.level, score: 0, at: Date.now(), topic: cur.topic, fail: true } } : {}) })
                     }
                   }}
-                  className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}
+                  {...ide('ghost')}
                 >
                   <Eye size={13} /> Solução
                 </button>
               )}
-              <button onClick={send} disabled={!!loading || !code.trim()} className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`} title="A Mendi lê seu código e comenta">
+              <button onClick={send} disabled={!!loading || !code.trim()} {...ide('ghost')} title="A Mendi lê seu código e comenta">
                 {loading === 'enviar' ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />} Revisão
               </button>
-              <button onClick={doRun} disabled={!!loading} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`}>
+              <button onClick={doRun} disabled={!!loading} {...ide('run')}>
                 {loading === 'rodar' ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} fill="currentColor" />} Rodar
               </button>
-              <button onClick={deliver} disabled={!!loading || !code.trim()} className={`${ideBtn} bg-[#2fcf9b] text-[#08321f] hover:brightness-110`}>
+              <button onClick={deliver} disabled={!!loading || !code.trim()} {...ide('ok')}>
                 {loading === 'entregar' ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} {loading === 'entregar' ? 'QA testando…' : 'Entregar'}
               </button>
             </>
@@ -1087,7 +1087,7 @@ function Challenges({ lang }: { lang: Lang }) {
                       className="min-w-0 flex-1 rounded-lg bg-black/30 px-3 py-2 text-sm text-white outline-none placeholder:text-[#596071]"
                       autoFocus
                     />
-                    <button onClick={ask} disabled={!!loading || !q.trim()} className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}>
+                    <button onClick={ask} disabled={!!loading || !q.trim()} {...ide('ghost')}>
                       {loading === 'perguntar' ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
                     </button>
                   </div>

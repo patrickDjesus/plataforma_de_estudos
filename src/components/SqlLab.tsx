@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ide } from './ideButton'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Briefcase, CheckCircle2, ChevronDown, Database as DbIcon, Eye, KeyRound, Lightbulb, Loader2, MessageCircleQuestion, Play, RotateCcw, ShieldCheck, Sparkles, Table2, Terminal, Trash2, XCircle } from 'lucide-react'
 import type { Database } from 'sql.js'
@@ -38,7 +39,6 @@ const TOPIC_RULES: Record<string, string> = {
   'Explorar banco desconhecido': 'banco com 4 a 6 tabelas e nomes de colunas pouco óbvios, SEM explicar a estrutura no enunciado. Só a pergunta de negócio ("quem foi o cliente que mais gastou em março?"). Ele precisa explorar as tabelas sozinho.',
 }
 const BRAND = { from: '#38bdf8', to: '#0b5cad', ink: '#0b5cad', soft: '#e8f4ff', line: '#a9d6ff' }
-export const ideBtn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-40'
 const SANDBOX_KEY = 'mendonca-sql-livre'
 const SANDBOX_CODE_KEY = 'mendonca-sql-livre-codigo'
 
@@ -586,7 +586,7 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
                   setHintLevel((v) => v + 1)
                   if (!cur.solved && hintLevel + 1 > (cur.usedHints ?? 0)) persist({ usedHints: hintLevel + 1 })
                 }}
-                className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`} title="Cada clique mostra uma dica mais forte">
+                {...ide('hint')} title="Cada clique mostra uma dica mais forte">
                 <Lightbulb size={13} /> Dica {hints.length > 1 ? `${hintLevel + 1}/${hints.length}` : ''}
               </button>
             )}
@@ -600,7 +600,7 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
                   if (!cur.solved && !cur.sawSolution) persist({ sawSolution: true, ...(counts ? { career: { role: cur.level, score: 0, at: Date.now(), topic: cur.topic, fail: true } } : {}) })
                 }
               }}
-              className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}
+              {...ide('ghost')}
             >
               <Eye size={13} /> Solução
             </button>
@@ -611,15 +611,15 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
                   live.setLog([])
                 }
               }}
-              className={`${ideBtn} bg-white/10 text-white hover:bg-white/20`}
+              {...ide('ghost')}
               title="Recriar o banco do zero"
             >
               <RotateCcw size={13} /> Resetar banco
             </button>
-            <button onClick={runNow} disabled={!live.ready} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`} title="Shift+Enter">
+            <button onClick={runNow} disabled={!live.ready} {...ide('run')} title="Shift+Enter">
               <Play size={13} fill="currentColor" /> Rodar
             </button>
-            <button onClick={conferir} disabled={!!busy || !code.trim()} className={`${ideBtn} bg-[#38bdf8] text-[#06233a] hover:brightness-110`}>
+            <button onClick={conferir} disabled={!!busy || !code.trim()} {...ide('send')}>
               {busy === 'conferir' ? <Loader2 size={13} className="animate-spin" /> : <ShieldCheck size={13} />} Conferir
             </button>
           </>
@@ -802,11 +802,11 @@ function Sandbox() {
               await live.reset()
               live.setLog([])
             }}
-            className={`${ideBtn} bg-white/10 text-white hover:bg-rose-500/30`}
+            {...ide('ghost')}
           >
             <Trash2 size={13} /> Apagar banco
           </button>
-          <button onClick={() => run(codeRef.current)} disabled={!live.ready} className={`${ideBtn} bg-[#38bdf8] text-[#06233a] hover:brightness-110`} title="Shift+Enter">
+          <button onClick={() => run(codeRef.current)} disabled={!live.ready} {...ide('send')} title="Shift+Enter">
             <Play size={13} fill="currentColor" /> Rodar
           </button>
         </>

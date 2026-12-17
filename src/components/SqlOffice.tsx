@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ide } from './ideButton'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Briefcase, Building2, CheckCircle2, ChevronDown, GraduationCap, Database as DbIcon, Lightbulb, Loader2, Lock, MessageCircleQuestion, Play, RotateCcw, Send, Trash2 } from 'lucide-react'
 import { db, uid } from '../db/db'
@@ -15,7 +16,7 @@ import { Boss, bossGender, type BossMood } from './OfficeBoss'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 import { RoleBanner, useCareer } from './CareerCard'
 import { ROLES, SQL_GRADE_SINCE, deliveryScore } from '../lib/career'
-import { ResultGrid, SchemaPanel, TerminalLog, ideBtn, useLiveDb } from './SqlLab'
+import { ResultGrid, SchemaPanel, TerminalLog, useLiveDb } from './SqlLab'
 import { DeliveryToast, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
 import { sidePay, taskPay } from '../lib/wallet'
 import { taskSeconds, useTaskClock } from '../lib/taskClock'
@@ -658,7 +659,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
               actions={
                 <>
                   {task.hint && !task.done && !has(cs, 'ferias') && (
-                    <button onClick={() => setHint((v) => !v)} className={`${ideBtn} bg-[#ffd34d]/15 text-[#ffd34d] hover:bg-[#ffd34d]/25`}>
+                    <button onClick={() => setHint((v) => !v)} {...ide('hint')}>
                       <Lightbulb size={13} /> Dica
                     </button>
                   )}
@@ -676,15 +677,15 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
                       await live.reset()
                       live.setLog([])
                     }}
-                    className={`${ideBtn} ${prod ? 'bg-[#7f1d1d] text-white hover:brightness-125' : 'bg-white/10 text-white hover:bg-white/20'}`}
+                    {...ide(prod ? 'danger' : 'ghost')}
                   >
                     <RotateCcw size={13} /> {prod ? `Backup · R$ ${backup}` : 'Resetar banco'}
                   </button>
-                  <button onClick={() => runSql(codeRef.current)} disabled={!live.ready || runsLeft <= 0} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110 disabled:opacity-40`} title="Shift+Enter">
+                  <button onClick={() => runSql(codeRef.current)} disabled={!live.ready || runsLeft <= 0} {...ide('run')} title="Shift+Enter">
                     <Play size={13} fill="currentColor" /> Rodar
                   </button>
                   {isCurrent && (
-                    <button onClick={deliver} disabled={!!busy || !code.trim()} className={`${ideBtn} bg-[#38bdf8] text-[#06233a] hover:brightness-110`}>
+                    <button onClick={deliver} disabled={!!busy || !code.trim()} {...ide('send')}>
                       {busy === 'entregar' ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} {busy === 'entregar' ? 'Entregando…' : 'Entregar'}
                     </button>
                   )}
@@ -814,7 +815,7 @@ function SqlSide({ kind, project: p, side, setup, solution, checkSetup, start, o
             <CodeEditor value={code} onChange={setCode} lang="sql" bare fill onRun={() => live.run(codeRef.current)} onSubmit={() => void submit()} schema={has(p.curses, 'esquema') ? Object.fromEntries(Object.keys(schema).map((k) => [k, []])) : schema} />
           </div>
           <div className="flex justify-end border-t border-white/5 p-2">
-            <button onClick={() => live.run(codeRef.current)} className={`${ideBtn} bg-[#5b7cff] text-white hover:brightness-110`}>
+            <button onClick={() => live.run(codeRef.current)} {...ide('run')}>
               <Play size={13} fill="currentColor" /> Rodar
             </button>
           </div>
