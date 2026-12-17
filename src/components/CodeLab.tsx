@@ -15,6 +15,7 @@ import { Card } from './ui'
 import { Fx } from './Fx'
 import { Office } from './CodeOffice'
 import { MockInterview, Pipeline } from './CodeExtras'
+import { CodePlayground } from './CodePlayground'
 import { PY_NOTE, runPython, warmPython } from '../lib/pyRun'
 import { weakTopics } from '../lib/weakness'
 import { ROLES, SITUATIONS, TREINO_LEVEL, deliveryScore, type Role } from '../lib/career'
@@ -280,14 +281,14 @@ export function RichText({ text }: { text: string }) {
 /* ---------------- Principal ---------------- */
 
 export function CodeLab() {
-  const [tab, setTab] = useState<'desafio' | 'pipeline' | 'entrevista' | 'mendi'>('desafio')
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<'desafio' | 'livre' | 'pipeline' | 'entrevista' | 'mendi'>(() => (params.get('porta') === 'livre' ? 'livre' : 'desafio'))
   const [mendi, setMendi] = useState<'meu' | 'duvidas'>('meu')
   const [lang, setLangState] = useState<Lang>(() => load<Lang>(LANG_KEY, 'python'))
   const setLang = (l: Lang) => {
     setLangState(l)
     save(LANG_KEY, l)
   }
-  const [params] = useSearchParams()
   const [mode, setModeState] = useState<'treino' | 'empresa'>(() => (params.get('tema') ? 'treino' : load(MODE_KEY, 'treino')))
   const setMode = (m: typeof mode) => {
     setModeState(m)
@@ -299,6 +300,7 @@ export function CodeLab() {
   }, [lang])
   const doors: { id: typeof tab; title: string; text: string; art: ReactNode; ring: string }[] = [
     { id: 'desafio', title: 'Desafios', text: 'Problemas de lógica ou um projeto de empresa com tarefas do gerente.', art: <DoorChallenge />, ring: '#0f8a63' },
+    { id: 'livre', title: 'Terminal livre', text: 'Programe à vontade com a Mendi do lado: dúvidas e mini-exercícios.', art: <DoorFree />, ring: '#6d4ae0' },
     { id: 'pipeline', title: 'Pipeline', text: 'Extrai com SQL, transforma em Python. Engenharia de dados.', art: <DoorPipeline />, ring: '#0e8fa3' },
     { id: 'entrevista', title: 'Entrevista', text: '3 desafios, 45 minutos. Misturada, só banco ou só código.', art: <DoorInterview />, ring: '#ee7a1c' },
     { id: 'mendi', title: 'Falar com a Mendi', text: 'Revisar o seu código ou tirar uma dúvida.', art: <DoorMine />, ring: '#3e63f2' },
@@ -314,15 +316,15 @@ export function CodeLab() {
           setMode(w)
         }}
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {doors.map((d) => {
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+        {doors.map((d, i) => {
           const on = tab === d.id
           return (
             <button
               key={d.id}
               onClick={() => setTab(d.id)}
               aria-pressed={on}
-              className="cl-door flex items-center gap-3.5 rounded-[22px] border-2 bg-white px-4 py-3.5 text-left"
+              className={`cl-door flex items-center gap-3.5 rounded-[22px] border-2 bg-white px-4 py-3.5 text-left ${i < 3 ? 'lg:col-span-2' : i === 4 ? 'sm:col-span-2 lg:col-span-3' : 'lg:col-span-3'}`}
               style={{ borderColor: on ? d.ring : '#e6e8ee', boxShadow: on ? `0 14px 26px -18px ${d.ring}` : undefined }}
             >
               <span className="shrink-0 [&>svg]:h-[52px] [&>svg]:w-[52px]">{d.art}</span>
@@ -400,6 +402,8 @@ export function CodeLab() {
             ) : (
               <Challenges lang={lang} />
             )
+          ) : tab === 'livre' ? (
+            <CodePlayground key={lang} lang={lang} />
           ) : tab === 'pipeline' ? (
             <Pipeline />
           ) : tab === 'entrevista' ? (
@@ -437,7 +441,32 @@ export function JsLogo({ size = 22 }: { size?: number }) {
   )
 }
 
-/* Ilustrações das três portas (animam ao passar o mouse) */
+/* Ilustrações das portas (animam ao passar o mouse) */
+function DoorFree() {
+  return (
+    <svg viewBox="0 0 80 80" width="72" height="72" aria-hidden="true" className="cl-art">
+      <defs>
+        <linearGradient id="cl-f-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#b69cff" /><stop offset="1" stopColor="#6d4ae0" /></linearGradient>
+        <linearGradient id="cl-f-bb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#e6defe" /></linearGradient>
+      </defs>
+      <rect x="4" y="8" width="72" height="68" rx="20" fill="#4f2fb8" />
+      <rect x="4" y="4" width="72" height="68" rx="20" fill="url(#cl-f-bg)" />
+      <ellipse cx="26" cy="16" rx="16" ry="6" fill="#fff" opacity=".22" />
+      <g className="cl-float">
+        <rect x="13" y="22" width="40" height="32" rx="7" fill="#3a2391" opacity=".35" transform="translate(2 3)" />
+        <rect x="13" y="22" width="40" height="32" rx="7" fill="#1d2027" />
+        <rect x="13" y="22" width="40" height="8" rx="4" fill="#2b2f3a" />
+        <circle cx="19" cy="26" r="1.6" fill="#ff5f57" /><circle cx="24" cy="26" r="1.6" fill="#febc2e" /><circle cx="29" cy="26" r="1.6" fill="#28c840" />
+        <path d="M19 36l5 4-5 4" fill="none" stroke="#7ef0b5" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+        <rect className="cl-twk" x="27" y="42" width="11" height="2.6" rx="1.3" fill="#7ef0b5" />
+      </g>
+      <g className="cl-zap">
+        <path d="M46 40h20a6 6 0 0 1 6 6v9a6 6 0 0 1-6 6h-9l-6 5v-5h-5a6 6 0 0 1-6-6v-9a6 6 0 0 1 6-6z" fill="url(#cl-f-bb)" stroke="#fff" strokeWidth="2" />
+        <circle cx="50" cy="50.5" r="2" fill="#6d4ae0" /><circle cx="56" cy="50.5" r="2" fill="#6d4ae0" /><circle cx="62" cy="50.5" r="2" fill="#6d4ae0" />
+      </g>
+    </svg>
+  )
+}
 function DoorChallenge() {
   return (
     <svg viewBox="0 0 80 80" width="72" height="72" aria-hidden="true" className="cl-art">
