@@ -7,7 +7,7 @@ import { Placeholder } from '@tiptap/extensions'
 import { TableKit } from '@tiptap/extension-table'
 import { Bold, Check, Heading1, Heading2, Highlighter, Italic, List, ListOrdered, Quote, ShieldCheck, Strikethrough, WandSparkles, X } from 'lucide-react'
 import { DOMSerializer } from '@tiptap/pm/model'
-import { NoteIssues, issuesKey, findIssue, blockWith, improvePrompt, factPrompt, cleanHtml, type NoteIssue, type IssueKind } from '../lib/noteCheck'
+import { NoteIssues, issuesKey, findIssue, blockWith, improvePrompt, factPrompt, cleanHtml, splitMerged, type NoteIssue, type IssueKind } from '../lib/noteCheck'
 import { AIError, getAI, noteText } from '../lib/ai'
 import { ToolBtn } from './ToolBtn'
 import { uid } from '../db/db'
@@ -172,7 +172,7 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
   }
 
   // ---------- Melhorar o texto ----------
-  const [improve, setImprove] = useState<{ loading: boolean; html?: string; part?: { from: number; to: number } } | null>(null)
+  const [improve, setImprove] = useState<{ loading: boolean; html?: string; part?: { from: number; to: number }; merged?: string[] } | null>(null)
   const runImprove = async () => {
     if (!editor) return
     const { from, to, empty } = editor.state.selection
@@ -189,9 +189,10 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
     try {
       const ai = await getAI()
       if (!ai) throw new AIError('unavailable', 'Melhorar o texto só funciona com o Claude (abra pelo claude.ai).')
-      const out = cleanHtml(await ai.text(improvePrompt(subject?.name ?? '', note.title, html, !!part), { fresh: true }))
+      const raw = splitMerged(await ai.text(improvePrompt(subject?.name ?? '', note.title, html, !!part), { fresh: true }))
+      const out = cleanHtml(raw.html)
       if (!out.trim()) throw new Error()
-      setImprove({ loading: false, html: out, part })
+      setImprove({ loading: false, html: out, part, merged: raw.merged })
     } catch (e) {
       setImprove(null)
       setAiNote(e instanceof AIError ? e.message : 'Não consegui melhorar agora. Tente de novo.')
@@ -386,6 +387,16 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
                 <div className="text-xs text-muted">Confere se ficou do seu jeito. Depois de usar, Ctrl+Z desfaz.</div>
               </div>
             </div>
+            {!!improve.merged?.length && (
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-line bg-[#f8f5ff] px-5 py-2.5 text-xs">
+                <span className="font-bold text-[#6233d6]">Juntei num lugar só:</span>
+                {improve.merged.map((t) => (
+                  <span key={t} className="rounded-full bg-white px-2.5 py-0.5 font-semibold text-ink shadow-sm">
+                    {t}
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="thin-scroll overflow-y-auto px-6 py-4">
               <div className="prose-note" style={{ minHeight: 0 }} dangerouslySetInnerHTML={{ __html: improve.html }} />
             </div>

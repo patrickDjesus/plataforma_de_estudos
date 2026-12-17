@@ -140,6 +140,8 @@ Regras:
 - Corrija erros de português evidentes.
 - Organize ${part ? 'o trecho' : 'por assunto, com subtítulos (h2, e h3 se precisar)'}, parágrafos curtos, <strong> nos termos-chave (sem exagero).
 - Mantenha o tom simples do estudante; frases diretas.
+- JUNTE O MESMO ASSUNTO: ele escreve na ordem em que pensa e às vezes volta a um assunto muitas linhas depois (ex.: fala de mitocôndria no começo, passa por outras coisas e volta na mitocôndria no fim). Leve tudo o que ele escreveu sobre o mesmo assunto para um lugar só, onde o assunto aparece pela primeira vez, numa ordem que faça sentido. Não repita o mesmo fato: se ele escreveu duas vezes, fica a versão mais completa; se a parte nova corrige ou atualiza a antiga, vale a nova. Assuntos diferentes continuam separados.
+- Se juntou algo, a PRIMEIRA linha da resposta é um comentário com os assuntos que juntou: <!--juntei: Mitocôndria; Ciclo de Krebs-->. Se não juntou nada, não escreva o comentário.
 - Mantenha exatamente os trechos <span class="wikilink" data-target="...">...</span> e <mark ...>...</mark> que existirem.
 
 Ferramentas de visualização: use as que deixarem a nota mais fácil de entender e revisar, só quando o conteúdo pedir (não force):
@@ -203,6 +205,18 @@ const ALLOWED: Record<string, string[]> = {
   td: ['colspan', 'rowspan'],
   mark: ['data-color', 'style'],
   span: ['class', 'data-target'],
+}
+
+/** Separa o aviso "juntei: A; B" que a IA põe no começo do HTML melhorado. */
+export function splitMerged(raw: string): { html: string; merged: string[] } {
+  const m = raw.match(/<!--\s*juntei:\s*([\s\S]*?)-->/i)
+  if (!m) return { html: raw, merged: [] }
+  const merged = m[1]
+    .split(/[;\n]/)
+    .map((t) => t.trim())
+    .filter((t) => t && t.length <= 60)
+    .slice(0, 8)
+  return { html: raw.replace(m[0], '').trim(), merged }
 }
 
 /** Limpa o HTML da IA: só as tags e atributos que o editor usa. */
