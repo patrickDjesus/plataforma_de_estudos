@@ -24,7 +24,7 @@ export const HEAT: HeatInfo[] = [
   { lv: 2, name: 'Corrido', tag: 'Pedido maior, chefe com pressa.', bonus: 0.2, color: '#d9a400', from: '#fbbf24', to: '#d97706' },
   { lv: 3, name: 'Pressão', tag: 'Ninguém fala o nome da tabela.', bonus: 0.45, color: '#ea6a12', from: '#fb923c', to: '#c2410c' },
   { lv: 4, name: 'Caos', tag: 'Chefe muda de ideia no meio da frase.', bonus: 0.7, color: '#e0322b', from: '#f87171', to: '#b91c1c' },
-  { lv: 5, name: 'Impossível', tag: 'Áudio de WhatsApp às 23h. Boa sorte.', bonus: 1, color: '#9f1239', from: '#ef4444', to: '#4c0519' },
+  { lv: 5, name: 'Impossível', tag: 'Só o exemplo do resultado. Descubra a regra.', bonus: 1, color: '#9f1239', from: '#ef4444', to: '#4c0519' },
 ]
 
 export const heatOf = (h: number | undefined): HeatInfo => HEAT[Math.max(1, Math.min(5, Math.round(h ?? 1))) - 1]
@@ -89,10 +89,11 @@ const SQL_RULES: Record<HeatLevel, string> = {
 - Armadilhas nos dados: duplicados (a mesma pessoa/coisa em outra linha, com OUTRO id; nunca repita chave primária), IDs órfãos (só em coluna SEM REFERENCES, as chaves estrangeiras ficam ligadas) e datas em formatos misturados.`,
   5: `NÍVEL DE CAOS 5/5 (Impossível):
 - Tudo do nível 4, no máximo.
-- A mensagem parece áudio de WhatsApp transcrito: longa, sem pontuação direito, com assunto que não tem nada a ver (o almoço, o cachorro, a reunião), e a informação que importa escondida no meio.
-- A mesma coisa é chamada de 3 jeitos diferentes entre os pedidos ("cliente", "o pessoal", "a base").
+- PEDIDO POR EXEMPLO: o(a) gerente NÃO explica a consulta. Manda só como o resultado tem que ficar: 2 ou 3 linhas REAIS do resultado certo, uma por linha, no formato "coluna: valor · coluna: valor" (nomes de coluna exatos, na ordem certa), e 1 frase dizendo para que serve. Ele descobre de onde vêm os dados, os filtros, as contas e a ordem olhando o banco.
+- Mensagem CURTA e objetiva: até ~40 palavras fora da amostra. Nada de conversa paralela, história, desabafo ou assunto que não tem a ver com o pedido. Nada de se corrigir no meio (isso é do nível 4).
+- No máximo 1 detalhe que a amostra não mostra, dito numa frase clara (ex.: "só pedidos pagos").
 - Tabelas com nomes ruins de legado (tb_aux_2, cad_cli_final, x_vendas_bkp) misturadas com as boas.
-- Um requisito aparece só numa frase solta ("ah e tira os de teste, aqueles com e-mail @teste").
+- A amostra tem que bater com a "solucao" de verdade (mesmas colunas, mesmos valores, mesma ordem).
 - Mesmo assim: TRAVA DE NÍVEL. Nada de comando que o cargo não usa.`,
 }
 
@@ -116,8 +117,9 @@ const CODE_RULES: Record<HeatLevel, string> = {
 - Uma regra de negócio está só num comentário do código ("Pedro: o caixa não aceita valor negativo") e os testes cobram.`,
   5: `NÍVEL DE CAOS 5/5 (Impossível):
 - Tudo do nível 4, no máximo.
-- As mensagens parecem áudio de WhatsApp transcrito: longas, sem pontuação direito, com assunto aleatório (o almoço, o trânsito, o cliente chato), e o que importa escondido no meio.
-- A mesma coisa tem 3 nomes diferentes entre a mensagem, o código e os comentários.
+- PEDIDO POR EXEMPLO: o gerente NÃO explica a regra. Diz o nome da função e mostra 3 ou 4 exemplos de entrada → saída (pelo menos 1 caso especial), mais 1 frase de para que serve. Ele deduz a regra pelos exemplos. Os exemplos seguem exatamente a "solucao" e os testes.
+- Mensagem CURTA e objetiva: até ~40 palavras fora dos exemplos. Nada de conversa paralela, história ou assunto que não tem a ver. Nada de se corrigir no meio (isso é do nível 4).
+- Os testes escondidos seguem a MESMA regra dos exemplos (nada de regra que não dá para deduzir deles).
 - Arquivo legado bagunçado: o dobro de funções, código morto comentado, dados bem sujos.
 - Mais testes (5) cobrindo bordas.
 - Mesmo assim: TRAVA DE NÍVEL. A função tem nome exato e parâmetros ditos em algum lugar da mensagem, e nada de recurso que o cargo não usa.`,
@@ -142,7 +144,7 @@ export function heatMood(h: number | undefined): string {
   if (lv <= 2) return ''
   if (lv === 3) return 'Você está sob pressão: responda curto, cobrando prazo.'
   if (lv === 4) return 'Você está estressado(a) e com pressa: curto, meio seco, cobrando, sem xingar.'
-  return 'Você está no caos total (prazo estourado, cliente ligando): curto, dramático e cobrando, sem xingar. Pode mandar em 2 mensagens seguidas separadas por quebra de linha.'
+  return 'Você está no limite do prazo: bem curto, direto e cobrando, sem xingar e sem enrolar.'
 }
 
 /** Tempo legível: 45 s, 12 min, 1 h 05. */
