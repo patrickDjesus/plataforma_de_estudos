@@ -639,14 +639,14 @@ function TrainingsTab({ foco, seen, soundStats, errors, today, portraitWait, onO
     base: `${GRAMMAR.length} pontos`,
     fala: '1 min',
     conversa: '6 falas',
-    reconto: '90 s',
+    reconto: 'sem tempo',
     eco: '5 frases',
     sons: sound.short,
     escuta: '5 frases',
     pedacos: `${Object.keys(seen).length}/${CHUNKS.length}`,
     ponte: 'PT → EN',
     retrato: portraitWait ? `em ${portraitWait} d` : `${PORTRAIT_DAYS} dias`,
-    codigo: '90 s',
+    codigo: 'sem tempo',
   }
   return (
     <div className="space-y-4">

@@ -4,7 +4,7 @@ import { ArrowDown, ArrowRight, ArrowUp, Code2, Database, RotateCcw, Shuffle } f
 import { addPhrase, logEnglish, markDoor, noteErrors, noteWords, saveEnglishLevel, savePortrait, usePortraits, useSolvedTasks, useWords, type SolvedTask } from '../db/english'
 import { toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { CODE_SECONDS, PORTRAIT_THEME, cefrIndex, comparePortraits, countWords, explainCodePrompt, makePortrait, overused, parseMisheard, portraitIn, pullLevel, topWords, vocabSize, type Misheard, type Portrait } from '../lib/english'
+import { PORTRAIT_THEME, cefrIndex, comparePortraits, countWords, explainCodePrompt, makePortrait, overused, parseMisheard, portraitIn, pullLevel, topWords, vocabSize, type Misheard, type Portrait } from '../lib/english'
 import { Capybara } from './Capybara'
 import { Spinner } from './Voice'
 import { Btn, Card, Ring } from './ui'
@@ -269,7 +269,7 @@ export function CodeExplainDrill({ level, initialId, onClose }: { level: number;
     <div ref={box} className="space-y-4">
       {code}
       {!spoken ? (
-        <SpeakRecorder key={take} theme="Explain your code: what it does, how and why." seconds={CODE_SECONDS} onDone={(s) => (setSpoken(s), countWords(s.text) >= 5 ? void grade(pick, s) : undefined)} />
+        <SpeakRecorder key={take} theme="Explain your code: what it does, how and why." seconds={0} onDone={(s) => (setSpoken(s), countWords(s.text) >= 5 ? void grade(pick, s) : undefined)} />
       ) : busy ? (
         <div className="flex flex-col items-center py-5">
           <Capybara pose="pensando" size={86} />

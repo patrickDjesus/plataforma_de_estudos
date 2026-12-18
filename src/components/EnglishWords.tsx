@@ -105,7 +105,6 @@ export function ChunksDrill({ level, foco, seen, onClose, onMore }: { level: num
         refetch={() => Promise.resolve(items)}
         saveAll="pedaco"
         kind="pedacos"
-        seconds={60}
         onDone={(r) => {
           setResult(r.verdicts)
           setStep('fim')

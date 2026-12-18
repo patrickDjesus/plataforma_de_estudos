@@ -542,7 +542,7 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
       )}
       {step === 'contar' &&
         (!spoken ? (
-          <SpeakRecorder theme={story.titulo} seconds={90} onDone={(s) => (setSpoken(s), countWords(s.text) >= 5 ? void grade(s) : undefined)} />
+          <SpeakRecorder theme={story.titulo} seconds={0} onDone={(s) => (setSpoken(s), countWords(s.text) >= 5 ? void grade(s) : undefined)} />
         ) : busy ? (
           <div className="flex flex-col items-center py-5">
             <Capybara pose="pensando" size={86} />

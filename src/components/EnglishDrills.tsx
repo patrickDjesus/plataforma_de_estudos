@@ -4,7 +4,7 @@ import type { EnKind, EnPhrase, EnSound } from '../db/types'
 import { addPhrase, logEnglish, markDoor, noteErrors, noteWords, ratePhrase, recentWork } from '../db/english'
 import { getVoice, VOICE_ERRORS, type VoiceEngine } from '../lib/voice'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { STUCK_GAP_MS, pickThemes, type Foco, TRANSLATE_SECONDS, bridgePrompt, cefrIndex, countWords, judgePrompt, localCheck, parseMisheard, parseSound, phraseRating, recallPrompt, speakPrompt, translatePrompt, wpmOf, type Misheard, type Verdict } from '../lib/english'
+import { STUCK_GAP_MS, pickThemes, type Foco, bridgePrompt, cefrIndex, countWords, judgePrompt, localCheck, parseMisheard, parseSound, phraseRating, recallPrompt, speakPrompt, translatePrompt, wpmOf, type Misheard, type Verdict } from '../lib/english'
 import { Capybara } from './Capybara'
 import { Spinner, MicButton } from './Voice'
 import { Btn, Card, Ring } from './ui'
@@ -129,18 +129,17 @@ export function ResultBox({ r, onNext, nextLabel = 'Próxima' }: { r: Shown; onN
  * Tradução relâmpago (também usada pelos Pedaços prontos e pelo treino dos Erros da semana).
  * saveAll: guarda todas no banco (não só as erradas). kind: onde soma no registro do dia.
  */
-export function TranslateDrill({ level, batch, refetch, onDone, saveAll, kind = 'traducao', seconds = TRANSLATE_SECONDS }: { level: number; batch: Promise<TItem[]>; refetch?: () => Promise<TItem[]>; onDone: (r: { verdicts: Verdict[]; seconds: number }) => void; saveAll?: 'pedaco' | 'erros'; kind?: EnKind; seconds?: number }) {
+/** Sem cronômetro (v151: ele pediu); "Não sei" marca travou. */
+export function TranslateDrill({ level, batch, refetch, onDone, saveAll, kind = 'traducao' }: { level: number; batch: Promise<TItem[]>; refetch?: () => Promise<TItem[]>; onDone: (r: { verdicts: Verdict[]; seconds: number }) => void; saveAll?: 'pedaco' | 'erros'; kind?: EnKind }) {
   const [items, setItems] = useState<TItem[] | null>(null)
   const [error, setError] = useState('')
   const [idx, setIdx] = useState(0)
   const [phase, setPhase] = useState<'answer' | 'checking' | 'result'>('answer')
   const [shown, setShown] = useState<Shown | null>(null)
   const [verdicts, setVerdicts] = useState<Verdict[]>([])
-  const [left, setLeft] = useState(seconds)
   const [retry, setRetry] = useState(0)
   const started = useRef(Date.now())
   const total = useRef(0)
-  const hasInput = useRef(false)
 
   useEffect(() => {
     let alive = true
@@ -188,23 +187,6 @@ export function TranslateDrill({ level, batch, refetch, onDone, saveAll, kind = 
     }
   }
 
-  // Cronômetro: acabou o tempo sem resposta = travou
-  useEffect(() => {
-    if (!items || phase !== 'answer') return
-    setLeft(seconds)
-    hasInput.current = false
-    const t0 = Date.now()
-    const t = window.setInterval(() => {
-      const l = Math.max(0, seconds - Math.floor((Date.now() - t0) / 1000))
-      setLeft(l)
-      if (l === 0 && !hasInput.current) {
-        window.clearInterval(t)
-        finish('travou', '', items[idx].en, [])
-      }
-    }, 250)
-    return () => window.clearInterval(t)
-  }, [items, idx, phase]) // eslint-disable-line react-hooks/exhaustive-deps
-
   const next = () => {
     if (idx + 1 >= items!.length) return onDone({ verdicts, seconds: total.current })
     setIdx(idx + 1)
@@ -236,18 +218,12 @@ export function TranslateDrill({ level, batch, refetch, onDone, saveAll, kind = 
     <div>
       <div className="mb-4 flex items-center justify-between gap-3">
         <Dots total={items.length} done={verdicts.length} results={verdicts} />
-        {phase === 'answer' && <span className={`font-display text-sm font-bold tabular-nums ${left <= 10 ? 'text-rose-600' : 'text-muted'}`}>{left}s</span>}
       </div>
-      {phase === 'answer' && (
-        <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-[#eef0f4]">
-          <div className="essential-motion h-full rounded-full transition-[width] duration-300 ease-linear" style={{ width: `${(left / seconds) * 100}%`, background: left <= 10 ? '#e11d48' : EN_COLOR }} />
-        </div>
-      )}
       <p className="mb-4 font-display text-[22px] leading-snug font-bold sm:text-[24px]">{it.pt}</p>
       {phase === 'result' && shown ? (
         <ResultBox r={shown} onNext={next} nextLabel={idx + 1 >= items.length ? 'Continuar' : 'Próxima'} />
       ) : (
-        <SayIt key={idx} disabled={phase === 'checking'} onInput={(h) => (hasInput.current = h)} onSubmit={check} onSkip={() => finish('travou', '', it.en, [])} />
+        <SayIt key={idx} disabled={phase === 'checking'} onSubmit={check} onSkip={() => finish('travou', '', it.en, [])} />
       )}
       {phase === 'checking' && (
         <p className="mt-2 flex items-center gap-2 text-sm text-muted">
@@ -329,7 +305,7 @@ export interface Spoken {
   typed: boolean
 }
 
-/** Grava 1 minuto de fala (ou de escrita, sem microfone) e conta as travadas. */
+/** Grava a fala (ou escrita, sem microfone) e conta as travadas. `seconds` 0 = sem limite: vai até ele parar (teto de 5 min). */
 export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { theme: string; seconds?: number; onDone: (r: Spoken) => void; onShuffle?: () => void }) {
   const [engine, setEngine] = useState<VoiceEngine | null | undefined>(undefined)
   const [typed, setTyped] = useState(false)
@@ -341,6 +317,7 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
   const [msg, setMsg] = useState('')
   const [hearing, setHearing] = useState(false)
   const r = useRef({ start: 0, last: 0, gap: false, stuck: 0, finals: '', partial: '', done: false, typedText: '' })
+  const limit = seconds || 300
 
   useEffect(() => {
     void getVoice().then((e) => {
@@ -353,7 +330,7 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
     if (r.current.done) return
     r.current.done = true
     const text = typed ? r.current.typedText : `${r.current.finals} ${r.current.partial}`.trim()
-    onDone({ text, seconds: Math.min(seconds, (Date.now() - r.current.start) / 1000), stuck: r.current.stuck, typed })
+    onDone({ text, seconds: Math.min(limit, (Date.now() - r.current.start) / 1000), stuck: r.current.stuck, typed })
   }
 
   // relógio e travadas
@@ -370,7 +347,7 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
         r.current.stuck++
         setStuck(r.current.stuck)
       }
-      if (el >= seconds) {
+      if (el >= limit) {
         window.clearInterval(t)
         if (typed) end()
         else {
@@ -429,13 +406,14 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
   }
 
   const left = Math.max(0, Math.ceil(seconds - elapsed))
+  const free = !seconds
   const wc = countWords(`${finals} ${partial}`)
   // microfone vivo: anel pulsa e o contador pula a cada palavra nova
   const ring = (
     <div className="relative shrink-0">
       {state === 'rec' && wc > 0 && <span key={wc} className="mic-ping pointer-events-none absolute inset-1 rounded-full" />}
-      <Ring value={state === 'idle' ? 1 : left / seconds} size={128} stroke={10} color={left <= 10 && state !== 'idle' ? '#e11d48' : EN_COLOR}>
-        <span className="font-display text-3xl font-extrabold tabular-nums">{state === 'idle' ? seconds : left}</span>
+      <Ring value={free ? 1 : state === 'idle' ? 1 : left / seconds} size={128} stroke={10} color={!free && left <= 10 && state !== 'idle' ? '#e11d48' : EN_COLOR}>
+        <span className="font-display text-3xl font-extrabold tabular-nums">{free ? Math.floor(elapsed) : state === 'idle' ? seconds : left}</span>
         <span className="text-[11px] font-bold text-muted">seg</span>
       </Ring>
     </div>
