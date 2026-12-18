@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, FolderOpen, Gavel, Lightbulb, Lock, NotebookPen, Play, Search, X } from 'lucide-react'
+import { CheckCircle2, FolderOpen, Gavel, Lightbulb, Lock, NotebookPen, Play, Search, Users, X } from 'lucide-react'
 import { AIError } from '../lib/ai'
 import { checkSql, type Verdict } from '../lib/sqlEngine'
 import { buildCaso } from '../lib/sqlArcadeBuild'
@@ -11,7 +11,7 @@ import { confetti, playSfx } from '../lib/sfx'
 import { askConfirm } from './confirm'
 import { Capybara } from './Capybara'
 import { SqlBench } from './SqlBench'
-import { ArcBtn, ArcLoading, BackToHub, LEVEL_HINT, LevelPick } from './SqlArcadeKit'
+import { ArcBtn, ArcHero, ArcLoading, BackToHub, StartBtn } from './SqlArcadeKit'
 
 const C = { from: '#fbbf24', to: '#b45309', ink: '#92400e' }
 const SAVE = 'mendonca-caso-atual'
@@ -83,34 +83,47 @@ export function SqlCaso({ onBack }: { onBack: () => void }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <BackToHub onBack={phase === 'play' ? () => setPhase('menu') : onBack} label={phase === 'play' ? 'Casos' : 'Banco de dados'} />
-        <h2 className="font-display text-2xl font-extrabold text-ink">Caso SQL</h2>
+        {phase !== 'menu' && <h2 className="font-display text-2xl font-extrabold text-ink">Caso SQL</h2>}
       </div>
       {phase === 'menu' && (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="rounded-[26px] border border-line bg-gradient-to-br from-[#fff8e6] to-white p-6">
-            <p className="max-w-xl text-[15px] leading-relaxed font-semibold text-slate-700">Alguma coisa aconteceu na empresa. Investigue o banco com SQL, ache as pistas e acuse o culpado. São 2 chances de acusar.</p>
-            {save && !save.prog.done && (
-              <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-white p-3">
-                <FolderOpen size={22} className="text-amber-600" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-display font-extrabold text-ink">{save.data.titulo}</div>
-                  <div className="text-[12px] font-semibold text-muted">
-                    {save.prog.solved.length} de {save.data.pistas.length} pistas · {ARC_LEVELS[save.data.level].name}
+          <ArcHero
+            title="Caso SQL"
+            from="#334155"
+            to="#0b1120"
+            ink={C.ink}
+            pose="pensando"
+            chips={[
+              { icon: Search, label: '5 pistas' },
+              { icon: Users, label: '4 suspeitos' },
+              { icon: Gavel, label: '2 acusações' },
+            ]}
+            level={level}
+            setLevel={setLevel}
+            err={err}
+            extra={
+              save &&
+              !save.prog.done && (
+                <div className="flex max-w-md items-center gap-3 rounded-2xl border border-white/15 bg-white/[.08] p-3">
+                  <FolderOpen size={22} className="shrink-0 text-amber-300" />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-display font-extrabold">{save.data.titulo}</div>
+                    <div className="text-[12px] font-semibold text-white/65">
+                      {save.prog.solved.length}/{save.data.pistas.length} pistas · {ARC_LEVELS[save.data.level].name}
+                    </div>
                   </div>
+                  <ArcBtn from={C.from} to={C.to} onClick={() => setPhase('play')}>
+                    Continuar
+                  </ArcBtn>
                 </div>
-                <ArcBtn from={C.from} to={C.to} onClick={() => setPhase('play')}>
-                  Continuar
-                </ArcBtn>
-              </div>
-            )}
-            <div className="mt-6 mb-2 text-[12px] font-extrabold tracking-wider text-muted uppercase">Nível dos comandos</div>
-            <LevelPick value={level} onChange={setLevel} color={C.ink} />
-            <p className="mt-2 text-[12.5px] text-muted">{LEVEL_HINT[level]} Não mexe no seu cargo.</p>
-            {err && <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[13px] font-semibold text-rose-700">{err}</p>}
-            <ArcBtn from={C.from} to={C.to} size="lg" className="mt-5" onClick={open}>
-              <Search size={17} /> Abrir caso novo
-            </ArcBtn>
-          </div>
+              )
+            }
+            action={
+              <StartBtn onClick={open}>
+                <Search size={17} /> Abrir caso novo
+              </StartBtn>
+            }
+          />
           <CaseFiles runs={runs} />
         </div>
       )}

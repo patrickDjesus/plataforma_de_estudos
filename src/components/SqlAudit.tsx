@@ -11,7 +11,7 @@ import { confetti, playSfx } from '../lib/sfx'
 import { askConfirm } from './confirm'
 import { Capybara } from './Capybara'
 import { SqlBench } from './SqlBench'
-import { ArcBtn, ArcLoading, BackToHub, LEVEL_HINT, LevelPick, fmtMs } from './SqlArcadeKit'
+import { ArcHero, ArcLoading, BackToHub, StartBtn, fmtMs } from './SqlArcadeKit'
 
 const C = { from: '#f87171', to: '#991b1b', ink: '#991b1b' }
 const SAVE = 'mendonca-auditoria-atual'
@@ -87,33 +87,41 @@ export function SqlAudit({ onBack }: { onBack: () => void }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <BackToHub onBack={onBack} />
-        <h2 className="font-display text-2xl font-extrabold" style={{ color: C.ink }}>
-          Auditoria da semana
-        </h2>
+        {phase !== 'menu' && (
+          <h2 className="font-display text-2xl font-extrabold" style={{ color: C.ink }}>
+            Auditoria da semana
+          </h2>
+        )}
       </div>
       {phase === 'menu' && (
-        <div className="rounded-[26px] border border-line bg-gradient-to-br from-[#fff1f1] to-white p-6">
-          <p className="max-w-2xl text-[15px] leading-relaxed font-semibold text-slate-700">
-            Um banco grande e sujo e 5 perguntas da diretoria. 30 minutos. Acertar {AUDIT_PASS} paga {brl(300)} (× nível); menos que isso paga {brl(40)} por acerto. {AUDIT_TRIES} tentativas por semana, vale a melhor.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2 text-[12.5px] font-bold">
-            <span className="rounded-full bg-white px-3 py-1.5 text-slate-600 ring-1 ring-line">Tentativas: {st.left} de {AUDIT_TRIES}</span>
-            {st.best && (
-              <span className={`rounded-full px-3 py-1.5 ${st.best.won ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+        <ArcHero
+          title="Auditoria da semana"
+          from="#ef4444"
+          to="#7f1d1d"
+          ink={C.ink}
+          pose="estudando"
+          chips={[
+            { icon: FileWarning, label: '5 perguntas' },
+            { icon: Clock, label: '30 min' },
+            { icon: CheckCircle2, label: `${AUDIT_PASS} acertos: ${brl(300)}×nível` },
+            { icon: Flag, label: `${st.left}/${AUDIT_TRIES} tentativas` },
+          ]}
+          extra={
+            st.best && (
+              <span className="inline-flex rounded-full bg-white px-3 py-1.5 text-[12.5px] font-extrabold" style={{ color: st.best.won ? '#047857' : '#b45309' }}>
                 Melhor: {st.best.hits}/{st.best.total} · {brl(st.best.pay)}
               </span>
-            )}
-          </div>
-          <div className="mt-6 mb-2 text-[12px] font-extrabold tracking-wider text-muted uppercase">Nível dos comandos</div>
-          <div className="max-w-xl">
-            <LevelPick value={level} onChange={setLevel} color={C.ink} />
-          </div>
-          <p className="mt-2 text-[12.5px] text-muted">{LEVEL_HINT[level]}</p>
-          {err && <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[13px] font-semibold text-rose-700">{err}</p>}
-          <ArcBtn from={C.from} to={C.to} size="lg" className="mt-5" onClick={begin} disabled={st.left <= 0}>
-            <Play size={17} fill="currentColor" /> {st.left > 0 ? 'Começar auditoria' : 'Volta na segunda'}
-          </ArcBtn>
-        </div>
+            )
+          }
+          level={level}
+          setLevel={setLevel}
+          err={err}
+          action={
+            <StartBtn onClick={begin} disabled={st.left <= 0}>
+              <Play size={17} fill="currentColor" /> {st.left > 0 ? 'Começar auditoria' : 'Volta na segunda'}
+            </StartBtn>
+          }
+        />
       )}
       {phase === 'loading' && <ArcLoading text="Juntando a papelada..." pose="pensando" color={C.ink} />}
       {phase === 'play' && save && <AuditGame save={save} onChange={update} onFinish={finish} />}

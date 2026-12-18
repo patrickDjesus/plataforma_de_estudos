@@ -11,7 +11,7 @@ import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { Capybara } from './Capybara'
 import { SqlBench } from './SqlBench'
 import { ResultGrid } from './SqlLab'
-import { ArcBtn, ArcLoading, BackToHub, LEVEL_HINT, LevelPick, fmtMs } from './SqlArcadeKit'
+import { ArcBtn, ArcHero, ArcLoading, BackToHub, StartBtn, fmtMs } from './SqlArcadeKit'
 
 const C = { from: '#a78bfa', to: '#6d28d9', ink: '#6d28d9' }
 const LEVEL_PREF = 'mendonca-turno-nivel'
@@ -62,28 +62,35 @@ export function SqlTurno({ onBack }: { onBack: () => void }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
         <BackToHub onBack={onBack} />
-        <h2 className="font-display text-2xl font-extrabold" style={{ color: C.ink }}>
-          Turno ao vivo
-        </h2>
+        {phase !== 'menu' && (
+          <h2 className="font-display text-2xl font-extrabold" style={{ color: C.ink }}>
+            Turno ao vivo
+          </h2>
+        )}
       </div>
       {phase === 'menu' && (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="rounded-[26px] border border-line bg-gradient-to-br from-[#f5f0ff] to-white p-6">
-            <p className="max-w-xl text-[15px] leading-relaxed font-semibold text-slate-700">Os pedidos chegam numa fila, cada um com prazo. Entregue de primeira para subir o combo. Atrasou 3 vezes, o turno acaba.</p>
-            <ul className="mt-4 grid gap-2 text-[13.5px] font-semibold text-slate-600 sm:grid-cols-2">
-              <li className="flex items-center gap-2"><Flame size={16} className="text-orange-500" /> Combo até ×3 nos pontos</li>
-              <li className="flex items-center gap-2"><Sparkles size={16} className="text-violet-500" /> A cada 3 entregas, 1 carta boa</li>
-              <li className="flex items-center gap-2"><Heart size={16} className="text-rose-500" /> 3 vidas: pedido atrasado tira 1</li>
-              <li className="flex items-center gap-2"><Zap size={16} className="text-amber-500" /> Cada onda chega mais rápido</li>
-            </ul>
-            <div className="mt-6 mb-2 text-[12px] font-extrabold tracking-wider text-muted uppercase">Nível dos comandos</div>
-            <LevelPick value={level} onChange={setLevel} color={C.ink} />
-            <p className="mt-2 text-[12.5px] text-muted">{LEVEL_HINT[level]} Não mexe no seu cargo.</p>
-            {err && <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-[13px] font-semibold text-rose-700">{err}</p>}
-            <ArcBtn from={C.from} to={C.to} size="lg" className="mt-5" onClick={begin}>
-              <Play size={17} fill="currentColor" /> Começar turno
-            </ArcBtn>
-          </div>
+          <ArcHero
+            title="Turno ao vivo"
+            from="#8b5cf6"
+            to="#4c1d95"
+            ink={C.ink}
+            pose="focado"
+            chips={[
+              { icon: Flame, label: 'Combo ×3' },
+              { icon: Heart, label: '3 vidas' },
+              { icon: Sparkles, label: 'Carta a cada 3' },
+              { icon: Zap, label: 'Ondas mais rápidas' },
+            ]}
+            level={level}
+            setLevel={setLevel}
+            err={err}
+            action={
+              <StartBtn onClick={begin}>
+                <Play size={17} fill="currentColor" /> Começar turno
+              </StartBtn>
+            }
+          />
           <TurnoRecords runs={runs} />
         </div>
       )}
