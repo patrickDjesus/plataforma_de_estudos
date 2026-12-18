@@ -490,6 +490,47 @@ function Beak({ kind }: { kind: Mouth }) {
 }
 
 /** Asa com penas em degraus e pintinhas brancas (marca da buraqueira). */
+/** Asas de boxe: a direita dá o jab (asa estica, luva vai junto), a esquerda fica na guarda. */
+function BoxeWings() {
+  const glove = (cx: number, cy: number, flip = false) => (
+    <g transform={flip ? `translate(${cx * 2} 0) scale(-1 1)` : undefined}>
+      <ellipse cx={cx} cy={cy} rx="17" ry="15.5" fill="url(#bx-glove)" stroke="#7f1d1d" strokeWidth="1.5" />
+      <path d={`M${cx - 6} ${cy + 9} q-9 -2 -9 -10 q2 -5 8 -3`} fill="url(#bx-glove)" stroke="#7f1d1d" strokeWidth="1.5" />
+      <path d={`M${cx - 6} ${cy - 9} q8 -4 14 2`} stroke="#fff" strokeOpacity=".55" strokeWidth="3" fill="none" strokeLinecap="round" />
+    </g>
+  )
+  return (
+    <>
+      <defs>
+        <radialGradient id="bx-glove" cx=".38" cy=".32" r=".75">
+          <stop offset="0" stopColor="#ff8a8a" />
+          <stop offset=".5" stopColor="#e11d2e" />
+          <stop offset="1" stopColor="#8f0d17" />
+        </radialGradient>
+      </defs>
+      {/* guarda: asa esquerda dobrada com a luva na frente do peito */}
+      <g className="bx-guard">
+        <path d="M58 112 Q32 132 40 160 Q48 174 66 166 Q58 154 62 142 Q60 126 64 116 Z" fill={C.wing} />
+        <circle cx="46" cy="138" r="2.6" fill="#f3e6cf" opacity=".85" />
+        <circle cx="48" cy="152" r="2.6" fill="#f3e6cf" opacity=".85" />
+        <rect x="58" y="146" width="10" height="22" rx="3" fill="#f8fafc" transform="rotate(-20 63 157)" />
+        {glove(76, 152, true)}
+      </g>
+      {/* jab: asa direita sai do ombro até a luva */}
+      <g className="bx-arm" style={{ transformOrigin: '138px 130px' }}>
+        <path d="M136 110 Q166 106 190 116 L192 142 Q166 150 142 152 Q150 140 144 132 Z" fill={C.wing} />
+        <path d="M150 150 q4 6 10 4 M164 148 q4 6 10 3 M177 145 q4 5 9 2" stroke={C.wing} strokeWidth="5" strokeLinecap="round" fill="none" />
+        <circle cx="160" cy="122" r="2.6" fill="#f3e6cf" opacity=".85" />
+        <circle cx="174" cy="126" r="2.6" fill="#f3e6cf" opacity=".85" />
+      </g>
+      <g className="bx-fist">
+        <rect x="184" y="115" width="10" height="28" rx="3" fill="#f8fafc" />
+        {glove(206, 129)}
+      </g>
+    </>
+  )
+}
+
 function Wing({ d, dots }: { d: string; dots: [number, number][] }) {
   return (
     <g>
@@ -573,7 +614,7 @@ function useAlive(ref: React.RefObject<SVGSVGElement | null>, enabled: boolean) 
 }
 
 
-export function Capybara({ pose = 'acenando', size = 120, className = '', alive = true, outfit }: { pose?: CapiPose; size?: number; className?: string; alive?: boolean; outfit?: Outfit }) {
+export function Capybara({ pose = 'acenando', size = 120, className = '', alive = true, outfit, boxe = false }: { pose?: CapiPose; size?: number; className?: string; alive?: boolean; outfit?: Outfit; boxe?: boolean }) {
   const p = POSE[pose]
   const global = useOutfit()
   const wear = outfit ?? global
@@ -588,7 +629,7 @@ export function Capybara({ pose = 'acenando', size = 120, className = '', alive 
   const mouth: Mouth = yawn ? 'aberta' : p.mouth
 
   return (
-    <svg ref={ref} width={size} height={size * 1.08} viewBox="0 -14 200 230" className={`capi capi-alive ${className}`} role="img" aria-label={`Mendi, a coruja, ${pose}`}>
+    <svg ref={ref} width={size} height={size * 1.08} viewBox="0 -14 200 230" className={`capi capi-alive ${className}`} style={boxe ? { overflow: 'visible' } : undefined} role="img" aria-label={`Mendi, a coruja, ${pose}`}>
       <defs>
         <linearGradient id="capi-hat" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#ff5d8f" />
@@ -672,7 +713,9 @@ export function Capybara({ pose = 'acenando', size = 120, className = '', alive 
 
         {wear.roupa === 'moletom' && <Hoodie />}
         {/* asa esquerda */}
-        {holdsBook ? (
+        {boxe ? (
+          <BoxeWings />
+        ) : holdsBook ? (
           <Wing d="M56 118 Q36 140 52 170 Q62 178 70 170 Q60 158 64 150 Q58 140 62 124 Z" dots={[[50, 140], [54, 156]]} />
         ) : (
           <g className="owl-wing-l">
@@ -695,7 +738,7 @@ export function Capybara({ pose = 'acenando', size = 120, className = '', alive 
         )}
 
         {/* asa direita */}
-        {holdsBook ? (
+        {boxe ? null : holdsBook ? (
           <Wing d="M144 118 Q164 140 148 170 Q138 178 130 170 Q140 158 136 150 Q142 140 138 124 Z" dots={[[150, 140], [146, 156]]} />
         ) : waving ? (
           <g className="capi-wave">

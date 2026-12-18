@@ -16,10 +16,10 @@ const W = 260
 const H = 520
 const TOP = -70
 
-const owl = (pose: CapiPose, x: number, y: number, size = 156, cls = '') => (
+const owl = (pose: CapiPose, x: number, y: number, size = 156, cls = '', boxe = false) => (
   <g transform={`translate(${x} ${y})`}>
     <g className={cls}>
-      <Capybara pose={pose} size={size} />
+      <Capybara pose={pose} size={size} boxe={boxe} />
     </g>
   </g>
 )
@@ -91,12 +91,6 @@ const treinoArt = (
 )
 const treinoFront = (
   <>
-    {/* luva que soca */}
-    <g className="tr-glove">
-      <rect x="120" y="356" width="24" height="16" rx="5" fill="#f8fafc" />
-      <ellipse cx="156" cy="362" rx="20" ry="17" fill="url(#sh-t-glove)" />
-      <path d="M146 352 q8 -6 18 0" stroke="#fff" strokeOpacity=".45" strokeWidth="3" fill="none" strokeLinecap="round" />
-    </g>
     {/* cordas na frente */}
     <path d="M0 392 H260" stroke="#ef4444" strokeWidth="6" />
     <path d="M0 418 H260" stroke="#f8fafc" strokeWidth="6" />
@@ -262,16 +256,24 @@ const casoArt = (
     <rect y="372" width={W} height="148" fill="#1e293b" />
     <path d="M0 400 H260 M0 436 H260 M0 478 H260" stroke="#fff" strokeOpacity=".05" strokeWidth="2" />
     {/* contorno de giz do corpo */}
-    <g transform="translate(-8 -16)">
-    <g className="cs-chalk" fill="none" stroke="#f8fafc" strokeWidth="3" strokeDasharray="7 5" strokeLinecap="round" strokeLinejoin="round">
-      <ellipse cx="204" cy="414" rx="17" ry="11" />
-      <path d="M190 422 C176 428 168 438 162 452 L134 448 L128 456 L158 464 C150 478 140 490 126 500 L134 508 C150 498 164 488 176 474 C180 486 188 500 198 512 L208 506 C200 494 194 480 192 466 C204 464 222 470 240 482 L246 474 C228 460 212 452 200 446 C208 440 216 432 220 424" />
-    </g>
+    <g transform="translate(174 438) scale(1 .8) rotate(-78) scale(.9) translate(-50 -76)">
+      <path
+        className="cs-chalk"
+        d="M44 30 L36 33 L16 6 Q12 0 6 4 Q2 10 8 14 L28 46 L30 88 L18 140 Q16 152 28 150 L44 106 Q50 100 56 106 L68 148 Q78 154 80 142 L70 88 L72 54 L94 78 Q104 80 100 68 L72 38 L62 33 L56 30 A15 15 0 1 0 44 30 Z"
+        fill="#f8fafc"
+        fillOpacity=".04"
+        stroke="#f8fafc"
+        strokeWidth="3"
+        strokeDasharray="7 5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
     </g>
     {/* marcadores de prova */}
     {[
       [70, 470, '1'],
-      [236, 432, '2'],
+      [244, 404, '2'],
     ].map(([x, y, n]) => (
       <g key={String(n)} transform={`translate(${x} ${y})`}>
         <path d="M-9 12 L0 -10 L9 12 Z" fill="#facc15" stroke="#a16207" strokeWidth="1.5" />
@@ -303,7 +305,7 @@ const casoFront = (
 
 type Door = { id: Exclude<HubDoor, 'auditoria'>; title: string; tag: string; sky: string; ink: string; back: ReactNode; front: ReactNode; owl: ReactNode }
 const DOORS: Door[] = [
-  { id: 'treino', title: 'Treino', tag: 'Desafios, Empresarial e Terminal livre.', sky: '#c2321f', ink: '#c2321f', back: treinoArt, front: treinoFront, owl: owl('focado', 8, 268, 150, 'tr-punch') },
+  { id: 'treino', title: 'Treino', tag: 'Desafios, Empresarial e Terminal livre.', sky: '#c2321f', ink: '#c2321f', back: treinoArt, front: treinoFront, owl: owl('focado', 10, 250, 150, 'tr-punch', true) },
   { id: 'turno', title: 'Turno', tag: 'Pedidos ao vivo, com prazo e combo.', sky: '#3b1d8f', ink: '#6d28d9', back: turnoArt, front: turnoFront, owl: owl('focado', 30, 262, 150) },
   { id: 'caso', title: 'Caso SQL', tag: 'Investigue o banco e ache o culpado.', sky: '#0b1120', ink: '#92400e', back: casoArt, front: casoFront, owl: owl('pensando', -4, 262, 150, 'cs-lean') },
 ]
