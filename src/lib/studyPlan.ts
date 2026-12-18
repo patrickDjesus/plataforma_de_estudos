@@ -47,3 +47,36 @@ export function splitStudy(sessions: Pick<Session, 'blockId' | 'subjectId' | 'se
   }
   return { plan, extra, extras: [...extras.values()].sort((a, b) => b.seconds - a.seconds) }
 }
+
+type ProgSession = Pick<Session, 'blockId' | 'subjectId' | 'seconds' | 'startedAt'>
+type ProgBlock = Pick<Block, 'id' | 'date' | 'kind' | 'subjectId' | 'done' | 'start' | 'end'>
+
+/**
+ * Quanto da meta do dia já foi feito (segundos). É a mesma conta na pílula do topo e no calendário:
+ * por matéria do plano vale o maior entre o tempo cronometrado e os blocos marcados como feitos
+ * (marcar o bloco = estudou ele inteiro, mesmo fora do site). Tempo sem matéria soma por fora.
+ */
+export function planProgress(sessions: ProgSession[], blocks: ProgBlock[], day: string, live?: { subjectId?: string; seconds: number }) {
+  const planned = plannedSubjects(blocks, day)
+  const byId = new Map(blocks.map((b) => [b.id, b]))
+  const real = new Map<string, number>()
+  let loose = 0
+  const add = (subject: string | undefined, sec: number) => {
+    if (!subject) loose += sec
+    else real.set(subject, (real.get(subject) ?? 0) + sec)
+  }
+  for (const s of sessions) {
+    if (toISODate(new Date(s.startedAt)) !== day || !inPlan(s, planned)) continue
+    add(s.subjectId ?? (s.blockId ? byId.get(s.blockId)?.subjectId : undefined), s.seconds)
+  }
+  if (live && live.seconds > 0 && (!live.subjectId || planned.has(live.subjectId))) add(live.subjectId, live.seconds)
+  const marked = new Map<string, number>()
+  for (const b of blocks) {
+    if (b.date !== day || !b.done || !(b.kind === 'study' || b.kind === 'revisao')) continue
+    const k = b.subjectId ?? ''
+    marked.set(k, (marked.get(k) ?? 0) + (b.end - b.start) * 60)
+  }
+  let total = loose - Math.min(loose, marked.get('') ?? 0) + (marked.get('') ?? 0)
+  for (const k of new Set([...real.keys(), ...marked.keys()])) if (k) total += Math.max(real.get(k) ?? 0, marked.get(k) ?? 0)
+  return total
+}

@@ -5,7 +5,7 @@ import { db } from '../db/db'
 import { useTimer } from '../db/hooks'
 import { currentWeekId, elapsedOf, pauseTimer, resumeTimer, stopTimer } from '../db/repo'
 import { useLiveActivity } from '../db/activity'
-import { inPlan, plannedSubjects, splitStudy } from '../lib/studyPlan'
+import { inPlan, planProgress, plannedSubjects, splitStudy } from '../lib/studyPlan'
 import { showMascot } from '../lib/mascotBus'
 import { toISODate } from '../lib/dates'
 import { fmtClock, fmtDuration } from '../lib/dates'
@@ -31,7 +31,7 @@ async function stopChecked(markDone: boolean, elapsed: number, block?: Block) {
 const LIVE_NAME: Record<ActivitySource, string> = { rush: 'Rush', simulado: 'Simulado', codigo: 'Código', banco: 'Banco', recuperacao: 'Recuperação', ingles: 'Inglês' }
 
 /** Tempo estudado hoje (sessões + o que o relógio automático ainda não gravou) e a meta do dia. */
-function useToday(extra: number) {
+function useToday(extra: number, timer?: { blockId?: string; subjectId?: string }) {
   const live = useLiveActivity()
   const today = toISODate(new Date())
   const data = useLiveQuery(async () => {
@@ -46,12 +46,14 @@ function useToday(extra: number) {
     const split = splitStudy(sessions, blocks)
     const dayIdx = (new Date().getDay() + 6) % 7
     const goal = week?.dailyMinutes ? (week.dailyMinutes[dayIdx] ?? 0) * 60 : blocks.filter((b) => b.kind === 'study' || b.kind === 'revisao').reduce((a, b) => a + (b.end - b.start) * 60, 0)
-    return { done: split.plan, extra: split.extra, goal, planned: plannedSubjects(blocks, today) }
+    return { sessions, blocks, extra: split.extra, goal, planned: plannedSubjects(blocks, today) }
   }, [today])
   const running = live.active ? Math.min(6, (Date.now() - live.at) / 1000) : 0
   const liveExtra = !!data && !inPlan({ subjectId: live.subjectId }, data.planned)
   const now = live.pending + running
-  const done = (data?.done ?? 0) + (liveExtra ? 0 : now) + extra
+  // Mesma conta do calendário: bloco marcado vale inteiro, cronometrado vale o que passou
+  const withTimer = data && extra > 0 ? [...data.sessions, { blockId: timer?.blockId ?? 'cronometro', subjectId: timer?.subjectId, seconds: extra, startedAt: Date.now() }] : (data?.sessions ?? [])
+  const done = data ? planProgress(withTimer, data.blocks, today, liveExtra ? undefined : { subjectId: live.subjectId, seconds: now }) : 0
   return { done, extra: (data?.extra ?? 0) + (liveExtra ? now : 0), liveExtra, goal: data?.goal ?? 0, live }
 }
 
@@ -69,7 +71,7 @@ export function TimerPill() {
   const goal = block ? (block.end - block.start) * 60 : 0
   const progress = goal ? Math.min(1, (elapsed + (block?.studiedSeconds ?? 0)) / goal) : timer ? 1 : 0
   const running = !!timer?.startedAt
-  const today = useToday(timer ? elapsed : 0)
+  const today = useToday(timer ? elapsed : 0, timer ?? undefined)
   const counting = !timer && today.live.active
   const dayProgress = today.goal ? Math.min(1, today.done / today.goal) : 0
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inPlan, plannedSubjects, splitStudy } from './studyPlan'
+import { inPlan, planProgress, plannedSubjects, splitStudy } from './studyPlan'
 import { mergeTopics } from '../db/activity'
 
 const day = '2026-12-14'
@@ -37,5 +37,20 @@ describe('estudo do plano × extra', () => {
   it('assuntos da sessão: sem repetir, os mais recentes no fim, no máximo 8', () => {
     expect(mergeTopics(['a', 'b'], ['a', ' c '])).toEqual(['b', 'a', 'c'])
     expect(mergeTopics([], 'abcdefghij'.split(''))).toHaveLength(8)
+  })
+})
+
+describe('planProgress', () => {
+  const day = '2026-12-18'
+  const at = new Date(`${day}T10:00:00`).getTime()
+  const blk = (id: string, subjectId: string, min: number, done: boolean) => ({ id, date: day, kind: 'study' as const, subjectId, done, start: 600, end: 600 + min })
+  it('bloco marcado vale inteiro; cronometrado a mais também conta', () => {
+    const blocks = [blk('a', 'ed', 50, true), blk('b', 'ed', 70, true)]
+    expect(planProgress([{ subjectId: 'ed', seconds: 100 * 60, startedAt: at }], blocks, day)).toBe(120 * 60)
+    expect(planProgress([{ subjectId: 'ed', seconds: 130 * 60, startedAt: at }], blocks, day)).toBe(130 * 60)
+  })
+  it('extra não entra e tempo ao vivo soma', () => {
+    const blocks = [blk('a', 'ed', 50, false)]
+    expect(planProgress([{ subjectId: 'pt', seconds: 600, startedAt: at }], blocks, day, { subjectId: 'ed', seconds: 60 })).toBe(60)
   })
 })

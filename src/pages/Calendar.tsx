@@ -15,9 +15,9 @@ import { SceneBanner, weekScene } from '../components/Scenes'
 import { SubjectIcon } from '../components/SubjectIcon'
 import { Capybara } from '../components/Capybara'
 import { useTimer } from '../db/hooks'
-import type { Subject, Topic } from '../db/types'
+import type { Session, Subject, Topic } from '../db/types'
 import { Fx } from '../components/Fx'
-import { splitStudy, type ExtraStudy } from '../lib/studyPlan'
+import { planProgress, splitStudy, type ExtraStudy } from '../lib/studyPlan'
 
 const PPM = 0.85 // pixels por minuto
 const SNAP = 15
@@ -230,6 +230,7 @@ export function CalendarPage() {
             todayIso={todayIso}
             blocks={blocks}
             extras={extras}
+            sessions={weekSessions}
             subjects={subjects}
             topicMap={topicMap}
             onOpen={setSelected}
@@ -387,6 +388,7 @@ function CardsView({
   todayIso,
   blocks,
   extras,
+  sessions,
   subjects,
   topicMap,
   onOpen,
@@ -397,6 +399,7 @@ function CardsView({
   todayIso: string
   blocks: Block[]
   extras: ExtraStudy[]
+  sessions: Session[]
   subjects: Map<string, Subject>
   topicMap: Map<string, Topic>
   onOpen: (b: Block) => void
@@ -437,7 +440,7 @@ function CardsView({
               <div className="pt-1 pb-1.5 text-center">
                 <div className={`text-[11px] font-bold tracking-wider ${isToday ? 'text-brand' : 'text-muted'}`}>{['SEGUNDA', 'TERÇA', 'QUARTA', 'QUINTA', 'SEXTA', 'SÁBADO', 'DOMINGO'][i]}</div>
                 <div className={`mx-auto mt-1 w-fit rounded-full px-2.5 py-0.5 text-sm font-bold tabular-nums ${isToday ? 'bg-brand text-white' : ''}`}>{fmtDayMonth(date)}</div>
-                {dailyMinutes && <DayGoal goal={dailyMinutes[i] ?? 0} done={list.filter((b) => b.done && (b.kind === 'study' || b.kind === 'revisao')).reduce((a, b) => a + (b.end - b.start), 0)} />}
+                {dailyMinutes && <DayGoal goal={dailyMinutes[i] ?? 0} done={Math.floor(planProgress(sessions, blocks, date) / 60)} />}
                 {extraDay[i].length > 0 && <div className="mt-1 text-[11px] font-bold text-sky-600 tabular-nums">+{fmtDuration(extraDay[i].reduce((a, e) => a + e.seconds, 0))} extra</div>}
               </div>
               {list.map((b) => {
