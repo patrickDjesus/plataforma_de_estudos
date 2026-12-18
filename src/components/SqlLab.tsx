@@ -17,6 +17,11 @@ import { Countdown, RichText, TimeLimitPicker, WeakChips } from './CodeLab'
 import { CareerCard, useCareer } from './CareerCard'
 import { ROLES, SQL_LEVEL, deliveryScore, type Role } from '../lib/career'
 import { SqlOffice } from './SqlOffice'
+import { SqlHub, type HubDoor } from './SqlHub'
+import { SqlTurno } from './SqlTurno'
+import { SqlCaso } from './SqlCaso'
+import { SqlAudit } from './SqlAudit'
+import { BackToHub } from './SqlArcadeKit'
 
 const TOPIC_GROUPS: { label: string; items: string[] }[] = [
   { label: 'Básico', items: ['Qualquer', 'SELECT e WHERE', 'ORDER BY e LIMIT', 'COUNT, SUM e AVG', 'GROUP BY e HAVING', 'JOIN', 'Subconsultas', 'INSERT, UPDATE e DELETE'] },
@@ -262,6 +267,20 @@ export function useLiveDb(makeDb: () => Promise<Database>, key: string) {
 export function SqlLab() {
   // Motor de SQL carregado antes do primeiro Rodar
   useEffect(() => void loadSql().catch(() => {}), [])
+  const [door, setDoor] = useState<HubDoor | null>(null)
+  return (
+    <div key={door ?? 'hub'} className="home-panel">
+      {!door && <SqlHub onPick={setDoor} />}
+      {door === 'treino' && <SqlTreino onBack={() => setDoor(null)} />}
+      {door === 'turno' && <SqlTurno onBack={() => setDoor(null)} />}
+      {door === 'caso' && <SqlCaso onBack={() => setDoor(null)} />}
+      {door === 'auditoria' && <SqlAudit onBack={() => setDoor(null)} />}
+    </div>
+  )
+}
+
+/** Treino: Desafios, Empresarial e Terminal livre (conta para o cargo). */
+function SqlTreino({ onBack }: { onBack: () => void }) {
   const [view, setViewState] = useState<'desafios' | 'empresa' | 'livre'>(() => {
     try {
       const v = localStorage.getItem('mendonca-sql-aba')
@@ -280,6 +299,10 @@ export function SqlLab() {
   }
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <BackToHub onBack={onBack} />
+        <h2 className="font-display text-2xl font-extrabold text-[#c2321f]">Treino</h2>
+      </div>
       <CareerCard track="banco" color="#0b5cad" themes={TOPIC_GROUPS.flatMap((g) => g.items)} onGo={(w) => setView(w === 'empresa' ? 'empresa' : 'desafios')} />
       <div className="flex rounded-2xl bg-[#f1f3f8] p-1" role="tablist" style={{ width: 'fit-content' }}>
         {(

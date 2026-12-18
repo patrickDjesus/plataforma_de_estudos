@@ -15,7 +15,7 @@ export const RATE: Record<Role, number> = { Estagiário: 60, Júnior: 110, 'Jún
 export const SAVINGS_RATE = 0.01
 export const CLEAN_STREAK = 5
 
-export type EarnKind = 'treino' | 'pipeline' | 'desafio_sql' | 'empresarial' | 'projeto' | 'sequencia' | 'promocao' | 'temporada' | 'chefao' | 'duelo'
+export type EarnKind = 'treino' | 'pipeline' | 'desafio_sql' | 'empresarial' | 'projeto' | 'sequencia' | 'promocao' | 'temporada' | 'chefao' | 'duelo' | 'turno' | 'caso' | 'auditoria'
 export const EARN_LABEL: Record<EarnKind, string> = {
   treino: 'Treino de código',
   pipeline: 'Pipelines',
@@ -27,10 +27,13 @@ export const EARN_LABEL: Record<EarnKind, string> = {
   temporada: 'Prêmio da temporada do rank',
   chefao: 'Chefão de domingo',
   duelo: 'Duelo da semana',
+  turno: 'Turno ao vivo (SQL)',
+  caso: 'Casos SQL resolvidos',
+  auditoria: 'Auditoria da semana',
 }
 
 /** Prêmios que não vêm das entregas (temporada do rank, chefão, duelo): já calculados fora. */
-export type Prize = { at: number; amount: number; kind: 'temporada' | 'chefao' | 'duelo' }
+export type Prize = { at: number; amount: number; kind: 'temporada' | 'chefao' | 'duelo' | 'turno' | 'caso' | 'auditoria' }
 
 export interface Earning {
   at: number

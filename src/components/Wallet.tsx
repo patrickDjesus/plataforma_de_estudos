@@ -10,6 +10,8 @@ import { loadDutyDays } from '../db/daily'
 import { loadDuelInput } from '../db/duel'
 import { duelPrizes } from '../lib/duel'
 import { bossPrizes, loadBosses } from '../lib/boss'
+import { getKV } from '../db/kv'
+import { AUDIT_KEY, CASO_KEY, TURNO_KEY, arcadePrizes, type AuditRun, type CasoRun, type TurnoRun } from '../lib/sqlArcade'
 import { BOX_PRICE, dailyShop, drawBox, onSaleToday, priceToday, resalePrice, type EquipSlot } from '../lib/shopCatalog'
 import { applyEditorTheme } from '../lib/editorThemes'
 import { applyCosmetics } from '../lib/cosmetics'
@@ -22,13 +24,14 @@ import { Coin } from './ShopArt'
 /** Carteira lida das entregas e dos movimentos. */
 /** Prêmios de fora das entregas: temporadas do rank fechadas (o resto entra aqui também). */
 async function loadPrizes(): Promise<Prize[]> {
-  const [events, duel, bosses] = await Promise.all([loadRankEvents(), loadDuelInput(), loadBosses()])
+  const [events, duel, bosses, turnos, casos, audits] = await Promise.all([loadRankEvents(), loadDuelInput(), loadBosses(), getKV<TurnoRun[]>(TURNO_KEY, []), getKV<CasoRun[]>(CASO_KEY, []), getKV<AuditRun[]>(AUDIT_KEY, [])])
   return [
     ...seasons(events)
       .filter((x) => x.done && x.prize > 0)
       .map((x) => ({ at: nextMonthStart(x.month), amount: x.prize, kind: 'temporada' as const })),
     ...duelPrizes(duel).map((p) => ({ ...p, kind: 'duelo' as const })),
     ...bossPrizes(bosses).map((p) => ({ ...p, kind: 'chefao' as const })),
+    ...arcadePrizes(turnos, casos, audits),
   ]
 }
 

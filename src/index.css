@@ -1126,3 +1126,65 @@ button:hover .curse-mini { transform: translateY(-3px) !important; }
 /* Fórmula na linha: o reset do Tailwind deixa todo svg em bloco e a letra caía sozinha numa linha */
 mjx-container[jax="SVG"]:not([display="true"]) > svg { display: inline; }
 mjx-container[jax="SVG"][display="true"] > svg { display: inline-block; }
+
+/* ---------- Banco: quadro de modos (v153) ---------- */
+.hub-row { scrollbar-width: none; }
+.hub-row::-webkit-scrollbar { display: none; }
+/* Treino: soco no saco de pancada (ciclo de 1,4 s) */
+.tr-punch { animation: tr-punch 1.4s cubic-bezier(.5,0,.3,1) infinite; transform-box: fill-box; }
+.tr-glove { animation: tr-glove 1.4s cubic-bezier(.5,0,.3,1) infinite; }
+.tr-bag { animation: tr-bag 1.4s ease-out infinite; }
+.tr-pow { animation: tr-pow 1.4s ease-out infinite; opacity: 0; }
+@keyframes tr-punch { 0%, 30% { transform: translateX(0) rotate(0) } 38% { transform: translateX(-6px) rotate(-3deg) } 46% { transform: translateX(10px) rotate(4deg) } 60%, 100% { transform: translateX(0) rotate(0) } }
+@keyframes tr-glove { 0%, 30% { transform: translateX(0) } 38% { transform: translateX(-12px) } 46% { transform: translateX(14px) } 62%, 100% { transform: translateX(0) } }
+@keyframes tr-bag { 0%, 44% { transform: rotate(0) } 54% { transform: rotate(-9deg) } 70% { transform: rotate(5deg) } 84% { transform: rotate(-2deg) } 100% { transform: rotate(0) } }
+@keyframes tr-pow { 0%, 43% { opacity: 0; transform: scale(.3) } 48% { opacity: 1; transform: scale(1.15) rotate(8deg) } 62% { opacity: 1; transform: scale(1) } 72%, 100% { opacity: 0; transform: scale(.8) } }
+/* Turno */
+.tu-note { animation: tu-note 3.2s ease-in-out infinite; }
+.tu-bar { animation: tu-bar 3.2s linear infinite; transform-box: fill-box; transform-origin: left center; }
+.tu-hand { animation: qm-hand 2.4s linear infinite; }
+.tu-steam { animation: tu-steam 2s ease-in-out infinite; opacity: 0; }
+@keyframes tu-note { 0% { transform: scale(0) rotate(-12deg); opacity: 0 } 12% { transform: scale(1.12) rotate(3deg); opacity: 1 } 20%, 80% { transform: scale(1) rotate(-2deg); opacity: 1 } 92%, 100% { transform: translateY(-14px) scale(.6); opacity: 0 } }
+@keyframes tu-bar { 0%, 15% { transform: scaleX(0) } 85%, 100% { transform: scaleX(1) } }
+@keyframes tu-steam { 0% { transform: translateY(6px); opacity: 0 } 40% { opacity: .9 } 100% { transform: translateY(-12px); opacity: 0 } }
+/* Caso */
+.cs-scan { animation: cs-scan 4.5s ease-in-out infinite; transform-box: view-box; }
+.cs-lean { animation: cs-lean 4.5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.cs-tape { animation: cs-tape 9s linear infinite; }
+.cs-chalk { animation: cs-chalk 3s ease-in-out infinite; }
+.cs-spot { animation: cs-spot 6s ease-in-out infinite; transform-origin: 170px 60px; }
+@keyframes cs-scan { 0%, 100% { transform: translate(0, 0) } 30% { transform: translate(40px, 44px) } 55% { transform: translate(66px, 70px) } 80% { transform: translate(22px, 30px) } }
+@keyframes cs-lean { 0%, 100% { transform: rotate(0) } 30%, 55% { transform: rotate(5deg) translateX(4px) } }
+@keyframes cs-tape { to { transform: translateX(-100px) } }
+@keyframes cs-chalk { 0%, 100% { stroke-dashoffset: 0; opacity: .85 } 50% { stroke-dashoffset: -24; opacity: 1 } }
+@keyframes cs-spot { 0%, 100% { transform: rotate(0) } 50% { transform: rotate(-6deg) } }
+/* Auditoria */
+.au-stamp { animation: au-stamp 2.6s cubic-bezier(.3,1.6,.5,1) infinite; }
+@keyframes au-stamp { 0%, 30% { transform: translateY(-40px) scale(1.6); opacity: 0 } 40% { transform: translateY(0) scale(.92) rotate(-8deg); opacity: 1 } 48%, 88% { transform: scale(1) rotate(-8deg); opacity: 1 } 100% { opacity: 0 } }
+/* Jogo do turno */
+.arc-load { animation: arc-load 1.2s ease-in-out infinite; }
+@keyframes arc-load { 0% { transform: translateX(-110%) } 100% { transform: translateX(320%) } }
+.turno-ticket { animation: turno-in .45s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes turno-in { from { transform: translateX(40px) scale(.9); opacity: 0 } to { transform: none; opacity: 1 } }
+.turno-urgent { animation: turno-urgent .9s ease-in-out infinite; }
+@keyframes turno-urgent { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,.0) } 50% { box-shadow: 0 0 0 4px rgba(239,68,68,.45) } }
+.turno-float { animation: turno-float 1.6s ease-out forwards; }
+@keyframes turno-float { 0% { transform: translateY(10px) scale(.8); opacity: 0 } 15% { transform: translateY(0) scale(1.08); opacity: 1 } 70% { opacity: 1 } 100% { transform: translateY(-26px); opacity: 0 } }
+.turno-hot { animation: turno-hot 1s ease-in-out infinite; }
+@keyframes turno-hot { 0%, 100% { box-shadow: 0 0 0 0 rgba(251,146,60,.6) } 50% { box-shadow: 0 0 18px 2px rgba(251,146,60,.7) } }
+.turno-record { animation: turno-record 1.2s ease-in-out infinite; }
+@keyframes turno-record { 0%, 100% { transform: scale(1) rotate(-2deg) } 50% { transform: scale(1.08) rotate(2deg) } }
+.perk-card { animation: perk-in .5s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes perk-in { from { transform: translateY(40px) rotateY(80deg) scale(.8); opacity: 0 } to { transform: none; opacity: 1 } }
+/* Quadro de investigação */
+.caso-board { background: radial-gradient(circle at 20% 20%, #c89463 0 1px, transparent 2px) 0 0 / 14px 14px, radial-gradient(circle at 70% 60%, #8a5a33 0 1px, transparent 2px) 0 0 / 18px 18px, linear-gradient(160deg, #b07a4a, #8d5a32); box-shadow: inset 0 0 0 10px #5b3a21, inset 0 0 40px rgba(0,0,0,.35), 0 20px 34px -22px rgba(60,30,10,.8); }
+.caso-paper { background: #fdf6e3; box-shadow: 0 10px 18px -12px rgba(0,0,0,.6); }
+.caso-photo { box-shadow: 0 10px 16px -10px rgba(0,0,0,.6); }
+.caso-note { box-shadow: 0 8px 14px -10px rgba(0,0,0,.55); }
+.caso-pin { position: absolute; top: -6px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 9999px; box-shadow: inset -2px -2px 0 rgba(0,0,0,.25), 0 3px 4px rgba(0,0,0,.35); z-index: 2; }
+.caso-stamp { background: rgba(255,255,255,.55); transform: rotate(-12deg); letter-spacing: .05em; animation: caso-stamp .35s cubic-bezier(.3,1.6,.5,1) both; }
+.caso-stamp-big { animation: caso-stamp-big .5s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes caso-stamp-big { from { transform: scale(2) rotate(-4deg); opacity: 0 } to { transform: scale(1) rotate(-4deg); opacity: 1 } }
+@keyframes caso-stamp { from { transform: scale(2) rotate(-12deg); opacity: 0 } to { transform: scale(1) rotate(-12deg); opacity: 1 } }
+.caso-new { animation: caso-new .7s cubic-bezier(.2,1.5,.4,1); }
+@keyframes caso-new { 0% { transform: scale(.6) rotate(-8deg) } 60% { transform: scale(1.08) rotate(2deg) } 100% { transform: scale(1) } }
