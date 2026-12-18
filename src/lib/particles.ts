@@ -58,7 +58,8 @@ function ensureCanvas() {
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 const pick = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)]
-export const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+/** Sempre falso: o site ignora o "reduzir movimento" do sistema (v152). */
+export const reducedMotion = () => false
 
 function add(p: Partial<P> & { k: Kind; x: number; y: number }) {
   if (parts.length > MAX) return

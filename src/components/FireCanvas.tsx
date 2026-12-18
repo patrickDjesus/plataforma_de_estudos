@@ -55,7 +55,7 @@ export function FireCanvas({ height, intensity, embers, className = '' }: { heig
     if (!ctx) return
     SPRITES ??= makeSprites()
     const sprites = SPRITES
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const reduce = false // ignora o "reduzir movimento" do sistema (v152)
     const dpr = Math.min(1.5, window.devicePixelRatio || 1)
     let W = 0
     let H = 0

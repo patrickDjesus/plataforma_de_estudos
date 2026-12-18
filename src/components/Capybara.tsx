@@ -518,7 +518,8 @@ if (typeof window !== 'undefined') {
   )
   addEventListener('keydown', () => (lastMove = performance.now()), { passive: true })
 }
-const reduce = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+// O site ignora o "reduzir movimento" do sistema: o Patrick quer tudo animado (v152).
+const reduce = () => false
 
 function useAlive(ref: React.RefObject<SVGSVGElement | null>, enabled: boolean) {
   const [look, setLook] = useState<[number, number]>([0, 0])
