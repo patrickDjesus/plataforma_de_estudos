@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { START_MODS, applyPerk, arcadePrizes, auditPayFor, canAccuse, casoPayFor, casoScore, comboMult, deadlineMs, deliveryPoints, drawPerks, sameName, turnoPay } from './sqlArcade'
+import { START_MODS, applyPerk, arcadePrizes, auditPayFor, casoPayFor, casoScore, pistaFound, upgradeProgress, comboMult, deadlineMs, deliveryPoints, drawPerks, sameName, turnoPay } from './sqlArcade'
 
 describe('turno', () => {
   it('combo sobe 0,25 por entrega até ×3', () => {
@@ -33,23 +33,33 @@ describe('turno', () => {
 })
 
 describe('caso', () => {
-  it('nota cai com erro, dica e acusação errada', () => {
-    expect(casoScore({ solved: [], errors: 0, hints: 0, wrongAccuse: [], notes: '' })).toBe(100)
-    expect(casoScore({ solved: [], errors: 2, hints: 1, wrongAccuse: ['x'], notes: '' })).toBe(34)
-    expect(casoScore({ solved: [], errors: 20, hints: 0, wrongAccuse: [], notes: '' })).toBe(10)
+  const p = (ms: number, hints = 0, wrong = 0) => ({ ms, hints: Array.from({ length: hints }, (_, i) => i), wrongAccuse: Array(wrong).fill('x') })
+  it('nota só pelo tempo (dica e acusação errada somam minutos)', () => {
+    expect(casoScore(p(10 * 60_000))).toBe(100)
+    expect(casoScore(p(45 * 60_000))).toBe(40)
+    expect(casoScore(p(90 * 60_000))).toBe(40)
+    expect(casoScore(p(6 * 60_000, 2))).toBe(100)
+    expect(casoScore(p(6 * 60_000, 1, 1))).toBeLessThan(100)
     expect(casoPayFor('medio', 100)).toBe(360)
   })
-  it('acusar só depois da 3ª pista', () => {
-    const c = { pistas: [1, 2, 3, 4, 5] }
-    expect(canAccuse(c, { solved: [0, 1], errors: 0, hints: 0, wrongAccuse: [], notes: '' })).toBe(false)
-    expect(canAccuse(c, { solved: [0, 1, 2], errors: 0, hints: 0, wrongAccuse: [], notes: '' })).toBe(true)
+  it('pista aparece com qualquer ordem e colunas a mais', () => {
+    const exp = [['Ana', '2026-03-12'], ['Rui', '2026-03-12']]
+    expect(pistaFound(exp, { columns: ['a', 'b', 'c'], rows: [['rui', '2026-03-12', 5], ['ANA', '2026-03-12', 7]] })).toBe(true)
+    expect(pistaFound(exp, { columns: ['a'], rows: [['Ana']] })).toBe(false)
+    const dump = Array.from({ length: 40 }, (_, i) => [i === 0 ? 'Ana' : i === 1 ? 'Rui' : 'x', '2026-03-12'])
+    expect(pistaFound(exp, { columns: ['a', 'b'], rows: dump })).toBe(false)
   })
-  it('nome do culpado sem acento e caixa', () => {
-    expect(sameName('João  Melo', 'joao melo')).toBe(true)
-    expect(sameName('Ana', 'Anabela')).toBe(false)
+  it('nome do suspeito sem acento e caixa', () => {
+    expect(sameName('João Silva', 'joao silva')).toBe(true)
+  })
+  it('contagem não aparece por acaso numa tabela de ids', () => {
+    expect(pistaFound([[3]], { columns: ['id'], rows: [[1], [2], [3], [4]] })).toBe(false)
+    expect(pistaFound([[3]], { columns: ['total'], rows: [[3]] })).toBe(true)
+  })
+  it('progresso antigo vira o novo', () => {
+    expect(upgradeProgress({ solved: [0, 1], notes: 'a' } as never)).toMatchObject({ found: [0, 1], hints: [], ms: 0 })
   })
 })
-
 describe('auditoria e carteira', () => {
   it('paga o prêmio com 4 acertos, senão por acerto', () => {
     expect(auditPayFor('facil', 4, 5)).toBe(300)

@@ -128,25 +128,50 @@ Regras:
 - "resumo": 2 a 3 frases, como um chefe pedindo ajuda. Diga o que aconteceu e quando.
 - "suspeitos": 4 pessoas (nome, cargo, perfil curto de 1 frase). Todas aparecem nos dados. Só uma é culpada ("culpado" = nome exato).
 - "montagem": CREATE TABLE de 4 a 5 tabelas (funcionários, registros de acesso/movimento, pedidos, pagamentos...) + INSERT com 15 a 30 linhas cada. Os dados têm que contar a história: a prova está escondida no meio de muito registro normal, com pistas falsas que apontam para outro suspeito. Máximo 90 linhas de SQL.
-- "pistas": 5 perguntas em ordem, cada uma respondida por um SELECT. As 2 primeiras guiam ("Quem entrou no estoque entre 22h e 6h do dia 12?"); as 3 últimas são mais vagas ("Siga o dinheiro: para onde foram os reembolsos dessa pessoa?"). Juntas, elas apontam o culpado e descartam os outros.
-- "solucao" de cada pista: o SELECT que responde (use ORDER BY se a ordem importar). "achado": 1 frase do que a pista revela (ele só vê depois de acertar). "dica": o caminho, sem entregar.
+- "pistas": 5 linhas de investigação. Ele investiga LIVRE, em qualquer ordem, com as consultas que quiser; a pista se revela sozinha quando o resultado de qualquer consulta dele mostra os mesmos valores da solução. As 2 primeiras são concretas ("Quem entrou no estoque entre 22h e 6h do dia 12?"); as 3 últimas mais abertas ("Siga o dinheiro: para onde foram os reembolsos dessa pessoa?"). Juntas, apontam o culpado e descartam os outros.
+- "solucao" de cada pista: o SELECT que mostra o fato-chave com SÓ as colunas essenciais (nome, data, valor) e de 1 a 6 linhas. Sem colunas calculadas com nome inventado nem formatação (nada de ROUND/printf/concatenar texto): valores crus, como estão nas tabelas ou numa conta simples. "achado": 1 frase do que a pista revela (ele só vê depois de achar). "dica": o caminho (tabelas e filtro), sem entregar.
 - "conclusao": 2 frases explicando como as pistas provam o culpado.
 Responda SOMENTE com JSON:
 {"titulo":"O caso do ...","setor":"","resumo":"","suspeitos":[{"nome":"","cargo":"","perfil":""}],"culpado":"","montagem":"","pistas":[{"pergunta":"","solucao":"","achado":"","dica":""}],"conclusao":""}`
 
-export type CasoProgress = { solved: number[]; errors: number; hints: number; wrongAccuse: string[]; notes: string; done?: 'resolvido' | 'perdido' }
+export type CasoProgress = { found: number[]; hints: number[]; wrongAccuse: string[]; notes: string; ms: number; done?: 'resolvido' | 'perdido' }
 export const CASO_PAY = 240
+/** Cada dica e cada acusação errada somam tempo; a nota só olha o tempo. */
+export const CASO_HINT_MS = 3 * 60_000
+export const CASO_WRONG_MS = 5 * 60_000
+export const casoTime = (p: Pick<CasoProgress, 'ms' | 'hints' | 'wrongAccuse'>) => p.ms + p.hints.length * CASO_HINT_MS + p.wrongAccuse.length * CASO_WRONG_MS
 
-/** Nota do caso (10–100): erros, dicas e acusação errada tiram. */
-export function casoScore(p: CasoProgress): number {
-  return Math.max(10, 100 - 8 * p.errors - 10 * p.hints - 40 * p.wrongAccuse.length)
+/** Nota do caso (40–100) só pelo tempo: até 12 min vale 100, cai até 40 em 45 min. */
+export function casoScore(p: Pick<CasoProgress, 'ms' | 'hints' | 'wrongAccuse'>): number {
+  const min = casoTime(p) / 60_000
+  if (min <= 12) return 100
+  return Math.max(40, Math.round(100 - ((min - 12) / 33) * 60))
 }
 export const casoPayFor = (level: ArcLevel, score: number) => Math.round(CASO_PAY * ARC_LEVELS[level].mult * (score / 100))
-/** Acusar libera depois da 3ª pista resolvida (ou todas, se o caso tiver menos). */
-export const canAccuse = (c: { pistas: unknown[] }, p: CasoProgress) => p.solved.length >= Math.min(3, c.pistas.length)
 export const MAX_ACCUSE = 2
 
-export type CasoRun = { at: number; day: string; level: ArcLevel; titulo: string; solved: boolean; score: number; pay: number }
+type Cell = string | number | Uint8Array | null
+const norm = (c: Cell) => (c == null ? '∅' : typeof c === 'number' ? String(Math.round(c * 100) / 100) : c instanceof Uint8Array ? '[bin]' : String(c).trim().toLowerCase())
+
+/**
+ * A consulta dele revelou a pista? Folgado de propósito: vale qualquer ordem, nome de coluna e
+ * colunas a mais; basta o resultado ter todos os valores da solução sem despejar a tabela inteira.
+ */
+export function pistaFound(expected: Cell[][], got: { columns: string[]; rows: Cell[][] }): boolean {
+  if (!expected.length || !got.rows.length) return false
+  if (got.rows.length > Math.max(20, expected.length * 3)) return false
+  // Pista de um valor só (uma contagem, um total): precisa de resposta curta, senão um id qualquer bate
+  if (expected.flat().length <= 2 && got.rows.length > 3) return false
+  const have = new Set(got.rows.flat().map(norm))
+  return expected.every((row) => row.every((c) => have.has(norm(c))))
+}
+
+/** Progresso salvo antes da v157 (pistas conferidas uma a uma) vira o formato livre. */
+export function upgradeProgress(p: Partial<CasoProgress> & { solved?: number[] }): CasoProgress {
+  return { found: p.found ?? p.solved ?? [], hints: Array.isArray(p.hints) ? p.hints : [], wrongAccuse: p.wrongAccuse ?? [], notes: p.notes ?? '', ms: p.ms ?? 0, done: p.done }
+}
+
+export type CasoRun = { at: number; day: string; level: ArcLevel; titulo: string; solved: boolean; score: number; pay: number; ms?: number }
 export const CASO_KEY = 'sql-casos'
 
 /* ---------------- Auditoria da semana ---------------- */

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
-import { CheckCircle2, FolderOpen, Gavel, Lightbulb, Lock, NotebookPen, Play, Search, Users, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { CheckCircle2, FolderOpen, Gavel, Lightbulb, NotebookPen, Play, Search, Timer, Users, X } from 'lucide-react'
 import { AIError } from '../lib/ai'
-import { checkSql, type Verdict } from '../lib/sqlEngine'
+import { freshDb, runScript, type StepOut } from '../lib/sqlEngine'
 import { buildCaso } from '../lib/sqlArcadeBuild'
-import { ARC_LEVELS, CASO_KEY, MAX_ACCUSE, canAccuse, casoPayFor, casoScore, sameName, type ArcLevel, type CasoData, type CasoProgress, type CasoRun } from '../lib/sqlArcade'
+import { ARC_LEVELS, CASO_KEY, MAX_ACCUSE, casoPayFor, casoScore, casoTime, pistaFound, sameName, upgradeProgress, type ArcLevel, type CasoData, type CasoProgress, type CasoRun } from '../lib/sqlArcade'
 import { getKV, setKV, useKV } from '../db/kv'
 import { toISODate } from '../lib/dates'
 import { brl } from '../lib/wallet'
@@ -11,7 +11,9 @@ import { confetti, playSfx } from '../lib/sfx'
 import { askConfirm } from './confirm'
 import { Capybara } from './Capybara'
 import { SqlBench } from './SqlBench'
-import { ArcBtn, ArcHero, ArcLoading, BackToHub, StartBtn } from './SqlArcadeKit'
+import { ArcBtn, ArcHero, ArcLoading, BackToHub, StartBtn, fmtMs } from './SqlArcadeKit'
+
+type Cell = string | number | Uint8Array | null
 
 const C = { from: '#fbbf24', to: '#b45309', ink: '#92400e' }
 const SAVE = 'mendonca-caso-atual'
@@ -21,7 +23,7 @@ type Saved = { data: CasoData; prog: CasoProgress; codes: Record<number, string>
 const readSave = (): Saved | null => {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as Saved | null
-    return s?.data?.pistas?.length ? s : null
+    return s?.data?.pistas?.length ? { ...s, prog: upgradeProgress(s.prog) } : null
   } catch {
     return null
   }
@@ -35,7 +37,7 @@ const writeSave = (s: Saved | null) => {
   }
 }
 
-const FRESH: CasoProgress = { solved: [], errors: 0, hints: 0, wrongAccuse: [], notes: '' }
+const FRESH: CasoProgress = { found: [], hints: [], wrongAccuse: [], notes: '', ms: 0 }
 
 export function SqlCaso({ onBack }: { onBack: () => void }) {
   const runs = useKV<CasoRun[]>(CASO_KEY, []) ?? []
@@ -94,7 +96,8 @@ export function SqlCaso({ onBack }: { onBack: () => void }) {
             ink={C.ink}
             pose="pensando"
             chips={[
-              { icon: Search, label: '5 pistas' },
+              { icon: Search, label: 'Investigação livre' },
+              { icon: Timer, label: 'Nota pelo tempo' },
               { icon: Users, label: '4 suspeitos' },
               { icon: Gavel, label: '2 acusações' },
             ]}
@@ -109,7 +112,7 @@ export function SqlCaso({ onBack }: { onBack: () => void }) {
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-display font-extrabold">{save.data.titulo}</div>
                     <div className="text-[12px] font-semibold text-white/65">
-                      {save.prog.solved.length}/{save.data.pistas.length} pistas · {ARC_LEVELS[save.data.level].name}
+                      {save.prog.found.length}/{save.data.pistas.length} pistas · {fmtMs(casoTime(save.prog))} · {ARC_LEVELS[save.data.level].name}
                     </div>
                   </div>
                   <ArcBtn from={C.from} to={C.to} onClick={() => setPhase('play')}>
@@ -165,46 +168,88 @@ const initials = (n: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join('')
 
+/** Resultado de cada pista no banco original (para achar a pista em qualquer consulta). */
+function useExpected(data: CasoData) {
+  const [exp, setExp] = useState<Cell[][][] | null>(null)
+  useEffect(() => {
+    let off = false
+    void freshDb(data.montagem)
+      .then((db) => {
+        const all = data.pistas.map((p) => {
+          const out = runScript(db, p.solucao).filter((o) => o.kind === 'rows')
+          const last = out[out.length - 1]
+          return last && last.kind === 'rows' ? (last.rows as Cell[][]) : []
+        })
+        db.close()
+        if (!off) setExp(all)
+      })
+      .catch(() => !off && setExp(data.pistas.map(() => [])))
+    return () => {
+      off = true
+    }
+  }, [data])
+  return exp
+}
+
+/** Relógio do caso: conta só com a aba visível e o caso aberto. */
+function useCaseClock(running: boolean, onTick: (ms: number) => void) {
+  const tick = useRef(onTick)
+  tick.current = onTick
+  useEffect(() => {
+    if (!running) return
+    let last = Date.now()
+    const id = window.setInterval(() => {
+      const now = Date.now()
+      const dt = now - last
+      last = now
+      if (document.visibilityState === 'visible' && dt < 5000) tick.current(dt)
+    }, 1000)
+    return () => window.clearInterval(id)
+  }, [running])
+}
+
 function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Saved) => void; onClose: () => void }) {
   const { data, prog } = save
-  const cur = data.pistas.findIndex((_, i) => !prog.solved.includes(i))
-  const [busy, setBusy] = useState(false)
-  const [verdict, setVerdict] = useState<Verdict | null>(null)
+  const expected = useExpected(data)
   const [accusing, setAccusingState] = useState(false)
   const [pick, setPick] = useState<string | null>(null)
   const setAccusing = (v: boolean) => {
     setAccusingState(v)
     setPick(null)
   }
-  const [hintOpen, setHintOpen] = useState<number | null>(null)
   const [fresh, setFresh] = useState<number | null>(null)
-  const set = (p: Partial<CasoProgress>, codes = save.codes) => onChange({ ...save, codes, prog: { ...prog, ...p } })
-  const code = cur >= 0 ? (save.codes[cur] ?? '') : ''
+  const [found, setFoundMsg] = useState<string | null>(null)
+  const saveRef = useRef(save)
+  saveRef.current = save
+  const set = (p: Partial<CasoProgress>) => onChange({ ...saveRef.current, prog: { ...saveRef.current.prog, ...p } })
+  const done = prog.done
+  useCaseClock(!done && !accusing, (dt) => set({ ms: saveRef.current.prog.ms + dt }))
 
-  const check = async () => {
-    if (cur < 0 || busy) return
-    setBusy(true)
-    const v = await checkSql({ kind: 'consulta', setup: data.montagem, solution: data.pistas[cur].solucao }, code).catch(() => ({ ok: false, reason: 'Não consegui conferir.' }) as Verdict)
-    setBusy(false)
-    setVerdict(v)
-    if (v.ok) {
-      set({ solved: [...prog.solved, cur] })
-      setFresh(cur)
-      playSfx('badge')
-      setVerdict(null)
-    } else {
-      set({ errors: prog.errors + 1 })
-      playSfx('bad')
+  const onRan = (out: StepOut[]) => {
+    if (!expected) return
+    const have = saveRef.current.prog.found
+    const fresh: number[] = []
+    for (const o of out) {
+      if (o.kind !== 'rows') continue
+      data.pistas.forEach((_, i) => {
+        if (!have.includes(i) && !fresh.includes(i) && pistaFound(expected[i], o)) fresh.push(i)
+      })
     }
+    if (!fresh.length) return
+    set({ found: [...have, ...fresh] })
+    setFresh(fresh[0])
+    setFoundMsg(`Pista ${fresh.map((i) => i + 1).join(' e ')} achada!`)
+    window.setTimeout(() => setFoundMsg(null), 3200)
+    playSfx('badge')
   }
 
   const finish = async (solved: boolean, wrong: string[]) => {
-    const p: CasoProgress = { ...prog, wrongAccuse: wrong, done: solved ? 'resolvido' : 'perdido' }
+    const p: CasoProgress = { ...saveRef.current.prog, wrongAccuse: wrong, done: solved ? 'resolvido' : 'perdido' }
     const score = solved ? casoScore(p) : 0
-    const run: CasoRun = { at: Date.now(), day: toISODate(new Date()), level: data.level, titulo: data.titulo, solved, score, pay: solved ? casoPayFor(data.level, score) : 0 }
+    const run: CasoRun = { at: Date.now(), day: toISODate(new Date()), level: data.level, titulo: data.titulo, solved, score, pay: solved ? casoPayFor(data.level, score) : 0, ms: casoTime(p) }
     const list = await getKV<CasoRun[]>(CASO_KEY, [])
     await setKV(CASO_KEY, [...list, run].slice(-200))
-    onChange({ ...save, prog: p })
+    onChange({ ...saveRef.current, prog: p })
   }
 
   const accuse = async (nome: string) => {
@@ -221,8 +266,11 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
     else set({ wrongAccuse: wrong })
   }
 
-  const done = prog.done
-  const score = casoScore(prog)
+  const hint = (i: number) => {
+    if (!prog.hints.includes(i)) set({ hints: [...prog.hints, i] })
+  }
+
+  const left = MAX_ACCUSE - prog.wrongAccuse.length
   return (
     <div className="space-y-4">
       {/* Quadro de investigação */}
@@ -234,9 +282,11 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
             <h3 className="mt-1 font-display text-xl leading-tight font-extrabold text-[#1c1917]">{data.titulo}</h3>
             <p className="mt-2 text-[13.5px] leading-relaxed text-[#44403c]">{data.resumo}</p>
             <div className="mt-3 flex flex-wrap gap-1.5 text-[11.5px] font-bold">
-              <span className="rounded-full bg-[#fde68a] px-2.5 py-1 text-[#78350f]">Pistas {prog.solved.length}/{data.pistas.length}</span>
-              <span className="rounded-full bg-[#fecaca] px-2.5 py-1 text-[#7f1d1d]">Erros {prog.errors}</span>
-              <span className="rounded-full bg-white px-2.5 py-1 text-[#57534e]">Nota agora {score}</span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#1c1917] px-2.5 py-1 text-white tabular-nums">
+                <Timer size={12} /> {fmtMs(casoTime(prog))}
+              </span>
+              <span className="rounded-full bg-[#fde68a] px-2.5 py-1 text-[#78350f]">Pistas {prog.found.length}/{data.pistas.length}</span>
+              <span className="rounded-full bg-white px-2.5 py-1 text-[#57534e]">Nota agora {casoScore(prog)}</span>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -263,24 +313,24 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
             })}
           </div>
         </div>
-        {/* Pistas presas no quadro */}
+        {/* Linhas de investigação: todas abertas, em qualquer ordem */}
         <div className="relative mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {data.pistas.map((p, i) => {
-            const ok = prog.solved.includes(i)
-            const now = i === cur && !done
+            const ok = prog.found.includes(i) || !!done
+            const hinted = prog.hints.includes(i)
             return (
-              <div key={i} className={`caso-note relative rounded-md p-3 pt-4 ${ok ? 'bg-[#dcfce7]' : now ? 'bg-[#fef9c3] ring-2 ring-amber-400' : 'bg-[#f5f5f4]/90'} ${fresh === i ? 'caso-new' : ''} ${i % 2 ? 'rotate-[1deg]' : 'rotate-[-1deg]'}`}>
-                <span className="caso-pin" style={{ background: ok ? '#16a34a' : now ? '#f59e0b' : '#a8a29e' }} />
+              <div key={i} className={`caso-note relative flex flex-col rounded-md p-3 pt-4 ${ok ? 'bg-[#dcfce7]' : 'bg-[#fef9c3]'} ${fresh === i ? 'caso-new' : ''} ${i % 2 ? 'rotate-[1deg]' : 'rotate-[-1deg]'}`}>
+                <span className="caso-pin" style={{ background: ok ? '#16a34a' : '#f59e0b' }} />
                 <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-wider text-[#78716c] uppercase">
-                  {ok ? <CheckCircle2 size={12} className="text-emerald-600" /> : !now && !done ? <Lock size={11} /> : null} Pista {i + 1}
+                  {ok && <CheckCircle2 size={12} className="text-emerald-600" />} Pista {i + 1}
                 </div>
-                {ok || now || done ? (
-                  <>
-                    <p className="mt-1 text-[12.5px] leading-snug font-semibold text-[#292524]">{p.pergunta}</p>
-                    {(ok || done) && p.achado && <p className="mt-1.5 border-t border-black/10 pt-1.5 text-[12px] leading-snug font-bold text-[#166534]">{p.achado}</p>}
-                  </>
-                ) : (
-                  <p className="mt-1 font-display text-2xl font-extrabold text-[#d6d3d1]">?</p>
+                <p className="mt-1 text-[12.5px] leading-snug font-semibold text-[#292524]">{p.pergunta}</p>
+                {ok && p.achado && <p className="mt-1.5 border-t border-black/10 pt-1.5 text-[12px] leading-snug font-bold text-[#166534]">{p.achado}</p>}
+                {!ok && hinted && p.dica && <p className="mt-1.5 rounded bg-white/70 px-2 py-1 text-[11.5px] leading-snug text-[#78350f]">{p.dica}</p>}
+                {!ok && !hinted && p.dica && (
+                  <button onClick={() => hint(i)} className="act-btn mt-auto inline-flex w-fit items-center gap-1 self-start rounded-lg px-2 py-1 pt-1 text-[11px] font-bold text-[#3b2a00]" style={{ background: 'linear-gradient(145deg, #fde68a, #f59e0b)', boxShadow: '0 8px 14px -9px #b45309', marginTop: 8 }}>
+                    <Lightbulb size={12} /> Dica +3 min
+                  </button>
                 )}
               </div>
             )
@@ -293,62 +343,36 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <ArcBtn from="#f87171" to="#b91c1c" onClick={() => setAccusing(true)} disabled={!canAccuse(data, prog)}>
+            <ArcBtn from="#f87171" to="#b91c1c" onClick={() => setAccusing(true)}>
               <Gavel size={16} /> Acusar
             </ArcBtn>
             <span className="text-[12.5px] font-semibold text-muted">
-              {canAccuse(data, prog) ? `${MAX_ACCUSE - prog.wrongAccuse.length} chance${MAX_ACCUSE - prog.wrongAccuse.length === 1 ? '' : 's'} de acusar. Errar tira 40 da nota.` : 'Acusar libera depois da 3ª pista.'}
+              {left} chance{left === 1 ? '' : 's'} · errar soma 5 min
             </span>
+            {found && <span className="caso-new rounded-full bg-emerald-500 px-3 py-1 text-[12.5px] font-extrabold text-white">{found}</span>}
           </div>
-          {cur >= 0 ? (
-            <SqlBench
-              setup={data.montagem}
-              dbKey={data.id}
-              file={`pista_${cur + 1}.sql`}
-              code={code}
-              setCode={(v) => onChange({ ...save, codes: { ...save.codes, [cur]: v } })}
-              onSubmit={check}
-              submitLabel="Conferir pista"
-              busy={busy}
-              goal={<p className="text-[13.5px] text-[#e6e9f2]">{data.pistas[cur].pergunta}</p>}
-              side={
-                <div className="mb-4 space-y-2">
-                  <div className="text-[11px] font-bold tracking-wide text-amber-300 uppercase">Pista {cur + 1}</div>
-                  <p className="text-[13.5px] leading-relaxed text-[#e6e9f2]">{data.pistas[cur].pergunta}</p>
-                  <button
-                    onClick={() => {
-                      if (hintOpen !== cur) set({ hints: prog.hints + 1 })
-                      setHintOpen(cur)
-                    }}
-                    disabled={hintOpen === cur || !data.pistas[cur].dica}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[.08] px-2 py-1 text-[11.5px] font-bold text-amber-200 hover:bg-white/15 disabled:opacity-40"
-                  >
-                    <Lightbulb size={12} /> Dica (−10)
-                  </button>
-                  {hintOpen === cur && <p className="rounded-lg bg-amber-400/10 px-2.5 py-1.5 text-[12px] text-amber-100">{data.pistas[cur].dica}</p>}
-                  {verdict && !verdict.ok && <p className="rounded-lg bg-rose-500/15 px-2.5 py-1.5 text-[12px] font-semibold text-rose-200">Não é isso (−8): {verdict.reason}</p>}
-                  <label className="mt-2 block">
-                    <span className="mb-1 flex items-center gap-1 text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">
-                      <NotebookPen size={11} /> Bloco do detetive
-                    </span>
-                    <textarea
-                      value={prog.notes}
-                      onChange={(e) => set({ notes: e.target.value })}
-                      rows={4}
-                      placeholder="Anote nomes, datas, ids..."
-                      className="w-full resize-y rounded-lg border border-white/10 bg-white/[.04] px-2.5 py-2 text-[12.5px] text-[#e6e9f2] outline-none placeholder:text-[#596071] focus:border-amber-300/50"
-                    />
-                  </label>
-                </div>
-              }
-            />
-          ) : (
-            <div className="flex flex-col items-center rounded-[26px] border border-amber-200 bg-[#fffbeb] py-10 text-center">
-              <Capybara pose="pensando" size={110} />
-              <p className="mt-2 font-display text-lg font-extrabold text-[#92400e]">Todas as pistas na mão.</p>
-              <p className="text-[13px] text-muted">Hora de acusar.</p>
-            </div>
-          )}
+          <SqlBench
+            setup={data.montagem}
+            dbKey={data.id}
+            file="investigacao.sql"
+            code={save.codes[0] ?? ''}
+            setCode={(v) => onChange({ ...saveRef.current, codes: { ...saveRef.current.codes, 0: v } })}
+            onRan={onRan}
+            side={
+              <label className="mb-4 block">
+                <span className="mb-1 flex items-center gap-1 text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">
+                  <NotebookPen size={11} /> Bloco do detetive
+                </span>
+                <textarea
+                  value={prog.notes}
+                  onChange={(e) => set({ notes: e.target.value })}
+                  rows={5}
+                  placeholder="Nomes, datas, ids..."
+                  className="w-full resize-y rounded-lg border border-white/10 bg-white/[.04] px-2.5 py-2 text-[12.5px] text-[#e6e9f2] outline-none placeholder:text-[#596071] focus:border-amber-300/50"
+                />
+              </label>
+            }
+          />
         </>
       )}
 
@@ -356,7 +380,7 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onClick={() => setAccusing(false)}>
           <div className="w-full max-w-2xl rounded-[26px] bg-[#1c1917] p-6 text-white" onClick={(e) => e.stopPropagation()}>
             <p className="font-display text-2xl font-extrabold">Quem foi?</p>
-            <p className="mt-1 text-[13px] text-white/70">Acusar inocente tira 40 da nota. Na 2ª vez, o caso fecha sem solução.</p>
+            <p className="mt-1 text-[13px] text-white/70">Errar soma 5 min. Na 2ª vez, o caso fecha.</p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {data.suspeitos.map((s, i) => {
                 const out = prog.wrongAccuse.some((w) => sameName(w, s.nome))
@@ -379,7 +403,7 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
               })}
             </div>
             <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <button onClick={() => setAccusing(false)} className="rounded-xl border border-white/20 px-4 py-2.5 font-display text-sm font-bold text-white/80 hover:bg-white/10">
+              <button onClick={() => setAccusing(false)} className="act-btn inline-flex items-center rounded-xl border border-white/15 bg-white/[.08] px-4 py-2.5 font-display text-sm font-bold text-white/85 hover:bg-white/15">
                 Ainda não
               </button>
               <ArcBtn from="#f87171" to="#b91c1c" disabled={!pick} onClick={() => pick && accuse(pick)}>
@@ -400,7 +424,7 @@ function CasoEnd({ data, prog, onClose }: { data: CasoData; prog: CasoProgress; 
     if (win) playSfx('cash')
   }, [win])
   return (
-    <div className={`relative overflow-hidden rounded-[28px] p-7 text-center text-white ${win ? '' : ''}`} style={{ background: win ? 'linear-gradient(150deg, #78350f, #b45309 60%, #f59e0b)' : 'linear-gradient(150deg, #1c1917, #44403c)' }}>
+    <div className="relative overflow-hidden rounded-[28px] p-7 text-center text-white" style={{ background: win ? 'linear-gradient(150deg, #78350f, #b45309 60%, #f59e0b)' : 'linear-gradient(150deg, #1c1917, #44403c)' }}>
       <div className="mx-auto w-fit">
         <Capybara pose={win ? 'comemorando' : 'chorando'} size={116} />
       </div>
@@ -412,14 +436,15 @@ function CasoEnd({ data, prog, onClose }: { data: CasoData; prog: CasoProgress; 
         {data.conclusao}
       </p>
       {win && (
-        <div className="mx-auto mt-5 grid max-w-md grid-cols-3 gap-2">
+        <div className="mx-auto mt-5 grid max-w-lg grid-cols-4 gap-2">
           {[
+            ['Tempo', fmtMs(casoTime(prog))],
+            ['Dicas', String(prog.hints.length)],
             ['Nota', String(score)],
-            ['Erros', String(prog.errors)],
             ['Ganhou', brl(casoPayFor(data.level, score))],
           ].map(([k, v]) => (
             <div key={k} className="rounded-2xl bg-white/12 px-2 py-3">
-              <div className="font-display text-xl font-extrabold">{v}</div>
+              <div className="font-display text-lg font-extrabold">{v}</div>
               <div className="text-[11px] font-bold text-white/70 uppercase">{k}</div>
             </div>
           ))}

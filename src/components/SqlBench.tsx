@@ -1,6 +1,6 @@
 import { useMemo, useRef, type ReactNode } from 'react'
 import { Database as DbIcon, Play, RotateCcw, Send } from 'lucide-react'
-import { freshDb } from '../lib/sqlEngine'
+import { freshDb, type StepOut } from '../lib/sqlEngine'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 import { SchemaPanel, TerminalLog, useLiveDb } from './SqlLab'
 import { ide } from './ideButton'
@@ -19,6 +19,7 @@ export function SqlBench({
   actions,
   side,
   peekHint,
+  onRan,
 }: {
   setup: string
   dbKey: string
@@ -32,11 +33,16 @@ export function SqlBench({
   actions?: ReactNode
   side?: ReactNode
   peekHint?: string
+  /** Recebe o resultado de cada Rodar (o Caso usa para achar pistas). */
+  onRan?: (out: StepOut[]) => void
 }) {
   const live = useLiveDb(() => freshDb(setup), dbKey)
   const codeRef = useRef(code)
   codeRef.current = code
-  const run = () => live.run(codeRef.current)
+  const run = () => {
+    const out = live.run(codeRef.current)
+    if (out) onRan?.(out)
+  }
   const sqlSchema = useMemo(() => Object.fromEntries(live.schema.map((t) => [t.name, t.columns.map((c) => c.name)])), [live.schema])
   return (
     <IdeWindow
