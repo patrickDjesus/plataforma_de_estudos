@@ -132,7 +132,7 @@ export interface Session {
   topics?: string[]
 }
 
-export type ActivitySource = 'rush' | 'simulado' | 'codigo' | 'banco' | 'recuperacao' | 'ingles'
+export type ActivitySource = 'rush' | 'simulado' | 'codigo' | 'banco' | 'recuperacao' | 'ingles' | 'duvida'
 
 /** Estado pequeno que precisa ser igual em todo aparelho (Rush, maestria, duelo...). */
 export interface KV {

@@ -6,7 +6,7 @@ import { AREAS, useSettings, useSubjects, useTopics } from '../db/hooks'
 import { savePlacement, useMaestria, usePlacements } from '../db/maestria'
 import { logSimulado, logSimuladoError } from '../db/practice'
 import { AIError, getAI } from '../lib/ai'
-import { GAIN_LABEL, MAESTRIA, PLACEMENT_LEVELS, PLACEMENT_PASS, PLACEMENT_PER_LEVEL, placementTier, placementWait, type GainKind, type MaestriaState } from '../lib/maestria'
+import { GAIN_LABEL, MAESTRIA, PLACEMENT_LEVELS, PLACEMENT_TOTAL, placementCap, placementTier, placementWait, type GainKind, type MaestriaState } from '../lib/maestria'
 import { genMultipla } from '../lib/quizGen'
 import type { RushQ } from '../lib/rush'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
@@ -128,15 +128,28 @@ export function MaestriaSection() {
                               <b className="tabular-nums">{fmt(st.byKind[k]!)}</b>
                             </div>
                           ))}
-                        {st.placed > 0 && (
-                          <div className="col-span-2 flex justify-between gap-2">
+                        {st.proved > 0 && (
+                          <div className="col-span-2 flex justify-between gap-2 border-t border-line/70 pt-1.5">
                             <span className="text-slate-500">Prova de nivelamento</span>
-                            <b>{MAESTRIA[st.placed].name}</b>
+                            <b>
+                              {MAESTRIA[st.proved].name}
+                              {st.placed < st.proved && <span className="font-semibold text-amber-700"> · vale {MAESTRIA[st.placed].name} até a força chegar a {MAESTRIA[st.proved].gate}</span>}
+                            </b>
                           </div>
                         )}
-                        <div className="col-span-2 flex justify-between gap-2">
-                          <span className="text-slate-500">Força média dos tópicos</span>
-                          <b>{st.strength === null ? 'sem tópicos' : st.strength}</b>
+                        {/* força é outra régua (0–100), não ponto: fica separada, com barra */}
+                        <div className={`col-span-2 flex items-center gap-2 ${st.proved > 0 ? '' : 'border-t border-line/70 pt-1.5'}`}>
+                          <span className="shrink-0 text-slate-500">Força média dos tópicos</span>
+                          {st.strength === null ? (
+                            <b className="ml-auto">sem tópicos</b>
+                          ) : (
+                            <>
+                              <span className="h-1.5 min-w-10 flex-1 overflow-hidden rounded-full bg-[#e3e6ec]">
+                                <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${st.strength}%` }} />
+                              </span>
+                              <b className="tabular-nums">{st.strength}%</b>
+                            </>
+                          )}
                         </div>
                       </div>
                     )}
@@ -171,7 +184,7 @@ export function PlacementPage() {
   const [picked, setPicked] = useState<number | null>(null)
   const [score, setScore] = useState<number[]>([])
   const [error, setError] = useState('')
-  const [result, setResult] = useState<{ tier: number; before: number } | null>(null)
+  const [result, setResult] = useState<{ tier: number; before: number; proved: number } | null>(null)
   useNoPeek(phase === 'prova')
   const answers = useRef<{ q: RushQ; choice: number }[]>([])
   const box = useRef<HTMLDivElement>(null)
@@ -190,15 +203,15 @@ export function PlacementPage() {
       if (!ai) throw new AIError('unavailable', 'A IA só funciona com o Mendonça aberto pelo claude.ai.')
       const pick = [...subjectTopics].sort(() => Math.random() - 0.5).slice(0, 8).map((t) => t.id)
       const base = settings.targetExam ? `estilo ${settings.targetExam}` : 'nível de prova'
-      const gen = (difficulty: number) => genMultipla(ai, { subjects: [{ id, topicIds: pick }], level: difficulty, n: PLACEMENT_PER_LEVEL, levelText: `${base}, prova de nivelamento`, subjName, topicName })
+      const gen = (difficulty: number) => genMultipla(ai, { subjects: [{ id, topicIds: pick }], level: difficulty, n: 4, levelText: `${base}, prova de nivelamento`, subjName, topicName })
       const out = await Promise.all(
         PLACEMENT_LEVELS.map(async (l) => {
           let qs = await gen(l.difficulty)
-          if (qs.length < PLACEMENT_PER_LEVEL) qs = [...qs, ...(await gen(l.difficulty))]
-          return qs.slice(0, PLACEMENT_PER_LEVEL)
+          if (qs.length < l.n) qs = [...qs, ...(await gen(l.difficulty))]
+          return qs.slice(0, l.n)
         }),
       )
-      if (out.some((qs) => qs.length < PLACEMENT_PER_LEVEL)) throw new AIError('empty_completion', 'A prova não veio completa. Tente de novo.')
+      if (out.some((qs, i) => qs.length < PLACEMENT_LEVELS[i].n)) throw new AIError('empty_completion', 'A prova não veio completa. Tente de novo.')
       answers.current = []
       setLevels(out)
       setLv(0)
@@ -213,11 +226,12 @@ export function PlacementPage() {
   }
 
   const finish = async (final: number[]) => {
-    const tier = placementTier(final)
+    const proved = placementTier(final)
+    const tier = Math.min(proved, placementCap(st?.strength ?? null))
     const before = st?.tier ?? 0
-    setResult({ tier, before })
+    setResult({ tier, before, proved })
     setPhase('fim')
-    await savePlacement(id, tier, final, before)
+    await savePlacement(id, proved, final, before)
     const rows = new Map<string, { subjectId: string; topicId?: string; done: number; correct: number }>()
     for (const a of answers.current) {
       const key = a.q.topicId ?? ''
@@ -252,10 +266,11 @@ export function PlacementPage() {
   const next = () => {
     const got = score[lv] ?? 0
     const answered = k + 1
-    const left = PLACEMENT_PER_LEVEL - answered
-    // Degrau decidido: passou (2 de 3) ou não dá mais para passar
-    const passed = got >= PLACEMENT_PASS
-    const failed = got + left < PLACEMENT_PASS
+    const { n, pass } = PLACEMENT_LEVELS[lv]
+    const left = n - answered
+    // Degrau decidido: passou (2 de 3 ou 3 de 4) ou não dá mais para passar
+    const passed = got >= pass
+    const failed = got + left < pass
     if (failed || passed || left === 0) {
       if (failed || lv + 1 >= PLACEMENT_LEVELS.length) return void finish(score)
       setLv(lv + 1)
@@ -279,7 +294,7 @@ export function PlacementPage() {
             Agora: {cur.name}
           </p>
           <p className="mx-auto mt-3 max-w-md text-sm text-slate-600">
-            {PLACEMENT_LEVELS.length * PLACEMENT_PER_LEVEL} questões em {PLACEMENT_LEVELS.length} degraus. Acertou {PLACEMENT_PASS} de {PLACEMENT_PER_LEVEL}, sobe. Errou o degrau, a prova acaba. Vai até Esmeralda e nunca baixa.
+            Até {PLACEMENT_TOTAL} questões em {PLACEMENT_LEVELS.length} degraus: 2 de 3 nos primeiros, 3 de 4 nos altos. Errou o degrau, acaba. Vale até 1 nível acima da sua força média.
           </p>
           <div className="mx-auto mt-4 flex max-w-sm justify-center gap-2">
             {PLACEMENT_LEVELS.map((l) => (
@@ -323,20 +338,25 @@ export function PlacementPage() {
           <MaestriaBadge tier={Math.max(result.tier, result.before)} size={140} className={`mx-auto ${up ? 'rk-pop-in' : ''}`} />
           <h1 className="mt-2 font-display text-2xl font-extrabold">{up ? `${subject.name} em ${r.name}!` : `A prova deu ${r.name}`}</h1>
           <p className="mt-1 text-sm text-slate-600">{up ? 'A matéria subiu direto para esse nível.' : `Você continua em ${MAESTRIA[result.before].name}. Pode refazer em 7 dias.`}</p>
+          {result.proved > result.tier && result.proved > result.before && (
+            <p className="mx-auto mt-2 max-w-sm rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">
+              A prova deu {MAESTRIA[result.proved].name}. Fica guardado: libera quando a força média chegar a {MAESTRIA[result.proved].gate}.
+            </p>
+          )}
           <div className="mx-auto mt-4 grid max-w-sm grid-cols-4 gap-2">
             {PLACEMENT_LEVELS.map((l, i) => {
               const got = score[i]
-              const ok = (got ?? 0) >= PLACEMENT_PASS
+              const ok = (got ?? 0) >= l.pass
               return (
                 <div key={l.tier} className="rounded-xl bg-white/80 px-1 py-2">
                   <MaestriaBadge tier={l.tier} size={30} dim={!ok} className="mx-auto" />
-                  <div className="text-[11px] font-bold text-slate-600">{got === undefined ? '–' : `${got}/${PLACEMENT_PER_LEVEL}`}</div>
+                  <div className="text-[11px] font-bold text-slate-600">{got === undefined ? '–' : `${got}/${l.n}`}</div>
                 </div>
               )
             })}
           </div>
           <p className="mt-3 text-xs text-slate-500">Os erros foram para o caderno de erros.</p>
-          <button onClick={() => navigate('/?secao=maestria')} className="mt-5 rounded-2xl bg-ink px-5 py-2.5 font-bold text-white">
+          <button onClick={() => navigate('/?secao=maestria')} className="act-btn mt-5 inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 font-display font-bold text-white" style={{ background: 'linear-gradient(145deg, #5b7cff, #2a3fb8)', boxShadow: '0 12px 20px -10px #2a3fb8' }}>
             Ver maestria
           </button>
         </div>
@@ -361,7 +381,7 @@ export function PlacementPage() {
           </div>
         </div>
         <div className="flex gap-1.5">
-          {Array.from({ length: PLACEMENT_PER_LEVEL }, (_, j) => {
+          {Array.from({ length: L.n }, (_, j) => {
             const a = answers.current.filter((x) => levels[lv].includes(x.q))[j]
             return <span key={j} className={`h-3 w-3 rounded-full ${!a ? 'bg-[#e6e8ee]' : a.choice === a.q.correta ? 'bg-emerald-500' : 'bg-rose-400'}`} />
           })}

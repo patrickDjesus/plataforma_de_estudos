@@ -466,7 +466,7 @@ function CardsView({
                     }}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-1.5">
-                      <div lang="pt-BR" className={`line-clamp-2 min-w-0 text-[13px] leading-snug font-bold [hyphens:auto] ${b.missed && !b.done ? 'line-through' : ''}`}>
+                      <div lang="pt-BR" className={`line-clamp-2 min-w-0 flex-[1_1_6.5rem] text-[13px] leading-snug font-bold [hyphens:auto] ${b.missed && !b.done ? 'line-through' : ''}`}>
                         {b.kind === 'prova' && <Flag size={12} className="mr-1 inline" />}
                         {isReview && <RotateCcw size={12} className="mr-1 inline" />}
                         {title}
@@ -609,7 +609,7 @@ function PhoneView({ dates, todayIso, blocks, extras, subjects, topicMap, onOpen
   )
 }
 
-const EXTRA_SOURCE: Record<string, string> = { rush: 'Rush', simulado: 'Simulado', codigo: 'Código', banco: 'Banco', recuperacao: 'Recuperação', ingles: 'Inglês' }
+const EXTRA_SOURCE: Record<string, string> = { rush: 'Rush', simulado: 'Simulado', codigo: 'Código', banco: 'Banco', recuperacao: 'Recuperação', ingles: 'Inglês', duvida: 'Dúvida' }
 
 /** Estudo extra: tempo de uma matéria que não estava no calendário do dia (fica fora da meta). */
 function ExtraCard({ extra, subject }: { extra: ExtraStudy; subject?: Subject }) {

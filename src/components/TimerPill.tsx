@@ -28,7 +28,7 @@ async function stopChecked(markDone: boolean, elapsed: number, block?: Block) {
   return stopTimer(markDone, false, all ? undefined : fair)
 }
 
-const LIVE_NAME: Record<ActivitySource, string> = { rush: 'Rush', simulado: 'Simulado', codigo: 'Código', banco: 'Banco', recuperacao: 'Recuperação', ingles: 'Inglês' }
+const LIVE_NAME: Record<ActivitySource, string> = { rush: 'Rush', simulado: 'Simulado', codigo: 'Código', banco: 'Banco', recuperacao: 'Recuperação', ingles: 'Inglês', duvida: 'Dúvida' }
 
 /** Tempo estudado hoje (sessões + o que o relógio automático ainda não gravou) e a meta do dia. */
 function useToday(extra: number, timer?: { blockId?: string; subjectId?: string }) {

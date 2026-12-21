@@ -93,6 +93,7 @@ export function usePlacements(): Placements {
 export async function savePlacement(subjectId: string, tier: number, score: number[], currentTier: number, now = Date.now()) {
   const all = await getKV<Placements>(MAESTRIA_KEY, {})
   const cur = all[subjectId]
-  all[subjectId] = tier > currentTier ? { tier, at: now, score, lastTry: now } : cur ? { ...cur, score, lastTry: now } : { tier: 0, at: now, score, lastTry: now }
+  // guarda o nível que a prova deu (o que a força ainda não deixa fica guardado para depois)
+  all[subjectId] = tier > Math.max(currentTier, cur?.tier ?? 0) ? { tier, at: now, score, lastTry: now } : cur ? { ...cur, score, lastTry: now } : { tier: 0, at: now, score, lastTry: now }
   await setKV(MAESTRIA_KEY, all)
 }

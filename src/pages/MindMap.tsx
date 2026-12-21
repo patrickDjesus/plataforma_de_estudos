@@ -154,7 +154,7 @@ function TopicNode({ data }: NodeProps<Node<NodeData>>) {
       <Handles />
       <span className={`relative h-2.5 w-2.5 shrink-0 rounded-full ${late ? 'map-late' : ''}`} style={{ background: has ? c : '#cbd5e1', ['--late' as string]: tint(c, 0.5) }} />
       <span className="truncate">{data.label}</span>
-      {mode !== 'memoria' && shown !== undefined && <span className="text-[10.5px] font-extrabold" style={{ color: c }}>{shown}%</span>}
+      {mode !== 'memoria' && shown !== undefined && <span className="shrink-0 text-[10.5px] font-extrabold" style={{ color: c }}>{shown}%</span>}
     </div>
   )
 }

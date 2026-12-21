@@ -683,7 +683,7 @@ export function CheckInPage() {
 
           {step !== 'inicio' && step !== 'retro' && (
             <div className="mt-5 flex items-center justify-between">
-              <button onClick={() => go(-1)} className="act-btn inline-flex items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 font-display text-sm font-bold text-slate-600 shadow-sm">
+              <button onClick={() => go(-1)} className="act-btn inline-flex items-center gap-2 rounded-xl px-4 py-2.5 font-display text-sm font-bold text-white" style={{ background: 'linear-gradient(145deg, #8a96ab, #4b5568)', boxShadow: '0 10px 18px -10px #4b5568' }}>
                 <ArrowLeft size={16} /> Voltar
               </button>
               {step !== 'resumo' && (

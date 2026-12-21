@@ -9,7 +9,7 @@ import { noteText } from '../lib/ai'
 import { AREAS, useSessions, useSettings, useSubjectMap, useTimer, useTopics, useWeekBlocks } from '../db/hooks'
 import { blockWhen } from '../lib/blockTime'
 import { GRACE_MS, blockEndMs, currentWeekId, isPending, markBlockMissed, rateReview, setBlockDone } from '../db/repo'
-import { RATING_LABEL } from '../lib/review'
+import { RATING_LABEL, backIn, reviewGap } from '../lib/review'
 import type { ReviewRating, Subject } from '../db/types'
 import type { Block } from '../db/types'
 import { AREA_COLOR, tint } from '../lib/colors'
@@ -407,6 +407,7 @@ function Results({ weekId }: { weekId: string }) {
         <h3 className="mb-4 flex items-center gap-2 font-sans text-sm font-semibold">
           <BarChart3 size={18} /> Tempo por matéria nesta semana
         </h3>
+        <p className="-mt-3 mb-3 text-[11px] text-muted">Todo o tempo contado: cronômetro e atividades (Rush, Código…).</p>
         {rows.length === 0 && <p className="text-sm text-muted">Cadastre matérias para ver resultados.</p>}
         <div className="space-y-3">
           {rows.map(({ s, secs }) => (
@@ -459,6 +460,7 @@ function WeekGoals({ weekId }: { weekId: string }) {
         <h3 className="mb-4 flex items-center gap-2 font-sans text-sm font-semibold">
           <Target size={18} /> Plano da semana por área
         </h3>
+        <p className="-mt-3 mb-3 text-[11px] text-muted">Conta só os blocos marcados como feitos.</p>
         <div className="space-y-5">
           {AREAS.map((a) => {
             const list = study.filter((b) => b.subjectId && subjects.get(b.subjectId)?.areaId === a.id)
@@ -570,9 +572,10 @@ function ReviewsPanel() {
                     key={k}
                     onClick={() => rateReview(r.topicId, k)}
                     className={`rounded-xl px-2.5 py-1.5 text-xs font-bold transition ${k === 'ok' ? 'bg-brand-soft text-brand' : 'bg-[#f1f2f5] text-ink'} hover:brightness-95`}
-                    title={RATING_LABEL[k].label}
+                    title={`${RATING_LABEL[k].label}: ${backIn(reviewGap(r, k, toISODate(new Date())))}`}
                   >
                     <FxText text={RATING_LABEL[k].emoji} /> {RATING_LABEL[k].label}
+                    <span className="ml-1 font-semibold opacity-60 tabular-nums">{reviewGap(r, k, toISODate(new Date()))} d</span>
                   </button>
                 ))}
               </div>

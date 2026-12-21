@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNoPeek } from '../components/NotePeek'
 import { useNavigate } from 'react-router-dom'
-import { Check, Clock3, Flag, Timer, X } from 'lucide-react'
-import { AREAS, useSettings, useSubjects, useTopics, useWeek } from '../db/hooks'
+import { Check, ChevronLeft, ChevronRight, Clock3, Flag, Timer, X } from 'lucide-react'
+import { AREAS, useSettings, useSubjects, useTopics } from '../db/hooks'
 import { currentWeekId } from '../db/repo'
 import { logSimulado, logSimuladoError } from '../db/practice'
 import { AIError, getAI } from '../lib/ai'
@@ -17,7 +17,9 @@ import { showMascot } from '../lib/mascotBus'
 import { useCountUp } from './rush/RushFx'
 import { Fx } from '../components/Fx'
 import { ChoiceTile, RuleCard, SetupLayout, StepCard, SummaryCard } from '../components/SetupKit'
-import { likelyGuesses, triScore } from '../lib/tri'
+import { guessIndexes, triScore } from '../lib/tri'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db/db'
 
 const SIZES = [10, 20, 45]
 const PER_Q = [2, 3, 4]
@@ -34,7 +36,8 @@ export function Simulado() {
   const subjects = useSubjects()
   const topics = useTopics()
   const settings = useSettings()
-  const week = useWeek(currentWeekId())
+  // null = sem semana; undefined = ainda carregando (antes marcava as 3 primeiras matérias por pressa)
+  const week = useLiveQuery(async () => (await db.weeks.get(currentWeekId())) ?? null, [])
   const [phase, setPhase] = useState<Phase>('config')
   useNoPeek(phase === 'prova')
   const [size, setSize] = useState(20)
@@ -43,7 +46,6 @@ export function Simulado() {
   const [qs, setQs] = useState<RushQ[]>([])
   const [i, setI] = useState(0)
   const [answers, setAnswers] = useState<Answer[]>([])
-  const [sel, setSel] = useState<number | null>(null)
   const [error, setError] = useState('')
   const [progress, setProgress] = useState('')
   const [short, setShort] = useState(0)
@@ -54,7 +56,7 @@ export function Simulado() {
 
   // matérias da semana temática por padrão
   useEffect(() => {
-    if (chosen.length || !subjects.length) return
+    if (chosen.length || !subjects.length || week === undefined) return
     const th = week?.themes ? Object.values(week.themes).filter((id): id is string => !!id && subjects.some((s) => s.id === id)) : []
     setChosen(th.length ? th : subjects.slice(0, 3).map((s) => s.id))
   }, [week, subjects, chosen.length])
@@ -124,29 +126,28 @@ export function Simulado() {
     const list = out.slice(0, size)
     setShort(list.length < size ? size - list.length : 0)
     setQs(list)
-    setAnswers([])
+    setAnswers(list.map(() => ({ choice: null, ms: 0 })))
     setI(0)
-    setSel(null)
     setDeadline(Date.now() + list.length * perQ * 60000)
     setNow(Date.now())
     qStart.current = Date.now()
     setPhase('prova')
   }
 
-  const answer = (choice: number | null) => {
-    const a: Answer = { choice, ms: Date.now() - qStart.current }
-    const next = [...answers, a]
-    setAnswers(next)
-    setSel(null)
-    if (i + 1 >= qs.length) finish(next)
-    else {
-      setI(i + 1)
-      qStart.current = Date.now()
-    }
+  /** Soma o tempo da questão aberta (dá para ir e voltar: o tempo de cada uma acumula). */
+  const withTime = (list = answers) => list.map((a, k) => (k === i ? { ...a, ms: a.ms + (Date.now() - qStart.current) } : a))
+  const pick = (choice: number | null) => setAnswers((all) => all.map((a, k) => (k === i ? { ...a, choice } : a)))
+  const goTo = (k: number) => {
+    if (k === i || k < 0 || k >= qs.length) return
+    setAnswers(withTime())
+    qStart.current = Date.now()
+    setI(k)
   }
+  const sel = answers[i]?.choice ?? null
 
-  const finish = async (final = answers) => {
-    const all = qs.map((_, k) => final[k] ?? { choice: null, ms: 0 })
+  const finish = async (final?: Answer[]) => {
+    const base = final ?? withTime()
+    const all = qs.map((_, k) => base[k] ?? { choice: null, ms: 0 })
     setAnswers(all)
     setPhase('resultado')
     // registra por matéria/tópico, erros e aviso
@@ -303,8 +304,22 @@ export function Simulado() {
             <Clock3 size={15} /> {fmt(left)}
           </span>
         </div>
-        <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-[#e6e8ee]">
-          <div className="h-full rounded-full bg-ink transition-all" style={{ width: `${(i / qs.length) * 100}%` }} />
+        {/* números das questões: pular e voltar (a regra promete) */}
+        <div className="mb-3 flex flex-wrap gap-1.5" aria-label="Questões">
+          {qs.map((_, k) => {
+            const done = answers[k]?.choice != null
+            return (
+              <button
+                key={k}
+                onClick={() => goTo(k)}
+                aria-current={k === i}
+                title={done ? `Questão ${k + 1}: respondida` : `Questão ${k + 1}: em branco`}
+                className={`grid h-8 min-w-8 place-items-center rounded-lg px-1 font-display text-xs font-bold tabular-nums transition ${k === i ? 'bg-ink text-white ring-2 ring-ink/25 ring-offset-1' : done ? 'bg-[#dfe6ff] text-[#2a3fb8]' : 'border border-line bg-white text-muted hover:border-slate-400'}`}
+              >
+                {k + 1}
+              </button>
+            )
+          })}
         </div>
         <Card key={q.id} className="page-in p-6 sm:p-8">
           <div className="mb-4 flex flex-wrap items-center gap-2 text-xs font-bold">
@@ -316,18 +331,24 @@ export function Simulado() {
           <MathText text={q.enunciado} className="mb-5 text-[17px] leading-relaxed font-semibold whitespace-pre-wrap" />
           <div className="grid gap-2" role="radiogroup">
             {q.alternativas.map((a, k) => (
-              <button key={k} onClick={() => setSel(k)} aria-pressed={sel === k} className={`grid grid-cols-[34px_1fr] items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left font-semibold transition ${sel === k ? 'border-ink bg-[#f1f2f5]' : 'border-line bg-white hover:border-slate-300'}`}>
+              <button key={k} onClick={() => pick(sel === k ? null : k)} aria-pressed={sel === k} className={`grid grid-cols-[34px_1fr] items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left font-semibold transition ${sel === k ? 'border-ink bg-[#f1f2f5]' : 'border-line bg-white hover:border-slate-300'}`}>
                 <span className={`grid h-[34px] w-[34px] place-items-center rounded-full font-display font-bold ${sel === k ? 'bg-ink text-white' : 'bg-[#f1f2f5]'}`}>{'ABCDE'[k]}</span>
                 <MathText as="span" text={a} />
               </button>
             ))}
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <button disabled={sel == null} onClick={() => answer(sel)} className="flex items-center gap-2 rounded-2xl bg-ink px-5 py-3 font-display font-bold text-white disabled:opacity-40">
-              {i + 1 >= qs.length ? 'Finalizar' : 'Próxima'} <Check size={16} />
-            </button>
-            <button onClick={() => answer(null)} className="rounded-2xl px-4 py-2.5 text-sm font-semibold text-muted hover:bg-slate-100">
-              Deixar em branco
+            {i > 0 && (
+              <button onClick={() => goTo(i - 1)} className="act-btn inline-flex items-center gap-1.5 rounded-2xl px-4 py-3 font-display text-sm font-bold text-white" style={{ background: 'linear-gradient(145deg, #64748b, #334155)', boxShadow: '0 10px 18px -10px #334155' }}>
+                <ChevronLeft size={16} className="act-ic" /> Voltar
+              </button>
+            )}
+            <button
+              onClick={() => (i + 1 >= qs.length ? finish() : goTo(i + 1))}
+              className="act-btn inline-flex items-center gap-2 rounded-2xl px-5 py-3 font-display font-bold text-white"
+              style={{ background: 'linear-gradient(145deg, #5b7cff, #2a3fb8)', boxShadow: '0 12px 20px -10px #2a3fb8' }}
+            >
+              {i + 1 >= qs.length ? (answers.some((a) => a.choice == null) ? `Entregar (${answers.filter((a) => a.choice == null).length} em branco)` : 'Entregar') : sel == null ? 'Pular' : 'Próxima'} {i + 1 >= qs.length ? <Check size={16} /> : <ChevronRight size={16} className="act-ic act-go" />}
             </button>
             <button onClick={() => finish()} className="ml-auto flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50">
               <Flag size={14} /> Entregar agora
@@ -425,7 +446,8 @@ function Result({ qs, answers, subjects, onAgain, onHome }: { qs: RushQ[]; answe
   const color = pct >= 70 ? '#10b981' : pct >= 50 ? '#f59e0b' : '#ef4444'
   const tri = useMemo(() => {
     const items = qs.map((q, k) => ({ dificuldade: q.dificuldade ?? 5, correct: answers[k]?.choice === q.correta }))
-    return { score: triScore(items), guesses: likelyGuesses(items) }
+    const idx = guessIndexes(items)
+    return { score: triScore(items), guesses: idx.length, idx: new Set(idx) }
   }, [qs, answers])
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -441,7 +463,7 @@ function Result({ qs, answers, subjects, onAgain, onHome }: { qs: RushQ[]; answe
           <div className="mx-auto mt-3 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl bg-[#f6f7f9] px-4 py-2 text-sm">
             <span className="text-muted">Nota estimada (TRI)</span>
             <b className="font-display text-xl tabular-nums">{tri.score}</b>
-            {tri.guesses > 0 && <span className="text-xs font-semibold text-amber-700">{tri.guesses} {tri.guesses === 1 ? 'acerto parece chute' : 'acertos parecem chute'}</span>}
+            {tri.guesses > 0 && <span className="text-xs font-semibold text-amber-700">{tri.guesses} {tri.guesses === 1 ? 'acerto parece chute' : 'acertos parecem chute'} (marcados no gabarito)</span>}
           </div>
         )}
         <div className="mx-auto mt-5 grid max-w-md gap-2">
@@ -464,10 +486,10 @@ function Result({ qs, answers, subjects, onAgain, onHome }: { qs: RushQ[]; answe
           })}
         </div>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button onClick={onAgain} className="rounded-2xl bg-ink px-5 py-2.5 font-bold text-white">
+          <button onClick={onAgain} className="act-btn inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 font-display font-bold text-white" style={{ background: 'linear-gradient(145deg, #5b7cff, #2a3fb8)', boxShadow: '0 12px 20px -10px #2a3fb8' }}>
             Novo simulado
           </button>
-          <button onClick={onHome} className="rounded-2xl border border-line bg-white px-5 py-2.5 font-bold">
+          <button onClick={onHome} className="act-btn inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 font-display font-bold text-white" style={{ background: 'linear-gradient(145deg, #64748b, #334155)', boxShadow: '0 10px 18px -10px #334155' }}>
             Voltar ao início
           </button>
         </div>
@@ -485,6 +507,7 @@ function Result({ qs, answers, subjects, onAgain, onHome }: { qs: RushQ[]; answe
                 <button onClick={() => setOpen(open === k ? null : k)} className="flex w-full items-center gap-3 text-left">
                   <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-extrabold text-white ${ok ? 'bg-emerald-500' : a?.choice == null ? 'bg-slate-400' : 'bg-rose-500'}`}>{k + 1}</span>
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">{q.enunciado}</span>
+                  {tri.idx.has(k) && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800" title="Acertou esta e errou outras bem mais fáceis: pode ter sido sorte">chute?</span>}
                   <span className="shrink-0 text-xs text-muted">
                     {a ? `${Math.round(a.ms / 1000)}s · ` : ''}{s?.name} · {ok ? 'certa' : a?.choice == null ? 'em branco' : `marcou ${'ABCDE'[a.choice]}, era ${'ABCDE'[q.correta ?? 0]}`}
                   </span>

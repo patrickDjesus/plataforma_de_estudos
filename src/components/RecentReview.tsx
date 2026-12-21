@@ -22,6 +22,7 @@ import {
   type RecentKind,
   type RecentMarks,
   type RecentQ,
+  looksLikeCode,
 } from '../lib/recent'
 import { Capybara } from './Capybara'
 import { Btn, Card } from './ui'
@@ -280,7 +281,7 @@ export function RecentSession({ items, onExit }: { items: RecentItem[]; onExit: 
                   <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#f1f2f5] text-xs font-bold text-slate-600">
                     {shown && right ? <Check size={14} strokeWidth={3} className="text-emerald-600" /> : shown && mine ? <X size={14} strokeWidth={3} className="text-rose-600" /> : String.fromCharCode(65 + k)}
                   </span>
-                  <span className={/[{}();=<>]|SELECT|WHERE|def |return/.test(o) ? 'font-mono text-[13.5px]' : ''}>{o}</span>
+                  <span className={looksLikeCode(o) ? 'font-mono text-[13.5px]' : ''}>{o}</span>
                 </button>
               )
             })}

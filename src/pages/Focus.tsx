@@ -448,7 +448,7 @@ export function FocusPage() {
                     <h3 className="font-sans text-sm font-bold"><Fx name="bolt" /> Desafio rápido (3 itens)</h3>
                     <p className="text-xs text-muted">{isReview ? 'Teste sua memória: o resultado define a próxima revisão.' : 'Teste agora o que ficou do bloco. Leva uns 2 minutos.'}</p>
                   </div>
-                  <button onClick={() => setQuiz('aberto')} disabled={!block.subjectId} className="rounded-xl px-4 py-2 text-sm font-bold text-white disabled:opacity-50" style={{ background: color }}>
+                  <button onClick={() => setQuiz('aberto')} disabled={!block.subjectId} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-display text-sm font-bold text-white disabled:opacity-50" style={{ background: `linear-gradient(145deg, ${color}cc, ${color})`, boxShadow: `0 10px 18px -10px ${color}` }}>
                     Fazer desafio
                   </button>
                 </div>

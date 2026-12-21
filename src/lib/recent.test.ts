@@ -46,3 +46,15 @@ describe('parseRecentQs / itemScore', () => {
     expect(itemScore(qs, { 0: 1, 1: 3 }, 'codigo:c')).toBe(5)
   })
 })
+
+describe('looksLikeCode', () => {
+  it('só código vai em fonte de código', async () => {
+    const { looksLikeCode } = await import('./recent')
+    expect(looksLikeCode('SELECT nome FROM clientes')).toBe(true)
+    expect(looksLikeCode('total = soma(lista)')).toBe(true)
+    expect(looksLikeCode('len(itens)')).toBe(true)
+    expect(looksLikeCode('Usar a média (soma dividida pelo total)')).toBe(false)
+    expect(looksLikeCode('Porque o valor = 0 não entra na conta final')).toBe(false)
+    expect(looksLikeCode('A função (ou método) está errada')).toBe(false)
+  })
+})

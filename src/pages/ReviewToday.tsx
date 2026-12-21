@@ -8,7 +8,7 @@ import { useSubjectMap, useTopics } from '../db/hooks'
 import { rateReview } from '../db/repo'
 import type { ReviewRating } from '../db/types'
 import { toISODate } from '../lib/dates'
-import { RATING_LABEL } from '../lib/review'
+import { RATING_LABEL, backIn, reviewGap } from '../lib/review'
 import { ratingFromScore } from '../lib/challenge'
 import { Capybara } from '../components/Capybara'
 import { SubjectIcon } from '../components/SubjectIcon'
@@ -207,6 +207,7 @@ export function ReviewTodayPage() {
               <button key={k} onClick={() => rateReview(r.topicId, k).then(advance)} className={`rounded-2xl border py-3 ${k === 'ok' ? 'border-brand/30 bg-brand-soft text-brand' : 'border-line bg-white'}`}>
                 <div className="text-2xl"><FxText text={RATING_LABEL[k].emoji} /></div>
                 <div className="text-sm font-bold">{RATING_LABEL[k].label}</div>
+                <div className="text-[11px] font-semibold text-muted tabular-nums">{backIn(reviewGap(r, k, toISODate(new Date())))}</div>
               </button>
             ))}
           </div>

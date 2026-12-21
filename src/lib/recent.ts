@@ -223,3 +223,14 @@ export function itemScore(qs: RecentQ[], answers: Record<number, number>, item: 
   const ok = idx.filter((i) => answers[i] === qs[i].certa).length
   return Math.round((ok / idx.length) * 10)
 }
+
+/**
+ * A alternativa é código (vai em fonte de código)? Antes bastava um "(" ou "=" e frase comum
+ * ("Usar a média (soma = total)") saía em fonte de código.
+ */
+export function looksLikeCode(o: string): boolean {
+  const t = o.trim()
+  const words = t.split(/\s+/).filter((w) => /^[a-zà-ú]{3,}[,.;:]?$/i.test(w) && !/^(select|from|where|join|group|order|having|limit|return|def|for|while|print|and|not)$/i.test(w.replace(/[,.;:]$/, '')))
+  if (words.length >= 5 || /[ãõçáéíóúâê]/i.test(t.replace(/'[^']*'|"[^"]*"/g, ''))) return false
+  return /^\s*(SELECT|WITH|INSERT|UPDATE|DELETE|CREATE)\b/.test(t) || /\b(def|return|print|len|range)\b/.test(t) || /[{};]|==|!=|<=|>=|=>|\w\[|\w\(\)|^\w+\s*=\s*\S/.test(t) || /^[\w.]+\([^)]*\)$/.test(t)
+}

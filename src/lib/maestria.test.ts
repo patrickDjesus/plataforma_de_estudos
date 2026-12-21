@@ -25,18 +25,32 @@ describe('maestria', () => {
     const s = maestriaOf([{ subjectId: 's', date: '2026-12-11', kind: 'bloco', pts: 30 }], 0, { tier: 2, at, score: [3, 2, 1, 0] })
     expect(s.tier).toBe(2)
     expect(s.points).toBe(MAESTRIA[2].min + 30)
-    expect(maestriaOf([], 0, { tier: 9, at, score: [] }).tier).toBe(4) // até Esmeralda
+    expect(maestriaOf([], 70, { tier: 9, at, score: [] }).tier).toBe(4)
+    expect(maestriaOf([], 0, { tier: 9, at, score: [] }).tier).toBe(2) // força 0: a prova vale até Ouro
   })
 
   it('nivelamento para no primeiro nível que falhar', () => {
     expect(placementTier([3, 2, 1, 3])).toBe(2)
     expect(placementTier([1, 3, 3, 3])).toBe(0)
-    expect(placementTier([2, 2, 2, 2])).toBe(4)
+    expect(placementTier([2, 2, 3, 3])).toBe(4)
     expect(placementWait({ tier: 1, at: 0, score: [] }, 2 * 86400000)).toBe(5)
   })
 
   it('força média conta tópico não estudado como 0', () => {
     expect(subjectStrength([80, undefined, 40])).toBe(40)
     expect(subjectStrength([])).toBe(null)
+  })
+})
+
+describe('nivelamento limitado pela força', () => {
+  it('Esmeralda com força 16 vale só Ouro, e libera quando a força sobe', async () => {
+    const { maestriaOf, placementTier } = await import('./maestria')
+    const pl = { tier: 4, at: Date.UTC(2026, 11, 1), score: [3, 3, 4, 4] }
+    expect(maestriaOf([], 16, pl).tier).toBe(2)
+    expect(maestriaOf([], 16, pl).proved).toBe(4)
+    expect(maestriaOf([], 62, pl).tier).toBe(4)
+    // degraus altos pedem 3 de 4
+    expect(placementTier([2, 2, 2, 2])).toBe(2)
+    expect(placementTier([2, 2, 3, 3])).toBe(4)
   })
 })

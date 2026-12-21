@@ -11,7 +11,7 @@ import { ChallengeModal } from '../components/ChallengeModal'
 import { ReviewTodayButton } from './ReviewToday'
 import type { Flashcard, ReviewRating } from '../db/types'
 import type { RecentItem } from '../lib/recent'
-import { RATING_LABEL } from '../lib/review'
+import { RATING_LABEL, backIn, scheduleNext } from '../lib/review'
 import { tint } from '../lib/colors'
 import { daysUntil, toISODate } from '../lib/dates'
 import { Capybara } from '../components/Capybara'
@@ -267,7 +267,7 @@ export function StudySession({ cards, onExit }: { cards: Flashcard[]; onExit: ()
             >
               <div className="text-2xl"><FxText text={RATING_LABEL[r].emoji} /></div>
               <div className="text-sm font-bold">{RATING_LABEL[r].label}</div>
-              <div className="text-[11px] text-muted">{r === 'dificil' ? 'volta amanhã' : r === 'ok' ? 'espaça um pouco' : 'espaça bastante'}</div>
+              <div className="text-[11px] font-semibold text-muted tabular-nums">{backIn(scheduleNext(card.history, r, toISODate(new Date())))}</div>
             </button>
           ))}
         </div>

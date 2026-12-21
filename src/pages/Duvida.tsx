@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useActivityClock } from '../db/activity'
 import { useSearchParams } from 'react-router-dom'
 import { BookmarkPlus, Check, Loader2, MessageCircleQuestion, Send, Trash2 } from 'lucide-react'
 import { db } from '../db/db'
@@ -56,8 +57,15 @@ export function DuvidaPage() {
   const [busy, setBusy] = useState(false)
   const [live, setLive] = useState('')
   const end = useRef<HTMLDivElement>(null)
-  const subjectTopics = useMemo(() => topics.filter((t) => t.subjectId === subjectId), [topics, subjectId])
-  const subject = subjects.find((s) => s.id === subjectId)
+  // Programação e Banco aparecem mesmo sem matéria cadastrada (antes não dava para perguntar de código aqui)
+  const area = subjectId === '@codigo' ? 'codigo' : subjectId === '@banco' ? 'banco' : null
+  const realId = area === 'codigo' ? settings.codeSubjectId || '' : area === 'banco' ? settings.sqlSubjectId || '' : subjectId
+  const subjectTopics = useMemo(() => topics.filter((t) => t.subjectId === realId), [topics, realId])
+  const subject = subjects.find((s) => s.id === realId)
+  const askName = area === 'codigo' ? 'Programação (Python e JavaScript)' : area === 'banco' ? 'Banco de dados (SQL)' : subject?.name
+  const [savePick, setSavePick] = useState<number | null>(null)
+  // tempo tirando dúvida conta (com ou sem matéria), com o mesmo detector "está aí?"
+  useActivityClock('duvida', realId || undefined, msgs.length > 0 || busy)
   const topic = topics.find((t) => t.id === topicId)
 
   useEffect(() => {
@@ -75,7 +83,7 @@ export function DuvidaPage() {
     const t = text.trim()
     if (!t || busy) return
     const history = msgs
-    setMsgs([...history, { role: 'user', text: t, subjectId: subjectId || undefined, topicId: topicId || undefined }])
+    setMsgs([...history, { role: 'user', text: t, subjectId: realId || undefined, topicId: topicId || undefined }])
     setQ('')
     setBusy(true)
     setLive('')
@@ -83,8 +91,8 @@ export function DuvidaPage() {
       const ai = await getAI()
       if (!ai) throw new AIError('unavailable', 'A IA só funciona com o Mendonça aberto pelo claude.ai.')
       const note = topicId ? await db.notes.filter((n) => n.topicId === topicId).first() : undefined
-      const out = await ai.text(doubtPrompt({ subject: subject?.name, topic: topic?.name, exam: settings.targetExam, note: note?.content ? noteText(note.content, 2500) : undefined, history, question: t }), { fresh: true, onText: setLive })
-      setMsgs((m) => [...m, { role: 'capi', text: out.trim(), subjectId: subjectId || undefined, topicId: topicId || undefined }])
+      const out = await ai.text(doubtPrompt({ subject: askName, topic: topic?.name, exam: settings.targetExam, note: note?.content ? noteText(note.content, 2500) : undefined, history, question: t }), { fresh: true, onText: setLive })
+      setMsgs((m) => [...m, { role: 'capi', text: out.trim(), subjectId: realId || undefined, topicId: topicId || undefined }])
     } catch (e) {
       setMsgs((m) => [...m, { role: 'capi', text: e instanceof AIError ? e.message : 'Ops, não consegui responder agora. Tenta de novo?' }])
     } finally {
@@ -94,10 +102,11 @@ export function DuvidaPage() {
   }
 
   /** Guarda pergunta e resposta na nota do tópico (ou numa nota de dúvidas da matéria). */
-  const saveToNote = async (i: number) => {
-    const a = msgs[i]
+  const saveToNote = async (i: number, pickedSubject?: string) => {
+    const a = pickedSubject ? { ...msgs[i], subjectId: pickedSubject, topicId: undefined } : msgs[i]
     const question = [...msgs.slice(0, i)].reverse().find((m) => m.role === 'user')
     if (!a.subjectId) return
+    setSavePick(null)
     let note = a.topicId ? await db.notes.filter((n) => n.topicId === a.topicId).first() : await db.notes.filter((n) => n.subjectId === a.subjectId && !n.topicId && n.title === 'Dúvidas').first()
     if (!note) {
       const title = a.topicId ? (topics.find((t) => t.id === a.topicId)?.name ?? 'Dúvidas') : 'Dúvidas'
@@ -107,7 +116,7 @@ export function DuvidaPage() {
     if (!note) return
     const block = `<h3>Dúvida: ${(question?.text ?? '').replace(/</g, '&lt;')}</h3>${markdownToHtml(a.text)}`
     await updateNote(note.id, { content: `${note.content || ''}${block}` })
-    setMsgs((m) => m.map((x, k) => (k === i ? { ...x, saved: true } : x)))
+    setMsgs((m) => m.map((x, k) => (k === i ? { ...x, subjectId: a.subjectId, saved: true } : x)))
   }
 
   const nameOf = (m: Msg) => [subjects.find((s) => s.id === m.subjectId)?.name, topics.find((t) => t.id === m.topicId)?.name].filter(Boolean).join(' · ')
@@ -127,14 +136,16 @@ export function DuvidaPage() {
             }}
           >
             <option value="">Qualquer matéria</option>
+            {!settings.codeSubjectId && <option value="@codigo">Programação</option>}
+            {!settings.sqlSubjectId && <option value="@banco">Banco de dados (SQL)</option>}
             {subjects.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
             ))}
           </select>
-          <select aria-label="Tópico" className={inputCls} value={topicId} onChange={(e) => setTopicId(e.target.value)} disabled={!subjectId}>
-            <option value="">{subjectId ? 'Tópico (opcional)' : 'Escolha a matéria'}</option>
+          <select aria-label="Tópico" className={inputCls} value={topicId} onChange={(e) => setTopicId(e.target.value)} disabled={!realId}>
+            <option value="">{realId ? 'Tópico (opcional)' : area ? 'Sem tópicos' : 'Escolha a matéria'}</option>
             {subjectTopics.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -162,6 +173,24 @@ export function DuvidaPage() {
                   <div className="rounded-2xl rounded-tl-md bg-[#f6f7f9] px-4 py-3">
                     <MathText text={m.text} className="text-sm leading-relaxed whitespace-pre-wrap" />
                   </div>
+                  {!m.subjectId && i > 0 && subjects.length > 0 && (
+                    <div className="mt-1 flex flex-wrap items-center gap-2 pl-1 text-[11px] text-muted">
+                      {savePick === i ? (
+                        <select autoFocus aria-label="Salvar em qual matéria" className="rounded-lg border border-line bg-white px-2 py-1 text-[11px] font-semibold" defaultValue="" onChange={(e) => e.target.value && void saveToNote(i, e.target.value)} onBlur={() => setSavePick(null)}>
+                          <option value="">Salvar em qual matéria?</option>
+                          {subjects.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <button onClick={() => setSavePick(i)} className="inline-flex items-center gap-1 font-bold text-brand hover:underline">
+                          <BookmarkPlus size={12} /> Salvar na nota
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {m.subjectId && (
                     <div className="mt-1 flex items-center gap-2 pl-1 text-[11px] text-muted">
                       <span className="truncate">{nameOf(m)}</span>

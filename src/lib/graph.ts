@@ -54,7 +54,8 @@ export const tid = (id: string) => `t:${id}`
 export const nid = (id: string) => `n:${id}`
 
 /** Largura aproximada de um tópico na tela (pílula com bolinha + nome). */
-export const topicWidth = (label: string) => Math.min(220, 44 + label.length * 7.3)
+// 44 = bolinha e respiro; +34 = o "59%" do lado (sem ele o nome cortava com espaço sobrando)
+export const topicWidth = (label: string) => Math.min(254, 78 + label.length * 7.3)
 const NOTE_GAP = 26
 
 /** Raio da ilha a partir do quanto os itens se afastam do centro (usado no layout e no desenho). */

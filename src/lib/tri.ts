@@ -35,6 +35,10 @@ export const triScore = (items: TriItem[]) => Math.round(Math.max(250, Math.min(
 
 /** Acertos que parecem chute: questão difícil certa enquanto erra mais fáceis. */
 export function likelyGuesses(items: TriItem[]): number {
+  return guessIndexes(items).length
+}
+/** Quais acertos parecem chute (acertou a difícil e errou 2+ bem mais fáceis): posições na prova. */
+export function guessIndexes(items: TriItem[]): number[] {
   const wrongEasy = items.filter((i) => !i.correct).map((i) => i.dificuldade)
-  return items.filter((i) => i.correct && wrongEasy.filter((d) => d <= i.dificuldade - 3).length >= 2).length
+  return items.flatMap((i, k) => (i.correct && wrongEasy.filter((d) => d <= i.dificuldade - 3).length >= 2 ? [k] : []))
 }

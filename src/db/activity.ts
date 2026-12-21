@@ -23,7 +23,7 @@ export function trackSubject(subjects: Subject[], track: 'codigo' | 'banco', cho
 
 export const activityId = (source: ActivitySource, subjectId: string | undefined, day: string) => `auto-${source}-${day}-${subjectId ?? 'geral'}`
 
-const SOURCE_NAME: Record<ActivitySource, string> = { rush: 'no Rush', simulado: 'no Simulado', codigo: 'no Código', banco: 'no Banco', recuperacao: 'na Recuperação', ingles: 'no Inglês' }
+const SOURCE_NAME: Record<ActivitySource, string> = { rush: 'no Rush', simulado: 'no Simulado', codigo: 'no Código', banco: 'no Banco', recuperacao: 'na Recuperação', ingles: 'no Inglês', duvida: 'tirando dúvida' }
 
 /** Junta os assuntos novos aos que a sessão já tinha (no máximo 8, os mais recentes). */
 export const mergeTopics = (old: string[] | undefined, add: string[]) => {

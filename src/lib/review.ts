@@ -74,6 +74,12 @@ export function applyRating(r: Review, rating: ReviewRating, today: string): Rev
   return { ...r, intervalDays, due: addDays(today, intervalDays), count: r.count + 1, history: [...r.history, { date: today, rating }] }
 }
 
+/** "volta amanhã" / "volta em 9 d" para o botão de nota. */
+export const backIn = (days: number) => (days <= 1 ? 'volta amanhã' : `volta em ${days} d`)
+
+/** Dias até a revisão do tópico voltar se der essa nota hoje. */
+export const reviewGap = (r: Review, rating: ReviewRating, today: string) => scheduleNext(r.history, rating, today, toISODate(new Date(r.createdAt)))
+
 export const RATING_LABEL: Record<ReviewRating, { emoji: string; label: string }> = {
   dificil: { emoji: '😣', label: 'Difícil' },
   ok: { emoji: '🙂', label: 'Ok' },

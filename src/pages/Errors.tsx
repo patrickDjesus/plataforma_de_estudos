@@ -50,10 +50,12 @@ export function ErrorsPage({ embedded = false }: { embedded?: boolean }) {
         <Stat label="Resolvidos" value={all.length - open.length} color="#10b981" />
         <Card className="p-4">
           <div className="text-xs font-semibold text-muted">Por que errou?</div>
-          <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
+          <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
             {(Object.keys(REASON_LABEL) as ErrorReason[]).map((r) => (
-              <span key={r} title={REASON_LABEL[r].label}>
-                <FxText text={REASON_LABEL[r].emoji} /> {byReason.get(r) ?? 0}
+              <span key={r} title={REASON_LABEL[r].label} className="flex min-w-0 items-center gap-1">
+                <FxText text={REASON_LABEL[r].emoji} />
+                <span className="truncate text-slate-600">{REASON_LABEL[r].label}</span>
+                <b className="ml-auto tabular-nums">{byReason.get(r) ?? 0}</b>
               </span>
             ))}
           </div>

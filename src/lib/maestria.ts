@@ -130,7 +130,10 @@ export interface MaestriaState {
   byKind: Partial<Record<GainKind, number>>
   /** Força média dos tópicos (0–100), ou null sem tópicos. */
   strength: number | null
+  /** Nível que a prova deu agora (já limitado pela força). */
   placed: number
+  /** Nível que a prova deu (sem olhar a força; o resto libera quando a força subir). */
+  proved: number
   /** Nível que os pontos dariam sem olhar a força. */
   byPoints: number
   /** Travado pela força: os pontos já dariam um nível acima. */
@@ -157,6 +160,9 @@ const tierByStrength = (s: number | null) => {
   return t
 }
 
+/** Até onde a prova de nivelamento vale com essa força média (1 nível acima do que a força deixa). */
+export const placementCap = (strength: number | null) => Math.max(1, tierByStrength(strength) + 1)
+
 /** Nível de uma matéria a partir dos ganhos, da força média e da prova de nivelamento. */
 export function maestriaOf(gains: Gain[], strength: number | null, placement?: Placement): MaestriaState {
   const byKind: Partial<Record<GainKind, number>> = {}
@@ -165,12 +171,14 @@ export function maestriaOf(gains: Gain[], strength: number | null, placement?: P
     earned += g.pts
     byKind[g.kind] = (byKind[g.kind] ?? 0) + g.pts
   }
-  const placed = placement ? Math.min(PLACEMENT_MAX, placement.tier) : 0
+  // A prova vale no máximo 1 nível acima do que a força média deixa (Esmeralda com força 16 não vale).
+  const proved = placement ? Math.min(PLACEMENT_MAX, placement.tier) : 0
+  const placed = Math.min(proved, placementCap(strength))
   let points = earned
-  if (placement && placed > 0) {
+  if (placement && proved > 0) {
     const since = iso(placement.at)
     const after = gains.filter((g) => g.date >= since).reduce((a, g) => a + g.pts, 0)
-    points = Math.max(earned, MAESTRIA[placed].min + after)
+    points = Math.max(earned, MAESTRIA[proved].min + after)
   }
   const byPoints = tierByPoints(points)
   const earnedTier = Math.min(byPoints, tierByStrength(strength))
@@ -179,7 +187,7 @@ export function maestriaOf(gains: Gain[], strength: number | null, placement?: P
   const next = nextIdx === null ? null : { tier: nextIdx, needPts: Math.max(0, MAESTRIA[nextIdx].min - points), needStrength: strength === null ? 0 : Math.max(0, MAESTRIA[nextIdx].gate - strength) }
   const lo = MAESTRIA[tier].min
   const progress = nextIdx === null ? 1 : Math.max(0, Math.min(1, (points - lo) / (MAESTRIA[nextIdx].min - lo)))
-  return { tier, points, byKind, strength, placed, byPoints, heldByStrength: byPoints > tier, next, progress }
+  return { tier, points, byKind, strength, placed, proved, byPoints, heldByStrength: byPoints > tier, next, progress }
 }
 
 /** Força média da matéria: tópicos nunca estudados contam 0. */
@@ -188,20 +196,22 @@ export function subjectStrength(values: (number | undefined)[]): number | null {
   return Math.round(values.reduce<number>((a, v) => a + (v ?? 0), 0) / values.length)
 }
 
-/** Prova de nivelamento: 4 níveis (Prata, Ouro, Diamante, Esmeralda), 3 questões cada. Passa o nível com 2 de 3; para no primeiro que falhar. */
+/**
+ * Prova de nivelamento: 4 degraus (Prata, Ouro, Diamante, Esmeralda); para no primeiro que falhar.
+ * Prata e Ouro: 2 de 3. Diamante e Esmeralda: 3 de 4 (2 de 3 com 5 alternativas podia ser sorte).
+ */
 export const PLACEMENT_LEVELS = [
-  { tier: 1, difficulty: 3 },
-  { tier: 2, difficulty: 5 },
-  { tier: 3, difficulty: 7 },
-  { tier: 4, difficulty: 9 },
+  { tier: 1, difficulty: 3, n: 3, pass: 2 },
+  { tier: 2, difficulty: 5, n: 3, pass: 2 },
+  { tier: 3, difficulty: 7, n: 4, pass: 3 },
+  { tier: 4, difficulty: 9, n: 4, pass: 3 },
 ] as const
-export const PLACEMENT_PER_LEVEL = 3
-export const PLACEMENT_PASS = 2
+export const PLACEMENT_TOTAL = PLACEMENT_LEVELS.reduce((a, l) => a + l.n, 0)
 
 export function placementTier(score: number[]): number {
   let t = 0
   for (let i = 0; i < PLACEMENT_LEVELS.length; i++) {
-    if ((score[i] ?? 0) >= PLACEMENT_PASS) t = PLACEMENT_LEVELS[i].tier
+    if ((score[i] ?? 0) >= PLACEMENT_LEVELS[i].pass) t = PLACEMENT_LEVELS[i].tier
     else break
   }
   return t

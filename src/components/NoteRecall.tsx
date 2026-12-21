@@ -8,7 +8,7 @@ import { useSubjectMap } from '../db/hooks'
 import { rateReview } from '../db/repo'
 import { ratingFromScore } from '../lib/challenge'
 import { getAI } from '../lib/ai'
-import { LONG_WORDS, MIN_WORDS, PEEK_SECONDS, localRecallScore, noteText, recallPrompt, recallQueue, wordCount } from '../lib/recall'
+import { LONG_WORDS, MIN_WORDS, PEEK_SECONDS, localRecallScore, noteText, recallGap, recallPrompt, recallQueue, wordCount } from '../lib/recall'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { Capybara } from './Capybara'
 import { GradeRing } from './CodeLab'
@@ -267,6 +267,7 @@ function RecallSession({ note, onExit, onNext }: { note: Note; onExit: () => voi
         <div className="min-w-0 flex-1">
           <div className={`font-display text-xl font-bold ${r.score >= 8 ? 'text-emerald-700' : r.score >= 5 ? 'text-amber-700' : 'text-rose-600'}`}>{r.score >= 8 ? 'Lembrou bem' : r.score >= 5 ? 'Lembrou metade' : 'Esqueceu muito'}</div>
           {r.fala && <p className="mt-0.5 text-sm text-slate-700">{r.fala}</p>}
+          <span className="mt-1.5 inline-flex rounded-full bg-[#eef1f6] px-2.5 py-0.5 text-xs font-bold text-slate-600">{recallGap(r.score) === 1 ? 'Volta amanhã' : `Volta em ${recallGap(r.score)} dias`}</span>
         </div>
       </div>
       <div className="mt-5 space-y-4">
