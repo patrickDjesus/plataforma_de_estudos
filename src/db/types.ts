@@ -276,7 +276,7 @@ export type WritingCategory = 'crase' | 'virgula' | 'concordancia' | 'regencia' 
 
 export interface ErrorEntry {
   id: string
-  source: 'desafio' | 'questoes' | 'flashcard' | 'escrita' | 'rush' | 'simulado'
+  source: 'desafio' | 'questoes' | 'flashcard' | 'escrita' | 'rush' | 'simulado' | 'codigo' | 'banco'
   subjectId?: string
   topicId?: string
   question: string
@@ -420,6 +420,11 @@ export interface CodeChallenge {
   /** Entregas que voltaram do QA. */
   failedDeliveries?: number
   usedHint?: boolean
+  /** Dicas em degraus (da mais leve à mais forte) e quantas ele abriu (v163). */
+  hints?: string[]
+  usedHints?: number
+  /** Cartão "Novo: COMANDO" (iniciante). */
+  newConcept?: { name: string; text: string; example: string }
   sawSolution?: boolean
   career?: CareerMark
 }
@@ -441,6 +446,8 @@ export interface SqlChallenge {
   check?: string
   hint?: string
   /** Dicas em 3 níveis: direção, qual cláusula, metade da consulta. */
+  /** Cartão "Novo: COMANDO" (iniciante). */
+  newConcept?: { name: string; text: string; example: string }
   hints?: string[]
   code: string
   solved: boolean

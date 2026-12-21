@@ -94,8 +94,13 @@ export function rarityOdds(track: CurseTrack, heat: number): { rarity: CurseRari
     .filter((x) => x.p > 0)
 }
 
+/** Iniciante (Estagiário e Júnior) não pega carta no Normal (v163). */
+export const GENTLE_ROLES = ['Estagiário', 'Júnior']
+export const noCurses = (heat: number, role?: string) => heatOf(heat).lv === 1 && !!role && GENTLE_ROLES.includes(role)
+
 /** Sorteia as cartas do projeto (sem repetir). */
-export function drawCurses(track: CurseTrack, heat: number, rnd: () => number = Math.random): CurseId[] {
+export function drawCurses(track: CurseTrack, heat: number, rnd: () => number = Math.random, role?: string): CurseId[] {
+  if (noCurses(heat, role)) return []
   const odds = COUNT_ODDS[heatOf(heat).lv]
   let r = rnd()
   let n = 0

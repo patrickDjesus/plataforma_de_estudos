@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { codeConcept, logCodeError } from '../db/codeErrors'
+import { ConceptCard } from './ConceptCard'
+import { CONCEPT_ROLES, conceptRule, parseConcept, seenConcepts } from '../lib/newConcept'
 import { ide } from './ideButton'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -91,7 +94,7 @@ Regras:
 - "testes": 2 ou 3 casos simples que o aluno VÊ (os mesmos dos exemplos). "testesOcultos": 5 a 8 casos que ele NÃO vê, como o QA da empresa faria: casos de borda (vazio, um item só, empate, repetidos, negativos, texto com espaço ou maiúscula), todos coerentes com o que foi pedido.
 - "solicitante": quem fez o pedido (nome e sobrenome, e o cargo, ex.: analista de vendas, líder do time de dados).
 ${sit.incompleto ? `- PEDIDO INCOMPLETO: o enunciado NÃO conta uma regra importante (o que fazer com valor negativo ou vazio, como desempatar, se ignora maiúsculas, se arredonda). Ponha essa regra em "regraOculta" (1 frase). Pelo menos 2 dos testesOcultos dependem dela; os testes visíveis não. Deixe uma brecha natural no enunciado, para quem estiver atento perceber que falta perguntar. A solucao segue a regra.\n` : ''}${sit.muda ? `- PEDIDO QUE MUDA: depois da primeira entrega, quem pediu muda o pedido. "mudanca": {"mensagem":"mensagem de chat curta e natural, tipo 'Ficou ótimo! Ah, esqueci de falar: ...', com UMA regra nova ou mudança no formato do retorno; o nome e os parâmetros da função continuam iguais","testes":[2 casos visíveis já com a regra nova],"testesOcultos":[4 a 6 casos já com a regra nova],"solucao":"a solução completa nova"}.\n` : ''}${sit.biblioteca ? `- BIBLIOTECA DA EMPRESA: a empresa já tem 2 ou 3 funções prontas que a solução DEVE usar (ex.: buscar_preco(sku), taxa_do_estado(uf), normalizar_nome(txt)). "biblioteca": {"codigo":"as funções completas em ${LANG_NAME[lang]}, com os dados internos que precisarem (dicionário de preços etc.)","funcoes":[{"assinatura":"buscar_preco(sku)","descricao":"o que faz, o que devolve e o que acontece no caso especial (ex.: devolve None se o SKU não existe)"}]}. O enunciado diz para usar a biblioteca da empresa. A solucao só chama essas funções, não redefine. Os testes dependem dos dados da biblioteca.\n` : ''}Responda SOMENTE com JSON:
-{"titulo":"curto","enunciado":"2 a 4 frases como um pedido de trabalho: diga o NOME EXATO da função, o que cada parâmetro é (nome e tipo) e o que ela deve retornar. O aluno escreve tudo do zero, inclusive a linha da definição","funcao":"nome_da_funcao","exemplos":[{"entrada":"chamada da função","saida":"resultado"}],"dica":"uma pista que não entrega a resposta","codigoInicial":"vazio (só no tema Debug vem a função com o bug)","solucao":"código completo e simples da resposta","testes":[{"args":[valores],"esperado":valor}],"testesOcultos":[{"args":[valores],"esperado":valor}],"solicitante":{"nome":"","cargo":""}${sit.incompleto ? ',"regraOculta":""' : ''}${sit.muda ? ',"mudanca":{"mensagem":"","testes":[],"testesOcultos":[],"solucao":""}' : ''}${sit.biblioteca ? ',"biblioteca":{"codigo":"","funcoes":[{"assinatura":"","descricao":""}]}' : ''}}
+{"titulo":"curto","enunciado":"2 a 4 frases como um pedido de trabalho: diga o NOME EXATO da função, o que cada parâmetro é (nome e tipo) e o que ela deve retornar. O aluno escreve tudo do zero, inclusive a linha da definição","funcao":"nome_da_funcao","exemplos":[{"entrada":"chamada da função","saida":"resultado"}],"dicas":["pista leve: por onde começar","pista média: a ideia ou o comando que resolve","pista forte: o passo a passo em palavras, sem código pronto"],"codigoInicial":"vazio (só no tema Debug vem a função com o bug)","solucao":"código completo e simples da resposta","testes":[{"args":[valores],"esperado":valor}],"testesOcultos":[{"args":[valores],"esperado":valor}],"solicitante":{"nome":"","cargo":""}${sit.incompleto ? ',"regraOculta":""' : ''}${sit.muda ? ',"mudanca":{"mensagem":"","testes":[],"testesOcultos":[],"solucao":""}' : ''}${sit.biblioteca ? ',"biblioteca":{"codigo":"","funcoes":[{"assinatura":"","descricao":""}]}' : ''}}
 Os testes usam só valores JSON (números, textos, listas, true/false). Confira cada teste de cabeça rodando a solucao antes de responder.`
 
 const reviewPrompt = (c: CodeChallenge, code: string, ran: string) => `Você é a Mendi, uma tutora de programação paciente e animada, ajudando um iniciante.
@@ -121,7 +124,7 @@ Mendi:`
 
 /* ---------------- Rodar JavaScript ---------------- */
 
-export type RunResult = { logs: string[]; results: { label: string; ok: boolean; got: string; expected: string }[]; error?: string }
+export type RunResult = { logs: string[]; results: { label: string; ok: boolean; got: string; expected: string }[]; error?: string; hint?: string }
 
 const WORKER = `
 const fmt = (v) => typeof v === 'string' ? v : (() => { try { return JSON.stringify(v) } catch { return String(v) } })()
@@ -293,6 +296,15 @@ export function CodeLab() {
     setModeState(m)
     save(MODE_KEY, m)
   }
+  // "Revisão guiada" do Treino abre a mentora com o código do desafio
+  useEffect(() => {
+    const go = () => {
+      setTab('mendi')
+      setMendi('meu')
+    }
+    window.addEventListener('mendonca:mentor', go)
+    return () => window.removeEventListener('mendonca:mentor', go)
+  }, [])
   // Python pronto antes do primeiro Rodar
   useEffect(() => {
     if (lang === 'python') warmPython()
@@ -641,6 +653,8 @@ async function buildTreino(lang: Lang, role: Role, topic: string, titles: string
       funcao?: string
       exemplos?: { entrada?: string; saida?: string }[]
       dica?: string
+      dicas?: string[]
+      conceito?: unknown
       codigoInicial?: string
       solucao?: string
       testes?: Raw[]
@@ -649,7 +663,7 @@ async function buildTreino(lang: Lang, role: Role, topic: string, titles: string
       regraOculta?: string
       mudanca?: { mensagem?: string; testes?: Raw[]; testesOcultos?: Raw[]; solucao?: string }
       biblioteca?: { codigo?: string; funcoes?: { assinatura?: string; descricao?: string }[] }
-    }>(challengePrompt(lang, TREINO_LEVEL[role], topic, titles, sit), { tier: 'complex', fresh: true })
+    }>(challengePrompt(lang, TREINO_LEVEL[role], topic, titles, sit) + (CONCEPT_ROLES.includes(role) ? conceptRule('code', seenConcepts('code')) : ''), { tier: 'complex', fresh: true })
     if (!o?.titulo || !o.enunciado || !o.funcao || !o.solucao) continue
     const cand: CodeChallenge = {
       id: uid(),
@@ -660,7 +674,9 @@ async function buildTreino(lang: Lang, role: Role, topic: string, titles: string
       title: String(o.titulo),
       statement: String(o.enunciado),
       examples: (o.exemplos ?? []).filter((e) => e?.entrada).map((e) => ({ input: String(e.entrada), output: String(e.saida ?? '') })),
-      hint: o.dica ? String(o.dica) : undefined,
+      hint: o.dicas?.[0] ? String(o.dicas[0]) : o.dica ? String(o.dica) : undefined,
+      hints: Array.isArray(o.dicas) ? o.dicas.map(String).filter(Boolean).slice(0, 3) : undefined,
+      newConcept: CONCEPT_ROLES.includes(role) ? parseConcept(o.conceito) : undefined,
       solution: String(o.solucao),
       fn: String(o.funcao),
       tests: toTests(o.testes),
@@ -724,7 +740,7 @@ function Challenges({ lang }: { lang: Lang }) {
   const [run, setRun] = useState<RunResult | null>(null)
   const [qaReport, setQaReport] = useState<{ ok: boolean; passed: number; total: number; fail?: { label: string; got: string; expected: string }; error?: string; changed?: boolean } | null>(null)
   const [review, setReview] = useState<{ correto: boolean; resumo: string; pontos: string[]; proximoPasso: string } | null>(null)
-  const [showHint, setShowHint] = useState(false)
+  const [hintLevel, setHintLevel] = useState(0)
   const [showSolution, setShowSolution] = useState(false)
   const [askOpen, setAskOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -740,7 +756,7 @@ function Challenges({ lang }: { lang: Lang }) {
     setRun(null)
     setQaReport(null)
     setReview(null)
-    setShowHint(false)
+    setHintLevel(0)
     setShowSolution(false)
     setAskOpen(false)
     setError('')
@@ -804,6 +820,16 @@ function Challenges({ lang }: { lang: Lang }) {
       setQaReport({ ok: false, passed: r.error ? 0 : passed, total: all.length, fail, error: r.error })
       persist({ code, attempts: cur.attempts + 1, failedDeliveries: (cur.failedDeliveries ?? 0) + 1 })
       playSfx('bad')
+      void logCodeError({
+        track: 'codigo',
+        challengeId: cur.id,
+        title: cur.title,
+        statement: cur.statement,
+        code,
+        solution: cur.changed && cur.change ? cur.change.solution : cur.solution ?? '',
+        why: [r.hint, r.error ? `Deu erro: ${r.error}` : fail ? `Quebrou com ${fail.label} → ${fail.got} (esperado ${fail.expected})` : ''].filter(Boolean).join('\n'),
+        concept: codeConcept(r.hint, fail?.got, cur.topic ?? 'Código'),
+      }).catch(() => undefined)
       return
     }
     if (cur.change && !cur.changed) {
@@ -815,7 +841,7 @@ function Challenges({ lang }: { lang: Lang }) {
     setQaReport({ ok: true, passed, total: all.length })
     const roleOk = (ROLES as readonly string[]).includes(cur.level)
     const overtime = !!cur.estimateMin && !!cur.startedAt && Date.now() - cur.startedAt > (cur.estimateMin * 2 + (cur.coffee ? 10 : 0)) * 60_000
-    const mark = !cur.solved && roleOk && !cur.sawSolution ? { career: { role: cur.level, score: deliveryScore(cur.failedDeliveries ?? 0, cur.usedHint ? 1 : 0, overtime), at: Date.now(), topic: cur.topic } } : {}
+    const mark = !cur.solved && roleOk && !cur.sawSolution ? { career: { role: cur.level, score: deliveryScore(cur.failedDeliveries ?? 0, cur.usedHints ?? (cur.usedHint ? 1 : 0), overtime), at: Date.now(), topic: cur.topic } } : {}
     const wasSolved = cur.solved
     persist({ code, attempts: cur.attempts + 1, solved: true, ...(wasSolved ? {} : { solvedAt: Date.now() }), ...mark })
     if (!wasSolved) celebrate(mark.career ? `Nota ${String(mark.career.score).replace('.', ',')} na entrega.` : 'Passou em todos os testes do QA.')
@@ -901,7 +927,7 @@ function Challenges({ lang }: { lang: Lang }) {
                 <div className="text-xs font-bold text-[#7a5200]">Em andamento</div>
                 <div className="truncate font-bold">{busy.title}</div>
               </div>
-              <button onClick={() => open(busy)} className="act-btn rounded-xl bg-[#0f8a63] px-4 py-2 text-sm font-bold text-white">
+              <button onClick={() => open(busy)} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-display text-sm font-bold text-white" style={{ background: 'linear-gradient(145deg,#4ade80,#0f8a63)', boxShadow: '0 10px 18px -10px #0f8a63' }}>
                 Continuar
               </button>
               <button
@@ -965,6 +991,7 @@ function Challenges({ lang }: { lang: Lang }) {
     )
 
   const started = cur.solved || !!cur.startedAt
+  const hintList = cur.hints?.length ? cur.hints : cur.hint ? [cur.hint] : []
   const taken = cur.solvedAt && cur.startedAt ? Math.max(1, Math.round((cur.solvedAt - cur.startedAt) / 60000)) : null
   const hiddenCount = hiddenOf(cur).length
 
@@ -999,15 +1026,19 @@ function Challenges({ lang }: { lang: Lang }) {
                   <Coffee size={13} /> +10 min · {brl(ITEM.cafe.price)}
                 </button>
               )}
-              {cur.hint && (
+              {hintList.length > 0 && hintLevel < hintList.length && (
                 <button
                   onClick={() => {
-                    setShowHint((v) => !v)
-                    if (!cur.usedHint && !cur.solved) persist({ usedHint: true })
+                    const n = hintLevel + 1
+                    setHintLevel(n)
+                    const used = cur.usedHints ?? (cur.usedHint ? 1 : 0)
+                    if (!cur.solved && n > used) persist({ usedHint: true, usedHints: n })
                   }}
                   {...ide('hint')}
+                  title="Cada clique mostra uma dica mais forte"
                 >
-                  <Lightbulb size={13} /> Dica
+                  <Lightbulb size={13} /> Dica {hintList.length > 1 ? `${hintLevel + 1}/${hintList.length}` : ''}
+                  {!cur.solved && hintLevel + 1 > (cur.usedHints ?? (cur.usedHint ? 1 : 0)) && <span className="opacity-70">−1,5</span>}
                 </button>
               )}
               {cur.solution && (
@@ -1125,11 +1156,13 @@ function Challenges({ lang }: { lang: Lang }) {
                 )}
               </div>
             )}
-            {showHint && cur.hint && (
-              <div className="capi-pop mt-4 rounded-xl border border-[#ffd34d]/30 bg-[#ffd34d]/10 px-3.5 py-2.5 text-sm text-[#ffe08a]">
-                <Fx name="bulb" /> {cur.hint}
+            {cur.newConcept && <ConceptCard concept={cur.newConcept} area="code" dark className="mt-4" />}
+            {hintList.slice(0, hintLevel).map((h, i) => (
+              <div key={i} className="capi-pop mt-4 rounded-xl border border-[#ffd34d]/30 bg-[#ffd34d]/10 px-3.5 py-2.5 text-sm text-[#ffe08a]">
+                <Fx name="bulb" /> {hintList.length > 1 && <b>Dica {i + 1}: </b>}
+                {h}
               </div>
-            )}
+            ))}
             {showSolution && cur.solution && <pre className="capi-pop thin-scroll mt-4 overflow-x-auto rounded-xl bg-black/30 px-3.5 py-3 font-mono text-[12.5px] leading-[1.55] text-[#e6e9f2]">{cur.changed && cur.change ? cur.change.solution : cur.solution}</pre>}
           </div>
           {started ? (
@@ -1141,7 +1174,7 @@ function Challenges({ lang }: { lang: Lang }) {
               <p className="max-w-xs text-sm text-[#8a93a8]">O relógio começa agora e no fim você vê se acertou a estimativa.</p>
               <div className="mt-1 flex flex-wrap justify-center gap-2">
                 {ESTIMATES.map((m) => (
-                  <button key={m} onClick={() => persist({ estimateMin: m, startedAt: Date.now() })} className="rounded-xl bg-white/10 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-[#2fcf9b] hover:text-[#08321f]">
+                  <button key={m} onClick={() => persist({ estimateMin: m, startedAt: Date.now() })} className="act-btn rounded-xl border border-white/15 bg-white/[.08] px-3.5 py-2 font-display text-sm font-bold text-white transition hover:border-[#2fcf9b] hover:bg-[#2fcf9b]/25">
                     {m} min
                   </button>
                 ))}
@@ -1162,12 +1195,18 @@ function Challenges({ lang }: { lang: Lang }) {
                 </span>
               </div>
             ))}
+            {run.hint && <p className="mt-1.5 rounded-lg bg-[#ffd34d]/10 px-2.5 py-1.5 font-sans text-[12.5px] font-semibold text-[#ffe08a]">{run.hint}</p>}
             {run.logs.length > 0 && <pre className="thin-scroll mt-2 max-h-32 overflow-auto text-[#8a93a8]">{run.logs.join('\n')}</pre>}
           </div>
         )}
       </IdeWindow>
       {error && <p className="text-sm font-semibold text-rose-600">{error}</p>}
       {started && !cur.solved && !qaReport && hiddenCount > 0 && <p className="text-xs text-muted">Na entrega, o QA roda mais {hiddenCount} testes que você não vê.</p>}
+      {started && !cur.solved && !qaReport && cur.level === 'Estagiário' && cur.hiddenRule && cur.requester && !cur.qa?.length && (
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-[#b7791f]">
+          <MessageCircleQuestion size={14} /> Algo ficou sem dizer no pedido? Pergunte a {cur.requester.name.split(' ')[0]} antes de entregar.
+        </p>
+      )}
 
       {qaReport && (
         <div className={`capi-pop flex items-start gap-4 rounded-[20px] border-2 bg-white p-5 ${qaReport.ok ? (qaReport.changed ? 'border-[#ffe08a]' : 'border-[#9fe6cb]') : 'border-rose-200'}`}>
@@ -1184,7 +1223,7 @@ function Challenges({ lang }: { lang: Lang }) {
                     Quebrou com {qaReport.fail.label} → <b className="text-rose-300">{qaReport.fail.got}</b> <span className="text-[#8a93a8]">(esperado {qaReport.fail.expected})</span>
                   </div>
                 )}
-                <p className="mt-2 text-xs text-muted">Cada entrega devolvida tira 1,5 da nota.{cur.requester && !cur.qa?.length ? ' Faltou alguma regra? Pergunte a quem pediu.' : ''}</p>
+                <p className="mt-2 text-xs text-muted">Cada entrega devolvida tira 2 da nota.{cur.requester && !cur.qa?.length ? ' Faltou alguma regra? Pergunte a quem pediu.' : ''}</p>
               </>
             ) : qaReport.changed && cur.change ? (
               <>
@@ -1201,7 +1240,7 @@ function Challenges({ lang }: { lang: Lang }) {
                   {cur.career ? `Nota ${String(cur.career.score).replace('.', ',')} para a promoção.` : cur.sawSolution ? 'Nota 0 na promoção (você viu a solução).' : ''}
                   {cur.estimateMin && taken ? ` Você estimou ${cur.estimateMin} min e levou ${taken} min.` : ''}
                 </p>
-                <button onClick={() => setCur(null)} className="mt-3 rounded-xl bg-[#0f8a63] px-4 py-2 text-sm font-bold text-white hover:brightness-110">
+                <button onClick={() => setCur(null)} className="act-btn mt-3 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-display text-sm font-bold text-white" style={{ background: 'linear-gradient(145deg,#4ade80,#0f8a63)', boxShadow: '0 10px 18px -10px #0f8a63' }}>
                   Próxima tarefa
                 </button>
               </>
@@ -1227,6 +1266,16 @@ function Challenges({ lang }: { lang: Lang }) {
               </ul>
             )}
             {review.proximoPasso && <p className="mt-3 text-sm font-semibold text-slate-800">{review.proximoPasso}</p>}
+            <button
+              onClick={() => {
+                save(`${MENTOR_KEY}-${cur.lang}`, { code, goal: `${cur.title}: ${cur.statement}`, result: null, auto: true })
+                window.dispatchEvent(new CustomEvent('mendonca:mentor'))
+              }}
+              className="act-btn mt-3 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-display text-sm font-bold text-white"
+              style={{ background: 'linear-gradient(145deg,#8aa2ff,#3e63f2)', boxShadow: '0 10px 18px -10px #3e63f2' }}
+            >
+              <Wand2 size={15} /> Revisão guiada, linha por linha
+            </button>
           </div>
         </div>
       )}
@@ -1414,7 +1463,7 @@ function CapiCode({ code, steps, open, className = 'max-h-[300px] rounded-2xl' }
 }
 
 function Mentor({ lang }: { lang: Lang }) {
-  const saved = load<{ code: string; goal: string; result: Mentoring | null }>(`${MENTOR_KEY}-${lang}`, { code: '', goal: '', result: null })
+  const saved = load<{ code: string; goal: string; result: Mentoring | null; auto?: boolean }>(`${MENTOR_KEY}-${lang}`, { code: '', goal: '', result: null })
   const [code, setCode] = useState(saved.code)
   const [goal, setGoal] = useState(saved.goal)
   const [result, setResult] = useState<Mentoring | null>(saved.result)
@@ -1484,7 +1533,15 @@ function Mentor({ lang }: { lang: Lang }) {
     } finally {
       setBusy(false)
     }
-  }
+  }  // Veio do Treino ("Revisão guiada"): já pede a revisão
+  const autoRan = useRef(false)
+  useEffect(() => {
+    if (saved.auto && !autoRan.current && code.trim()) {
+      autoRan.current = true
+      void analyze()
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
 
   const ask = async (text: string) => {
     const t = text.trim()
@@ -1645,10 +1702,10 @@ function Mentor({ lang }: { lang: Lang }) {
                     </button>
                   )}
                   <span className="ml-auto flex gap-2">
-                    <button onClick={() => setCur((c) => Math.max(0, c - 1))} disabled={cur === 0} className="rounded-xl border border-line px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-40">
+                    <button onClick={() => setCur((c) => Math.max(0, c - 1))} disabled={cur === 0} className="act-btn rounded-xl px-3 py-2 font-display text-xs font-bold text-white disabled:opacity-40" style={{ background: 'linear-gradient(145deg,#94a3b8,#475569)', boxShadow: '0 10px 18px -10px #475569' }}>
                       Anterior
                     </button>
-                    <button onClick={() => setCur((c) => Math.min(steps.length - 1, c + 1))} disabled={cur >= steps.length - 1} className="rounded-xl bg-[#0f8a63] px-3 py-2 text-xs font-bold text-white hover:brightness-110 disabled:opacity-40">
+                    <button onClick={() => setCur((c) => Math.min(steps.length - 1, c + 1))} disabled={cur >= steps.length - 1} className="act-btn rounded-xl px-3 py-2 font-display text-xs font-bold text-white disabled:opacity-40" style={{ background: 'linear-gradient(145deg,#4ade80,#0f8a63)', boxShadow: '0 10px 18px -10px #0f8a63' }}>
                       Próximo
                     </button>
                   </span>

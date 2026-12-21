@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ConceptCard } from './ConceptCard'
 import { ide } from './ideButton'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Briefcase, Building2, CheckCircle2, ChevronDown, GraduationCap, Database as DbIcon, Lightbulb, Loader2, Lock, MessageCircleQuestion, Play, RotateCcw, Send, Trash2 } from 'lucide-react'
+import { Briefcase, Building2, CheckCircle2, Database as DbIcon, Lightbulb, Loader2, Lock, MessageCircleQuestion, Play, RotateCcw, Send, Trash2 } from 'lucide-react'
 import { db, uid } from '../db/db'
 import type { SideTask, SqlProject, SqlTask } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
@@ -22,7 +23,7 @@ import { sidePay, taskPay } from '../lib/wallet'
 import { taskSeconds, useTaskClock } from '../lib/taskClock'
 import { ProjectFinale } from './ProjectFinale'
 import { heatOf } from '../lib/heat'
-import { INCIDENT_MIN, RUN_LIMIT, URGENT_MIN, backupCost, cleanCurses, cursePromptRules, drawCurses, has } from '../lib/curses'
+import { INCIDENT_MIN, RUN_LIMIT, URGENT_MIN, backupCost, cleanCurses, cursePromptRules, drawCurses, noCurses, has } from '../lib/curses'
 import { CurseOdds, CurseReveal, CurseStrip, TaskTimer } from './Curses'
 import { SideTaskModal } from './SideTask'
 import { useNoPeek } from './NotePeek'
@@ -66,7 +67,7 @@ export function SqlOffice() {
       // Por que a última tentativa falhou (aparece no erro, para saber o que houve)
       let why = ''
       // Cartas de maldição: sorteadas uma vez (as tentativas não sorteiam de novo)
-      let curses = drawCurses('banco', heat)
+      let curses = drawCurses('banco', heat, Math.random, level)
       for (let attempt = 0; attempt < 3; attempt++) {
         const plan = planProject(level, recent)
         const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
@@ -199,7 +200,7 @@ export function SqlOffice() {
         <HeatVignette heat={heat} />
         <RoleBanner role={level} from="#38bdf8" to="#0b5cad" heat={heat} />
         <HeatMeter value={heat} onChange={setHeat}>
-          <CurseOdds track="banco" heat={heat} />
+          {!noCurses(heat, level) && <CurseOdds track="banco" heat={heat} />}
         </HeatMeter>
         {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
         <button
@@ -322,7 +323,6 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
   const [busy, setBusy] = useState<'' | 'entregar' | 'ajuda'>('')
   const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [hint, setHint] = useState(false)
-  const [learn, setLearn] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const chatEnd = useRef<HTMLDivElement>(null)
   const [show, setShow] = useState<DeliveryInfo | null>(null)
@@ -333,7 +333,6 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
     setCode(task?.code || `-- ${task?.title ?? ''}\n`)
     setVerdict(null)
     setHint(false)
-    setLearn(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view])
   useEffect(() => {
@@ -626,23 +625,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
                 <Lightbulb size={14} className="mr-1 inline" /> {task.hint}
               </div>
             )}
-            {task.concept && (
-              <div className="mt-3 overflow-hidden rounded-xl border border-[#bfe3ff] bg-[#f0f8ff]">
-                <button onClick={() => setLearn((v) => !v)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-bold text-[#0b5cad]">
-                  <GraduationCap size={15} className="shrink-0" />
-                  <span className="flex-1">
-                    Novo: <code className="font-mono">{task.concept.name}</code>
-                  </span>
-                  <ChevronDown size={15} className={`shrink-0 transition-transform ${learn ? 'rotate-180' : ''}`} />
-                </button>
-                {learn && (
-                  <div className="capi-pop space-y-2 px-3 pb-3 text-sm text-slate-700">
-                    <p>{task.concept.text}</p>
-                    {task.concept.example && <pre className="overflow-x-auto rounded-lg bg-[#16181d] px-3 py-2 font-mono text-[11.5px] whitespace-pre-wrap text-[#cfe6ff]">{task.concept.example}</pre>}
-                  </div>
-                )}
-              </div>
-            )}
+            {task.concept && <ConceptCard concept={task.concept} area="sql" className="mt-3" />}
             {task.patch && (
               <p className="mt-3 rounded-xl bg-[#f1f4f9] px-3 py-2 text-xs text-slate-600">
                 <DbIcon size={12} className="mr-1 inline" /> O banco mudou antes deste pedido. Confira as tabelas.

@@ -14,7 +14,7 @@ import { SubjectIcon } from '../components/SubjectIcon'
 import { Card, PageHeader, Tabs } from '../components/ui'
 import { FxText, Fx } from '../components/Fx'
 
-const SOURCE_LABEL = { desafio: 'Desafio', questoes: 'Questões', flashcard: 'Flashcard', escrita: 'Escrita', rush: 'Rush', simulado: 'Simulado' }
+const SOURCE_LABEL = { desafio: 'Desafio', questoes: 'Questões', flashcard: 'Flashcard', escrita: 'Escrita', rush: 'Rush', simulado: 'Simulado', codigo: 'Código', banco: 'Banco de dados' }
 
 /** Caderno de erros: revise cada erro até acertar 2 vezes seguidas. */
 export function ErrorsPage({ embedded = false }: { embedded?: boolean }) {

@@ -19,6 +19,11 @@ self.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   return realFetch(input, init)
 }) as typeof fetch
 
+/** JSON escrito como Python: null → None, true/false → True/False (fora das aspas). */
+function pyLit(s: string): string {
+  return s.replace(/"(?:[^"\\]|\\.)*"|\b(null|true|false)\b/g, (m, w) => (w ? ({ null: 'None', true: 'True', false: 'False' } as Record<string, string>)[w] : m))
+}
+
 /** Mesmo formato do esperado: [4, true] e [4,true] aparecem igual. */
 const tidy = (s: string) => {
   try {
@@ -62,7 +67,15 @@ def __mx_run(fn, tests):
             got = fn(*t['args'])
             out.append({'ok': __mx_eq(__mx_norm(got), t['expected']), 'got': __mx_show(got)})
         except Exception as e:
-            out.append({'ok': False, 'got': 'Erro: ' + type(e).__name__ + ': ' + str(e)})
+            tb = ''
+            try:
+                import io, sys
+                buf = io.StringIO()
+                sys.print_exception(e, buf)
+                tb = buf.getvalue()
+            except Exception:
+                tb = type(e).__name__ + ': ' + str(e)
+            out.append({'ok': False, 'got': '', 'tb': tb or (type(e).__name__ + ': ' + str(e))})
     return json.dumps(out)
 `
 
@@ -99,6 +112,7 @@ ready.catch(() => {})
   const logs: string[] = []
   const results: { label: string; ok: boolean; got: string; expected: string }[] = []
   let error: string | undefined
+  let hint: string | undefined
   let value: unknown
   sink = (s: string) => {
     if (logs.length < 300) logs.push(s)
@@ -115,11 +129,19 @@ ready.catch(() => {})
         else if (tests?.length) {
           mp.globals.set('__mx_tests', JSON.stringify(tests))
           mp.runPython(`__mx_out = __mx_run(${fn}, json.loads(__mx_tests))`)
-          const out = (JSON.parse(String(mp.globals.get('__mx_out') ?? '[]')) ?? []) as { ok: boolean; got: string }[]
-          const show = (v: unknown) => JSON.stringify(v)
+          const out = (JSON.parse(String(mp.globals.get('__mx_out') ?? '[]')) ?? []) as { ok: boolean; got: string; tb?: string }[]
+          const show = (v: unknown) => pyLit(JSON.stringify(v) ?? String(v))
           tests.forEach((t, i) =>
-            results.push({ label: `${fn}(${t.args.map(show).join(', ')})`, ok: !!out[i]?.ok, got: tidy(out[i]?.got ?? '?'), expected: show(t.expected) }),
+            results.push({
+              label: `${fn}(${t.args.map(show).join(', ')})`,
+              ok: !!out[i]?.ok,
+              got: out[i]?.tb ? `Erro: ${explain(out[i].tb!)}` : pyLit(tidy(out[i]?.got ?? '?')),
+              expected: show(t.expected),
+            }),
           )
+          // Devolveu None: quase sempre é print no lugar de return (ou faltou o return)
+          if (results.some((r) => !r.ok && r.got === 'None') && !tests.some((t) => t.expected === null))
+            hint = logs.join('').trim() ? 'Você usou print? A função precisa de return para devolver o valor.' : 'A função não devolveu nada (None). Faltou o return?'
         }
       }
       // Pipeline: a função "transformar" recebe as linhas e devolve as novas
@@ -133,5 +155,5 @@ ready.catch(() => {})
   } catch {
     error = 'Não consegui iniciar o Python aqui.'
   }
-  ;(self as unknown as { postMessage: (m: unknown) => void }).postMessage({ logs, results, error, value })
+  ;(self as unknown as { postMessage: (m: unknown) => void }).postMessage({ logs, results, error, value, hint })
 }

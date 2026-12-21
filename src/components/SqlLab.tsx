@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { SqlMendi } from './SqlMendi'
+import { logCodeError, sqlConcept } from '../db/codeErrors'
+import { ConceptCard } from './ConceptCard'
+import { CONCEPT_ROLES, conceptRule, parseConcept, seenConcepts } from '../lib/newConcept'
 import { ide } from './ideButton'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Briefcase, CheckCircle2, ChevronDown, Database as DbIcon, Eye, KeyRound, Lightbulb, Loader2, MessageCircleQuestion, Play, RotateCcw, ShieldCheck, Sparkles, Table2, Terminal, Trash2, XCircle } from 'lucide-react'
@@ -141,7 +145,7 @@ export function TerminalLog({ log, onClear, fill = false }: { log: LogEntry[]; o
         )}
       </div>
       <div className={`thin-scroll space-y-3 overflow-y-auto px-4 pb-4 font-mono text-[12.5px] ${fill ? 'min-h-0 flex-1' : 'max-h-[380px] min-h-[110px]'}`}>
-        {log.length === 0 && <p className="pt-1 text-[#596071]">Escreva um comando e aperte Ctrl+Enter (ou Rodar).</p>}
+        {log.length === 0 && <p className="pt-1 text-[#596071]">Escreva um comando e aperte Shift+Enter (ou Rodar).</p>}
         {log.map((e) =>
           e.out.map((o, i) => (
             <div key={`${e.id}-${i}`} className="space-y-1.5">
@@ -342,8 +346,8 @@ async function buildSql(level: string, topic: string): Promise<SqlChallenge | nu
   const titles = (await db.sql.toArray()).map((h) => h.title)
   // A IA às vezes erra o SQL de montagem: confere rodando de verdade e tenta de novo uma vez
   for (let attempt = 0; attempt < 2; attempt++) {
-    const o = await ai.json<{ titulo?: string; enunciado?: string; tipo?: string; montagem?: string; solucao?: string; conferencia?: string; dica?: string; dicas?: string[]; codigoInicial?: string }>(
-      sqlChallengePrompt(SQL_LEVEL[level as Role] ?? SQL_LEVEL.Estagiário, topic, titles),
+    const o = await ai.json<{ titulo?: string; enunciado?: string; tipo?: string; montagem?: string; solucao?: string; conferencia?: string; dica?: string; dicas?: string[]; codigoInicial?: string; conceito?: unknown }>(
+      sqlChallengePrompt(SQL_LEVEL[level as Role] ?? SQL_LEVEL.Estagiário, topic, titles) + (CONCEPT_ROLES.includes(level) ? conceptRule('sql', seenConcepts('sql')) : ''),
       { tier: attempt ? 'complex' : 'quick', fresh: true },
     )
     if (!o?.titulo || !o.enunciado || !o.montagem || !o.solucao) continue
@@ -360,6 +364,7 @@ async function buildSql(level: string, topic: string): Promise<SqlChallenge | nu
       check: o.conferencia ? String(o.conferencia) : undefined,
       hint: o.dicas?.[0] ? String(o.dicas[0]) : o.dica ? String(o.dica) : undefined,
       hints: Array.isArray(o.dicas) ? o.dicas.map(String).filter(Boolean).slice(0, 3) : undefined,
+      newConcept: CONCEPT_ROLES.includes(level) ? parseConcept(o.conceito) : undefined,
       code: String(o.codigoInicial || '-- Escreva seu SQL aqui\n'),
       solved: false,
       attempts: 0,
@@ -533,7 +538,7 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
       const v = await checkSql(cur, codeRef.current)
       setVerdict(v)
       const first = v.ok && !cur.solved
-      const mark = first && !cur.sawSolution && (ROLES as readonly string[]).includes(cur.level) ? { career: { role: cur.level, score: deliveryScore(cur.attempts, cur.usedHints ?? 0), at: Date.now(), topic: cur.topic } } : {}
+      const mark = first && !cur.sawSolution && (ROLES as readonly string[]).includes(cur.level) ? { career: { role: cur.level, score: deliveryScore(cur.level === ROLES[0] ? Math.max(0, cur.attempts - 1) : cur.attempts, cur.usedHints ?? 0), at: Date.now(), topic: cur.topic } } : {}
       persist({ attempts: cur.attempts + 1, ...(first ? { solved: true, solvedAt: Date.now(), ...mark } : {}) })
       if (first && !cur.pipeline && cur.topic) prefetchSql(cur.level, cur.topic)
       if (v.ok) {
@@ -541,7 +546,10 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
         const [x, y] = centerOf(box.current)
         confetti(x, y, 70, ['#38bdf8', '#ffd34d', '#ffffff', '#0b5cad'])
         if (!cur.solved) showMascot({ pose: 'comemorando', title: 'Consulta certinha!', text: 'O banco respondeu exatamente o que foi pedido.', autoHideMs: 5000 })
-      } else playSfx('bad')
+      } else {
+        playSfx('bad')
+        void logCodeError({ track: 'banco', challengeId: cur.id, title: cur.title, statement: cur.statement, code: codeRef.current, solution: cur.solution, why: v.reason ?? '', concept: sqlConcept(v.reason, cur.topic) }).catch(() => undefined)
+      }
     } finally {
       setBusy('')
     }
@@ -611,6 +619,7 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
                 }}
                 {...ide('hint')} title="Cada clique mostra uma dica mais forte">
                 <Lightbulb size={13} /> Dica {hints.length > 1 ? `${hintLevel + 1}/${hints.length}` : ''}
+                {!cur.solved && hintLevel + 1 > (cur.usedHints ?? 0) && <span className="opacity-70">−1,5</span>}
               </button>
             )}
             <button
@@ -664,6 +673,7 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
               <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{cur.statement}</p>
               {cur.kind === 'consulta' && <p className="mt-2 text-[12px] text-[#8a93a8]">A resposta é o último SELECT do seu código.</p>}
             </div>
+            {cur.newConcept && <ConceptCard concept={cur.newConcept} area="sql" dark />}
             {hints.slice(0, hintLevel).map((h, i) => (
               <div key={i} className="capi-pop rounded-xl border border-[#ffd34d]/30 bg-[#ffd34d]/10 px-3.5 py-2.5 text-sm whitespace-pre-wrap text-[#ffe08a]">
                 <Fx name="bulb" /> <b>Dica {i + 1}:</b> {h}
@@ -689,6 +699,11 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
           <Capybara pose={verdict.ok ? 'comemorando' : 'pensando'} size={78} />
           <div className="min-w-0 flex-1">
             <div className={`font-display text-lg font-bold ${verdict.ok ? 'text-[#0b5cad]' : 'text-[#b7791f]'}`}>{verdict.ok ? 'Certo!' : 'Ainda não'}</div>
+            {verdict.ok && (
+              <p className="mt-0.5 text-sm text-slate-700">
+                {cur.career ? `Nota ${String(cur.career.score).replace('.', ',')} para a promoção.` : cur.sawSolution && (ROLES as readonly string[]).includes(cur.level) ? 'Nota 0 na promoção (você viu a solução).' : ''}
+              </p>
+            )}
             {!verdict.ok && <p className="mt-0.5 text-sm text-slate-700">{verdict.reason}</p>}
             {!verdict.ok && verdict.expected && (
               <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -715,18 +730,18 @@ function ChallengeView({ initial, onBack, limit = 0 }: { initial: SqlChallenge; 
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               {!talk && (
-                <button onClick={explicar} disabled={!!busy} className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+                <button onClick={explicar} disabled={!!busy} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-display text-sm font-bold text-white disabled:opacity-60" style={{ background: 'linear-gradient(145deg,#7cc4ff,#0b5cad)', boxShadow: '0 10px 18px -10px #0b5cad' }}>
                   {busy === 'explicar' ? <Loader2 size={15} className="animate-spin" /> : <MessageCircleQuestion size={15} />}
                   {verdict.ok ? 'Dá pra melhorar?' : 'Me explica o erro'}
                 </button>
               )}
               {verdict.ok && !cur.alternatives?.length && (
-                <button onClick={alternatives} disabled={altBusy} className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3.5 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60">
+                <button onClick={alternatives} disabled={altBusy} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-display text-sm font-bold text-white disabled:opacity-60" style={{ background: 'linear-gradient(145deg,#c4a8ff,#7b4dff)', boxShadow: '0 10px 18px -10px #7b4dff' }}>
                   {altBusy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} Outros jeitos de resolver
                 </button>
               )}
               {verdict.ok && (
-                <button onClick={onBack} className="rounded-xl px-4 py-2 text-sm font-bold text-white hover:brightness-110" style={{ background: BRAND.ink }}>
+                <button onClick={onBack} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-display text-sm font-bold text-white" style={{ background: 'linear-gradient(145deg,#4ade80,#059669)', boxShadow: '0 10px 18px -10px #059669' }}>
                   Próximo desafio
                 </button>
               )}
@@ -772,7 +787,7 @@ const writeSandbox = (bytes: Uint8Array | null) => {
     /* sem espaço ou bloqueado: o banco fica só nesta sessão */
   }
 }
-const SANDBOX_START = `-- Seu banco, do seu jeito. Ctrl+Enter roda.
+const SANDBOX_START = `-- Seu banco, do seu jeito. Shift+Enter roda.
 CREATE TABLE IF NOT EXISTS clientes (
   id INTEGER PRIMARY KEY,
   nome TEXT NOT NULL,
@@ -812,8 +827,13 @@ function Sandbox() {
     if (live.db.current) writeSandbox(live.db.current.export())
   }
   const sqlSchema = useMemo(() => Object.fromEntries(live.schema.map((t) => [t.name, t.columns.map((c) => c.name)])), [live.schema])
+  const schemaText = live.schema.map((t) => `${t.name}(${t.columns.map((c) => c.name).join(', ')})`).join('\n')
+  const lastOut = (live.log[live.log.length - 1]?.out ?? [])
+    .map((o) => (o.kind === 'error' ? `Erro: ${o.message}` : o.kind === 'ok' ? `${o.changes} linha(s) alterada(s)` : `${o.columns.join(' | ')}\n${o.rows.slice(0, 10).map((r) => r.join(' | ')).join('\n')}${o.rows.length > 10 ? `\n… ${o.rows.length} linhas` : ''}`))
+    .join('\n\n')
 
   return (
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
     <IdeWindow
       file="meu_banco.db"
       actions={
@@ -847,5 +867,7 @@ function Sandbox() {
       </div>
       <TerminalLog log={live.log} onClear={() => live.setLog([])} />
     </IdeWindow>
+    <SqlMendi code={code} output={lastOut} schema={schemaText} onPaste={(s) => setCode((c) => `${c.replace(/\s*$/, '')}\n${s.replace(/^\n/, '')}`)} />
+    </div>
   )
 }

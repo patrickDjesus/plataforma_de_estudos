@@ -33,7 +33,7 @@ function missing(c: Career, themes: string[] = []) {
     if (r.ok) continue
     const n = Math.max(0, Math.ceil(r.need - r.have))
     if (r.id === 'entregas') out.push({ text: `${n} ${n === 1 ? 'entrega' : 'entregas'}`, go: 'treino' })
-    if (r.id === 'media') out.push({ text: `média ${fmt(r.need)} (está ${fmt(r.have)}): entregue sem dica e sem devolução`, go: 'treino' })
+    if (r.id === 'media') out.push({ text: `média ${fmt(r.need)} (${c.reqs.find((x) => x.id === 'entregas')?.have ? `está ${fmt(r.have)}` : 'sem entregas ainda'}): entregue sem dica e sem devolução`, go: 'treino' })
     if (r.id === 'dias') out.push({ text: `${n} ${n === 1 ? 'dia' : 'dias'} diferentes` })
     if (r.id === 'temas') {
       const left = themes.filter((t) => t !== 'Qualquer' && !c.topicsDone.includes(t)).slice(0, 3)
@@ -113,7 +113,7 @@ export function CareerCard({ track, color, themes, onGo }: { track: Track; color
                   {r.ok && <Check size={13} className="shrink-0 text-[#0f8a63]" />}
                 </div>
                 <div className={`font-display text-base font-extrabold tabular-nums ${r.ok ? 'text-[#0f8a63]' : 'text-slate-800'}`}>
-                  {fmt(r.have)}
+                  {r.id === 'media' && !c.reqs.find((x) => x.id === 'entregas')?.have ? '—' : fmt(r.have)}
                   <span className="text-xs font-bold text-muted">/{fmt(r.need)}</span>
                 </div>
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white">

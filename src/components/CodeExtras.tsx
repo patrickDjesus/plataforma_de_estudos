@@ -14,7 +14,7 @@ import { askConfirm } from './confirm'
 import { Capybara } from './Capybara'
 import { CodeEditor, IdeWindow } from './CodeEditor'
 import { useCareer } from './CareerCard'
-import { PIPELINE_LEVEL, ROLES, deliveryScore } from '../lib/career'
+import { PIPELINE_LEVEL, ROLES, SQL_LEVEL, TREINO_LEVEL, deliveryScore, type Role } from '../lib/career'
 import { Countdown, FnChip, blankStart, challengePrompt, runCode, type RunResult } from './CodeLab'
 import { ResultGrid, SchemaPanel, TerminalLog, sqlChallengePrompt, useLiveDb } from './SqlLab'
 
@@ -380,6 +380,27 @@ const INTERVIEW_PLAN: Record<InterviewMode, { name: string; items: string[] }> =
   banco: { name: 'Só banco', items: ['SQL: top N por grupo ou ranking (funções de janela)', 'SQL: várias tabelas, JOIN e subconsulta', 'SQL: datas, retenção ou crescimento mês a mês'] },
   codigo: { name: 'Só código', items: ['Algoritmo em Python (nível entrevista)', 'Textos e dicionários em Python', 'Manipular dados em Python (tabela como lista de dicionários)'] },
 }
+/** A entrevista segue o cargo (v163): até o Júnior+ o nível é o do Treino, com temas do cargo; do Pleno para cima, entrevista de verdade. */
+const BEGIN = ['Estagiário', 'Júnior', 'Júnior+']
+function interviewPlan(mode: InterviewMode, codeRole: string, sqlRole: string): { title: string; items: string[]; make: () => Promise<CodeChallenge | SqlChallenge | null>[] } {
+  const cEasy = BEGIN.includes(codeRole)
+  const sEasy = BEGIN.includes(sqlRole)
+  const cLv = cEasy ? TREINO_LEVEL[codeRole as Role] : 'Entrevista'
+  const sLv = sEasy ? SQL_LEVEL[sqlRole as Role] : 'Entrevista'
+  const sqlTopics = sqlRole === 'Estagiário' ? ['WHERE e ORDER BY', 'COUNT, SUM e AVG', 'GROUP BY'] : sEasy ? ['GROUP BY e HAVING', 'JOIN', 'Subconsultas'] : ['Funções de janela', 'Subconsultas', 'Datas']
+  const codeTopics = codeRole === 'Estagiário' ? ['Condições e laços', 'Listas', 'Textos'] : cEasy ? ['Listas', 'Dicionários', 'Dados (tabelas)'] : ['Algoritmos', 'Dicionários', 'Dados (tabelas)']
+  const cl = (k: number) => (cEasy ? cLv : k === 0 ? 'Entrevista' : 'Difícil')
+  const title = codeRole === 'Estagiário' && sqlRole === 'Estagiário' ? 'Entrevista de estágio' : cEasy || sEasy ? `Entrevista de ${cEasy ? codeRole : sqlRole}` : ''
+  if (mode === 'banco')
+    return { title: sEasy ? `Entrevista de ${sqlRole}` : '', items: sEasy ? sqlTopics.map((t) => `SQL: ${t}`) : INTERVIEW_PLAN.banco.items, make: () => sqlTopics.map((t) => makeSql(sLv, t)) }
+  if (mode === 'codigo')
+    return { title: cEasy ? `Entrevista de ${codeRole}` : '', items: cEasy ? codeTopics.map((t) => `Python: ${t}`) : INTERVIEW_PLAN.codigo.items, make: () => codeTopics.map((t, k) => makeCode(cl(k), t)) }
+  return {
+    title,
+    items: cEasy || sEasy ? [`Python: ${codeTopics[0]}`, `SQL: ${sqlTopics[sEasy ? 1 : 0]}`, `Python: ${codeTopics[2]}`] : INTERVIEW_PLAN.misto.items,
+    make: () => [makeCode(cl(0), codeTopics[0]), sEasy ? makeSql(sLv, sqlTopics[1]) : makeSql(), makeCode(cl(2), codeTopics[2])],
+  }
+}
 const MOCK_KEY = 'mendonca-entrevistas'
 const INTERVIEW_MIN = 45
 
@@ -475,6 +496,9 @@ export function MockInterview() {
   // Histórico das entrevistas: sincronizado entre aparelhos (antes ficava só neste navegador)
   const mocks = useKV<Mock[]>('entrevistas', readMocks()) ?? []
   const box = useRef<HTMLDivElement>(null)
+  const codeRole = useCareer('codigo')?.role ?? 'Estagiário'
+  const sqlRole = useCareer('banco')?.role ?? 'Estagiário'
+  const plan = interviewPlan(mode, codeRole, sqlRole)
 
   const start = async () => {
     setLoading(true)
@@ -483,12 +507,7 @@ export function MockInterview() {
     try {
       if (!(await getAI())) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
       const made: (Q | null)[] = await Promise.all(
-        (mode === 'banco'
-          ? [makeSql('Entrevista', 'Funções de janela'), makeSql('Entrevista', 'Subconsultas'), makeSql('Entrevista', 'Datas')]
-          : mode === 'codigo'
-            ? [makeCode('Entrevista', 'Algoritmos'), makeCode('Difícil', 'Dicionários'), makeCode('Difícil', 'Dados (tabelas)')]
-            : [makeCode('Entrevista', 'Algoritmos'), makeSql(), makeCode('Difícil', 'Dados (tabelas)')]
-        ).map((p) => (p as Promise<CodeChallenge | SqlChallenge | null>).then((c) => (!c ? null : 'fn' in c ? ({ kind: 'code', c } as Q) : ({ kind: 'sql', c } as Q)))),
+        plan.make().map((p) => (p as Promise<CodeChallenge | SqlChallenge | null>).then((c) => (!c ? null : 'fn' in c ? ({ kind: 'code', c } as Q) : ({ kind: 'sql', c } as Q)))),
       )
       if (made.some((x) => !x)) throw new Error()
       const list = made as Q[]
@@ -579,7 +598,8 @@ export function MockInterview() {
           ))}
         </div>
         <ol className="mb-6 space-y-2 text-sm">
-          {INTERVIEW_PLAN[mode].items.map((t, i) => (
+          {plan.title && <li className="text-xs font-bold tracking-wider text-[#3e63f2] uppercase">{plan.title} · segue o seu cargo</li>}
+          {plan.items.map((t, i) => (
             <li key={t} className="flex items-center gap-3 rounded-xl border border-line bg-white px-3 py-2">
               <span className="grid h-7 w-7 place-items-center rounded-full bg-[#121826] text-xs font-extrabold text-white">{i + 1}</span>
               {t}

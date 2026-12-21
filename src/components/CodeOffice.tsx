@@ -17,7 +17,7 @@ import { CodeEditor, GradeRing, LANG_NAME, RichText, runCode, type Lang, type Ru
 import { DeliveryToast, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
 import { codeHeatRules, heatMood, heatOf, shownCriteria, shownExamples } from '../lib/heat'
 import { sidePay, taskPay } from '../lib/wallet'
-import { INCIDENT_MIN, URGENT_MIN, cleanCurses, cursePromptRules, drawCurses, has } from '../lib/curses'
+import { INCIDENT_MIN, URGENT_MIN, cleanCurses, cursePromptRules, drawCurses, noCurses, has } from '../lib/curses'
 import { CurseOdds, CurseReveal, CurseStrip, TaskTimer } from './Curses'
 import { SideTaskModal } from './SideTask'
 import { useNoPeek } from './NotePeek'
@@ -320,7 +320,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
       if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
       const lv = LEVELS.find((l) => l.id === level)!
       const cand = pickCandidates(lang, LEVELS.indexOf(lv) + 1, await db.concepts.toArray(), Date.now())
-      let curses = drawCurses('codigo', heat)
+      let curses = drawCurses('codigo', heat, Math.random, level)
       type Raw = { titulo?: string; tipo?: string; mensagem?: string; criterios?: string[]; funcao?: string; codigoExtra?: string; testes?: { args?: unknown[]; esperado?: unknown }[]; dica?: string; conceito?: string; conceitoTipo?: string }
       const o = await ai.json<{ ramo?: string; empresa?: string; produto?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; arquivo?: string; codigoInicial?: string; tarefas?: Raw[]; urgente?: { titulo?: string; quem?: string; mensagem?: string; funcao?: string; testes?: { args?: unknown[]; esperado?: unknown }[]; solucao?: string } }>(
         projectPrompt(lang, lv, sector, projects.map((p) => p.company), cand.novos, cand.revisao, managerMemory(projects, lang), heat) + curseAskCode(curses, lang),
@@ -397,7 +397,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
         <HeatVignette heat={heat} />
         <RoleBanner role={level} from="#6d8bff" to="#3e63f2" heat={heat} />
         <HeatMeter value={heat} onChange={setHeat}>
-          <CurseOdds track="codigo" heat={heat} />
+          {!noCurses(heat, level) && <CurseOdds track="codigo" heat={heat} />}
         </HeatMeter>
 
         <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Empresa</div>
@@ -1091,6 +1091,7 @@ function RunPanel({ run, onClose }: { run: RunResult; onClose: () => void }) {
           </span>
         </div>
       ))}
+      {run.hint && <p className="mt-1.5 rounded-lg bg-[#ffd34d]/10 px-2.5 py-1.5 font-sans text-[12.5px] font-semibold text-[#ffe08a]">{run.hint}</p>}
       {run.logs.length > 0 && <pre className="mt-1.5 text-[#8a93a8]">{run.logs.join('\n')}</pre>}
     </div>
   )

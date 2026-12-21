@@ -172,6 +172,7 @@ export function CodePlayground({ lang }: { lang: Lang }) {
       { kind: 'cmd', text: `conferir ${ex.fn}` },
       ...r.results.map((x) => ({ kind: x.ok ? ('ok' as const) : ('bad' as const), text: `${x.ok ? '✓' : '✗'} ${x.label}${x.ok ? '' : `  →  deu ${x.got}, esperado ${x.expected}`}` })),
       ...(r.error ? [{ kind: 'err' as const, text: r.error }] : []),
+      ...(r.hint ? [{ kind: 'info' as const, text: r.hint }] : []),
     ])
     if (!r.error && passed === total) {
       updateEx(ex.id, { done: true })
@@ -522,7 +523,7 @@ function ExCard({ ex, lang, check, checking, onStart, onCheck, onSolution, onMor
 }
 
 /** Texto da Mendi no tema escuro: blocos de código com "Pôr no editor", `código` e **negrito**. */
-function DarkText({ text, onPaste, lang, inline = false }: { text: string; onPaste?: (code: string) => void; lang?: Lang; inline?: boolean }) {
+export function DarkText({ text, onPaste, inline = false }: { text: string; onPaste?: (code: string) => void; lang?: Lang; inline?: boolean }) {
   const fmt = (s: string, key: number | string) =>
     s.split(/(`[^`\n]+`|\*\*[^*]+\*\*)/g).map((p, k) =>
       p.startsWith('`') && p.endsWith('`') && p.length > 1 ? (
@@ -547,7 +548,7 @@ function DarkText({ text, onPaste, lang, inline = false }: { text: string; onPas
             <pre className="thin-scroll overflow-x-auto px-3 py-2.5 font-mono text-[12px] leading-[1.55] text-[#e6e9f2]">{p.replace(/\n$/, '')}</pre>
             {onPaste && (
               <div className="flex justify-end border-t border-white/5 px-2 py-1">
-                <button onClick={() => onPaste(p)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-bold text-[#8a93a8] hover:bg-white/10 hover:text-white" title={`Colar no fim do ${lang === 'python' ? 'main.py' : 'main.js'}`}>
+                <button onClick={() => onPaste(p)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-bold text-[#8a93a8] hover:bg-white/10 hover:text-white" title="Colar no fim do editor">
                   <ClipboardPaste size={12} /> Pôr no editor
                 </button>
               </div>

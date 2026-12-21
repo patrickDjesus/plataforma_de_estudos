@@ -12,7 +12,7 @@ import { Fx, FxText } from './Fx'
 import { MathText } from './MathText'
 import { SubjectIcon } from './SubjectIcon'
 
-const SOURCE_LABEL = { desafio: 'Desafio', questoes: 'Questões', flashcard: 'Flashcard', escrita: 'Escrita', rush: 'Rush', simulado: 'Simulado' }
+const SOURCE_LABEL = { desafio: 'Desafio', questoes: 'Questões', flashcard: 'Flashcard', escrita: 'Escrita', rush: 'Rush', simulado: 'Simulado', codigo: 'Código', banco: 'Banco de dados' }
 const L = 'ABCDE'
 /** Questão nova já montada (não pede de novo ao voltar para a mesma revisão). */
 const made = new Map<string, StoredQ>()
@@ -97,7 +97,7 @@ export function ReviewCard({ e, subjects, position, onNext }: { e: ErrorEntry; s
           <span className="flex min-w-0 items-center gap-2">
             {s && <SubjectIcon subject={s} size={22} />}
             <span className="truncate">
-              {s?.name ?? 'Treino de escrita'} · {SOURCE_LABEL[e.source]}
+              {s?.name ?? (e.source === 'codigo' || e.source === 'banco' ? 'Programação' : 'Treino de escrita')} · {SOURCE_LABEL[e.source]}
               {e.category ? ` · ${CATEGORY_LABEL[e.category]}` : ''}
             </span>
           </span>

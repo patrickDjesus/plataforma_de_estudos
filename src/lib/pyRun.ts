@@ -18,7 +18,7 @@ export function warmPython() {
   }
 }
 
-export type PyResult = { logs: string[]; results: { label: string; ok: boolean; got: string; expected: string }[]; error?: string; value?: unknown }
+export type PyResult = { logs: string[]; results: { label: string; ok: boolean; got: string; expected: string }[]; error?: string; value?: unknown; hint?: string }
 
 /**
  * Roda Python de verdade (MicroPython) num worker separado, com limite de tempo.
