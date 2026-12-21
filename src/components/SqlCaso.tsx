@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckCircle2, FolderOpen, Gavel, Lightbulb, NotebookPen, Play, Search, Timer, Users, X } from 'lucide-react'
+import { CheckCircle2, FolderOpen, Gavel, Lightbulb, NotebookPen, Pin, Play, Search, Timer, Users, X } from 'lucide-react'
 import { AIError } from '../lib/ai'
 import { freshDb, runScript, type StepOut } from '../lib/sqlEngine'
 import { buildCaso } from '../lib/sqlArcadeBuild'
@@ -219,6 +219,12 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
   }
   const [fresh, setFresh] = useState<number | null>(null)
   const [found, setFoundMsg] = useState<string | null>(null)
+  // pista fixada: clicar no papel fixa a pergunta em cima do editor (clicar de novo solta)
+  const [pinned, setPinned] = useState<number | null>(null)
+  const pinPista = (i: number) => {
+    setPinned((p) => (p === i ? null : i))
+    if (pinned !== i) document.getElementById('caso-bench')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
   const saveRef = useRef(save)
   saveRef.current = save
   const set = (p: Partial<CasoProgress>) => onChange({ ...saveRef.current, prog: { ...saveRef.current.prog, ...p } })
@@ -324,16 +330,31 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
             const ok = prog.found.includes(i) || !!done
             const hinted = prog.hints.includes(i)
             return (
-              <div key={i} className={`caso-note relative flex flex-col rounded-md p-3 pt-4 ${ok ? 'bg-[#dcfce7]' : 'bg-[#fef9c3]'} ${fresh === i ? 'caso-new' : ''} ${i % 2 ? 'rotate-[1deg]' : 'rotate-[-1deg]'}`}>
-                <span className="caso-pin" style={{ background: ok ? '#16a34a' : '#f59e0b' }} />
+              <div
+                key={i}
+                role="button"
+                tabIndex={0}
+                title={pinned === i ? 'Soltar do editor' : 'Fixar no editor'}
+                onClick={() => !done && pinPista(i)}
+                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && !done && (e.preventDefault(), pinPista(i))}
+                className={`caso-note relative flex cursor-pointer flex-col rounded-md p-3 pt-4 transition hover:-translate-y-0.5 ${ok ? 'bg-[#dcfce7]' : 'bg-[#fef9c3]'} ${fresh === i ? 'caso-new' : ''} ${pinned === i ? 'ring-4 ring-sky-400 ring-offset-2 ring-offset-[#7c4a24]' : ''} ${i % 2 ? 'rotate-[1deg]' : 'rotate-[-1deg]'}`}
+              >
+                <span className="caso-pin" style={{ background: pinned === i ? '#0ea5e9' : ok ? '#16a34a' : '#f59e0b' }} />
                 <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-wider text-[#78716c] uppercase">
                   {ok && <CheckCircle2 size={12} className="text-emerald-600" />} Pista {i + 1}
+                  {pinned === i ? (
+                    <span className="ml-auto inline-flex items-center gap-0.5 rounded-full bg-sky-500 px-1.5 py-px text-[9.5px] text-white normal-case">
+                      <Pin size={9} /> fixada
+                    </span>
+                  ) : (
+                    !done && <Pin size={11} className="ml-auto opacity-40" />
+                  )}
                 </div>
                 <p className="mt-1 text-[12.5px] leading-snug font-semibold text-[#292524]">{p.pergunta}</p>
                 {ok && p.achado && <p className="mt-1.5 border-t border-black/10 pt-1.5 text-[12px] leading-snug font-bold text-[#166534]">{p.achado}</p>}
                 {!ok && hinted && p.dica && <p className="mt-1.5 rounded bg-white/70 px-2 py-1 text-[11.5px] leading-snug text-[#78350f]">{p.dica}</p>}
                 {!ok && !hinted && p.dica && (
-                  <button onClick={() => hint(i)} className="act-btn mt-auto inline-flex w-fit items-center gap-1 self-start rounded-lg px-2 py-1 pt-1 text-[11px] font-bold text-[#3b2a00]" style={{ background: 'linear-gradient(145deg, #fde68a, #f59e0b)', boxShadow: '0 8px 14px -9px #b45309', marginTop: 8 }}>
+                  <button onClick={(e) => (e.stopPropagation(), hint(i))} className="act-btn mt-auto inline-flex w-fit items-center gap-1 self-start rounded-lg px-2 py-1 pt-1 text-[11px] font-bold text-[#3b2a00]" style={{ background: 'linear-gradient(145deg, #fde68a, #f59e0b)', boxShadow: '0 8px 14px -9px #b45309', marginTop: 8 }}>
                     <Lightbulb size={12} /> Dica +3 min
                   </button>
                 )}
@@ -356,6 +377,7 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
             </span>
             {found && <span className="caso-new rounded-full bg-emerald-500 px-3 py-1 text-[12.5px] font-extrabold text-white">{found}</span>}
           </div>
+          <div id="caso-bench" className="scroll-mt-20" />
           <SqlBench
             setup={data.montagem}
             dbKey={data.id}
@@ -363,7 +385,20 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
             code={save.codes[0] ?? ''}
             setCode={(v) => onChange({ ...saveRef.current, codes: { ...saveRef.current.codes, 0: v } })}
             onRan={onRan}
+            goal={pinned !== null ? <PinnedPista n={pinned} p={data.pistas[pinned]} ok={prog.found.includes(pinned)} hinted={prog.hints.includes(pinned)} /> : undefined}
             side={
+              <>
+              {pinned !== null && (
+                <div className="sticky top-0 z-10 mb-3 rounded-xl border border-sky-400/40 bg-[#10263a] p-2.5 shadow-[0_8px_18px_-10px_#0ea5e9]">
+                  <div className="mb-1 flex items-center gap-1 text-[10.5px] font-bold tracking-wider text-sky-300 uppercase">
+                    <Pin size={11} /> Objetivo · Pista {pinned + 1}
+                    <button onClick={() => setPinned(null)} className="ml-auto rounded p-0.5 text-sky-200/70 hover:bg-white/10 hover:text-white" title="Soltar">
+                      <X size={13} />
+                    </button>
+                  </div>
+                  <PinnedPista n={pinned} p={data.pistas[pinned]} ok={prog.found.includes(pinned)} hinted={prog.hints.includes(pinned)} />
+                </div>
+              )}
               <label className="mb-4 block">
                 <span className="mb-1 flex items-center gap-1 text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">
                   <NotebookPen size={11} /> Bloco do detetive
@@ -376,6 +411,7 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
                   className="w-full resize-y rounded-lg border border-white/10 bg-white/[.04] px-2.5 py-2 text-[12.5px] text-[#e6e9f2] outline-none placeholder:text-[#596071] focus:border-amber-300/50"
                 />
               </label>
+              </>
             }
           />
         </>
@@ -459,6 +495,21 @@ function CasoEnd({ data, prog, onClose }: { data: CasoData; prog: CasoProgress; 
       <ArcBtn from="#fde047" to="#f59e0b" dark size="lg" className="mt-6" onClick={onClose}>
         <Play size={16} fill="currentColor" /> Próximo caso
       </ArcBtn>
+    </div>
+  )
+}
+
+/** Pista fixada em cima do editor: a pergunta, a dica (se pediu) e o achado quando resolve. */
+function PinnedPista({ n, p, ok, hinted }: { n: number; p: CasoData['pistas'][number]; ok: boolean; hinted: boolean }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-[13px] leading-snug font-semibold text-[#e6e9f2]">
+        {ok && <CheckCircle2 size={13} className="mr-1 inline text-emerald-400" />}
+        {p.pergunta}
+      </p>
+      {ok && p.achado && <p className="rounded-md bg-emerald-500/15 px-2 py-1 text-[12px] font-bold text-emerald-200">{p.achado}</p>}
+      {!ok && hinted && p.dica && <p className="rounded-md bg-amber-400/10 px-2 py-1 text-[12px] text-amber-200">Dica: {p.dica}</p>}
+      {!ok && <p className="text-[10.5px] font-semibold text-[#8a93a8]">Pista {n + 1}: cada Rodar confere sozinho.</p>}
     </div>
   )
 }
