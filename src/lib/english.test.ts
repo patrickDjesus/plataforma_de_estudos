@@ -298,6 +298,9 @@ describe('conserto relâmpago', () => {
     expect(fixedIt('I go to school yesterday', 'I went to school yesterday', 'i went to the school yesterday')).toBe(true)
     expect(fixedIt('I go to school yesterday', 'I went to school yesterday', 'I go to school yesterday')).toBe(false)
     expect(fixedIt('I go to school yesterday', 'I went to school yesterday', 'went')).toBe(false)
+    // outra ordem vale; faltar palavra não
+    expect(fixedIt('Yesterday I go to the gym', 'Yesterday I went to the gym', 'I went to the gym yesterday')).toBe(true)
+    expect(fixedIt('Yesterday I go to the gym', 'Yesterday I went to the gym', 'Yesterday I went to gym')).toBe(false)
   })
   it('pickWarmup pega erros antigos não consertados', () => {
     const errs = [

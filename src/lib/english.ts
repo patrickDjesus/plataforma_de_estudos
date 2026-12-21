@@ -1445,16 +1445,33 @@ export function wordDiff(from: string, to: string): DiffTok[] {
   return out
 }
 
-/** Consertou: as palavras que faltavam entraram, as erradas saíram e a frase ficou perto da certa. */
+/**
+ * Consertou: tem todas as palavras da frase certa (em qualquer ordem), no máximo 1 a mais
+ * e nenhuma das palavras erradas que saíram. Fora disso, quem decide é a IA (`fixPrompt`).
+ */
 export function fixedIt(orig: string, target: string, attempt: string): boolean {
   if (!attempt.trim()) return false
   if (normalizeEn(attempt) === normalizeEn(target)) return true
-  const d = wordDiff(orig, target)
-  const got = new Set(normalizeEn(attempt).split(' '))
-  const need = d.filter((t) => t.k === 'add').map((t) => wkey(t.w)).filter(Boolean)
-  const keep = new Set(normalizeEn(target).split(' '))
-  const drop = d.filter((t) => t.k === 'del').map((t) => wkey(t.w)).filter((w) => w && !keep.has(w))
-  return need.every((w) => got.has(w)) && drop.every((w) => !got.has(w)) && similarity(attempt, target) >= 0.75
+  const words = (t: string) => normalizeEn(t).split(' ').filter(Boolean)
+  const left = words(attempt)
+  const missing: string[] = []
+  for (const w of words(target)) {
+    const k = left.indexOf(w)
+    if (k >= 0) left.splice(k, 1)
+    else missing.push(w)
+  }
+  const keep = new Set(words(target))
+  const dropped = new Set(wordDiff(orig, target).filter((t) => t.k === 'del').map((t) => wkey(t.w)).filter((w) => w && !keep.has(w)))
+  return !missing.length && left.length <= 1 && !left.some((w) => dropped.has(w))
+}
+/** Vale perguntar à IA: não passou na conta local, mas está perto (outra forma certa de dizer). */
+export const fixMaybe = (target: string, attempt: string) => similarity(attempt, target) >= 0.45
+/** IA confere o conserto quando a conta local não basta. Resposta: {"ok": true|false}. */
+export function fixPrompt(wrong: string, right: string, attempt: string): string {
+  return `Um brasileiro aprendendo inglês americano tinha dito errado: "${wrong}". Uma forma certa é: "${right}".
+Agora ele tentou consertar dizendo: "${attempt}".
+A tentativa é inglês correto e natural com o mesmo sentido, e consertou o erro? Aceite outra ordem ou outra palavra se estiver certo; recuse se o erro original continua ou se surgiu outro erro de gramática.
+Responda só JSON: {"ok": true} ou {"ok": false}`
 }
 
 /** Erros que voltam no começo do treino. */

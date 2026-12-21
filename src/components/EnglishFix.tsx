@@ -2,15 +2,28 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, Flame, Lightbulb, RotateCcw, Wrench } from 'lucide-react'
 import type { EnError, EnSound } from '../db/types'
 import { logEnglish, saveFix } from '../db/english'
-import { ECHO_PASS, ERR_TIPOS, fixedIt, wordCheck, wordDiff, type Misheard, type Verdict, type WordMark } from '../lib/english'
+import { ECHO_PASS, ERR_TIPOS, fixMaybe, fixPrompt, fixedIt, similarity, wordCheck, wordDiff, type Misheard, type Verdict, type WordMark } from '../lib/english'
 import { toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { Btn } from './ui'
-import { EnBtn, ListenButton, SayIt, useSpeaker } from './EnglishKit'
+import { EnBtn, ListenButton, SayIt, needAI, useSpeaker } from './EnglishKit'
 import { HowItSounds } from './EnglishSound'
 import { WordLine } from './EnglishPractice'
 
 /* Conserto relâmpago (v159): em vez de ler o toque, ele conserta falando e repete a certa. */
+
+/** Conserto certo? Conta local primeiro; perto mas diferente (outra ordem/palavra), pergunta à IA. */
+async function checkFix(orig: string, target: string, attempt: string): Promise<boolean> {
+  if (fixedIt(orig, target, attempt)) return true
+  if (!fixMaybe(target, attempt)) return false
+  try {
+    const ai = await needAI()
+    const o = await ai.json<{ ok?: unknown }>(fixPrompt(orig, target, attempt), { tier: 'quick', fresh: true })
+    return o?.ok === true
+  } catch {
+    return false
+  }
+}
 
 /** Correção de relance: o que saiu riscado em vermelho, o que entrou em verde. */
 export function DiffLine({ from, to, className = '' }: { from: string; to: string; className?: string }) {
@@ -129,7 +142,10 @@ const HEAD: Record<Verdict, { label: string; color: string; bg: string }> = {
  */
 export function QuickFix({ r, onNext, nextLabel = 'Próxima' }: { r: FixResult; onNext: () => void; nextLabel?: string }) {
   const changed = !!r.answer.trim() && wordDiff(r.answer, r.natural).some((t) => t.k !== 'same')
-  const [step, setStep] = useState<'fix' | 'show' | 'done'>(r.verdict === 'ok' ? 'done' : changed ? 'fix' : 'show')
+  // frase dele muito longe da certa: marcar pedaço não ajuda, vai direto para ver e repetir
+  const fixable = changed && similarity(r.answer, r.natural) >= 0.45
+  const [step, setStep] = useState<'fix' | 'show' | 'done'>(r.verdict === 'ok' ? 'done' : fixable ? 'fix' : 'show')
+  const [busy, setBusy] = useState(false)
   const [fixed, setFixed] = useState(false)
   const [tries, setTries] = useState(0)
   const [shake, setShake] = useState(0)
@@ -149,8 +165,11 @@ export function QuickFix({ r, onNext, nextLabel = 'Próxima' }: { r: FixResult; 
     </WhyToggle>
   ) : null
 
-  const tryFix = (t: string) => {
-    if (fixedIt(r.answer, r.natural, t)) {
+  const tryFix = async (t: string) => {
+    setBusy(true)
+    const ok = await checkFix(r.answer, r.natural, t)
+    setBusy(false)
+    if (ok) {
       setFixed(true)
       setStep('done')
       playSfx('ok')
@@ -189,7 +208,7 @@ export function QuickFix({ r, onNext, nextLabel = 'Próxima' }: { r: FixResult; 
 
       {step === 'fix' && (
         <div className="mt-3">
-          <SayIt key={tries} submitLabel="Consertei" placeholder="Fale a frase consertada…" onSubmit={tryFix} />
+          <SayIt key={tries} disabled={busy} submitLabel="Consertei" placeholder="Fale a frase consertada…" onSubmit={(t) => void tryFix(t)} />
           <Btn variant="muted" className="mt-2" onClick={() => setStep('show')}>
             Ver a certa
           </Btn>
@@ -233,13 +252,24 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
   const box = useRef<HTMLDivElement>(null)
   const e = items[idx]
 
-  const answer = (t: string | null) => {
-    const ok = t !== null && fixedIt(e.de, e.para, t)
+  const [tries, setTries] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const answer = async (t: string | null) => {
+    setBusy(true)
+    const ok = t !== null && (await checkFix(e.de, e.para, t))
+    setBusy(false)
+    // 1ª tentativa errada: mais 1 chance (não conta como "de primeira" se acertar depois)
+    if (!ok && t !== null && tries === 0) {
+      setTries(1)
+      playSfx('bad')
+      return
+    }
+    const first = ok && tries === 0
     const secs = Math.min(60, (Date.now() - started.current) / 1000)
     total.current += secs
     setRes(ok ? 'ok' : 'miss')
     setVerdicts((v) => [...v, ok ? 'ok' : t === null ? 'travou' : 'errou'])
-    void saveFix(e.para, ok)
+    void saveFix(e.para, first)
     void logEnglish('erros', { seconds: secs, items: 1, correct: ok ? 1 : 0, stuck: t === null ? 1 : 0 })
     if (ok) {
       const c = combo + 1
@@ -258,6 +288,7 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
     setIdx(idx + 1)
     setRes(null)
     setRepeated(false)
+    setTries(0)
     started.current = Date.now()
   }
   if (!e) return null
@@ -279,7 +310,12 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
         {tipo && <span className="rounded-full bg-[#fff1e2] px-2 py-0.5 text-[11px] font-extrabold text-[#c2560f]">{tipo}</span>}
       </div>
       <p className="mb-4 font-display text-[22px] leading-snug font-bold text-rose-600 sm:text-[24px]">“{e.de}”</p>
-      {res === null && <SayIt key={idx} submitLabel="Consertei" placeholder="Fale do jeito certo…" onSubmit={(t) => answer(t)} onSkip={() => answer(null)} />}
+      {res === null && (
+        <>
+          {tries > 0 && <p className="fx-shake mb-2 text-sm font-extrabold text-rose-600">Ainda não · mais 1 chance</p>}
+          <SayIt key={`${idx}-${tries}`} disabled={busy} submitLabel="Consertei" placeholder="Fale do jeito certo…" onSubmit={(t) => void answer(t)} onSkip={() => void answer(null)} />
+        </>
+      )}
       {res === 'ok' && (
         <div className="en-rise">
           <div className="rounded-2xl bg-[#eafaf3] p-4">
