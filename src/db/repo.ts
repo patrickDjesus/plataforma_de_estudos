@@ -74,6 +74,18 @@ export async function deleteSubject(id: string) {
   })
 }
 
+/**
+ * A Trilha IA saiu do site (v158). Apaga a matéria dela se não tem nota escrita;
+ * com nota, a matéria fica como uma matéria comum (ele apaga em Matérias se quiser).
+ */
+export async function dropAiTrack() {
+  const id = 'trilha-ia'
+  if (!(await db.subjects.get(id))) return
+  const notes = await db.notes.where('subjectId').equals(id).toArray()
+  if (notes.some((n) => (n.content ?? '').replace(/<[^>]*>/g, '').trim().length > 0)) return
+  await deleteSubject(id)
+}
+
 // ---------- Tópicos ----------
 
 export async function addTopic(subjectId: string, name: string): Promise<string> {

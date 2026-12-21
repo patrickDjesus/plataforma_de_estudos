@@ -11,9 +11,6 @@ import { rush } from './store'
 import { sfx, startRush, toast, ensureFill } from './actions'
 import { centerOf, confetti } from '../../lib/sfx'
 import { RuleCard, SetupLayout, StepCard, SummaryCard, ChoiceTile, Toggle } from '../../components/SetupKit'
-import { AiTrackDoor } from '../../components/AiTrack'
-import { AI_LEVEL, AI_SUBJECT_ID } from '../../lib/aiTrack'
-import { ensureAiSubject } from '../../db/aiTrack'
 
 const GOALS = [50, 100, 200, 300, 500]
 const GOAL_LABEL = ['aquecer', 'normal', 'puxado', 'maratona', 'lenda']
@@ -41,7 +38,7 @@ export function RushSetup() {
 
   const isOn = (id: string) => d.subjects.some((x) => x.id === id)
   const toggle = (id: string, el: HTMLElement) => {
-    if (isOn(id)) setD({ ...d, subjects: d.subjects.filter((x) => x.id !== id), level: id === AI_SUBJECT_ID && d.level === AI_LEVEL ? '' : d.level })
+    if (isOn(id)) setD({ ...d, subjects: d.subjects.filter((x) => x.id !== id) })
     else {
       setD({ ...d, subjects: [...d.subjects, { id, focus: '', topicIds: [] }] })
       sfx('pop')
@@ -140,16 +137,6 @@ export function RushSetup() {
       {/* 1. Matérias */}
       <StepCard n={1} title="Quais matérias?" color={OR} right={names.length ? `${names.length} escolhida${names.length > 1 ? 's' : ''}` : undefined}>
         {!subjects.length && <p className="text-sm text-muted">Cadastre matérias em Matérias para começar.</p>}
-        <AiTrackDoor
-          on={d.subjects.length === 1 && d.subjects[0].id === AI_SUBJECT_ID}
-          onPick={async (topicIds, el) => {
-            await ensureAiSubject()
-            setD({ ...d, subjects: [{ id: AI_SUBJECT_ID, focus: '', topicIds }], level: AI_LEVEL, mix: Math.min(d.mix, 30) })
-            sfx('pop')
-            confetti(...centerOf(el), 24, ['#7c4dff', '#b69bff', '#ffffff'])
-            setErr('')
-          }}
-        />
         {weak.length > 0 && (
           <button
             type="button"

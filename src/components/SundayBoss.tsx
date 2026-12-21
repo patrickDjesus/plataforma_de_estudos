@@ -39,7 +39,7 @@ async function weekFocus(): Promise<{ id: string; topicIds: string[]; weight: nu
   const bySub = new Map<string, { topics: Map<string, number>; weight: number }>()
   const add = (subjectId: string | undefined, topicId: string | undefined, w: number) => {
     const sid = subjectId ?? (topicId ? subjOfTopic.get(topicId) : undefined)
-    if (!sid) return
+    if (!sid || sid === 'trilha-ia') return
     const e = bySub.get(sid) ?? { topics: new Map(), weight: 0 }
     e.weight += w
     if (topicId) e.topics.set(topicId, (e.topics.get(topicId) ?? 0) + w)

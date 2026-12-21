@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { errTag, parseReviewQ, questionOf, stepsOf } from './errorReview'
-import { aiHostSubject } from '../db/activity'
-import type { ErrorEntry, Subject } from '../db/types'
+import type { ErrorEntry } from '../db/types'
 
 const base = { id: 'x', source: 'rush', createdAt: 0, due: '2026-12-16', streak: 0, resolved: false, history: [] } as unknown as ErrorEntry
 
@@ -36,14 +35,4 @@ describe('parseReviewQ', () => {
 it('errTag separa o tipo do distrator', () => {
   expect(errTag('Extrapola: troca pode por sempre')).toEqual(['Extrapola', 'troca pode por sempre'])
   expect(errTag('qualquer coisa')).toBeNull()
-})
-
-it('Trilha IA conta para Engenharia de Dados', () => {
-  const subs = [
-    { id: 'trilha-ia', name: 'Desenvolvimento de IA', areaId: 'faculdade' },
-    { id: 'bd', name: 'Banco de Dados', areaId: 'faculdade' },
-    { id: 'eng', name: 'Engenharia de Dados', areaId: 'faculdade' },
-  ] as Subject[]
-  expect(aiHostSubject(subs)).toBe('eng')
-  expect(aiHostSubject(subs.slice(0, 2))).toBe('bd')
 })

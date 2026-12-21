@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { BookOpen, Briefcase, MessageCircleQuestion, Store, Brain, ChevronDown, FileQuestion, CalendarRange, House, Languages, LayoutGrid, Settings, Waypoints } from 'lucide-react'
 import { db } from '../db/db'
-import { clearPlannedTopics, currentWeekId, removeEmptySeedNotes } from '../db/repo'
+import { clearPlannedTopics, currentWeekId, removeEmptySeedNotes, dropAiTrack } from '../db/repo'
 import { addDays } from '../lib/dates'
 import { isPhoneRoute, useIsPhone } from '../lib/phone'
 import { TimerPill } from './TimerPill'
@@ -80,6 +80,7 @@ export function Layout() {
     cleaned.current = true
     void clearPlannedTopics()
     void removeEmptySeedNotes()
+    void dropAiTrack() // a Trilha IA saiu (v158)
   }, [sync])
 
   useEffect(() => {

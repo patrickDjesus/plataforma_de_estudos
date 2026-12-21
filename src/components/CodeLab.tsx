@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ide } from './ideButton'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useSearchParams } from 'react-router-dom'
-import { BookOpen, BrainCircuit, Coffee, MessageCircleQuestion, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Languages, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
+import { BookOpen, Coffee, MessageCircleQuestion, Timer as TimerIcon, ArrowDownUp, Bug, Cpu, ShieldAlert, Table2, Box, Braces, Building2 as Building, Brackets, CheckCircle2, Dices, Eye, GitBranch, Languages, Lightbulb, Loader2, Lock, Play, Repeat, Send, Sparkles, Trash2, Type, Wand2, XCircle } from 'lucide-react'
 import { db, uid } from '../db/db'
 import type { CodeChallenge } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
@@ -28,7 +28,7 @@ export { CodeEditor, IdeWindow }
 
 export type Lang = CodeChallenge['lang']
 export const LANG_NAME: Record<Lang, string> = { python: 'Python', javascript: 'JavaScript' }
-const TOPICS = ['Qualquer', 'Condições e laços', 'Listas', 'Textos', 'Dicionários', 'Erros (try/except)', 'Classes e objetos', 'Recursão', 'Ordenar e buscar', 'Algoritmos', 'Dados (tabelas)', 'IA do zero', 'Debug: ache o erro']
+const TOPICS = ['Qualquer', 'Condições e laços', 'Listas', 'Textos', 'Dicionários', 'Erros (try/except)', 'Classes e objetos', 'Recursão', 'Ordenar e buscar', 'Algoritmos', 'Dados (tabelas)', 'Debug: ache o erro']
 /** O que cada tema cobra (vai para a IA). */
 const TOPIC_RULES: Record<string, string> = {
   'Condições e laços': 'if/elif/else, for e while, acumuladores e contadores.',
@@ -41,7 +41,6 @@ const TOPIC_RULES: Record<string, string> = {
   'Ordenar e buscar': 'ordenar por critério (sorted com key), busca binária, achar o k-ésimo, remover duplicados mantendo a ordem.',
   Algoritmos: 'problema clássico de entrevista de estágio: dois ponteiros, janela deslizante, pilha (parênteses balanceados), fila, contagem com dicionário, prefix sum. Enunciado no estilo LeetCode fácil/médio, com restrições de tamanho.',
   'Dados (tabelas)': 'manipular uma "tabela" como lista de dicionários, no estilo pandas sem pandas: filtrar linhas, agrupar e somar, média por grupo, juntar duas tabelas por uma chave, limpar valores vazios. Dados realistas (vendas, alunos, viagens).',
-  'IA do zero': 'construir à mão, sem biblioteca nenhuma (SEM numpy, pandas, sklearn ou torch; em Python só listas, dicionários e o módulo math; em JavaScript só arrays, objetos e Math), uma peça de IA que normalmente vem pronta numa biblioteca. Escolha UMA, do mais básico ao mais avançado: média e desvio padrão; normalizar uma lista (min-max ou z-score); distância euclidiana; produto escalar e multiplicação de matriz por vetor; k-NN que classifica um ponto pelos k vizinhos; prever com regressão linear (y = a*x + b) e calcular o erro quadrático médio; UM passo de gradiente descendente da regressão; sigmoid e regressão logística; perceptron (prever e 1 época de treino com taxa de aprendizado); softmax; acurácia, precisão, recall e F1 a partir de listas de previstos e reais; matriz de confusão; tokenizador simples (minúsculas, tira pontuação, separa palavras); bag-of-words; similaridade de cosseno entre dois vetores; achar o documento mais parecido com uma pergunta (mini RAG por cosseno); atenção (pesos = softmax dos produtos escalares, saída = soma ponderada). O enunciado explica a fórmula em português simples, com um exemplo pequeno feito à mão. Números com vírgula: a função devolve o valor arredondado em 4 casas (Python: round(x, 4); JavaScript: Math.round(x * 10000) / 10000) e os testes esperam esse valor.',
   'Debug: ache o erro': 'o "codigoInicial" é a função COMPLETA, mas com 1 ou 2 bugs de verdade (erro de uma posição, condição trocada, acumulador no lugar errado, caso de borda esquecido). O enunciado conta o que a função deveria fazer e mostra a chamada que dá errado com o resultado errado, sem dizer onde está o bug. O aluno corrige.',
 }
 
@@ -607,7 +606,6 @@ const TOPIC_ICON: Record<string, { icon: ReactNode; from: string; to: string }> 
   'Ordenar e buscar': { icon: <ArrowDownUp size={18} />, from: '#38bdf8', to: '#0b5cad' },
   Algoritmos: { icon: <Cpu size={18} />, from: '#3b3f4a', to: '#121826' },
   'Dados (tabelas)': { icon: <Table2 size={18} />, from: '#3fd6d0', to: '#0e8fa3' },
-  'IA do zero': { icon: <BrainCircuit size={18} />, from: '#a77bff', to: '#5b2ee0' },
   'Debug: ache o erro': { icon: <Bug size={18} />, from: '#f43f5e', to: '#9f1239' },
 }
 

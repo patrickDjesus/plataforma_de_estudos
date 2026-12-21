@@ -802,18 +802,18 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 .vitrine-sky { background: radial-gradient(120% 90% at 10% 0%, #3b2a7a 0%, #1a1446 55%, #120e33 100%); }
 
 /* Fundos do site */
-.bg-dots { background-image: radial-gradient(color-mix(in srgb, var(--color-brand) 22%, #c9cfdc) 1.3px, transparent 1.7px); background-size: 22px 22px; }
-.bg-grid { background-image: linear-gradient(color-mix(in srgb, var(--color-brand) 9%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-brand) 9%, transparent) 1px, transparent 1px); background-size: 26px 26px; }
+.bg-dots { background-image: radial-gradient(color-mix(in srgb, var(--color-brand) 45%, #b9c1d2) 1.6px, transparent 2px); background-size: 22px 22px; }
+.bg-grid { background-image: linear-gradient(color-mix(in srgb, var(--color-brand) 18%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-brand) 18%, transparent) 1px, transparent 1px); background-size: 26px 26px; }
 .bg-waves { animation: bg-waves 18s linear infinite; }
 @keyframes bg-waves { from { transform: translateX(0) } to { transform: translateX(-50%) } }
 .bg-bubble { background: radial-gradient(circle at 32% 30%, #fff 0 12%, color-mix(in srgb, var(--color-brand) 10%, transparent) 40%, color-mix(in srgb, var(--color-brand) 4%, transparent) 70%); border: 1px solid color-mix(in srgb, var(--color-brand) 16%, transparent); animation: bg-rise linear infinite; }
 @keyframes bg-rise { 0% { transform: translate(0, 0) } 50% { transform: translate(14px, calc(var(--fall) / 2)) } 100% { transform: translate(-6px, var(--fall)) } }
-.bg-snowsky { background: linear-gradient(#e2ecfa, transparent 70%); }
-.bg-flake { background: #fff; box-shadow: 0 0 3px rgba(110, 140, 200, .6); animation: bg-fall linear infinite; }
+.bg-snowsky { background: linear-gradient(#cfdff5, transparent 80%); }
+.bg-flake { background: #fff; box-shadow: 0 0 2px 1px rgba(110, 140, 200, .75); animation: bg-fall linear infinite; }
 @keyframes bg-fall { 0% { transform: translate(0, -12px) } 100% { transform: translate(var(--dx), var(--fall)) } }
-.bg-aurora { opacity: .28; animation: bg-aurora 22s ease-in-out infinite alternate; }
+.bg-aurora { opacity: .5; animation: bg-aurora 22s ease-in-out infinite alternate; }
 @keyframes bg-aurora { 0% { transform: translate(0, 0) scale(1) } 50% { transform: translate(8%, 6%) scale(1.15) } 100% { transform: translate(-6%, 10%) scale(.95) } }
-.bg-sakurasky { background: linear-gradient(#ffeaf2, transparent 65%); }
+.bg-sakurasky { background: linear-gradient(#ffdbe9, transparent 80%); }
 .bg-petal-wrap { animation: bg-fall linear infinite; }
 .bg-petal { border-radius: 80% 0 80% 0; background: linear-gradient(135deg, #ffd1e3, #ff9ec4); animation: bg-petal ease-in-out infinite alternate; }
 @keyframes bg-petal { 0% { transform: rotate(0deg) rotateX(0deg) } 100% { transform: rotate(160deg) rotateX(60deg) } }

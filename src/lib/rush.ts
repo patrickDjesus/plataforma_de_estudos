@@ -5,7 +5,6 @@
  */
 
 // ---------- Tipos ----------
-import { AI_LEVEL, AI_LEVEL_OLD, AI_MAX_DIF } from './aiTrack'
 
 export type Formato = 'aberta' | 'multipla'
 export type Conf = 'certeza' | 'acho' | 'chute'
@@ -217,6 +216,9 @@ export function defaultRushState(): RushState {
 }
 
 /** Junta o salvo com o padrão (versões antigas ou campos faltando). */
+/** Id da antiga Trilha IA (removida na v158). */
+const TRILHA_IA = 'trilha-ia'
+
 export function hydrateRush(raw: unknown): RushState {
   const d = defaultRushState()
   if (!raw || typeof raw !== 'object') return d
@@ -224,10 +226,12 @@ export function hydrateRush(raw: unknown): RushState {
   const s: RushState = { ...d, ...r, cfg: { ...d.cfg, ...(r.cfg ?? {}) }, stats: { ...d.stats, ...(r.stats ?? {}) }, items: { ...d.items, ...(r.items ?? {}) } }
   s.cfg.subjects = (s.cfg.subjects ?? []).map((x) => ({ id: x.id, focus: x.focus ?? '', topicIds: x.topicIds ?? [] }))
   if (s.phase === 'checking') s.phase = 'answer'
-  if (s.cfg.level.startsWith(AI_LEVEL_OLD)) {
-    // nível antigo da Trilha IA era difícil demais: tira da fila as questões novas já geradas
-    s.cfg.level = AI_LEVEL
-    s.queue = (s.queue ?? []).filter((q) => q.kind !== 'nova' || (q.dificuldade ?? 0) <= AI_MAX_DIF)
+  if (s.cfg.subjects.some((x) => x.id === TRILHA_IA) || /INICIANTE em IA|trilha para desenvolver uma IA/.test(s.cfg.level)) {
+    // a Trilha IA saiu do site (v158): tira a matéria e o que já estava na fila dela
+    s.cfg.subjects = s.cfg.subjects.filter((x) => x.id !== TRILHA_IA)
+    if (/INICIANTE em IA|trilha para desenvolver uma IA/.test(s.cfg.level)) s.cfg.level = ''
+    s.queue = (s.queue ?? []).filter((q) => q.materia !== TRILHA_IA)
+    if (s.current?.materia === TRILHA_IA) s.current = null
   }
   if (!s.soundChosen) s.sound = false
   return s
@@ -333,8 +337,6 @@ export function planBatch(S: RushState, n: number, topicName: (id: string) => st
     boss = n - 1
     targets[boss] = Math.max(7, Math.min(10, Math.round(L) + 3))
   }
-  // Trilha IA: ele é iniciante, a dificuldade fica baixa mesmo com o nível do Rush alto
-  if (S.cfg.level === AI_LEVEL) targets = targets.map((t) => Math.min(t, AI_MAX_DIF))
   const slots = subjSlots(S, n)
   const tipos = shuffle(tiposFor(S.cfg.mix, n, S.stats.done))
   return targets.map((d, i) => ({ s: slots[i], d, boss: i === boss, focus: nextFocus(S, slots[i], topicName), tipo: tipos[i] }))

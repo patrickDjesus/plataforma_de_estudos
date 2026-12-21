@@ -18,18 +18,7 @@ const FLUSH_MS = 30_000
 export function trackSubject(subjects: Subject[], track: 'codigo' | 'banco', chosen?: string): string | undefined {
   if (chosen && subjects.some((s) => s.id === chosen)) return chosen
   const re = track === 'codigo' ? /(program|l[óo]gica|algoritm|python|c[óo]digo|desenvolv)/i : /(banco de dados|\bsql\b|dados)/i
-  // a Trilha IA ("Desenvolvimento de IA") não rouba o tempo do Código
-  return subjects.find((s) => s.id !== 'trilha-ia' && re.test(s.name))?.id
-}
-
-/**
- * A Trilha IA conta como Engenharia de Dados (o curso dele): o tempo vai para a matéria da Faculdade
- * com "engenharia" no nome; sem ela, para a de dados / banco.
- */
-export function aiHostSubject(subjects: Subject[], sqlChosen?: string): string | undefined {
-  const pool = subjects.filter((s) => s.id !== 'trilha-ia')
-  const by = (re: RegExp) => pool.find((s) => s.areaId === 'faculdade' && re.test(s.name))?.id ?? pool.find((s) => re.test(s.name))?.id
-  return by(/engenharia\s+de\s+dados/i) ?? by(/engenharia/i) ?? trackSubject(pool, 'banco', sqlChosen)
+  return subjects.find((s) => re.test(s.name))?.id
 }
 
 export const activityId = (source: ActivitySource, subjectId: string | undefined, day: string) => `auto-${source}-${day}-${subjectId ?? 'geral'}`
