@@ -23,7 +23,7 @@ export interface PlanInput {
   subjects: Subject[] // já sem as pausadas
   topics: Topic[]
   /** Blocos que permanecem (manuais, concluídos, eventos): ocupam horário. */
-  busy: (Pick<Block, 'date' | 'start' | 'end'> & Partial<Pick<Block, 'kind' | 'done' | 'missed' | 'topicId' | 'studiedSeconds'>>)[]
+  busy: (Pick<Block, 'date' | 'start' | 'end'> & Partial<Pick<Block, 'kind' | 'done' | 'missed' | 'topicId' | 'subjectId' | 'studiedSeconds'>>)[]
   settings: PlannerSettings
   /** Planeja só a partir deste momento (para check-in no meio da semana). */
   now: Date
@@ -251,12 +251,19 @@ export function placeReviews(input: PlanInput, slots: Slot[]): { reviewBlocks: P
 
 export function planWeek(input: PlanInput): PlannedBlock[] {
   const { reviewBlocks, rest: slots } = placeReviews(input, buildSlots(input))
-  const total = slots.reduce((acc, s) => acc + (s.end - s.start), 0)
+  // Estudo que já está na semana (feito, iniciado, fixo à mão) conta na cota da matéria:
+  // sem isso, cada replanejamento dava a semana inteira de novo e a matéria do bloco fixo ganhava tempo a mais.
+  const ids = new Set(input.subjects.map((s) => s.id))
+  const kept = new Map<string, number>()
+  for (const b of input.busy)
+    if (b.kind === 'study' && b.subjectId && ids.has(b.subjectId) && !(b.missed && !b.done)) kept.set(b.subjectId, (kept.get(b.subjectId) ?? 0) + (b.end - b.start))
+  const keptSum = [...kept.values()].reduce((a, b) => a + b, 0)
+  const total = slots.reduce((acc, s) => acc + (s.end - s.start), 0) + keptSum
   const targets = subjectTargets(input, total)
   if (targets.size === 0) return reviewBlocks
   applyCarryOver(targets, input)
 
-  const assigned = new Map<string, number>([...targets.keys()].map((k) => [k, 0]))
+  const assigned = new Map<string, number>([...targets.keys()].map((k) => [k, kept.get(k) ?? 0]))
   const topicsBySubject = new Map<string, Topic[]>()
   for (const s of input.subjects) {
     topicsBySubject.set(

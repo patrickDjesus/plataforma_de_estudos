@@ -1,6 +1,6 @@
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
-import { GripVertical, Layers, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, GripVertical, Layers, Plus, Trash2 } from 'lucide-react'
 import { AREAS, useSubjects, useTopics } from '../db/hooks'
 import { addSubject, addTopic, deleteSubject, deleteTopic, reorderTopics, setTopicDone, updateSubject, updateTopic } from '../db/repo'
 import type { AreaId, Subject, Topic } from '../db/types'
@@ -23,8 +23,19 @@ export function SubjectsPage({ embedded = false }: { embedded?: boolean }) {
   const [params] = useSearchParams()
   const [openId, setOpenId] = useState<string | null>(() => params.get('m'))
   const open = subjects.find((s) => s.id === openId)
+  const navigate = useNavigate()
+  const fromCheckin = params.get('volta') === 'checkin'
   return (
     <>
+      {fromCheckin && (
+        <button
+          onClick={() => navigate('/checkin')}
+          className="act-btn mb-4 inline-flex items-center gap-2 rounded-xl px-4 py-2.5 font-display text-sm font-bold text-white"
+          style={{ background: 'linear-gradient(145deg, #6b8bff, #3e63f2)', boxShadow: '0 12px 20px -10px #3e63f2' }}
+        >
+          <ArrowLeft size={16} /> Voltar ao check-in
+        </button>
+      )}
       {!embedded && <PageHeader icon={<Layers size={24} />} title="Matérias" subtitle="Organize suas áreas, matérias e tópicos. O planejador usa peso, obrigatoriedade e prazo." />}
       <div className="space-y-6">
         {AREAS.map((area) => (

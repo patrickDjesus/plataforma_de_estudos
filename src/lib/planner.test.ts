@@ -229,3 +229,20 @@ describe('reuseBlocks (replanejar sem apagar tudo)', () => {
     expect(r.remove).toEqual(['c'])
   })
 })
+
+describe('estudo fixo conta na cota (v161)', () => {
+  it('fixar blocos de uma matéria não muda as horas de cada matéria na semana', () => {
+    const subjects = [sub('calc', 'faculdade'), sub('mat', 'ensino'), sub('ing', 'idiomas')]
+    const input = (busy: PlanInput['busy']) =>
+      base({ subjects, busy, availability: [[], [], [], [], [], [], []], dailyMinutes: [180, 180, 180, 180, 180, 180, 0], settings: { blockMinutes: 50, minBlockMinutes: 25, breakMinutes: 0, maxSameSubjectInRow: 2 } })
+    const sum = (bs: { subjectId?: string; start: number; end: number }[], id: string) => bs.filter((b) => b.subjectId === id).reduce((a, b) => a + b.end - b.start, 0)
+    const free = planWeek(input([]))
+    let busy: PlanInput['busy'] = []
+    for (let k = 0; k < 3; k++) {
+      const f = planWeek(input(busy)).find((b) => b.subjectId === 'calc' && !busy.some((x) => x.date === b.date && x.start === b.start))!
+      busy = [...busy, { ...f }]
+    }
+    const again = planWeek(input(busy))
+    for (const id of ['calc', 'mat', 'ing']) expect(sum(again, id) + sum(busy, id)).toBe(sum(free, id))
+  })
+})

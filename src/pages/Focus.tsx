@@ -6,14 +6,14 @@ import { db } from '../db/db'
 import { useMemory } from '../db/mastery'
 import { agoLabel, memoryColor } from '../lib/memory'
 import { useNotes, useSettings, useTopics } from '../db/hooks'
-import { addSession, pauseTimer, rateReview, resumeTimer, setTopicDone, startTimer, stopTimer, updateSession } from '../db/repo'
+import { addSession, createNote, pauseTimer, rateReview, resumeTimer, setTopicDone, startTimer, stopTimer, updateSession } from '../db/repo'
 import type { ReviewRating } from '../db/types'
 import { RATING_LABEL } from '../lib/review'
 import { tint } from '../lib/colors'
 import { fmtDuration } from '../lib/dates'
 import { noteText } from '../lib/ai'
 import { askBlockQuestions, showMascot } from '../lib/mascotBus'
-import { buildPhases } from '../lib/focus'
+import { buildPhases, loadFocus, saveFocus } from '../lib/focus'
 import { ratingFromScore } from '../lib/challenge'
 import { ChallengeRunner } from '../components/ChallengeRunner'
 import { VoiceTextarea } from '../components/Voice'
@@ -108,11 +108,45 @@ export function FocusPage() {
   useEffect(() => {
     if (resumedOnce.current || !data?.block) return
     resumedOnce.current = true
+    const saved = loadFocus(data.block.id)
+    if (saved?.step === 'depois' && !data.block.done) {
+      setPhaseIdx(Math.min(saved.phaseIdx, phases.length - 1))
+      setStep('depois')
+      return
+    }
     if (data.timer?.blockId === data.block.id) {
       setStep('durante')
-      startPhase(phases[0].minutes * 60)
+      // Volta na fase em que parou (e não do zero)
+      if (saved && saved.step === 'durante' && saved.phaseIdx < phases.length) {
+        setPhaseIdx(saved.phaseIdx)
+        if (saved.pausedLeft !== undefined) {
+          setPaused(true)
+          setPausedLeft(saved.pausedLeft)
+        } else setEndsAt(saved.endsAt)
+        setNow(Date.now())
+      } else {
+        // Começou pelo Play do calendário: pula as fases de foco já cumpridas pelo tempo do cronômetro
+        const t = data.timer
+        let el = Math.floor((t.accumulated ?? 0) + (t.startedAt ? (Date.now() - t.startedAt) / 1000 : 0))
+        let i = 0
+        // (o cronômetro não conta as pausas)
+        while (i < phases.length - 1 && (phases[i].kind === 'pausa' || el >= phases[i].minutes * 60)) {
+          if (phases[i].kind === 'foco') el -= phases[i].minutes * 60
+          i++
+        }
+        if (phases[i].kind === 'pausa') i = Math.min(phases.length - 1, i + 1)
+        setPhaseIdx(i)
+        startPhase(Math.max(1, phases[i].minutes * 60 - el))
+      }
     }
   }, [data, phases])
+
+  // Guarda onde parou
+  useEffect(() => {
+    if (!block || (step !== 'durante' && step !== 'depois')) return
+    saveFocus(block.id, { step, phaseIdx, endsAt, ...(paused ? { pausedLeft } : {}) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, phaseIdx, endsAt, paused])
 
   // Contagem regressiva da fase
   useEffect(() => {
@@ -181,6 +215,7 @@ export function FocusPage() {
   const finish = async () => {
     setSaving(true)
     const extra = { goal: goal.trim() || undefined, confidence: confidence ?? undefined, recall: recall.trim() || undefined }
+    saveFocus(block.id, null)
     const sessionId = await stopTimer(true, true)
     if (sessionId) await updateSession(sessionId, extra)
     else if (extra.goal || extra.confidence || extra.recall)
@@ -231,7 +266,7 @@ export function FocusPage() {
                 </div>
               </div>
             </div>
-            {!isReview && <TopicSuggestions subjectId={block.subjectId} topicId={block.topicId} color={color} onPick={(id) => db.blocks.update(block.id, { topicId: id })} />}
+            {!isReview && <TopicSuggestions subjectId={block.subjectId} topicId={block.topicId} color={color} onPick={(id) => db.blocks.update(block.id, { topicId: id, auto: false })} />}
             <label htmlFor="focus-goal" className="mb-2 block text-sm font-semibold">
               Meu objetivo
             </label>
@@ -258,7 +293,7 @@ export function FocusPage() {
             >
               <Play size={20} /> Começar foco
             </button>
-            <p className="mt-2 text-center text-xs text-muted">Dica: deixe o celular longe e feche as outras abas.</p>
+            <p className="mt-2 text-center text-xs text-muted">Dica: silencie as notificações e feche as outras abas.</p>
           </div>
         </div>
       )}
@@ -313,7 +348,8 @@ export function FocusPage() {
                   await pauseTimer()
                   setStep('depois')
                 }}
-                className="flex items-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-sm font-bold text-white hover:bg-black"
+                className="act-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 font-display text-sm font-bold text-white"
+                style={{ background: 'linear-gradient(145deg, #3a4160, #11152a)', boxShadow: '0 10px 18px -10px #11152a' }}
               >
                 <Square size={14} /> Terminar bloco
               </button>
@@ -338,7 +374,18 @@ export function FocusPage() {
                   <NoteEditor key={note.id} note={note} subject={subject} allTitles={allTitles} />
                 </>
               ) : (
-                <p className="text-sm text-muted">Este bloco não tem uma nota ligada. Use o Caderno para criar uma.</p>
+                <div className="flex flex-col items-start gap-3">
+                  <p className="text-sm text-muted">Ainda não tem nota {topic ? `de ${topic.name}` : 'desta matéria'}.</p>
+                  {subject && (
+                    <button
+                      onClick={() => void createNote(subject.id, topic?.id, topic?.name ?? subject.name)}
+                      className="act-btn inline-flex items-center gap-2 rounded-xl px-4 py-2.5 font-display text-sm font-bold text-white"
+                      style={{ background: `linear-gradient(145deg, color-mix(in srgb, ${color} 70%, #fff), ${color})`, boxShadow: `0 10px 18px -10px ${color}` }}
+                    >
+                      <BookOpen size={15} /> Criar nota {topic ? `de ${topic.name}` : ''}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           )}

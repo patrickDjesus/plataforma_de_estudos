@@ -99,6 +99,8 @@ export function BlockDialog({ weekId, block, draft, onClose }: { weekId: string;
   const kinds = kind === 'revisao' ? [...KINDS, REVIEW_KIND] : KINDS
   const previewTitle = hasTopic ? (topic?.name ?? subject?.name ?? 'Escolha a matéria') : title.trim() || (kind === 'prova' ? 'Prova' : 'Compromisso')
 
+  // Modo horas por dia: o bloco não tem hora (o horário guardado é só a ordem)
+  const flex = !!block?.flex
   const setDuration = (m: number) => setEnd(fmtTime(Math.min(s + m, 24 * 60 - 1)))
 
   const save = async () => {
@@ -117,7 +119,7 @@ export function BlockDialog({ weekId, block, draft, onClose }: { weekId: string;
     onClose()
   }
 
-  const status = block ? (block.done ? { label: 'Concluído', cls: 'bg-emerald-400/25' } : block.missed ? { label: 'Perdido · remarcado', cls: 'bg-rose-500/30' } : { label: 'Pendente', cls: 'bg-white/20' }) : { label: 'Novo bloco', cls: 'bg-white/20' }
+  const status = block ? (block.done ? { label: 'Concluído', cls: 'bg-emerald-400/25' } : block.missed ? { label: 'Perdido', cls: 'bg-rose-500/30' } : { label: 'A fazer', cls: 'bg-white/20' }) : { label: 'Novo bloco', cls: 'bg-white/20' }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b1026]/45 p-3 backdrop-blur-[3px]" onMouseDown={onClose}>
@@ -169,9 +171,7 @@ export function BlockDialog({ weekId, block, draft, onClose }: { weekId: string;
                 </span>
                 <span className="shrink-0 rounded-full bg-white/30 px-1.5 py-0.5 text-[10px] font-bold">{minutes > 0 ? fmtDuration(minutes * 60) : '—'}</span>
               </div>
-              <span className="text-[11px] font-medium opacity-85 tabular-nums">
-                {start}–{end}
-              </span>
+              <span className="text-[11px] font-medium opacity-85 tabular-nums">{flex ? 'Sem hora marcada' : `${start}–${end}`}</span>
             </div>
           </div>
 
@@ -181,10 +181,8 @@ export function BlockDialog({ weekId, block, draft, onClose }: { weekId: string;
               <dd className="font-semibold">{date ? `${DAY_NAMES[dates.indexOf(date)] ?? ''}, ${fmtDayMonth(date)}` : '—'}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-white/70">Horário</dt>
-              <dd className="font-semibold tabular-nums">
-                {start} → {end}
-              </dd>
+              <dt className="text-white/70">{flex ? 'Duração' : 'Horário'}</dt>
+              <dd className="font-semibold tabular-nums">{flex ? (minutes > 0 ? fmtDuration(minutes * 60) : '—') : `${start} → ${end}`}</dd>
             </div>
             {block && block.studiedSeconds > 0 && (
               <div className="flex justify-between">
@@ -372,6 +370,10 @@ export function BlockDialog({ weekId, block, draft, onClose }: { weekId: string;
 
               <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-[#f6f7f9] p-3">
                 <Clock3 size={18} className="text-muted" />
+                {flex ? (
+                  <span className="text-sm font-semibold text-muted">Sem hora marcada · duração</span>
+                ) : (
+                  <>
                 <label className="flex flex-col">
                   <span className="text-[10px] font-semibold text-muted uppercase">Início</span>
                   <input id="block-start" type="time" value={start} onChange={(ev) => setStart(ev.target.value)} className="bg-transparent font-display text-xl font-bold outline-none" />
@@ -381,6 +383,8 @@ export function BlockDialog({ weekId, block, draft, onClose }: { weekId: string;
                   <span className="text-[10px] font-semibold text-muted uppercase">Fim</span>
                   <input id="block-end" type="time" value={end} onChange={(ev) => setEnd(ev.target.value)} className="bg-transparent font-display text-xl font-bold outline-none" />
                 </label>
+                  </>
+                )}
                 <div className="ml-auto flex flex-wrap gap-1.5">
                   {DURATIONS.map((m) => {
                     const on = minutes === m

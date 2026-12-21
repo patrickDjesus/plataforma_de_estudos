@@ -147,7 +147,7 @@ export function ThemeRoulette({ subjects, lastWeekId, onDone, onSkip }: { subjec
               <SubjectIcon subject={won as never} size={34} />
               <span className="font-display text-2xl font-extrabold">Semana de {won.name}</span>
             </div>
-            <p className="mb-4 text-sm text-muted">O estudo novo do Ensino Médio fica todo nela. Inglês e Faculdade seguem normais, e as revisões das outras matérias continuam, curtinhas.</p>
+            <p className="mb-4 text-sm text-muted">O estudo novo do Ensino Médio fica todo nela. As revisões das outras matérias continuam, curtinhas.</p>
             <button onClick={() => onDone(won.id)} className="w-full rounded-2xl bg-brand py-3.5 font-display text-lg font-bold text-white shadow-[0_14px_30px_-14px_rgba(62,99,242,0.9)] transition hover:brightness-110">
               Bora!
             </button>

@@ -123,7 +123,14 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
     e.preventDefault()
     const target = link.dataset.target
     const found = await findNoteByTitle(target)
-    const id = found?.id ?? (await createNote(note.subjectId, note.topicId, target))
+    // Sem nota com esse nome: se existe um tópico com esse nome (de preferência da mesma matéria), a nota nasce nele
+    let id = found?.id
+    if (!id) {
+      const key = target.trim().toLowerCase()
+      const same = (await db.topics.where('subjectId').equals(note.subjectId).toArray()).find((t) => t.name.trim().toLowerCase() === key)
+      const topic = same ?? (await db.topics.filter((t) => t.name.trim().toLowerCase() === key).first())
+      id = topic ? await createNote(topic.subjectId, topic.id, topic.name) : await createNote(note.subjectId, undefined, target)
+    }
     navigate(`/caderno/${id}`)
   }
 
@@ -209,6 +216,13 @@ export function NoteEditor({ note, subject, allTitles, reloadToken = 0 }: { note
   // ---------- Checar informações ----------
   type Fact = { issue: NoteIssue; level: 'errado' | 'impreciso' }
   const [facts, setFacts] = useState<{ loading: boolean; summary?: string; items?: Fact[] } | null>(null)
+  // Esc fecha a janela da checagem
+  useEffect(() => {
+    if (!facts || facts.loading) return
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && setFacts(null)
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [facts])
   const runFacts = async () => {
     if (!editor) return
     if (editor.getText().trim().length < 40) return setAiNote('Escreva um pouco mais antes de checar as informações.')

@@ -77,7 +77,7 @@ function Stepper({ value, onChange, label, max }: { value: number; onChange: (n:
 }
 
 function Prompt({ p, onDone }: { p: Pending; onDone: () => void }) {
-  const [count, setCount] = useState(10)
+  const [count, setCount] = useState(0)
   const [withCorrect, setWithCorrect] = useState(false)
   const [correct, setCorrect] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -102,7 +102,7 @@ function Prompt({ p, onDone }: { p: Pending; onDone: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b1026]/45 p-4 backdrop-blur-[2px]" onMouseDown={onDone}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0b1026]/45 p-4 backdrop-blur-[2px]">
       <div className="capi-pop relative w-full max-w-md overflow-hidden rounded-[26px] bg-white shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-3 px-6 pt-6 pb-4" style={{ background: `radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, ${color} 18%, #fff), #fff 70%)` }}>
           <Capybara pose="pensando" size={84} />
@@ -164,8 +164,8 @@ function Prompt({ p, onDone }: { p: Pending; onDone: () => void }) {
             <button disabled={saving} onClick={() => save(0)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">
               Não fiz questões
             </button>
-            <button disabled={saving || count === 0} onClick={() => save(count)} className="rounded-xl px-5 py-2.5 text-sm font-bold text-white disabled:opacity-40" style={{ background: color }}>
-              Salvar {count} {count === 1 ? 'questão' : 'questões'}
+            <button disabled={saving || count === 0} onClick={() => save(count)} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 font-display text-sm font-bold text-white disabled:opacity-40" style={{ background: `linear-gradient(145deg, color-mix(in srgb, ${color} 70%, #fff), ${color})`, boxShadow: `0 10px 18px -10px ${color}` }}>
+              {count ? `Salvar ${count} ${count === 1 ? 'questão' : 'questões'}` : 'Quantas?'}
             </button>
           </div>
         </div>

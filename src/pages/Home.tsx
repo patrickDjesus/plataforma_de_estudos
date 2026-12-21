@@ -90,9 +90,13 @@ export function HomePage() {
   const folgas = useLiveQuery(async () => new Set((await db.wallet.toArray()).filter((e) => e.item === 'folga' && e.day).map((e) => e.day!)), [], new Set<string>())
   const streak = dutyStreak(dutyDays, todayIso, folgas)
 
-  const nextBlock = study
-    .filter((b) => !b.done && (b.date > todayIso || (b.date === todayIso && b.end > minutesNow())))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)[0]
+  // Bloco com o cronômetro rodando vem primeiro; sem hora marcada, o bloco de hoje vale o dia todo
+  const runningBlock = timer?.blockId ? study.find((b) => b.id === timer.blockId) : undefined
+  const nextBlock =
+    runningBlock ??
+    study
+      .filter((b) => !b.done && (b.date > todayIso || (b.date === todayIso && (b.flex || b.end > minutesNow()))))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)[0]
   const startBlock = (b?: Block) => {
     if (!b) return navigate('/calendario')
     navigate(`/foco/${b.id}`) // sessão guiada
@@ -212,7 +216,7 @@ export function HomePage() {
                 </div>
               )}
               <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
-                <NextBlockCard block={nextBlock} running={!!timer} subjects={subjects} onStart={() => startBlock(nextBlock)} done={scoped.filter((b) => b.done).length} total={scoped.length} seconds={scopeSeconds} scope={scope} />
+                <NextBlockCard block={nextBlock} running={!!runningBlock} subjects={subjects} onStart={() => startBlock(nextBlock)} done={scoped.filter((b) => b.done).length} total={scoped.length} seconds={scopeSeconds} scope={scope} />
                 {/* Tarefas (no celular, dia sem blocos não mostra o quadro vazio) */}
                 {!(phone && scoped.length === 0) && (
                 <Panel title={scope === 'hoje' ? 'Tarefas do dia' : 'Tarefas da semana'} icon={<CalendarCheck2 size={18} />}>
@@ -343,7 +347,7 @@ function NextBlockCard({ block, running, subjects, onStart, done, total, seconds
         <div className="relative mt-3 font-display text-xl font-bold">Nada planejado pela frente.</div>
       )}
       <button onClick={onStart} className="relative mt-5 inline-flex w-fit items-center gap-2 rounded-2xl bg-white px-5 py-3 font-display text-base font-extrabold shadow-[0_10px_20px_-10px_rgba(0,0,0,.5)] transition hover:-translate-y-0.5" style={{ color }}>
-        <Play size={18} fill="currentColor" /> {block ? 'Começar agora' : 'Ir para a semana'}
+        <Play size={18} fill="currentColor" /> {block ? (running ? 'Voltar ao foco' : 'Começar agora') : 'Ir para a semana'}
       </button>
       <div className="relative mt-auto grid grid-cols-2 gap-2 pt-6 text-center text-xs">
         <div className="rounded-xl bg-white/12 py-2" style={{ background: 'rgba(255,255,255,.12)' }}>
@@ -523,7 +527,7 @@ function ReviewsPanel() {
       <p className="mb-3 text-xs text-muted">Revise o tópico e diga como foi. Difícil volta logo; fácil espaça mais.</p>
       {cardsDue > 0 && (
         <button onClick={() => navigate('/recuperacao')} className="mb-3 flex w-full items-center justify-between rounded-2xl bg-brand-soft px-4 py-2.5 text-left text-sm font-bold text-brand hover:brightness-95">
-          <span>🃏 {cardsDue} flashcard{cardsDue === 1 ? '' : 's'} para revisar hoje</span>
+          <span className="inline-flex items-center gap-2"><Layers size={16} /> {cardsDue} flashcard{cardsDue === 1 ? '' : 's'} para revisar hoje</span>
           <span className="text-xs">Revisar →</span>
         </button>
       )}
@@ -772,7 +776,7 @@ function PendingBlocks({ blocks }: { blocks: Block[] }) {
           const left = Math.max(0, GRACE_MS - (now - blockEndMs(b)))
           const h = Math.floor(left / 3600000)
           const m = Math.floor((left % 3600000) / 60000)
-          const day = b.date === toISODate(new Date(now)) ? 'hoje' : new Date(blockEndMs(b)).toLocaleDateString('pt-BR', { weekday: 'long' })
+          const day = b.date === toISODate(new Date(now)) ? 'hoje' : `de ${new Date(b.date + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long' })}`
           return (
             <div key={b.id} className="flex flex-wrap items-center gap-3 rounded-xl bg-white px-3 py-2">
               <SubjectIcon subject={s} size={34} />
@@ -784,7 +788,7 @@ function PendingBlocks({ blocks }: { blocks: Block[] }) {
                   {m || !h ? `${m}min` : ''}
                 </div>
               </div>
-              <button onClick={() => setBlockDone(b.id, true)} className="flex items-center gap-1 rounded-xl bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-600">
+              <button onClick={() => setBlockDone(b.id, true)} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-display text-xs font-bold text-white" style={{ background: 'linear-gradient(145deg, #34d399, #059669)', boxShadow: '0 10px 18px -10px #059669' }}>
                 <Check size={14} /> Fiz
               </button>
               <button onClick={() => markBlockMissed(b.id)} className="rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50">

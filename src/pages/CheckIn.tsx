@@ -66,6 +66,8 @@ export function CheckInPage() {
   const weekId = planningNext ? addDays(currentWeekId(), 7) : currentWeekId()
   const subjects = useSubjects()
   const existing = useLiveQuery(() => db.weeks.get(weekId), [weekId])
+  // Já houve semana antes desta? (sem ela, "repetir a semana passada" não faz sentido)
+  const hadWeek = useLiveQuery(async () => (await db.weeks.where('id').below(weekId).count()) > 0, [weekId], false)
   const [percents, setPercents] = useState<AreaPercents | null>(null)
   const [availability, setAvailability] = useState<Availability | null>(null)
   const [paused, setPaused] = useState<string[]>([])
@@ -104,7 +106,8 @@ export function CheckInPage() {
         setAvailability(cleanAv)
         setMode(w ? (w.dailyMinutes ? 'horas' : 'horarios') : (s.scheduleMode ?? 'horas'))
         // Sem metas salvas: começa com o tempo livre de cada dia, arredondado a 15 min
-        setDaily(w?.dailyMinutes ?? s.defaultDailyMinutes ?? cleanAv.map((d) => Math.round(d.reduce((a, x) => a + Math.max(0, x.end - x.start), 0) / 15) * 15))
+        // Primeira vez (sem metas salvas): 1h por dia de segunda a sábado; dá para mudar com um toque
+        setDaily(w?.dailyMinutes ?? s.defaultDailyMinutes ?? [60, 60, 60, 60, 60, 60, 0])
         setPaused(w?.pausedSubjectIds ?? [])
         Promise.all([db.weeks.toArray(), db.subjects.toArray(), loadMastery()]).then(([weeks, subs, mm]) => {
           const active = subs.filter((x) => !(w?.pausedSubjectIds ?? []).includes(x.id))
@@ -135,6 +138,10 @@ export function CheckInPage() {
   if (!percents || !availability) return null
 
   const lowFac = percents.faculdade < FAC_FLOOR
+  // Áreas sem matéria ativa repassam o tempo para as outras (como o planejador faz)
+  const pctActive = AREAS.filter((a) => subjects.some((x) => x.areaId === a.id && !paused.includes(x.id))).reduce((acc, a) => acc + percents[a.id], 0) || 100
+  // Semana temática: obrigatórias que não são a matéria da semana da área ficam só com revisões
+  const leftOut = themeOn ? subjects.filter((x) => x.mandatory && !paused.includes(x.id) && themes[x.areaId] && themes[x.areaId] !== x.id) : []
   const canSave = !lowFac || confirmLow
 
   // Só os temas válidos (matéria existe e não está pausada)
@@ -380,8 +387,8 @@ export function CheckInPage() {
               {subjects.length > 0 && !subjects.some((s) => s.areaId === 'faculdade') && (
                 <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                   <GraduationCap size={18} className="shrink-0" />
-                  <span className="flex-1">A Faculdade está sem matérias. Sem elas, o planejador não reserva os 2/3 e o tempo vai para as outras áreas.</span>
-                  <button onClick={() => navigate('/materias')} className="rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-600">
+                  <span className="min-w-[12rem] flex-1">A Faculdade está sem matérias. Sem elas, o tempo vai para as outras áreas.</span>
+                  <button onClick={() => navigate('/materias?volta=checkin')} className="act-btn inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-display text-xs font-bold text-white" style={{ background: 'linear-gradient(145deg, #fbbf24, #d97706)', boxShadow: '0 10px 18px -10px #d97706' }}>
                     Cadastrar agora
                   </button>
                 </div>
@@ -400,7 +407,7 @@ export function CheckInPage() {
                   </span>
                   <ArrowRight className="transition group-hover:translate-x-1" />
                 </button>
-                {!existing && subjects.length > 0 && (
+                {!existing && hadWeek && subjects.length > 0 && (
                   <button onClick={repeatLast} disabled={saving} className="group flex items-center gap-4 rounded-2xl border border-line bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-brand/40">
                     <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
                       <Repeat size={24} />
@@ -469,7 +476,7 @@ export function CheckInPage() {
           {step === 'horarios' && (
             <StepCard
               title={mode === 'horas' ? 'Horas de estudo por dia' : 'Horários disponíveis'}
-              subtitle={mode === 'horas' ? `Sem hora marcada: estude quando quiser no dia · ${hours(minutes)} na semana` : `Pré-preenchido com a semana anterior · ${hours(minutes)} livres`}
+              subtitle={mode === 'horas' ? `Sem hora marcada: estude quando quiser no dia · ${hours(minutes)} na semana` : `${hadWeek ? 'Pré-preenchido com a semana anterior · ' : ''}${hours(minutes)} livres`}
               action={
                 <button
                   onClick={mode === 'horas' ? () => setDaily(daily.map((m, i) => (i >= 1 && i <= 4 ? daily[0] : m))) : copyWeekdays}
@@ -508,7 +515,26 @@ export function CheckInPage() {
                 {trimmed && <p className="mt-2 text-xs font-bold text-emerald-700"><Fx name="check" size="1.1em" /> Enxuguei. Ajuste à vontade abaixo.</p>}
               </Hints>
               {mode === 'horas' ? (
-                <HoursEditor daily={daily} setDaily={setDaily} today={today} />
+                <>
+                  <div className="mb-4 flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold">Quanto tempo você tem por dia?</span>
+                    {[30, 60, 120, 180].map((m) => {
+                      const on = daily.slice(0, 6).every((x) => x === m)
+                      return (
+                        <button
+                          key={m}
+                          onClick={() => setDaily(daily.map((x, i) => (i < 6 ? m : x)))}
+                          className={`act-btn rounded-xl px-3.5 py-1.5 font-display text-sm font-bold ${on ? 'text-white' : 'border border-line bg-white text-ink'}`}
+                          style={on ? { background: 'linear-gradient(145deg, #6b8bff, #3e63f2)', boxShadow: '0 10px 18px -10px #3e63f2' } : undefined}
+                        >
+                          {m < 60 ? `${m} min` : `${m / 60}h`}
+                        </button>
+                      )
+                    })}
+                    <span className="text-xs text-muted">seg–sáb</span>
+                  </div>
+                  <HoursEditor daily={daily} setDaily={setDaily} today={today} />
+                </>
               ) : (
                 <>
                   {badWindows > 0 && (
@@ -603,6 +629,14 @@ export function CheckInPage() {
 
           {step === 'resumo' && (
             <StepCard title="Sua semana" subtitle={fmtWeekRange(weekId)}>
+              {leftOut.length > 0 && (
+                <div className="mb-4 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                  <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+                  <span>
+                    <b>{leftOut.map((x) => x.name).join(', ')}</b> {leftOut.length === 1 ? 'é obrigatória e fica' : 'são obrigatórias e ficam'} sem estudo novo nesta semana (só revisões).
+                  </span>
+                </div>
+              )}
               <div className="grid gap-3 sm:grid-cols-3">
                 {AREAS.map((a) => (
                   <div key={a.id} className="rounded-2xl p-4" style={{ background: tint(AREA_COLOR[a.id], 0.08), boxShadow: `inset 0 0 0 1.5px ${tint(AREA_COLOR[a.id], 0.3)}` }}>
@@ -611,7 +645,7 @@ export function CheckInPage() {
                     </div>
                     {active.some((s) => s.areaId === a.id) ? (
                       <>
-                        <div className="mt-1 font-display text-3xl font-extrabold">{hours((minutes * percents[a.id]) / 100)}</div>
+                        <div className="mt-1 font-display text-3xl font-extrabold">{hours((minutes * percents[a.id]) / pctActive)}</div>
                         <div className="text-xs text-muted">
                           {percents[a.id]}% ·{' '}
                           {themeOn && themes[a.id] && active.some((s) => s.id === themes[a.id]) ? (
@@ -649,14 +683,15 @@ export function CheckInPage() {
 
           {step !== 'inicio' && step !== 'retro' && (
             <div className="mt-5 flex items-center justify-between">
-              <button onClick={() => go(-1)} className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-white">
+              <button onClick={() => go(-1)} className="act-btn inline-flex items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 font-display text-sm font-bold text-slate-600 shadow-sm">
                 <ArrowLeft size={16} /> Voltar
               </button>
               {step !== 'resumo' && (
                 <button
                   onClick={() => go(1)}
                   disabled={!canContinue}
-                  className="flex items-center gap-2 rounded-xl bg-ink px-5 py-2.5 text-sm font-bold text-white transition hover:bg-black disabled:opacity-40"
+                  className="act-btn inline-flex items-center gap-2 rounded-xl px-5 py-2.5 font-display text-sm font-bold text-white disabled:opacity-40"
+                  style={{ background: 'linear-gradient(145deg, #6b8bff, #3e63f2)', boxShadow: '0 12px 20px -10px #3e63f2' }}
                 >
                   Continuar <ArrowRight size={16} />
                 </button>

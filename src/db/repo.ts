@@ -384,10 +384,13 @@ async function applyDeadline(subjectId: string, date: string) {
 
 export async function updateBlock(id: string, patch: Partial<Block>) {
   // Mexer à mão num bloco o torna "fixo": o replanejamento não o apaga mais
+  const before = await db.blocks.get(id)
   await db.blocks.update(id, { ...patch, auto: false })
   const b = await db.blocks.get(id)
   if (b?.kind === 'prova' && b.subjectId) await applyDeadline(b.subjectId, b.date)
-  if (b) await regeneratePlan(b.weekId)
+  // Só o tópico ou o nome mudou: o resto da semana fica como estava
+  const moved = !before || !b || (['date', 'start', 'end', 'kind', 'subjectId'] as const).some((k) => before[k] !== b[k])
+  if (b && moved) await regeneratePlan(b.weekId)
 }
 
 /** Registra as questões feitas num bloco (acertos opcionais, nunca acima do total). */
@@ -412,7 +415,7 @@ export async function setBlockDone(id: string, done: boolean) {
   if (b?.missed) await regeneratePlan(b.weekId)
 }
 
-const CHEERS = ['Mandou bem!', 'Isso aí!', 'Mais um pra conta!', 'Que orgulho!', 'Arrasou!', 'Capivarístico!']
+const CHEERS = ['Mandou bem!', 'Isso aí!', 'Mais um pra conta!', 'Que orgulho!', 'Arrasou!', 'Corujástico!']
 
 async function celebrateBlock(b: Pick<Block, 'id' | 'kind' | 'topicId' | 'subjectId'>) {
   const [topic, subject] = await Promise.all([b.topicId ? db.topics.get(b.topicId) : undefined, b.subjectId ? db.subjects.get(b.subjectId) : undefined])

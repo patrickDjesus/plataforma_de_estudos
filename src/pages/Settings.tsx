@@ -49,7 +49,7 @@ const GROUPS: { title: string; icon: ReactNode; from: string; to: string; fields
       { key: 'blockMinutes', label: 'Duração', min: 15, max: 180, step: 5, unit: 'min' },
       { key: 'minBlockMinutes', label: 'Mínimo', min: 10, max: 120, step: 5, unit: 'min' },
       { key: 'breakMinutes', label: 'Pausa entre blocos', min: 0, max: 60, step: 5, unit: 'min' },
-      { key: 'maxSameSubjectInRow', label: 'Mesma matéria seguida', min: 1, max: 6, step: 1, unit: 'no máx.' },
+      { key: 'maxSameSubjectInRow', label: 'Mesma matéria seguida (fora da semana temática)', min: 1, max: 6, step: 1, unit: 'no máx.' },
     ],
   },
   {

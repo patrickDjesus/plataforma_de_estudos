@@ -465,15 +465,15 @@ function CardsView({
                       boxShadow: isReview ? undefined : `0 8px 18px -10px ${color}`,
                     }}
                   >
-                    <div className="flex items-start justify-between gap-1.5">
-                      <div className={`line-clamp-2 text-[13px] leading-snug font-bold ${b.missed && !b.done ? 'line-through' : ''}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-1.5">
+                      <div lang="pt-BR" className={`line-clamp-2 min-w-0 text-[13px] leading-snug font-bold [hyphens:auto] ${b.missed && !b.done ? 'line-through' : ''}`}>
                         {b.kind === 'prova' && <Flag size={12} className="mr-1 inline" />}
                         {isReview && <RotateCcw size={12} className="mr-1 inline" />}
                         {title}
                       </div>
                       <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isReview ? 'bg-white/70' : 'bg-white/25'}`}>{fmtDuration((b.end - b.start) * 60)}</span>
                     </div>
-                    {b.missed && !b.done && <div className="-mt-1 truncate text-[11px] font-bold">Perdido · remarcado</div>}
+                    {b.missed && !b.done && <div className="-mt-1 truncate text-[11px] font-bold">Perdido</div>}
                     {isPending(b) && <div className="-mt-1 w-fit truncate rounded-md bg-white/90 px-1.5 text-[11px] font-bold text-amber-700">Pendente · fez?</div>}
                     {!b.missed && !isPending(b) && isReview && <div className="-mt-1 truncate text-[11px] font-semibold opacity-80">Revisão · {subject?.name}</div>}
                     {!b.missed && !isPending(b) && b.kind === 'study' && topic && <div className="-mt-1 truncate text-[11px] font-semibold text-white/80">{subject?.name}</div>}
