@@ -121,7 +121,8 @@ export function phraseRating(v: Verdict, seconds: number): ReviewRating {
 }
 
 export const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0)
-export const wpmOf = (words: number, seconds: number) => (seconds >= 5 ? Math.round((words / seconds) * 60) : 0)
+/** Palavras por minuto; com menos de 20 s o número engana (5 s davam 242/min), então fica 0 = "–". */
+export const wpmOf = (words: number, seconds: number) => (seconds >= 20 ? Math.round((words / seconds) * 60) : 0)
 /** Pausa sem nenhuma palavra nova que conta como "travou" na fala. */
 export const STUCK_GAP_MS = 3000
 
@@ -164,6 +165,14 @@ export const ENGLISH_DUTY_SINCE = '2026-12-14'
 export const MAX_ROUNDS = 3
 export const ROUND_PHRASES = 5
 export const ROUND_TRANSLATIONS = 5
+/** "Só 5 min" (v164): erros que voltam (até 2) + 3 traduções + fala de 1 min. */
+export const QUICK_TRANSLATIONS = 3
+export const QUICK_WARMUP = 2
+/** Minutos que a rodada leva de verdade, pelo que vai cair (para o cartão não prometer 10 e levar 20). */
+export function roundMinutes(p: { warm: number; phrases: number; grammar: boolean; translations: number }): number {
+  const m = p.warm * 0.6 + p.phrases * 0.5 + (p.grammar ? 2.5 : 0) + p.translations * 0.7 + 1.5
+  return Math.max(3, Math.round(m))
+}
 export const TRANSLATE_SECONDS = 45
 export const SPEAK_SECONDS = 60
 
@@ -890,7 +899,8 @@ Forma guardada: "${expected}"
 O que ele disse: "${answer}"
 ${spoken ? HEARD_RULE : ''}
 "tipo": o tipo do erro (vazio se ok), um destes: ${ERR_IDS}.
-Responda só JSON: {"veredito":"ok|quase|errou","ponto":"1 correção curta em português, ou vazio","tipo":""${spoken ? ',"ouvido":[]' : ''}}`
+"certa": se não for ok, a frase DELE consertada com o mínimo de mudanças (mantém as palavras e a ordem que ele usou quando estiverem certas; só volta à forma guardada se a dele não tiver salvação).
+Responda só JSON: {"veredito":"ok|quase|errou","ponto":"1 correção curta em português, ou vazio","tipo":"","certa":""${spoken ? ',"ouvido":[]' : ''}}`
 }
 
 export function bridgePrompt(pt: string, level: number): string {

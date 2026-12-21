@@ -33,7 +33,7 @@ import { Card, Tabs } from '../components/ui'
 import { StreakIcon, StudyDaysIcon } from '../components/StatIcons'
 import { FxText, Fx } from '../components/Fx'
 import { DailyDuty } from '../components/DailyDuty'
-import { useDutyDays } from '../db/daily'
+import { useDutyDays, useStreakFolgas } from '../db/daily'
 import { dutyStreak } from '../lib/dailyDuty'
 
 type Section = 'geral' | 'resultados' | 'metas' | 'conquistas' | 'rank' | 'maestria'
@@ -87,7 +87,7 @@ export function HomePage() {
     [sessions, doneBlocksAll, reviews, todayIso],
   )
   const dutyDays = useDutyDays()
-  const folgas = useLiveQuery(async () => new Set((await db.wallet.toArray()).filter((e) => e.item === 'folga' && e.day).map((e) => e.day!)), [], new Set<string>())
+  const { folgas } = useStreakFolgas()
   const streak = dutyStreak(dutyDays, todayIso, folgas)
 
   // Bloco com o cronômetro rodando vem primeiro; sem hora marcada, o bloco de hoje vale o dia todo

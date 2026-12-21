@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import type { CodeChallenge, SqlChallenge } from './types'
 import { loadQuestionStats } from '../components/QuestionStats'
-import { DUTY_QUESTIONS, computeDuty, type Duty } from '../lib/dailyDuty'
+import { DUTY_QUESTIONS, computeDuty, lightDays, type Duty } from '../lib/dailyDuty'
 import { toISODate } from '../lib/dates'
 import { ENGLISH_DUTY_SINCE } from '../lib/english'
 import { loadEnglishDays, loadEnglishToday } from './english'
@@ -50,6 +50,17 @@ export async function loadDutyDays(): Promise<Set<string>> {
   const codeDays = new Set([...solves.codeAt.map(day), ...projects.flatMap((p) => p.tasks.flatMap((t) => (t.log ?? []).filter((l) => l.t === 'revisao' && l.ok).map((l) => day(l.at))))])
   const sqlDays = new Set([...solves.sqlAt.map(day), ...sqlProjects.flatMap((p) => p.tasks.filter((t) => t.doneAt).map((t) => day(t.doneAt!)))])
   return new Set([...codeDays].filter((d) => sqlDays.has(d) && (stats.dutyByDay.get(d) ?? 0) >= DUTY_QUESTIONS && (d < ENGLISH_DUTY_SINCE || englishDays.has(d))))
+}
+
+/** Folgas que não quebram a sequência: as compradas na loja e o dia leve da semana. */
+export async function loadStreakFolgas(today = toISODate(new Date())): Promise<{ folgas: Set<string>; light: Set<string> }> {
+  const [duty, english, wallet] = await Promise.all([loadDutyDays(), loadEnglishDays(), db.wallet.toArray()])
+  const light = lightDays(duty, english, today)
+  const bought = wallet.filter((e) => e.item === 'folga' && e.day).map((e) => e.day!)
+  return { folgas: new Set([...bought, ...light]), light }
+}
+export function useStreakFolgas(): { folgas: Set<string>; light: Set<string> } {
+  return useLiveQuery(() => loadStreakFolgas(), [], { folgas: new Set<string>(), light: new Set<string>() })
 }
 
 export function useDutyDays(): Set<string> {

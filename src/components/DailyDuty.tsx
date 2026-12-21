@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, ChevronRight, Lock } from 'lucide-react'
-import { useDuty } from '../db/daily'
-import { DUTY_QUESTIONS } from '../lib/dailyDuty'
+import { useDuty, useStreakFolgas } from '../db/daily'
+import { DUTY_QUESTIONS, lightUsedThisWeek } from '../lib/dailyDuty'
 import { toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { showMascot } from '../lib/mascotBus'
@@ -59,6 +59,7 @@ const EnglishArt = (
  */
 export function DailyDuty({ compact = false }: { compact?: boolean }) {
   const duty = useDuty()
+  const { light } = useStreakFolgas()
   const navigate = useNavigate()
   const box = useRef<HTMLDivElement>(null)
 
@@ -96,7 +97,7 @@ export function DailyDuty({ compact = false }: { compact?: boolean }) {
         <span className={`grid h-8 w-8 place-items-center rounded-xl text-white ${duty.done ? 'bg-[#22b573]' : 'bg-[#121826]'}`}>{duty.done ? <Check size={17} strokeWidth={3} /> : <Lock size={15} />}</span>
         <div className="leading-tight">
           <div className="font-display text-[15px] font-bold">{duty.done ? 'Dia fechado' : 'Obrigatório de hoje'}</div>
-          <div className="text-xs text-muted">{duty.done ? 'Tudo feito. O resto do dia é lucro.' : `O dia só fecha com as ${words[duty.total]} missões.`}</div>
+          <div className="text-xs text-muted">{duty.done ? 'Tudo feito. O resto do dia é lucro.' : light.has(toISODate(new Date())) ? 'Dia leve: o inglês segurou a sequência hoje.' : duty.english !== undefined && new Date().getDay() !== 0 && !lightUsedThisWeek(light, toISODate(new Date())) ? `O dia fecha com as ${words[duty.total]} missões. Sem tempo? Só o inglês segura a sequência (1×/semana).` : `O dia só fecha com as ${words[duty.total]} missões.`}</div>
         </div>
         <span className="ml-auto flex items-center gap-1" aria-label={`${duty.count} de ${duty.total}`}>
           {Array.from({ length: duty.total }, (_, i) => (

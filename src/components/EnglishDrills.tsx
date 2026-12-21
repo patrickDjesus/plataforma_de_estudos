@@ -131,7 +131,7 @@ export function TranslateDrill({ level, batch, refetch, onDone, saveAll, kind = 
     playSfx(SFX[v])
     void logEnglish(kind, { seconds: secs, items: 1, correct: v === 'ok' ? 1 : 0, stuck: v === 'travou' ? 1 : 0 })
     if (v !== 'ok' || saveAll) void addPhrase({ pt: it.pt, en: natural, alts: [...new Set([it.en, ...it.alts])].filter((a) => a !== natural), tip: it.tip, say: sound, source: saveAll ?? 'traducao' })
-    void noteErrors(v === 'quase' || v === 'errou' ? [{ de: answer, para: natural, porque: points[0], tipo: extra.tipo }] : [], extra.misheard)
+    void noteErrors(v === 'quase' || v === 'errou' ? [{ de: answer, para: natural, porque: points[0], tipo: extra.tipo, pt: it.pt }] : [], extra.misheard)
   }
 
   const check = async (answer: string, spoken = false) => {
@@ -208,11 +208,14 @@ export function PhraseDrill({ phrases, onDone }: { phrases: EnPhrase[]; onDone: 
   const total = useRef(0)
   const p = phrases[idx]
 
-  const finish = (v: Verdict, answer: string, point?: string, misheard: Misheard[] = [], tipo?: unknown) => {
+  const finish = (v: Verdict, answer: string, point?: string, misheard: Misheard[] = [], tipo?: unknown, fixed?: string) => {
     const secs = Math.min(90, (Date.now() - started.current) / 1000)
-    if (tipo !== undefined || misheard.length) void noteErrors(answer && (v === 'quase' || v === 'errou') && tipo ? [{ de: answer, para: p.en, porque: point, tipo }] : [], misheard)
+    // conserto em cima da frase DELE (corrigida), não da guardada; sem correção dela, vale a guardada
+    const natural = fixed && v !== 'ok' && answer ? fixed : p.en
+    if (tipo !== undefined || misheard.length) void noteErrors(answer && (v === 'quase' || v === 'errou') && tipo ? [{ de: answer, para: natural, porque: point, tipo, pt: p.pt }] : [], misheard)
     total.current += secs
-    setShown({ verdict: v, answer, natural: p.en, points: point ? [point] : [], tip: v === 'ok' ? undefined : p.tip, sound: p.say, misheard, phraseId: p.say ? undefined : p.id })
+    const own = natural !== p.en
+    setShown({ verdict: v, answer, natural, points: point ? [point] : [], tip: v === 'ok' ? undefined : p.tip, sound: own ? undefined : p.say, misheard, phraseId: own || p.say ? undefined : p.id })
     setVerdicts((vs) => [...vs, v])
     setPhase('result')
     playSfx(SFX[v])
@@ -225,8 +228,8 @@ export function PhraseDrill({ phrases, onDone }: { phrases: EnPhrase[]; onDone: 
     if (local !== 'duvida') return finish(local, answer)
     try {
       const ai = await needAI()
-      const o = await ai.json<{ veredito?: string; ponto?: string; ouvido?: unknown; tipo?: unknown }>(recallPrompt(p.pt, p.en, answer, spoken), { tier: 'quick', fresh: true })
-      finish(o?.veredito === 'ok' ? 'ok' : o?.veredito === 'quase' ? 'quase' : 'errou', answer, String(o?.ponto ?? '').trim() || undefined, parseMisheard(o?.ouvido), o?.tipo || undefined)
+      const o = await ai.json<{ veredito?: string; ponto?: string; ouvido?: unknown; tipo?: unknown; certa?: unknown }>(recallPrompt(p.pt, p.en, answer, spoken), { tier: 'quick', fresh: true })
+      finish(o?.veredito === 'ok' ? 'ok' : o?.veredito === 'quase' ? 'quase' : 'errou', answer, String(o?.ponto ?? '').trim() || undefined, parseMisheard(o?.ouvido), o?.tipo || undefined, typeof o?.certa === 'string' ? o.certa.trim().slice(0, 300) : undefined)
     } catch {
       finish('quase', answer)
     }

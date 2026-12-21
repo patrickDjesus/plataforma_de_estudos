@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { WarmupDrill } from '../components/EnglishFix'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowRight, AudioLines, Check, Dumbbell, Layers3, LineChart, Lock, Plus, Repeat2, Search, Trash2, X, Zap } from 'lucide-react'
+import { ArrowRight, AudioLines, Check, Dumbbell, Layers3, LineChart, Lock, Moon, Plus, Repeat2, Search, Trash2, X, Zap } from 'lucide-react'
 import type { EnError, EnLog, EnPhrase } from '../db/types'
 import { deletePhrase, duePhrases, logEnglish, saveEnglishLevel, saveImersao, useChunksSeen, useDoors, useEnErrors, useEnLogs, useFixMarks, useEnglishState, useEnglishSubject, useGrammarStats, usePhrases, usePortraits, useSoundStats } from '../db/english'
 import { useActivityClock } from '../db/activity'
 import { addDays, daysUntil, toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { CEFR, CEFR_NAME, CHUNKS, DOOR_STALE, IMMERSION_LEVEL, MAX_ROUNDS, OUTSIDE, PORTRAIT_DAYS, ROUND_PHRASES, ROUND_TRANSLATIONS, SOUNDS, cefrOf, daySeed, doorAge, englishDone, hoursTo, GRAMMAR, pickWarmup, WARMUP_N, GRAMMAR_ITEMS, monthsAtPace, nextLevel, pickGrammar, portraitIn, pullLevel, rankSounds, scenesFor, speakTheme, starsOf, type DoorMark, type ErrGroup, type Foco, type GrammarPoint, type OutsideKind, type Scene, type SoundItem, type SoundStat, type Verdict } from '../lib/english'
+import { CEFR, CEFR_NAME, CHUNKS, DOOR_STALE, IMMERSION_LEVEL, MAX_ROUNDS, OUTSIDE, PORTRAIT_DAYS, ROUND_PHRASES, ROUND_TRANSLATIONS, QUICK_TRANSLATIONS, QUICK_WARMUP, roundMinutes, SOUNDS, cefrOf, daySeed, doorAge, englishDone, hoursTo, GRAMMAR, pickWarmup, WARMUP_N, GRAMMAR_ITEMS, monthsAtPace, nextLevel, pickGrammar, portraitIn, pullLevel, rankSounds, scenesFor, speakTheme, starsOf, type DoorMark, type ErrGroup, type Foco, type GrammarPoint, type OutsideKind, type Scene, type SoundItem, type SoundStat, type Verdict } from '../lib/english'
 import { SceneBanner, englishCity } from '../components/Scenes'
 import { Capybara } from '../components/Capybara'
 import { Btn, Card, Tabs, inputCls } from '../components/ui'
@@ -29,7 +29,7 @@ type Drill = 'base' | 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta
 const DRILLS: Drill[] = ['base', 'fala', 'conversa', 'reconto', 'eco', 'sons', 'escuta', 'pedacos', 'ponte', 'retrato', 'codigo']
 type Mode =
   | null
-  | { kind: 'treino'; round: number }
+  | { kind: 'treino'; round: number; quick?: boolean }
   | { kind: 'nivel' }
   | { kind: 'frases'; list: EnPhrase[] }
   | { kind: 'drill'; id: Drill; scene?: Scene; sound?: SoundItem; n?: number; code?: string }
@@ -114,7 +114,7 @@ export function EnglishPage() {
             {cefrOf(state.level)} · {CEFR_NAME[cefrOf(state.level)]}
           </span>
           <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-bold backdrop-blur-sm tabular-nums">
-            <CityIcon /> {hours < 10 ? String(Math.floor(hours * 10) / 10).replace('.', ',') : Math.floor(hours)} h
+            <CityIcon /> {hours < 1 ? `${Math.round(hours * 60)} min` : `${hours < 10 ? String(Math.floor(hours * 10) / 10).replace('.', ',') : Math.floor(hours)} h`}
           </span>
         </span>
       )}
@@ -134,7 +134,7 @@ export function EnglishPage() {
     return (
       <div>
         {banner}
-        <Trainer key={mode.round} level={level} foco={foco} round={mode.round} onClose={() => setMode(null)} onMore={() => setMode({ kind: 'treino', round: mode.round + 1 })} />
+        <Trainer key={`${mode.round}-${mode.quick ? 'q' : ''}`} level={level} foco={foco} round={mode.round} quick={mode.quick} onClose={() => setMode(null)} onMore={() => setMode({ kind: 'treino', round: mode.round + 1 })} />
       </div>
     )
   const close = () => setMode(null)
@@ -227,9 +227,9 @@ export function EnglishPage() {
       </div>
       {tab === 'hoje' &&
         (state ? (
-          <TodayTab level={level} foco={foco} logs={logs} due={due} errors={errors} soundStats={soundStats} portraitDue={portraitDue} onStart={(round) => setMode({ kind: 'treino', round })} onPhrases={() => go('frases')} onOpen={open} onTrain={train} />
+          <TodayTab level={level} foco={foco} logs={logs} due={due} errors={errors} soundStats={soundStats} portraitDue={portraitDue} onStart={(round, quick) => setMode({ kind: 'treino', round, quick })} onPhrases={() => go('frases')} onOpen={open} onTrain={train} />
         ) : (
-          <PlacementCta onStart={() => setMode({ kind: 'nivel' })} onSkip={() => void saveEnglishLevel(2)} />
+          <PlacementCta onStart={() => setMode({ kind: 'nivel' })} onSkip={(n) => void saveEnglishLevel(n)} />
         ))}
       {tab === 'treinos' && <TrainingsTab foco={foco} seen={chunksSeen ?? {}} soundStats={soundStats} errors={errors} today={today} portraitWait={portraits ? portraitIn(portraits, today) : 0} onOpen={open} />}
       {tab === 'frases' && <PhrasesTab phrases={phrases} onReview={(list) => setMode({ kind: 'frases', list })} />}
@@ -252,22 +252,25 @@ function FocusHead({ title, onClose, children }: { title: string; onClose: () =>
 
 /* ---------------- Nivelamento (primeira vez) ---------------- */
 
-function PlacementCta({ onStart, onSkip }: { onStart: () => void; onSkip: () => void }) {
+function PlacementCta({ onStart, onSkip }: { onStart: () => void; onSkip: (level: number) => void }) {
   return (
     <Card className="mx-auto max-w-2xl p-6 sm:p-8">
       <div className="flex flex-col items-center text-center">
         <Capybara pose="acenando" size={120} />
         <h2 className="mt-2 font-display text-2xl font-extrabold">Qual é o seu nível?</h2>
-        <div className="mt-4 flex items-center gap-2">
-          {CEFR.slice(0, 5).map((c) => (
-            <LevelBadge key={c} cefr={c} size={44} />
+        <p className="mt-1 text-sm font-semibold text-muted">Já sabe? Toque no seu.</p>
+        <div className="mt-3 flex items-center gap-2">
+          {CEFR.slice(0, 5).map((c, i) => (
+            <button key={c} onClick={() => (playSfx('ok'), onSkip(i + 1.2))} onMouseEnter={() => playSfx('blip')} className="rounded-2xl transition hover:-translate-y-1 hover:scale-105 focus-visible:ring-4 focus-visible:ring-[#6a3fd6]/30" aria-label={`Sou ${c}`} title={`Sou ${c}`}>
+              <LevelBadge cefr={c} size={44} />
+            </button>
           ))}
         </div>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <EnBtn big onClick={onStart}>
             Descobrir (8 min) <ArrowRight size={18} className="act-ic act-go" />
           </EnBtn>
-          <Btn variant="muted" onClick={onSkip}>
+          <Btn variant="muted" onClick={() => onSkip(2)}>
             Pular
           </Btn>
         </div>
@@ -282,7 +285,7 @@ const sumBy = (ls: EnLog[], kinds: string[], k: keyof EnLog) => ls.filter((l) =>
 const PRACTICE = ['gramatica', 'traducao', 'frases', 'fala', 'ponte', 'nivel', 'eco', 'sons', 'escuta', 'conversa', 'reconto', 'pedacos', 'erros', 'retrato', 'codigo']
 const PHRASE_KINDS = ['gramatica', 'traducao', 'frases', 'pedacos', 'erros']
 
-function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onStart, onPhrases, onOpen, onTrain }: { level: number; foco: Foco; logs: EnLog[]; due: number; errors: EnError[]; soundStats: Record<string, SoundStat>; portraitDue: boolean; onStart: (round: number) => void; onPhrases: () => void; onOpen: (id: Drill, extra?: { scene?: Scene; sound?: SoundItem }) => void; onTrain: (g: ErrGroup) => void }) {
+function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onStart, onPhrases, onOpen, onTrain }: { level: number; foco: Foco; logs: EnLog[]; due: number; errors: EnError[]; soundStats: Record<string, SoundStat>; portraitDue: boolean; onStart: (round: number, quick?: boolean) => void; onPhrases: () => void; onOpen: (id: Drill, extra?: { scene?: Scene; sound?: SoundItem }) => void; onTrain: (g: ErrGroup) => void }) {
   const today = toISODate(new Date())
   const todays = logs.filter((l) => l.date === today)
   const rounds = sumBy(todays, ['treino'], 'items')
@@ -298,6 +301,8 @@ function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onS
   const point = pickGrammar(level, errors, gStats ?? {}, today, daySeed(today) + (rounds + 1) * 31)
   const fixes = useFixMarks()
   const warmN = rounds === 0 ? pickWarmup(errors, fixes ?? {}, today, WARMUP_N).length : 0
+  const est = roundMinutes({ warm: warmN, phrases: Math.min(due, ROUND_PHRASES), grammar: true, translations: ROUND_TRANSLATIONS })
+  const quickWarm = pickWarmup(errors, fixes ?? {}, today, QUICK_WARMUP).length
   const rows = [
     ...(warmN ? [{ k: 'conserto' as const, right: `${warmN}`, sub: 'conserte e faça combo' }] : []),
     { k: 'frases' as const, right: `${Math.min(due, ROUND_PHRASES)}` },
@@ -309,7 +314,22 @@ function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onS
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.35fr_1fr]">
       <div className="space-y-5">
-        <TrainHero rounds={rounds} rows={rows} done={done} onStart={() => onStart(rounds + 1)} />
+        <TrainHero rounds={rounds} rows={rows} done={done} est={est} onStart={() => onStart(rounds + 1)} />
+        {rounds < MAX_ROUNDS && (
+          <button
+            onClick={() => (playSfx('whoosh'), onStart(rounds + 1, true))}
+            onMouseEnter={() => playSfx('blip')}
+            className="act-btn -mt-2 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left font-display font-bold text-white"
+            style={{ background: 'linear-gradient(145deg, #4b5bd6, #2c2f86)', boxShadow: '0 12px 22px -12px #2c2f86' }}
+          >
+            <Moon size={20} className="act-ic act-wiggle shrink-0" />
+            <span className="min-w-0 flex-1 leading-tight">
+              Noite cansada? Só 5 min
+              <span className="block text-[11.5px] font-semibold text-white/75">{quickWarm ? `${quickWarm} ${quickWarm === 1 ? 'erro' : 'erros'} + ` : ''}{QUICK_TRANSLATIONS} traduções + fala · vale o dia</span>
+            </span>
+            <ArrowRight size={18} className="act-ic act-go shrink-0" />
+          </button>
+        )}
         <ErrorsCard errors={errors} today={today} compact onTrain={onTrain} />
       </div>
 
@@ -355,9 +375,9 @@ function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onS
 }
 
 /** Cartão do treino de hoje: ilustrado com a Mendi, igual às portas das Questões. */
-function TrainHero({ rounds, rows, done, onStart }: { rounds: number; rows: { k: keyof typeof STAGE; right: string; sub?: string }[]; done: boolean; onStart: () => void }) {
+function TrainHero({ rounds, rows, done, est, onStart }: { rounds: number; rows: { k: keyof typeof STAGE; right: string; sub?: string }[]; done: boolean; est: number; onStart: () => void }) {
   const full = rounds >= MAX_ROUNDS
-  const cta = full ? '30 min feitos' : rounds ? '+10 min' : 'Começar'
+  const cta = full ? `${MAX_ROUNDS} rodadas feitas` : rounds ? 'Mais uma' : 'Começar'
   return (
     <button
       onClick={() => {
@@ -416,7 +436,7 @@ function TrainHero({ rounds, rows, done, onStart }: { rounds: number; rows: { k:
           <div className="min-w-0 flex-1">
             <div className="font-display text-[23px] leading-none font-extrabold drop-shadow-[0_2px_4px_rgba(0,0,0,.18)] sm:text-[26px]">Treino de hoje</div>
             <div className="mt-1.5 flex items-center gap-2">
-              <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">10 min</span>
+              <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">~{est} min</span>
               <span className="flex items-center gap-1" aria-label={`${rounds} de ${MAX_ROUNDS}`}>
                 {Array.from({ length: MAX_ROUNDS }, (_, i) => (
                   <span key={i} className="h-2 w-5 rounded-full" style={{ background: i < rounds ? '#7ef0b5' : 'rgba(255,255,255,.28)' }} />
@@ -466,7 +486,7 @@ function TrainHero({ rounds, rows, done, onStart }: { rounds: number; rows: { k:
 
 /* ---------------- Treino (rodada de 10 min) ---------------- */
 
-function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco: Foco; round: number; onClose: () => void; onMore: () => void }) {
+function Trainer({ level, foco, round, quick = false, onClose, onMore }: { level: number; foco: Foco; round: number; quick?: boolean; onClose: () => void; onMore: () => void }) {
   const [stage, setStage] = useState<'carregando' | 'conserto' | 'frases' | 'base' | 'traducao' | 'fala' | 'fim'>('carregando')
   const fixes = useFixMarks()
   const [warm, setWarm] = useState<EnError[] | null>(null)
@@ -483,18 +503,25 @@ function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco:
   const today = toISODate(new Date())
   const [seed, setSeed] = useState(daySeed(today) + round - 1)
   const [batch] = useState(() => {
-    const p = fetchTranslations(level, ROUND_TRANSLATIONS, foco)
+    const p = fetchTranslations(level, quick ? QUICK_TRANSLATIONS : ROUND_TRANSLATIONS, foco)
     p.catch(() => undefined)
     return p
   })
   const sum = useRef({ seconds: 0, ok: 0, total: 0, stuck: 0 })
   const box = useRef<HTMLDivElement>(null)
+  // consertos que deram certo (conserto falando ou repetiu a certa): aparecem no fim
+  const [fixedN, setFixedN] = useState(0)
+  useEffect(() => {
+    const on = () => setFixedN((n) => n + 1)
+    window.addEventListener('en:consertou', on)
+    return () => window.removeEventListener('en:consertou', on)
+  }, [])
 
   // Aquecimento: até 3 erros de outros dias que ele ainda não consertou de primeira (só na 1ª rodada)
   const rawErrors = useEnErrors()
   useEffect(() => {
     if (warm || !rawErrors || !fixes) return
-    setWarm(round === 1 ? pickWarmup(rawErrors, fixes, today, WARMUP_N) : [])
+    setWarm(round === 1 || quick ? pickWarmup(rawErrors, fixes, today, quick ? QUICK_WARMUP : WARMUP_N) : [])
   }, [rawErrors, fixes]) // eslint-disable-line react-hooks/exhaustive-deps
   const [phrasesReady, setPhrasesReady] = useState(false)
   useEffect(() => {
@@ -505,7 +532,7 @@ function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco:
   }, [])
   useEffect(() => {
     if (stage !== 'carregando' || !warm || !phrasesReady) return
-    setStage(warm.length ? 'conserto' : list.length ? 'frases' : 'base')
+    setStage(warm.length ? 'conserto' : quick ? 'traducao' : list.length ? 'frases' : 'base')
   }, [warm, phrasesReady]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (r: { verdicts: Verdict[]; seconds: number }) => {
@@ -528,13 +555,13 @@ function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco:
     }, 150)
   }
 
-  const order = (['conserto', 'frases', 'base', 'traducao', 'fala'] as const).filter((k) => (k !== 'frases' || list.length > 0) && (k !== 'conserto' || (warm?.length ?? 0) > 0))
+  const order = (['conserto', 'frases', 'base', 'traducao', 'fala'] as const).filter((k) => (k !== 'frases' || list.length > 0) && (k !== 'conserto' || (warm?.length ?? 0) > 0) && (!quick || (k !== 'frases' && k !== 'base')))
   const cur = stage === 'fim' ? order.length : order.indexOf(stage as (typeof order)[number])
   return (
     <Card className="mx-auto max-w-3xl p-5 sm:p-7">
       <div ref={box}>
         {stage !== 'fim' && (
-          <FocusHead title={round > 1 ? `Treino · ${round}ª rodada` : 'Treino de hoje'} onClose={onClose}>
+          <FocusHead title={quick ? 'Só 5 min' : round > 1 ? `Treino · ${round}ª rodada` : 'Treino de hoje'} onClose={onClose}>
             <span className="ml-2 flex items-center gap-1.5">
               {order.map((k, i) => {
                 const { Art, label } = STAGE[k]
@@ -558,7 +585,7 @@ function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco:
             items={warm}
             onDone={(r) => {
               add(r)
-              setStage(list.length ? 'frases' : 'base')
+              setStage(quick ? 'traducao' : list.length ? 'frases' : 'base')
             }}
           />
         )}
@@ -576,7 +603,7 @@ function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco:
           <TranslateDrill
             level={lvl}
             batch={batch}
-            refetch={() => fetchTranslations(lvl, ROUND_TRANSLATIONS, foco)}
+            refetch={() => fetchTranslations(lvl, quick ? QUICK_TRANSLATIONS : ROUND_TRANSLATIONS, foco)}
             onDone={(r) => {
               add(r)
               const nl = nextLevel(lvl, r.verdicts)
@@ -591,25 +618,27 @@ function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco:
           <div className="rk-pop-in flex flex-col items-center py-2 text-center">
             <Capybara pose="comemorando" size={110} />
             <h2 className="mt-1 font-display text-2xl font-extrabold">Treino feito!</h2>
-            <div className="mt-4 grid w-full max-w-md grid-cols-3 gap-2">
+            <div className={`mt-4 grid w-full max-w-md gap-2 ${fixedN ? 'grid-cols-4' : 'grid-cols-3'}`}>
               {[
-                { v: `${Math.max(1, Math.round(sum.current.seconds / 60))}`, l: 'minutos' },
+                { v: `${Math.max(1, Math.round(sum.current.seconds / 60))}`, l: Math.max(1, Math.round(sum.current.seconds / 60)) === 1 ? 'minuto' : 'minutos' },
                 { v: `${sum.current.ok}/${sum.current.total}`, l: 'certas' },
+                ...(fixedN ? [{ v: `${fixedN}`, l: 'consertou', good: true }] : []),
                 { v: `${sum.current.stuck}`, l: 'travadas' },
               ].map((x) => (
-                <div key={x.l} className="rounded-2xl bg-[#f6f3ff] py-2.5">
-                  <div className="font-display text-xl font-extrabold text-[#6a3fd6] tabular-nums">{x.v}</div>
-                  <div className="text-[11px] font-bold text-muted">{x.l}</div>
+                <div key={x.l} className={`rounded-2xl py-2.5 ${'good' in x ? 'bg-[#eafaf3]' : 'bg-[#f6f3ff]'}`}>
+                  <div className={`font-display text-xl font-extrabold tabular-nums ${'good' in x ? 'text-[#0f8a63]' : 'text-[#6a3fd6]'}`}>{x.v}</div>
+                  <div className={`text-[11px] font-bold ${'good' in x ? 'text-[#0f8a63]' : 'text-muted'}`}>{x.l}</div>
                 </div>
               ))}
             </div>
             <div className="mt-4 w-full max-w-md text-left">
               <LevelBar level={lvl} />
+              {lvl < level - 0.01 && <p className="mt-1.5 text-center text-xs font-bold text-muted">Noite difícil acontece. Amanhã a barra volta.</p>}
             </div>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               {round < MAX_ROUNDS && (
                 <EnBtn big onClick={onMore}>
-                  <Plus size={18} strokeWidth={2.6} className="act-ic act-plus" /> Mais 10 min
+                  <Plus size={18} strokeWidth={2.6} className="act-ic act-plus" /> Mais uma rodada
                 </EnBtn>
               )}
               {round < MAX_ROUNDS ? (
@@ -675,27 +704,42 @@ function TrainingsTab({ foco, seen, soundStats, errors, today, portraitWait, onO
     retrato: portraitWait ? `em ${portraitWait} d` : `${PORTRAIT_DAYS} dias`,
     codigo: 'sem tempo',
   }
+  // sugestão de hoje: a porta mais esquecida (nunca aberta conta como a mais antiga); muda a cada dia no empate
+  const pool = DRILLS.filter((id) => id !== 'codigo' && (id !== 'retrato' || !portraitWait) && doorAge(doors[id], today) !== 0)
+  const ageOf = (id: Drill) => doorAge(doors[id], today) ?? 999
+  const seed = daySeed(today)
+  const tip = pool.length ? [...pool].sort((a, b) => ageOf(b) - ageOf(a) || ((DRILLS.indexOf(a) + seed) % DRILLS.length) - ((DRILLS.indexOf(b) + seed) % DRILLS.length))[0] : null
+  const list = tip ? [tip, ...DRILLS.filter((d) => d !== tip)] : DRILLS
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
         <FocoToggle foco={foco} className="w-full sm:w-auto" />
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
-        {DRILLS.map((id) => {
+        {list.map((id) => {
           const { title, Art, ring } = DOOR[id]
+          const sug = id === tip
           return (
             <button
               key={id}
               onClick={() => onOpen(id)}
               onMouseEnter={() => playSfx('blip')}
-              className="cl-door en-hov en-door group relative flex flex-col items-start gap-3 rounded-[22px] border-2 border-line bg-white p-4 text-left"
-              style={{ ['--ring' as string]: ring }}
+              className={`cl-door en-hov en-door group relative flex flex-col items-start gap-3 rounded-[22px] border-2 bg-white p-4 text-left ${sug ? '' : 'border-line'}`}
+              style={{ ['--ring' as string]: ring, ...(sug ? { borderColor: ring, boxShadow: `0 14px 26px -16px ${ring}` } : {}) }}
             >
+              {sug && (
+                <span className="absolute -top-2.5 left-3 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold text-white" style={{ background: `linear-gradient(145deg, ${ring}, #3b1f9e)` }}>
+                  Sugestão de hoje
+                </span>
+              )}
               <DoorMemory mark={doors[id]} today={today} ring={ring} due={id === 'retrato' && !portraitWait} />
               <Art size={60} />
               <span className="font-display text-[16px] leading-tight font-extrabold sm:text-[17px]">{title}</span>
-              <span className="rounded-full px-2.5 py-0.5 text-[11.5px] font-extrabold" style={{ background: `${ring}14`, color: ring }}>
-                {chip[id]}
+              <span className="flex flex-wrap gap-1">
+                <span className="rounded-full px-2.5 py-0.5 text-[11.5px] font-extrabold" style={{ background: `${ring}14`, color: ring }}>
+                  {chip[id]}
+                </span>
+                <span className="rounded-full bg-[#f1f3f8] px-2 py-0.5 text-[11.5px] font-extrabold text-slate-600 tabular-nums">~{DOOR_MIN[id]} min</span>
               </span>
             </button>
           )
@@ -704,6 +748,9 @@ function TrainingsTab({ foco, seen, soundStats, errors, today, portraitWait, onO
     </div>
   )
 }
+
+/** Quanto cada treino leva, mais ou menos (v164: ele não sabia qual escolher com 20 min). */
+const DOOR_MIN: Record<Drill, number> = { base: 4, fala: 2, conversa: 6, reconto: 5, eco: 3, sons: 3, escuta: 3, pedacos: 4, ponte: 1, retrato: 2, codigo: 4 }
 
 /** Canto da porta: feito hoje, estrelas da última vez, "há N dias" ou "Novo". */
 function DoorMemory({ mark, today, ring, due }: { mark?: DoorMark; today: string; ring: string; due?: boolean }) {
@@ -840,7 +887,9 @@ function ProgressTab({ level, placed, immersion, logs, errors, soundStats, onPla
   const perDay = (sumBy(recent, PRACTICE, 'seconds') + sumBy(recent, ['fora'], 'seconds')) / 3600 / span
   const toB2 = hoursTo(level, 4)
   const toC1 = hoursTo(level, 5)
-  const c1Daily = Math.ceil((toC1 / 730) * 60)
+  // meta que importa primeiro é o B2 (falar no trabalho); o C1 só aparece depois de chegar ao B2
+  const goal = toB2 > 0 ? { c: 'B2', left: toB2 } : { c: 'C1', left: toC1 }
+  const goalDaily = Math.ceil((goal.left / 730) * 60)
 
   const tile = (label: string, v: number | null, pv: number | null, unit = '', lowerIsBetter = false) => {
     const diff = v !== null && pv !== null ? Math.round((v - pv) * 10) / 10 : null
@@ -894,14 +943,11 @@ function ProgressTab({ level, placed, immersion, logs, errors, soundStats, onPla
         <Card className="p-5 sm:p-6">
           <div className="text-[11px] font-bold tracking-wider text-muted uppercase">Horas de inglês</div>
           <div className="font-display text-4xl font-extrabold tabular-nums">
-            {totalH < 10 ? String(Math.round(totalH * 10) / 10).replace('.', ',') : Math.round(totalH)}
-            <span className="ml-1 text-lg text-muted">h</span>
+            {totalH < 1 ? Math.round(totalH * 60) : totalH < 10 ? String(Math.round(totalH * 10) / 10).replace('.', ',') : Math.round(totalH)}
+            <span className="ml-1 text-lg text-muted">{totalH < 1 ? 'min' : 'h'}</span>
           </div>
           <div className="mt-4 space-y-3">
-            {[
-              { c: 'B2', left: toB2 },
-              { c: 'C1', left: toC1 },
-            ].map((x) => {
+            {[goal].map((x) => {
               const months = monthsAtPace(x.left, perDay)
               return (
                 <div key={x.c} className="flex items-center gap-3">
@@ -919,9 +965,9 @@ function ProgressTab({ level, placed, immersion, logs, errors, soundStats, onPla
               )
             })}
           </div>
-          {toC1 > 0 && (
+          {goal.left > 0 && (
             <p className="mt-4 rounded-xl bg-[#f6f3ff] px-3 py-2 text-sm font-semibold text-[#6a3fd6]">
-              C1 em 2 anos: ~{c1Daily} min por dia
+              {goal.c} em 2 anos: ~{goalDaily} min por dia
             </p>
           )}
         </Card>

@@ -48,7 +48,7 @@ const MORE = [
 ]
 
 /** Rotas que não exigem o check-in feito (para poder cadastrar antes). */
-const FREE_ROUTES = ['/checkin', '/materias', '/config']
+const FREE_ROUTES = ['/checkin', '/materias', '/config', '/ingles', '/duvida']
 
 export function Layout() {
   const location = useLocation()

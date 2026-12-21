@@ -125,13 +125,15 @@ export interface RawErr {
   para: string
   porque?: string
   tipo?: unknown
+  /** O que ele queria dizer (português), mostrado quando o erro volta. */
+  pt?: string
 }
 
 /** Anota os erros de gramática e de som de uma correção (um documento só na nuvem). */
 export async function noteErrors(errs: RawErr[], misheard: Misheard[] = [], now = new Date()) {
   const d = toISODate(now)
   const items: EnError[] = [
-    ...errs.filter((e) => e.para && e.de && normalizeEn(e.de) !== normalizeEn(e.para)).map((e) => ({ d, t: errTipo(e.tipo), de: e.de, para: e.para, ...(e.porque ? { p: e.porque } : {}) })),
+    ...errs.filter((e) => e.para && e.de && normalizeEn(e.de) !== normalizeEn(e.para)).map((e) => ({ d, t: errTipo(e.tipo), de: e.de, para: e.para, ...(e.porque ? { p: e.porque } : {}), ...(e.pt ? { pt: e.pt.slice(0, 160) } : {}) })),
     ...misheard.filter((m) => m.sound).map((m) => ({ d, t: `som:${m.sound}`, de: m.heard, para: m.meant, ...(m.tip ? { p: m.tip } : {}) })),
   ]
   if (!items.length) return

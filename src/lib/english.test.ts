@@ -62,6 +62,7 @@ describe('treino e progresso', () => {
     expect(monthsAtPace(250, 1)).toBe(9)
     expect(monthsAtPace(250, 0)).toBeNull()
     expect(wpmOf(90, 60)).toBe(90)
+    expect(wpmOf(20, 5)).toBe(0)
   })
   it('tema da fala do nível', () => {
     expect(typeof speakTheme(3.2, 12)).toBe('string')
@@ -313,5 +314,13 @@ describe('conserto relâmpago', () => {
     ]
     const got = pickWarmup(errs, { life: { d: '2026-12-20', ok: true } }, '2026-12-21')
     expect(got.map((e) => e.de)).toEqual(['I go'])
+  })
+})
+
+describe('tempo da rodada (v164)', () => {
+  it('estima pelo que vai cair', async () => {
+    const { roundMinutes, QUICK_TRANSLATIONS, QUICK_WARMUP } = await import('./english')
+    expect(roundMinutes({ warm: 3, phrases: 5, grammar: true, translations: 5 })).toBe(12)
+    expect(roundMinutes({ warm: QUICK_WARMUP, phrases: 0, grammar: false, translations: QUICK_TRANSLATIONS })).toBeLessThanOrEqual(5)
   })
 })

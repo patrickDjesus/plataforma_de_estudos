@@ -28,6 +28,31 @@ export function computeDuty(input: { codeAt: number[]; sqlAt: number[]; question
   return { code, sql, questions: input.questionsToday, ...(input.english === undefined ? {} : { english: input.english }), done: count === total, count, total }
 }
 
+/** Dia leve (v164): 1 por semana (seg–sáb), de graça, o treino de inglês sozinho segura a sequência. */
+export const LIGHT_SINCE = '2026-12-21'
+export function lightDays(duty: Set<string>, english: Set<string>, today: string): Set<string> {
+  const out = new Set<string>()
+  const used = new Set<string>()
+  for (const d of [...english].sort()) {
+    if (d < LIGHT_SINCE || d > today || duty.has(d)) continue
+    const dt = new Date(d + 'T12:00:00')
+    if (dt.getDay() === 0) continue
+    dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7))
+    const wk = toISODate(dt)
+    if (used.has(wk)) continue
+    used.add(wk)
+    out.add(d)
+  }
+  return out
+}
+/** Já usou o dia leve nesta semana (antes de hoje)? */
+export function lightUsedThisWeek(light: Set<string>, today: string): boolean {
+  const dt = new Date(today + 'T12:00:00')
+  dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7))
+  const mon = toISODate(dt)
+  return [...light].some((d) => d >= mon && d < today)
+}
+
 /** Dias seguidos fechando o obrigatório, até hoje (ou ontem, se hoje ainda não fechou). Domingo é folga. */
 export function dutyStreak(days: Set<string>, today: string, folgas: Set<string> = new Set()): number {
   const prev = (iso: string) => {

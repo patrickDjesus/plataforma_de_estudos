@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, CalendarClock, Clock, Home as HomeIcon, Lock, PiggyBank, Receipt, Sparkles, Store, X } from 'lucide-react'
 import { db } from '../db/db'
-import { useDutyDays } from '../db/daily'
+import { useDutyDays, useStreakFolgas } from '../db/daily'
 import { BILLS, HOME_NAMES, HOME_RATE, savingsRate, ITEM, SHOP, brl, folgaThisWeek, type ShopItem, type OutfitSlot, type Payslip, type Wallet } from '../lib/wallet'
 import { BOX_PITY, BOX_PRICE, COLLECTIBLE, boxDry, boxOdds, fmtOdds, EQUIP_DEFAULT, RARITY, RARITY_ORDER, SEASONS, SETS, dailyShop, onSaleToday, priceToday, resalePrice, seasonOf, type EquipSlot, type Rarity, type ShopSet } from '../lib/shopCatalog'
 import { dutyStreak } from '../lib/dailyDuty'
@@ -249,6 +249,7 @@ export function CarteiraPage() {
   const settings = useLiveQuery(() => db.settings.get('main'), [])
   const exams = useLiveQuery(() => db.exams.toArray(), [])
   const dutyDays = useDutyDays()
+  const streakF = useStreakFolgas()
   const now = useClock()
   const [view, setView] = useState<'lojas' | StoreId>('lojas')
   const [open, setOpen] = useState<ShopItem | null>(null)
@@ -286,7 +287,7 @@ export function CarteiraPage() {
   midnight.setHours(24, 0, 0, 0)
   const left = midnight.getTime() - now
   const owned = COLLECTIBLE.filter((i) => w.owned.has(i.id)).length
-  const folgas = new Set(w.used.filter((u) => u.item === 'folga' && u.day).map((u) => u.day!))
+  const folgas = new Set([...w.used.filter((u) => u.item === 'folga' && u.day).map((u) => u.day!), ...streakF.light])
   const streak = dutyStreak(dutyDays, day, folgas)
   const plant = plantStage(streak, dutyDays.size > 0)
   const promos = (exams ?? [])

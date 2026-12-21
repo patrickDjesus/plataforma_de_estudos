@@ -48,3 +48,16 @@ describe('maior sequência do obrigatório', () => {
     expect(longestDutyRun(new Set())).toBe(0)
   })
 })
+
+describe('dia leve', () => {
+  it('1 por semana, só com inglês e sem obrigatório', async () => {
+    const { lightDays, lightUsedThisWeek, dutyStreak } = await import('./dailyDuty')
+    const duty = new Set(['2026-12-21', '2026-12-23'])
+    const eng = new Set(['2026-12-21', '2026-12-22', '2026-12-24', '2026-12-29', '2026-12-10'])
+    const light = lightDays(duty, eng, '2026-12-30')
+    expect([...light].sort()).toEqual(['2026-12-22', '2026-12-29'])
+    expect(lightUsedThisWeek(light, '2026-12-24')).toBe(true)
+    expect(lightUsedThisWeek(light, '2026-12-22')).toBe(false)
+    expect(dutyStreak(duty, '2026-12-23', light)).toBe(2)
+  })
+})

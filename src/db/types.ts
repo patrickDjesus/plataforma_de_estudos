@@ -680,6 +680,8 @@ export interface EnError {
   para: string
   /** Motivo curto. */
   p?: string
+  /** O que ele queria dizer, em português (v164). */
+  pt?: string
 }
 
 /** Números de um tipo de exercício num dia. */

@@ -172,6 +172,7 @@ export function QuickFix({ r, onNext, nextLabel = 'Próxima' }: { r: FixResult; 
     if (ok) {
       setFixed(true)
       setStep('done')
+      window.dispatchEvent(new Event('en:consertou'))
       playSfx('ok')
       const [x, y] = centerOf(box.current)
       confetti(x, y, 28, ['#22b573', '#6a3fd6', '#ffd34d'])
@@ -216,7 +217,7 @@ export function QuickFix({ r, onNext, nextLabel = 'Próxima' }: { r: FixResult; 
       )}
       {step === 'show' && (
         <>
-          <RepeatStep text={r.natural} onPass={() => setStep('done')} />
+          <RepeatStep text={r.natural} onPass={() => (window.dispatchEvent(new Event('en:consertou')), setStep('done'))} />
           {Why}
           <div className="mt-3">
             <Btn variant="muted" onClick={onNext}>
@@ -309,7 +310,8 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
         Você disse {e.d && <span>· {dayName(e.d)}</span>}
         {tipo && <span className="rounded-full bg-[#fff1e2] px-2 py-0.5 text-[11px] font-extrabold text-[#c2560f]">{tipo}</span>}
       </div>
-      <p className="mb-4 font-display text-[22px] leading-snug font-bold text-rose-600 sm:text-[24px]">“{e.de}”</p>
+      <p className={`font-display text-[22px] leading-snug font-bold text-rose-600 sm:text-[24px] ${e.pt ? 'mb-1' : 'mb-4'}`}>“{e.de}”</p>
+      {e.pt && <p className="mb-4 text-[13.5px] font-semibold text-muted">Queria dizer: {e.pt}</p>}
       {res === null && (
         <>
           {tries > 0 && <p className="fx-shake mb-2 text-sm font-extrabold text-rose-600">Ainda não · mais 1 chance</p>}
