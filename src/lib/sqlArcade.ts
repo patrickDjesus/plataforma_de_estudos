@@ -197,6 +197,7 @@ Nível dos comandos: ${ARC_LEVELS[level].name} = ${ARC_LEVELS[level].rule} NUNCA
 Regras:
 - Empresa brasileira inventada, "resumo" de 2 frases (o que a diretoria desconfia).
 - "montagem": 5 a 6 tabelas. As grandes são geradas com WITH RECURSIVE + INSERT ... SELECT (200 a 800 linhas, variando com abs(random()) % N e o contador); junte algumas linhas escritas à mão. Dados SUJOS de propósito: nomes com espaço sobrando e caixa diferente, NULL, duplicados, número como texto, status escrito de jeitos diferentes ("pago", "PAGO", "Pago "). Máximo 70 linhas de SQL.
+- A pergunta fala com quem não conhece o banco: chame a empresa de "a empresa" (o banco inteiro é dela, nunca use o nome da empresa como se fosse um valor de coluna), diga o que contar ou listar ("quantos clientes…", "liste cidade e total…") e cite valores exatamente como aparecem no banco.
 - "perguntas": 5, da mais fácil para a mais difícil. Cada uma tem uma resposta exata e curta (1 a 10 linhas). A resposta CERTA exige tratar a sujeira (TRIM, LOWER, IS NULL, DISTINCT). Como os dados são aleatórios, a "solucao" é o SELECT que calcula a resposta.
 Responda SOMENTE com JSON:
 {"empresa":"","resumo":"","montagem":"","perguntas":[{"pergunta":"","solucao":""}]}`

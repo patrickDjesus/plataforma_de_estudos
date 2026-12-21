@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Clock, FileWarning, Flag, Play, XCircle } from 'lucide-react'
 import { AIError } from '../lib/ai'
-import { checkSql, type Verdict } from '../lib/sqlEngine'
+import { answerShape, checkSql, shapeText, type Verdict } from '../lib/sqlEngine'
 import { buildAudit } from '../lib/sqlArcadeBuild'
 import { ARC_LEVELS, AUDIT_KEY, AUDIT_MS, AUDIT_PASS, AUDIT_TRIES, auditPayFor, type ArcLevel, type AuditData, type AuditRun } from '../lib/sqlArcade'
 import { getKV, setKV, useKV } from '../db/kv'
@@ -18,11 +18,17 @@ const SAVE = 'mendonca-auditoria-atual'
 const MAX_TRIES = 3
 
 type Ans = { code: string; ok?: boolean; tries: number }
-type Saved = { data: AuditData; startedAt: number; ans: Record<number, Ans>; done?: boolean }
+type Saved = { data: AuditData; startedAt: number; ans: Record<number, Ans>; done?: boolean; v?: number }
 const readSave = (): Saved | null => {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as Saved | null
-    return s?.data?.perguntas?.length && s.data.week === weekIdOf() ? s : null
+    if (!s?.data?.perguntas?.length || s.data.week !== weekIdOf()) return null
+    // v2: erro de formato não gasta tentativa. Auditoria em andamento da versão antiga ganha as tentativas de volta.
+    if (!s.v && !s.done) {
+      s.ans = Object.fromEntries(Object.entries(s.ans).map(([k, a]) => [k, a.ok ? a : { ...a, tries: 0 }]))
+      s.v = 2
+    }
+    return s
   } catch {
     return null
   }
@@ -62,7 +68,7 @@ export function SqlAudit({ onBack }: { onBack: () => void }) {
     setPhase('loading')
     try {
       const data = await buildAudit(level, weekIdOf())
-      update({ data, startedAt: Date.now(), ans: {} })
+      update({ data, startedAt: Date.now(), ans: {}, v: 2 })
       setPhase('play')
       playSfx('boss')
     } catch (e) {
@@ -171,6 +177,13 @@ function AuditGame({ save, onChange, onFinish }: { save: Saved; onChange: (s: Sa
   }, [left <= 0, allClosed]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const a = save.ans[sel] ?? { code: '', tries: 0 }
+  const [shapes, setShapes] = useState<Record<number, string>>({})
+  useEffect(() => {
+    if (shapes[sel] !== undefined) return
+    void answerShape(data.montagem, data.perguntas[sel].solucao)
+      .then((s) => setShapes((m) => ({ ...m, [sel]: s ? shapeText(s) : '' })))
+      .catch(() => setShapes((m) => ({ ...m, [sel]: '' })))
+  }, [sel]) // eslint-disable-line react-hooks/exhaustive-deps
   const setAns = (i: number, p: Partial<Ans>) => onChange({ ...save, ans: { ...save.ans, [i]: { ...(save.ans[i] ?? { code: '', tries: 0 }), ...p } } })
 
   const check = async () => {
@@ -179,7 +192,8 @@ function AuditGame({ save, onChange, onFinish }: { save: Saved; onChange: (s: Sa
     const v = await checkSql({ kind: 'consulta', setup: data.montagem, solution: data.perguntas[sel].solucao }, a.code).catch(() => ({ ok: false, reason: 'Não consegui conferir.' }) as Verdict)
     setBusy(false)
     setVerdict({ i: sel, v })
-    setAns(sel, { ok: v.ok, tries: a.tries + 1 })
+    // formato errado (lista em vez de número, colunas a mais, erro de SQL) não gasta tentativa
+    setAns(sel, { ok: v.ok, tries: v.ok || !v.shape ? a.tries + 1 : a.tries })
     playSfx(v.ok ? 'ok' : 'bad')
   }
 
@@ -235,10 +249,18 @@ function AuditGame({ save, onChange, onFinish }: { save: Saved; onChange: (s: Sa
         goal={<p className="text-[13.5px] text-[#e6e9f2]">{data.perguntas[sel].pergunta}</p>}
         side={
           <div className="mb-4 space-y-2">
+            <div className="rounded-lg bg-white/[.06] px-2.5 py-1.5 text-[11.5px] leading-snug text-[#c9cfdc]">
+              <b className="text-white">{data.empresa}</b> é a empresa: o banco todo é dela.
+            </div>
             <div className="text-[11px] font-bold tracking-wide text-rose-300 uppercase">Pergunta {sel + 1}</div>
             <p className="text-[13.5px] leading-relaxed text-[#e6e9f2]">{data.perguntas[sel].pergunta}</p>
+            {shapes[sel] && (
+              <p className="rounded-lg border border-sky-400/25 bg-sky-400/10 px-2.5 py-1.5 text-[11.5px] font-semibold text-sky-200">
+                Resposta: {shapes[sel]}
+              </p>
+            )}
             <p className="text-[11.5px] font-bold text-[#8a93a8]">
-              {a.ok ? 'Certa.' : closed(sel) ? 'Fechada: 3 erros.' : `Tentativas: ${a.tries} de ${MAX_TRIES}`}
+              {a.ok ? 'Certa.' : closed(sel) ? 'Fechada: 3 erros.' : `Tentativas: ${a.tries} de ${MAX_TRIES} · formato errado não gasta`}
             </p>
             {verdict?.i === sel && !verdict.v.ok && <p className="rounded-lg bg-rose-500/15 px-2.5 py-1.5 text-[12px] font-semibold text-rose-200">{verdict.v.reason}</p>}
             {a.ok && <p className="rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-[12px] font-semibold text-emerald-200">Bateu com a resposta da diretoria.</p>}

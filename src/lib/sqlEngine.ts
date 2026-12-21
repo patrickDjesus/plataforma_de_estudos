@@ -113,6 +113,8 @@ export interface Verdict {
   ok: boolean
   /** Por que não passou, em português simples. */
   reason?: string
+  /** Errou o formato (colunas, número × lista, erro de SQL), não o conteúdo. */
+  shape?: boolean
   got?: { columns: string[]; rows: Cell[][] }
   expected?: { columns: string[]; rows: Cell[][] }
 }
@@ -127,16 +129,21 @@ export async function checkSql(ch: { kind: 'consulta' | 'alteracao'; setup: stri
   try {
     const outMine = ran ?? runScript(mine, code)
     const err = outMine.find((o) => o.kind === 'error')
-    if (err && err.kind === 'error') return { ok: false, reason: err.message }
+    if (err && err.kind === 'error') return { ok: false, shape: true, reason: err.message }
     const outRef = runScript(ref, ch.solution)
     if (ch.kind === 'consulta') {
       const g = lastRows(outMine)
       const e = lastRows(outRef)
       if (!e) return { ok: false, reason: 'Este desafio veio sem resposta de referência. Gere outro.' }
-      if (!g) return { ok: false, reason: 'Nenhum SELECT devolveu resultado. A resposta é o último SELECT do seu código.', expected: e }
+      if (!g) return { ok: false, shape: true, reason: 'Nenhum SELECT devolveu resultado. A resposta é o último SELECT do seu código.', expected: e }
       const ordered = /order\s+by/i.test(ch.solution)
-      if (g.columns.length !== e.columns.length) return { ok: false, reason: `Seu resultado tem ${g.columns.length} coluna(s), mas o pedido tem ${e.columns.length}.`, got: g, expected: e }
-      if (g.rows.length !== e.rows.length) return { ok: false, reason: `Seu resultado tem ${g.rows.length} linha(s), mas deveria ter ${e.rows.length}.`, got: g, expected: e }
+      if (g.columns.length !== e.columns.length) return { ok: false, shape: true, reason: `Seu resultado tem ${g.columns.length} coluna(s), mas o pedido tem ${e.columns.length}.`, got: g, expected: e }
+      if (g.rows.length !== e.rows.length) {
+        // "Quantos…?" respondido com a lista: diz o que fazer, não só o número de linhas
+        if (e.rows.length === 1 && e.columns.length === 1 && g.rows.length > 1)
+          return { ok: false, shape: true, reason: `A resposta é um número só, mas você listou ${g.rows.length} linhas. Conte com COUNT(...) em vez de listar.`, got: g, expected: e }
+        return { ok: false, reason: `Seu resultado tem ${g.rows.length} linha(s), mas deveria ter ${e.rows.length}.`, got: g, expected: e }
+      }
       if (sameRows(g.rows, e.rows, ordered)) return { ok: true, got: g, expected: e }
       if (ordered && sameRows(g.rows, e.rows, false)) return { ok: false, reason: 'As linhas estão certas, mas fora da ordem pedida.', got: g, expected: e }
       return { ok: false, reason: 'O resultado não bate com o esperado. Compare as linhas.', got: g, expected: e }
@@ -154,6 +161,21 @@ export async function checkSql(ch: { kind: 'consulta' | 'alteracao'; setup: stri
     ref.close()
   }
 }
+
+/** Formato da resposta certa (colunas e nº de linhas), sem mostrar os valores. */
+export async function answerShape(setup: string, solution: string): Promise<{ columns: string[]; rows: number } | null> {
+  const db = await freshDb(setup)
+  try {
+    const r = lastRows(runScript(db, solution))
+    return r ? { columns: r.columns, rows: r.rows.length } : null
+  } finally {
+    db.close()
+  }
+}
+
+/** "1 número só" / "1 linha: a, b" / "uma lista com as colunas: a, b". */
+export const shapeText = (s: { columns: string[]; rows: number }) =>
+  s.columns.length === 1 && s.rows === 1 ? 'um número (ou valor) só, 1 linha' : s.rows === 1 ? `1 linha com ${s.columns.length} colunas` : `uma lista com ${s.columns.length} coluna${s.columns.length === 1 ? '' : 's'}`
 
 /** Tabelas e colunas do banco (para a lista lateral e o autocompletar). */
 export function schemaOf(db: Database): { name: string; columns: { name: string; type: string; pk: boolean }[]; count: number }[] {

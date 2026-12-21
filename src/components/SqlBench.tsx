@@ -80,7 +80,7 @@ export function SqlBench({
           <div className="mb-2 flex items-center gap-1.5 text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">
             <DbIcon size={12} /> Tabelas
           </div>
-          <SchemaPanel schema={live.schema} onPeek={(t) => live.run(`SELECT * FROM ${t} LIMIT 50;`)} />
+          <SchemaPanel schema={live.schema} onPeek={(t) => live.run(`SELECT * FROM ${t} LIMIT 1000;`)} />
         </div>
         <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={run} onSubmit={onSubmit} schema={sqlSchema} />
       </div>

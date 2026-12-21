@@ -95,9 +95,11 @@ const fmtMs = (ms: number) => (ms < 1 ? 'menos de 1 ms' : ms < 1000 ? `${Math.ro
 const fmtCell = (v: Cell) => (v === null ? 'NULL' : v instanceof Uint8Array ? `<${v.length} bytes>` : String(v))
 
 /** Tabela de resultado no estilo terminal. */
-export function ResultGrid({ columns, rows, max = 100 }: { columns: string[]; rows: Cell[][]; max?: number }) {
+export function ResultGrid({ columns, rows, max: start = 100 }: { columns: string[]; rows: Cell[][]; max?: number }) {
+  // dá para ver tudo: "Mostrar mais" abre de 200 em 200 (antes parava nas 100 primeiras)
+  const [max, setMax] = useState(start)
   return (
-    <div className="thin-scroll max-h-[260px] overflow-auto rounded-lg border border-white/10">
+    <div className={`thin-scroll ${max > start ? 'max-h-[420px]' : 'max-h-[260px]'} overflow-auto rounded-lg border border-white/10`}>
       <table className="w-full border-collapse text-left font-mono text-[12px]">
         <thead className="sticky top-0 bg-[#232733]">
           <tr>
@@ -120,7 +122,17 @@ export function ResultGrid({ columns, rows, max = 100 }: { columns: string[]; ro
           ))}
         </tbody>
       </table>
-      {rows.length > max && <div className="px-2.5 py-1 font-mono text-[11px] text-[#8a93a8]">… mais {rows.length - max} linhas</div>}
+      {rows.length > max && (
+        <div className="sticky left-0 flex flex-wrap items-center gap-2 px-2.5 py-1.5 font-mono text-[11px] text-[#8a93a8]">
+          Mostrando {max} de {rows.length} linhas
+          <button onClick={() => setMax((m) => m + 200)} className="rounded-md bg-white/10 px-2 py-0.5 font-bold text-white hover:bg-white/20">
+            Mostrar mais 200
+          </button>
+          <button onClick={() => setMax(rows.length)} className="rounded-md bg-white/10 px-2 py-0.5 font-bold text-white hover:bg-white/20">
+            Todas
+          </button>
+        </div>
+      )}
     </div>
   )
 }

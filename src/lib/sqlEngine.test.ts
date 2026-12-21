@@ -47,3 +47,17 @@ WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) I
     expect((await checkSql(idx, 'SELECT 1')).ok).toBe(false)
   })
 })
+
+describe('formato da resposta', () => {
+  it('lista no lugar de número explica e marca como formato', async () => {
+    const { answerShape, shapeText } = await import('./sqlEngine')
+    const setup = "CREATE TABLE c(id INTEGER, nome TEXT); INSERT INTO c VALUES (1,'Ana'),(2,' ana '),(3,'Bia');"
+    const ch = { kind: 'consulta' as const, setup, solution: 'SELECT COUNT(DISTINCT TRIM(LOWER(nome))) FROM c' }
+    const v = await checkSql(ch, 'SELECT DISTINCT TRIM(LOWER(nome)) FROM c')
+    expect(v.ok).toBe(false)
+    expect(v.shape).toBe(true)
+    expect(v.reason).toMatch(/COUNT/)
+    const s = await answerShape(setup, ch.solution)
+    expect(shapeText(s!)).toMatch(/número/)
+  })
+})
