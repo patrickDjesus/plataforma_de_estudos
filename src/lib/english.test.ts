@@ -279,3 +279,36 @@ describe('pickGrammar', () => {
     for (const g of GRAMMAR) expect(g.ex.length && g.rule.length).toBeTruthy()
   })
 })
+
+import { fixedIt, pickWarmup, wordDiff } from './english'
+describe('conserto relâmpago', () => {
+  it('wordDiff risca e põe o certo', () => {
+    expect(wordDiff('I go to school yesterday', 'I went to school yesterday.')).toEqual([
+      { w: 'I', k: 'same' },
+      { w: 'go', k: 'del' },
+      { w: 'went', k: 'add' },
+      { w: 'to', k: 'same' },
+      { w: 'school', k: 'same' },
+      { w: 'yesterday.', k: 'same' },
+    ])
+    expect(wordDiff('She like coffee', 'She likes coffee').filter((t) => t.k !== 'same').map((t) => t.k)).toEqual(['del', 'add'])
+  })
+  it('fixedIt exige a palavra certa', () => {
+    expect(fixedIt('I go to school yesterday', 'I went to school yesterday', 'I went to school yesterday')).toBe(true)
+    expect(fixedIt('I go to school yesterday', 'I went to school yesterday', 'i went to the school yesterday')).toBe(true)
+    expect(fixedIt('I go to school yesterday', 'I went to school yesterday', 'I go to school yesterday')).toBe(false)
+    expect(fixedIt('I go to school yesterday', 'I went to school yesterday', 'went')).toBe(false)
+  })
+  it('pickWarmup pega erros antigos não consertados', () => {
+    const errs = [
+      { d: '2026-12-20', t: 'tempo', de: 'I go', para: 'I went' },
+      { d: '2026-12-19', t: 'tempo', de: 'I goed', para: 'I went' },
+      { d: '2026-12-21', t: 'artigo', de: 'a apple', para: 'an apple' },
+      { d: '2026-12-18', t: 'som:th', de: 'tink', para: 'think' },
+      { d: '2026-12-17', t: 'artigo', de: 'the life', para: 'life' },
+      { d: '2026-11-01', t: 'artigo', de: 'x', para: 'y' },
+    ]
+    const got = pickWarmup(errs, { life: { d: '2026-12-20', ok: true } }, '2026-12-21')
+    expect(got.map((e) => e.de)).toEqual(['I go'])
+  })
+})

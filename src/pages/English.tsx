@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { WarmupDrill } from '../components/EnglishFix'
 import { useSearchParams } from 'react-router-dom'
 import { ArrowRight, AudioLines, Check, Dumbbell, Layers3, LineChart, Lock, Plus, Repeat2, Search, Trash2, X, Zap } from 'lucide-react'
 import type { EnError, EnLog, EnPhrase } from '../db/types'
-import { deletePhrase, duePhrases, logEnglish, saveEnglishLevel, saveImersao, useChunksSeen, useDoors, useEnErrors, useEnLogs, useEnglishState, useEnglishSubject, useGrammarStats, usePhrases, usePortraits, useSoundStats } from '../db/english'
+import { deletePhrase, duePhrases, logEnglish, saveEnglishLevel, saveImersao, useChunksSeen, useDoors, useEnErrors, useEnLogs, useFixMarks, useEnglishState, useEnglishSubject, useGrammarStats, usePhrases, usePortraits, useSoundStats } from '../db/english'
 import { useActivityClock } from '../db/activity'
 import { addDays, daysUntil, toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { CEFR, CEFR_NAME, CHUNKS, DOOR_STALE, IMMERSION_LEVEL, MAX_ROUNDS, OUTSIDE, PORTRAIT_DAYS, ROUND_PHRASES, ROUND_TRANSLATIONS, SOUNDS, cefrOf, daySeed, doorAge, englishDone, hoursTo, GRAMMAR, GRAMMAR_ITEMS, monthsAtPace, nextLevel, pickGrammar, portraitIn, pullLevel, rankSounds, scenesFor, speakTheme, starsOf, type DoorMark, type ErrGroup, type Foco, type GrammarPoint, type OutsideKind, type Scene, type SoundItem, type SoundStat, type Verdict } from '../lib/english'
+import { CEFR, CEFR_NAME, CHUNKS, DOOR_STALE, IMMERSION_LEVEL, MAX_ROUNDS, OUTSIDE, PORTRAIT_DAYS, ROUND_PHRASES, ROUND_TRANSLATIONS, SOUNDS, cefrOf, daySeed, doorAge, englishDone, hoursTo, GRAMMAR, pickWarmup, WARMUP_N, GRAMMAR_ITEMS, monthsAtPace, nextLevel, pickGrammar, portraitIn, pullLevel, rankSounds, scenesFor, speakTheme, starsOf, type DoorMark, type ErrGroup, type Foco, type GrammarPoint, type OutsideKind, type Scene, type SoundItem, type SoundStat, type Verdict } from '../lib/english'
 import { SceneBanner, englishCity } from '../components/Scenes'
 import { Capybara } from '../components/Capybara'
 import { Btn, Card, Tabs, inputCls } from '../components/ui'
@@ -49,6 +50,7 @@ const DOOR: Record<Drill, { title: string; Art: (p: { size?: number; live?: bool
 }
 
 const STAGE = {
+  conserto: { label: 'Erros que voltam', Art: ErrorsArt },
   frases: { label: 'Frases para lembrar', Art: PhrasesArt },
   base: { label: 'Base da gramática', Art: GrammarArt },
   traducao: { label: 'Tradução relâmpago', Art: FlashArt },
@@ -294,7 +296,10 @@ function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onS
   const stuck = sumBy(todays, PRACTICE, 'stuck')
   const gStats = useGrammarStats()
   const point = pickGrammar(level, errors, gStats ?? {}, today, daySeed(today) + (rounds + 1) * 31)
+  const fixes = useFixMarks()
+  const warmN = rounds === 0 ? pickWarmup(errors, fixes ?? {}, today, WARMUP_N).length : 0
   const rows = [
+    ...(warmN ? [{ k: 'conserto' as const, right: `${warmN}`, sub: 'conserte e faça combo' }] : []),
     { k: 'frases' as const, right: `${Math.min(due, ROUND_PHRASES)}` },
     { k: 'base' as const, right: `${GRAMMAR_ITEMS}`, sub: point.title },
     { k: 'traducao' as const, right: `${ROUND_TRANSLATIONS}` },
@@ -462,7 +467,9 @@ function TrainHero({ rounds, rows, done, onStart }: { rounds: number; rows: { k:
 /* ---------------- Treino (rodada de 10 min) ---------------- */
 
 function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco: Foco; round: number; onClose: () => void; onMore: () => void }) {
-  const [stage, setStage] = useState<'carregando' | 'frases' | 'base' | 'traducao' | 'fala' | 'fim'>('carregando')
+  const [stage, setStage] = useState<'carregando' | 'conserto' | 'frases' | 'base' | 'traducao' | 'fala' | 'fim'>('carregando')
+  const fixes = useFixMarks()
+  const [warm, setWarm] = useState<EnError[] | null>(null)
   // Ponto de gramática da rodada, puxado pelos erros dele (to be, -s do presente, passado…)
   const errors = useEnErrors() ?? []
   const gStats = useGrammarStats()
@@ -483,12 +490,23 @@ function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco:
   const sum = useRef({ seconds: 0, ok: 0, total: 0, stuck: 0 })
   const box = useRef<HTMLDivElement>(null)
 
+  // Aquecimento: até 3 erros de outros dias que ele ainda não consertou de primeira (só na 1ª rodada)
+  const rawErrors = useEnErrors()
+  useEffect(() => {
+    if (warm || !rawErrors || !fixes) return
+    setWarm(round === 1 ? pickWarmup(rawErrors, fixes, today, WARMUP_N) : [])
+  }, [rawErrors, fixes]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [phrasesReady, setPhrasesReady] = useState(false)
   useEffect(() => {
     void duePhrases(ROUND_PHRASES).then((ps) => {
       setList(ps)
-      setStage(ps.length ? 'frases' : 'base')
+      setPhrasesReady(true)
     })
   }, [])
+  useEffect(() => {
+    if (stage !== 'carregando' || !warm || !phrasesReady) return
+    setStage(warm.length ? 'conserto' : list.length ? 'frases' : 'base')
+  }, [warm, phrasesReady]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (r: { verdicts: Verdict[]; seconds: number }) => {
     sum.current.seconds += r.seconds
@@ -510,7 +528,7 @@ function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco:
     }, 150)
   }
 
-  const order = (['frases', 'base', 'traducao', 'fala'] as const).filter((k) => k !== 'frases' || list.length > 0)
+  const order = (['conserto', 'frases', 'base', 'traducao', 'fala'] as const).filter((k) => (k !== 'frases' || list.length > 0) && (k !== 'conserto' || (warm?.length ?? 0) > 0))
   const cur = stage === 'fim' ? order.length : order.indexOf(stage as (typeof order)[number])
   return (
     <Card className="mx-auto max-w-3xl p-5 sm:p-7">
@@ -535,6 +553,15 @@ function Trainer({ level, foco, round, onClose, onMore }: { level: number; foco:
           </FocusHead>
         )}
         {stage === 'carregando' && <div className="h-40" />}
+        {stage === 'conserto' && warm && (
+          <WarmupDrill
+            items={warm}
+            onDone={(r) => {
+              add(r)
+              setStage(list.length ? 'frases' : 'base')
+            }}
+          />
+        )}
         {stage === 'frases' && (
           <PhraseDrill
             phrases={list}

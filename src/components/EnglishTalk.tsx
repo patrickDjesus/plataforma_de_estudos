@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { DiffLine, WhyToggle } from './EnglishFix'
 import { ArrowRight, BookmarkPlus, Check, Ear, Eye, Flag, Lightbulb, RotateCcw, Shuffle, Volume2, VolumeX, X } from 'lucide-react'
 import type { EnSound } from '../db/types'
 import { addPhrase, logEnglish, markDoor, noteErrors, noteWords, saveChapter, saveEnglishLevel, useSeries } from '../db/english'
@@ -73,13 +74,16 @@ export function Feedback({ nota, comentario, corrigido, erros, frases, misheard,
       {erros.length > 0 && (
         <div className="space-y-2">
           {erros.map((e, i) => (
-            <div key={i} className="rounded-2xl border border-line p-3 text-sm">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                {e.de && <span className="text-rose-600 line-through decoration-rose-300">{e.de}</span>}
-                <ArrowRight size={14} className="text-muted" />
-                <b className="text-[#0f8a63]">{e.para}</b>
+            <div key={i} className="rounded-2xl border border-line p-3">
+              <div className="flex items-start gap-2">
+                <DiffLine from={e.de || ''} to={e.para} className="min-w-0 flex-1 text-[15px] font-semibold" />
+                <ListenButton text={e.para} small />
               </div>
-              {e.porque && <p className="mt-1 text-xs text-muted">{e.porque}</p>}
+              {e.porque && (
+                <WhyToggle>
+                  <p className="text-xs text-muted">{e.porque}</p>
+                </WhyToggle>
+              )}
             </div>
           ))}
         </div>

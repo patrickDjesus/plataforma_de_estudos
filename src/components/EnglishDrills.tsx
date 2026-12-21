@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, BookmarkPlus, Check, Lightbulb, Loader2, Mic, Plus, RotateCcw, Shuffle, Square } from 'lucide-react'
+import { ArrowRight, BookmarkPlus, Check, Loader2, Mic, Plus, RotateCcw, Shuffle, Square } from 'lucide-react'
 import type { EnKind, EnPhrase, EnSound } from '../db/types'
 import { addPhrase, logEnglish, markDoor, noteErrors, noteWords, ratePhrase, recentWork } from '../db/english'
 import { getVoice, VOICE_ERRORS, type VoiceEngine } from '../lib/voice'
@@ -10,6 +10,7 @@ import { Spinner, MicButton } from './Voice'
 import { Btn, Card, Ring } from './ui'
 import { EN_COLOR, EnBtn, ListenButton, MicBars, SayIt, aiMsg, needAI, strList } from './EnglishKit'
 import { BridgeArt } from './EnglishArt'
+import { QuickFix, DiffLine, WhyToggle, type FixResult } from './EnglishFix'
 import { HowItSounds, MisheardList, SaidLike, rememberSound } from './EnglishSound'
 
 /* ---------------- Frases da tradução relâmpago ---------------- */
@@ -78,49 +79,11 @@ export function Dots({ total, done, results }: { total: number; done: number; re
   )
 }
 
-export interface Shown {
-  verdict: Verdict
-  answer: string
-  natural: string
-  points: string[]
-  tip?: string
-  sound?: EnSound
-  misheard: Misheard[]
-  phraseId?: string
-}
+export type Shown = FixResult
 
+/** Correção: conserto relâmpago (v159, `QuickFix` em EnglishFix.tsx). */
 export function ResultBox({ r, onNext, nextLabel = 'Próxima' }: { r: Shown; onNext: () => void; nextLabel?: string }) {
-  const v = VERDICT[r.verdict]
-  return (
-    <div className="en-rise">
-      <div className="rounded-2xl p-4" style={{ background: v.bg }}>
-        <div className="mb-1.5 flex items-center gap-2 text-sm font-extrabold" style={{ color: v.color }}>
-          {r.verdict === 'ok' && <Check size={16} strokeWidth={3} />} {v.label}
-        </div>
-        {r.answer && r.verdict !== 'ok' && <p className="mb-2 text-sm text-slate-500 line-through decoration-slate-300">{r.answer}</p>}
-        <p className="font-display text-[19px] leading-snug font-bold text-ink">{r.natural}</p>
-        {r.points.length > 0 && (
-          <ul className="mt-2.5 space-y-1">
-            {r.points.map((p, i) => (
-              <li key={i} className="flex gap-2 text-sm text-slate-700">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: v.color }} />
-                {p}
-              </li>
-            ))}
-          </ul>
-        )}
-        {r.tip && (
-          <p className="mt-2.5 flex items-start gap-1.5 text-[13px] font-semibold text-[#6a3fd6]">
-            <Lightbulb size={15} className="mt-0.5 shrink-0" /> {r.tip}
-          </p>
-        )}
-        <HowItSounds className="mt-3" text={r.natural} sound={r.sound} phraseId={r.phraseId} misheard={r.misheard} />
-      </div>
-      <EnBtn autoFocus className="mt-3" onClick={onNext}>
-        {nextLabel} <ArrowRight size={17} className="act-ic act-go" />
-      </EnBtn>
-    </div>
-  )
+  return <QuickFix r={r} onNext={onNext} nextLabel={nextLabel} />
 }
 
 /* ---------------- Tradução relâmpago ---------------- */
@@ -693,13 +656,16 @@ export function SpeakDrill({ level, theme, onShuffle, onDone, kind = 'fala', onG
             {fb.erros.length > 0 && (
               <div className="space-y-2">
                 {fb.erros.map((e, i) => (
-                  <div key={i} className="rounded-2xl border border-line p-3 text-sm">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-rose-600 line-through decoration-rose-300">{e.de}</span>
-                      <ArrowRight size={14} className="text-muted" />
-                      <b className="text-[#0f8a63]">{e.para}</b>
+                  <div key={i} className="rounded-2xl border border-line p-3">
+                    <div className="flex items-start gap-2">
+                      <DiffLine from={e.de} to={e.para} className="min-w-0 flex-1 text-[15px] font-semibold" />
+                      <ListenButton text={e.para} small />
                     </div>
-                    {e.porque && <p className="mt-1 text-xs text-muted">{e.porque}</p>}
+                    {e.porque && (
+                      <WhyToggle>
+                        <p className="text-xs text-muted">{e.porque}</p>
+                      </WhyToggle>
+                    )}
                   </div>
                 ))}
               </div>

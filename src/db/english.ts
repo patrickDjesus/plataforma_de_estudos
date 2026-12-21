@@ -4,7 +4,7 @@ import { getKV, setKV, useKV } from './kv'
 import type { EnError, EnKind, EnLog, EnPhrase, EnSound, ReviewRating, Subject } from './types'
 import { addDays, toISODate } from '../lib/dates'
 import { scheduleNext } from '../lib/review'
-import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, PORTRAIT_CAP, addErrors, addToDay, addWords, englishDone, errTipo, flattenDay, markDoorIn, normalizeEn, type Chapter, type DoorId, type DoorMark, type EnglishState, type Foco, type GrammarStat, type Misheard, type Portrait, type SoundStat } from '../lib/english'
+import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, PORTRAIT_CAP, addErrors, addToDay, addWords, englishDone, errTipo, fixKey, flattenDay, markDoorIn, normalizeEn, type Chapter, type DoorId, type DoorMark, type EnglishState, type FixMark, type Foco, type GrammarStat, type Misheard, type Portrait, type SoundStat } from '../lib/english'
 
 /** A matéria de Inglês (pelo nome; se não achar, a primeira de Idiomas). */
 export function englishSubjectId(subjects: Subject[]): string | undefined {
@@ -136,6 +136,21 @@ export async function noteErrors(errs: RawErr[], misheard: Misheard[] = [], now 
   ]
   if (!items.length) return
   await setKV(ERR_KEY, addErrors(await getKV<EnError[]>(ERR_KEY, []), items))
+}
+
+/* ---------------- Aquecimento: erros que voltam (v159) ---------------- */
+
+const FIX_KEY = 'en-consertos'
+export const useFixMarks = () => useKV<Record<string, FixMark>>(FIX_KEY, {})
+/** Guarda se ele consertou o erro de primeira (ok) ou não (volta outro dia). Teto de 300 chaves. */
+export async function saveFix(para: string, ok: boolean, now = new Date()) {
+  const all = await getKV<Record<string, FixMark>>(FIX_KEY, {})
+  const k = fixKey(para)
+  if (!k) return
+  const next = { ...all, [k]: { d: toISODate(now), ok } }
+  const keys = Object.keys(next)
+  if (keys.length > 300) keys.sort((a, b) => (next[a].d < next[b].d ? -1 : 1)).slice(0, keys.length - 300).forEach((x) => delete next[x])
+  await setKV(FIX_KEY, next)
 }
 
 /* ---------------- Sons e pedaços ---------------- */

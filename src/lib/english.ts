@@ -1412,3 +1412,68 @@ ${ENGLISH_RULE}
 ${SOUND_RULE}
 Responda só JSON: {"frases":[{"pt":"...","en":"...","alts":["..."],"dica":"...","som":${SOUND_JSON}}]}`
 }
+
+/* ---------------- Conserto relâmpago (v159) ---------------- */
+
+/** Pedaço da correção: igual, saiu (riscado) ou entrou (verde). */
+export interface DiffTok {
+  w: string
+  k: 'same' | 'del' | 'add'
+}
+const wkey = (w: string) => normalizeEn(w).replace(/\s+/g, '')
+/** Diferença palavra por palavra entre o que ele disse e a frase certa (sem ligar para maiúscula e pontuação). */
+export function wordDiff(from: string, to: string): DiffTok[] {
+  const a = from.trim().split(/\s+/).filter(Boolean)
+  const b = to.trim().split(/\s+/).filter(Boolean)
+  const ka = a.map(wkey)
+  const kb = b.map(wkey)
+  const L = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0))
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) L[i][j] = ka[i] === kb[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1])
+  const out: DiffTok[] = []
+  let i = 0
+  let j = 0
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && ka[i] === kb[j]) {
+      out.push({ w: b[j], k: 'same' })
+      i++
+      j++
+    } else if (j < b.length && (i >= a.length || L[i][j + 1] >= L[i + 1][j])) out.push({ w: b[j++], k: 'add' })
+    else out.push({ w: a[i++], k: 'del' })
+  }
+  // riscado antes do verde quando um troca pelo outro
+  for (let k = 1; k < out.length; k++) if (out[k].k === 'del' && out[k - 1].k === 'add') [out[k - 1], out[k]] = [out[k], out[k - 1]]
+  return out
+}
+
+/** Consertou: as palavras que faltavam entraram, as erradas saíram e a frase ficou perto da certa. */
+export function fixedIt(orig: string, target: string, attempt: string): boolean {
+  if (!attempt.trim()) return false
+  if (normalizeEn(attempt) === normalizeEn(target)) return true
+  const d = wordDiff(orig, target)
+  const got = new Set(normalizeEn(attempt).split(' '))
+  const need = d.filter((t) => t.k === 'add').map((t) => wkey(t.w)).filter(Boolean)
+  const keep = new Set(normalizeEn(target).split(' '))
+  const drop = d.filter((t) => t.k === 'del').map((t) => wkey(t.w)).filter((w) => w && !keep.has(w))
+  return need.every((w) => got.has(w)) && drop.every((w) => !got.has(w)) && similarity(attempt, target) >= 0.75
+}
+
+/** Erros que voltam no começo do treino. */
+export const WARMUP_N = 3
+/** Erro já consertado no aquecimento (kv `en-consertos`): chave = frase certa normalizada. */
+export type FixMark = { d: string; ok: boolean }
+export const fixKey = (para: string) => normalizeEn(para)
+/** Aquecimento do treino: erros dos últimos 14 dias (antes de hoje) que ele ainda não consertou de primeira. */
+export function pickWarmup(errors: { d: string; t: string; de: string; para: string; p?: string }[], fixes: Record<string, FixMark>, today: string, n = 3) {
+  const from = new Date(new Date(today + 'T12:00:00').getTime() - 14 * 86400000).toISOString().slice(0, 10)
+  const seen = new Set<string>()
+  return [...errors]
+    .filter((e) => !e.t.startsWith('som:') && e.d < today && e.d >= from && e.de.trim() && e.para.trim())
+    .sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0))
+    .filter((e) => {
+      const k = fixKey(e.para)
+      if (!k || seen.has(k) || fixes[k]?.ok || fixes[k]?.d === today) return false
+      seen.add(k)
+      return true
+    })
+    .slice(0, n)
+}
