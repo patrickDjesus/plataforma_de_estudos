@@ -12,7 +12,10 @@ export const BOSS_FAST_BONUS = 4
 export const BOSS_FAST_MS = 25_000
 export const BOSS_LIVES = 3
 export const BOSS_TRIES = 3
-export const BOSS_PRIZE = 150
+export const BOSS_PRIZE = 400
+/** Vitórias antes disso pagaram o prêmio antigo (R$ 150). */
+export const BOSS_PRIZE_SINCE = new Date(2026, 11, 21).getTime()
+export const BOSS_PRIZE_OLD = 150
 export const BOSS_KEY = 'chefoes'
 
 export interface BossRun {
@@ -32,9 +35,11 @@ export const isSunday = (d = new Date()) => d.getDay() === 0
 export const hitOf = (ms: number) => BOSS_HIT + (ms <= BOSS_FAST_MS ? BOSS_FAST_BONUS : 0)
 
 export const loadBosses = () => getKV<BossRun[]>(BOSS_KEY, [])
-export async function saveBoss(run: BossRun) {
+/** Grava a luta. Com `replaceAt`, troca a tentativa que nasceu perdida no começo da luta (recarregar não devolve a tentativa). */
+export async function saveBoss(run: BossRun, replaceAt?: number) {
   const list = await loadBosses()
-  await setKV(BOSS_KEY, [run, ...list].slice(0, 40))
+  const rest = replaceAt ? list.filter((r) => r.at !== replaceAt) : list
+  await setKV(BOSS_KEY, [run, ...rest].slice(0, 40))
 }
 
 /** Prêmio: a primeira vitória de cada semana. */
@@ -43,7 +48,7 @@ export function bossPrizes(runs: BossRun[]): { at: number; amount: number }[] {
   return [...runs]
     .sort((a, b) => a.at - b.at)
     .filter((r) => r.won && !seen.has(r.week) && seen.add(r.week))
-    .map((r) => ({ at: r.at, amount: BOSS_PRIZE }))
+    .map((r) => ({ at: r.at, amount: r.at >= BOSS_PRIZE_SINCE ? BOSS_PRIZE : BOSS_PRIZE_OLD }))
 }
 
 /** Vitórias que contam para o rank (uma por semana). */

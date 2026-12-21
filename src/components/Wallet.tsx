@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, uid } from '../db/db'
 import type { WalletEvent } from '../db/types'
-import { EARN_LABEL, HOME_NAMES, ITEM, brl, computeWallet, walletEarnings, type Payslip, type Prize, type Wallet } from '../lib/wallet'
+import { EARN_LABEL, HOME_NAMES, ITEM, brl, computeWallet, studyPrizes, walletEarnings, type Payslip, type Prize, type Wallet } from '../lib/wallet'
 import { nextMonthStart, seasons } from '../lib/rank'
 import { loadRankEvents } from '../db/rank'
 import { loadDutyDays } from '../db/daily'
@@ -12,7 +12,7 @@ import { duelPrizes } from '../lib/duel'
 import { bossPrizes, loadBosses } from '../lib/boss'
 import { getKV } from '../db/kv'
 import { AUDIT_KEY, CASO_KEY, TURNO_KEY, arcadePrizes, type AuditRun, type CasoRun, type TurnoRun } from '../lib/sqlArcade'
-import { BOX_PRICE, dailyShop, drawBox, onSaleToday, priceToday, resalePrice, type EquipSlot } from '../lib/shopCatalog'
+import { BOX_PRICE, boxDry, dailyShop, drawBox, onSaleToday, priceToday, resalePrice, type EquipSlot } from '../lib/shopCatalog'
 import { applyEditorTheme } from '../lib/editorThemes'
 import { applyCosmetics } from '../lib/cosmetics'
 import { toISODate } from '../lib/dates'
@@ -24,8 +24,9 @@ import { Coin } from './ShopArt'
 /** Carteira lida das entregas e dos movimentos. */
 /** Prêmios de fora das entregas: temporadas do rank fechadas (o resto entra aqui também). */
 async function loadPrizes(): Promise<Prize[]> {
-  const [events, duel, bosses, turnos, casos, audits] = await Promise.all([loadRankEvents(), loadDuelInput(), loadBosses(), getKV<TurnoRun[]>(TURNO_KEY, []), getKV<CasoRun[]>(CASO_KEY, []), getKV<AuditRun[]>(AUDIT_KEY, [])])
+  const [events, duel, bosses, turnos, casos, audits, duty, enDays] = await Promise.all([loadRankEvents(), loadDuelInput(), loadBosses(), getKV<TurnoRun[]>(TURNO_KEY, []), getKV<CasoRun[]>(CASO_KEY, []), getKV<AuditRun[]>(AUDIT_KEY, []), loadDutyDays(), db.enDays.toArray()])
   return [
+    ...studyPrizes(duty, enDays.map((d) => ({ id: d.id, rounds: d.k?.treino?.items ?? 0 }))),
     ...seasons(events)
       .filter((x) => x.done && x.prize > 0)
       .map((x) => ({ at: nextMonthStart(x.month), amount: x.prize, kind: 'temporada' as const })),
@@ -88,7 +89,8 @@ export async function sell(itemId: string): Promise<boolean> {
 export async function openBox(): Promise<string | null> {
   const w = await walletNow()
   if (w.saldo < BOX_PRICE) return null
-  const got = drawBox(w.owned)
+  const boxes = (await db.wallet.toArray()).filter((e) => e.item === 'caixa' && e.ref).sort((a, b) => a.at - b.at).map((e) => e.ref!)
+  const got = drawBox(w.owned, Math.random, boxDry(boxes))
   if (!got) return null
   await db.wallet.add({ id: uid(), at: Date.now(), kind: 'compra', amount: BOX_PRICE, item: 'caixa', ref: got })
   return got
@@ -144,11 +146,11 @@ export function WalletPill({ full = false }: { full?: boolean }) {
     <NavLink
       to="/carteira"
       title={legend ? 'Tem item lendário na vitrine hoje' : w.weekEarned ? `${brl(w.weekEarned)} ganhos nesta semana` : 'Carteira'}
-      className={`act-btn relative flex h-10 items-center gap-1.5 rounded-full border border-[#f6dfa0] bg-[#fffaf0] ${full ? 'pr-3' : 'pr-1.5 lg:pr-3'} pl-1.5 font-display text-[13px] font-extrabold text-[#7a5200] tabular-nums transition hover:border-[#f0c75a]`}
+      className={`act-btn relative flex h-10 shrink-0 items-center gap-1.5 rounded-full whitespace-nowrap border border-[#f6dfa0] bg-[#fffaf0] ${full ? 'pr-3' : 'pr-1.5 lg:pr-3'} pl-1.5 font-display text-[13px] font-extrabold text-[#7a5200] tabular-nums transition hover:border-[#f0c75a]`}
     >
       <Coin size={24} />
       {legend && <span className="pill-legend absolute -top-1 -right-1 h-3 w-3 rounded-full border-2 border-white bg-[#ffb02e]" />}
-      <span className={full ? '' : 'hidden lg:inline'}>{brl(w.saldo)}</span>
+      <span className={full ? '' : 'hidden lg:inline'}>{full && w.saldo >= 10000 ? `R$ ${Math.floor(w.saldo / 1000).toLocaleString('pt-BR')} mil` : brl(w.saldo)}</span>
       <EarnPop earned={w.earned} />
     </NavLink>
   )

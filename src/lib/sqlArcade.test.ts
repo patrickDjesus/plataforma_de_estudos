@@ -40,6 +40,9 @@ describe('caso', () => {
     expect(casoScore(p(90 * 60_000))).toBe(40)
     expect(casoScore(p(6 * 60_000, 2))).toBe(100)
     expect(casoScore(p(6 * 60_000, 1, 1))).toBeLessThan(100)
+    // pistas que ficaram sem achar descontam 10 cada
+    expect(casoScore({ ...p(6 * 60_000), found: [0, 1, 2] }, 5)).toBe(80)
+    expect(casoScore({ ...p(6 * 60_000), found: [] }, 5)).toBe(50)
     expect(casoPayFor('medio', 100)).toBe(360)
   })
   it('pista aparece com qualquer ordem e colunas a mais', () => {

@@ -17,4 +17,8 @@ describe('chefão de domingo', () => {
     ])
     expect(p).toEqual([{ at: 2, amount: 150 }])
   })
+  it('vitória nova paga R$ 400 (v162)', () => {
+    const at = new Date(2026, 11, 27, 10).getTime()
+    expect(bossPrizes([{ week: '2026-12-21', at, won: true, correct: 8, total: 10, hp: 0 }])).toEqual([{ at, amount: 400 }])
+  })
 })

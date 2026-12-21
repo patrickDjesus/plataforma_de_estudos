@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useRushRecord } from './records'
 import { BarChart3, CheckCircle2, ListOrdered, NotebookPen, Pause, Pencil, Play, RotateCcw, SlidersHorizontal, Star, Target, Thermometer, TrendingUp, Volume2, VolumeX } from 'lucide-react'
 import { useSubjectMap, useTopics } from '../../db/hooks'
 import { famStatus, fmtLong, ITEMS, type ItemId, type RushState } from '../../lib/rush'
@@ -340,7 +341,8 @@ function Toasts() {
   useEffect(
     () =>
       onToast((t) => {
-        setList((l) => [...l.slice(-3), t])
+        // Um aviso por vez (o novo troca o anterior) e nada de repetido: antes empilhavam 3 em cima da resposta
+        setList((l) => (l.some((x) => x.text === t.text && !x.out) ? l : [...l.filter((x) => x.out).slice(-1), t]))
         window.setTimeout(() => setList((l) => l.map((x) => (x.id === t.id ? { ...x, out: true } : x))), 3600)
         window.setTimeout(() => setList((l) => l.filter((x) => x.id !== t.id)), 4000)
       }),
@@ -377,6 +379,7 @@ function Mega() {
 
 function EndScreen({ S }: { S: RushState }) {
   const [closedAt, setClosedAt] = useState<number | null>(null)
+  const record = useRushRecord()
   const show = S.goalHit && S.stats.done >= S.cfg.goal && closedAt !== S.cfg.goal && S.phase === 'feedback' && S.stats.done === S.cfg.goal
   useEffect(() => {
     if (show) {
@@ -388,6 +391,7 @@ function EndScreen({ S }: { S: RushState }) {
   const st = S.stats
   const acc = st.done ? Math.round((100 * st.correct) / st.done) : 0
   const close = () => setClosedAt(S.cfg.goal)
+  const rec = record
   return (
     <div className="rush-delay-in fixed inset-0 z-[72] grid place-items-center overflow-y-auto bg-[#16181d]/55 p-4 backdrop-blur-sm">
       <div className="capi-pop w-full max-w-xl rounded-[28px] border-4 border-amber-300 bg-white p-6 text-center shadow-[0_10px_0_#e8a800]">
@@ -395,6 +399,13 @@ function EndScreen({ S }: { S: RushState }) {
           <RushCapi mood="happy" size={120} talk={false} />
         </div>
         <h2 className="font-display text-4xl font-extrabold">RUSH COMPLETO! <Fx name="trophy" /></h2>
+        {rec.best > 0 && S.score >= rec.best ? (
+          <p className="rk-pop-in mx-auto mt-2 inline-flex items-center gap-1.5 rounded-full px-4 py-1 font-display text-sm font-extrabold text-amber-950" style={{ background: 'linear-gradient(145deg,#ffe066,#f5a524)', boxShadow: '0 10px 18px -10px #c27c0e' }}>
+            <Star size={14} className="fill-white text-white" /> NOVO RECORDE
+          </p>
+        ) : rec.best > 0 ? (
+          <p className="mt-1 text-xs font-bold text-muted">Recorde: {rec.best.toLocaleString('pt-BR')} pontos</p>
+        ) : null}
         <p className="mt-1 text-muted">
           {st.done} questões, {acc}% de acerto. A Mendi está orgulhosa.
         </p>
@@ -416,10 +427,10 @@ function EndScreen({ S }: { S: RushState }) {
           ))}
         </div>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <button onClick={() => (close(), rush.update((d) => (d.view = 'report')))} className="flex items-center gap-2 rounded-2xl bg-brand px-5 py-2.5 font-bold text-white">
+          <button onClick={() => (close(), rush.update((d) => (d.view = 'report')))} className="act-btn inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 font-display font-bold text-white" style={{ background: 'linear-gradient(145deg,#7c8cff,#4f46e5)', boxShadow: '0 12px 20px -10px #4f46e5' }}>
             <TrendingUp size={16} /> Ver relatório
           </button>
-          <button onClick={close} className="rounded-2xl bg-amber-300 px-5 py-2.5 font-bold text-amber-950 shadow-[0_4px_0_#e8a800]">
+          <button onClick={close} className="act-btn inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 font-display font-bold text-amber-950" style={{ background: 'linear-gradient(145deg,#ffe066,#f5a524)', boxShadow: '0 12px 20px -10px #c27c0e' }}>
             Continuar jogando
           </button>
           <button
@@ -428,7 +439,8 @@ function EndScreen({ S }: { S: RushState }) {
               restartRush()
               toast('Rush novo! Ajuste as matérias e bora.')
             }}
-            className="rounded-2xl border-2 border-line px-5 py-2.5 font-bold"
+            className="act-btn inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 font-display font-bold text-white"
+            style={{ background: 'linear-gradient(145deg,#4ade80,#059669)', boxShadow: '0 12px 20px -10px #059669' }}
           >
             Novo Rush
           </button>
@@ -440,6 +452,7 @@ function EndScreen({ S }: { S: RushState }) {
 
 /** Placar de pontos que conta subindo (e recebe os "+pts" voando). */
 function Score({ value }: { value: number }) {
+  const rec = useRushRecord()
   const shown = useCountUp(value)
   const [pulse, setPulse] = useState(0)
   useEffect(() => {
@@ -449,6 +462,11 @@ function Score({ value }: { value: number }) {
     <span id="rush-score" key={pulse} title="Pontos deste Rush" className={`flex items-center gap-1.5 rounded-full bg-[#f1f2f5] px-3 py-1 font-display text-sm font-extrabold tabular-nums ${pulse ? 'rush-bump' : ''}`}>
       <Star size={14} className="fill-amber-400 text-amber-500" />
       {shown.toLocaleString('pt-BR')}
+      {rec.best > 0 && (
+        <small className={`ml-0.5 font-sans text-[10px] font-bold ${value >= rec.best ? 'text-amber-600' : 'text-muted'}`} title="Seu recorde no Rush">
+          {value >= rec.best ? 'recorde!' : `/ ${rec.best.toLocaleString('pt-BR')}`}
+        </small>
+      )}
     </span>
   )
 }

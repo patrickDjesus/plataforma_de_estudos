@@ -3,10 +3,24 @@ import { useDuel } from '../db/duel'
 import { DUEL_METRICS, DUEL_PRIZE, DUEL_WIN } from '../lib/duel'
 import { Capybara } from './Capybara'
 
-/** Você contra você da semana passada, até o mesmo dia e hora. */
+/** Você contra você (média das 3 semanas anteriores), até o mesmo dia e hora. */
 export function DuelCard() {
   const d = useDuel()
   if (!d) return null
+  // Primeira semana: ainda não há rival (sem um quadro de 0 × 0)
+  const noRival = DUEL_METRICS.every(({ id }) => d.past[id] === 0)
+  if (noRival && d.wins === 0)
+    return (
+      <div className="flex items-center gap-3 rounded-[20px] border border-line bg-white p-4 sm:p-5">
+        <Capybara pose="acenando" size={58} alive={false} />
+        <div>
+          <h3 className="flex items-center gap-2 font-sans text-sm font-semibold">
+            <Swords size={16} className="text-brand" /> Duelo da semana
+          </h3>
+          <p className="mt-0.5 text-xs text-muted">Começa quando você tiver uma semana de estudo para vencer.</p>
+        </div>
+      </div>
+    )
   const lead = d.wins > d.losses ? 'ganhando' : d.wins < d.losses ? 'perdendo' : 'empatado'
   return (
     <div className="rounded-[20px] border border-line bg-white p-4 sm:p-5">
@@ -27,7 +41,7 @@ export function DuelCard() {
         </div>
         <div className="flex flex-col items-center opacity-55 grayscale">
           <Capybara pose="relaxando" size={58} alive={false} />
-          <div className="text-xs font-bold">Semana passada</div>
+          <div className="text-xs font-bold">Média de 3 semanas</div>
         </div>
       </div>
       <div className="space-y-2">

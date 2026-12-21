@@ -3,7 +3,7 @@ import { CheckCircle2, FolderOpen, Gavel, Lightbulb, NotebookPen, Play, Search, 
 import { AIError } from '../lib/ai'
 import { freshDb, runScript, type StepOut } from '../lib/sqlEngine'
 import { buildCaso } from '../lib/sqlArcadeBuild'
-import { ARC_LEVELS, CASO_KEY, MAX_ACCUSE, casoPayFor, casoScore, casoTime, pistaFound, sameName, upgradeProgress, type ArcLevel, type CasoData, type CasoProgress, type CasoRun } from '../lib/sqlArcade'
+import { ARCADE_DAY_CAP, ARC_LEVELS, CASO_KEY, MAX_ACCUSE, MIN_PISTAS, TURNO_KEY, arcadeEarned, capArcadePay, casoPayFor, casoScore, casoTime, pistaFound, sameName, upgradeProgress, type ArcLevel, type CasoData, type CasoProgress, type CasoRun } from '../lib/sqlArcade'
 import { getKV, setKV, useKV } from '../db/kv'
 import { toISODate } from '../lib/dates'
 import { brl } from '../lib/wallet'
@@ -245,9 +245,13 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
 
   const finish = async (solved: boolean, wrong: string[]) => {
     const p: CasoProgress = { ...saveRef.current.prog, wrongAccuse: wrong, done: solved ? 'resolvido' : 'perdido' }
-    const score = solved ? casoScore(p) : 0
-    const run: CasoRun = { at: Date.now(), day: toISODate(new Date()), level: data.level, titulo: data.titulo, solved, score, pay: solved ? casoPayFor(data.level, score) : 0, ms: casoTime(p) }
+    const score = solved ? casoScore(p, data.pistas.length) : 0
+    const day = toISODate(new Date())
     const list = await getKV<CasoRun[]>(CASO_KEY, [])
+    const turnos = await getKV<{ day: string; pay: number }[]>(TURNO_KEY, [])
+    const pay = solved ? capArcadePay(casoPayFor(data.level, score), arcadeEarned(turnos, list, day)) : 0
+    p.pay = pay
+    const run: CasoRun = { at: Date.now(), day, level: data.level, titulo: data.titulo, solved, score, pay, ms: casoTime(p) }
     await setKV(CASO_KEY, [...list, run].slice(-200))
     onChange({ ...saveRef.current, prog: p })
   }
@@ -271,6 +275,7 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
   }
 
   const left = MAX_ACCUSE - prog.wrongAccuse.length
+  const needPistas = Math.min(MIN_PISTAS, data.pistas.length)
   return (
     <div className="space-y-4">
       {/* Quadro de investigação */}
@@ -286,7 +291,7 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
                 <Timer size={12} /> {fmtMs(casoTime(prog))}
               </span>
               <span className="rounded-full bg-[#fde68a] px-2.5 py-1 text-[#78350f]">Pistas {prog.found.length}/{data.pistas.length}</span>
-              <span className="rounded-full bg-white px-2.5 py-1 text-[#57534e]">Nota agora {casoScore(prog)}</span>
+              <span className="rounded-full bg-white px-2.5 py-1 text-[#57534e]">Nota agora {casoScore(prog, data.pistas.length)}</span>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -343,11 +348,11 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <ArcBtn from="#f87171" to="#b91c1c" onClick={() => setAccusing(true)}>
+            <ArcBtn from="#f87171" to="#b91c1c" disabled={prog.found.length < needPistas} onClick={() => setAccusing(true)}>
               <Gavel size={16} /> Acusar
             </ArcBtn>
             <span className="text-[12.5px] font-semibold text-muted">
-              {left} chance{left === 1 ? '' : 's'} · errar soma 5 min
+              {prog.found.length < needPistas ? `Ache ${needPistas - prog.found.length} pista${needPistas - prog.found.length === 1 ? '' : 's'} para acusar` : `${left} chance${left === 1 ? '' : 's'} · errar soma 5 min`}
             </span>
             {found && <span className="caso-new rounded-full bg-emerald-500 px-3 py-1 text-[12.5px] font-extrabold text-white">{found}</span>}
           </div>
@@ -419,7 +424,7 @@ function CasoGame({ save, onChange, onClose }: { save: Saved; onChange: (s: Save
 
 function CasoEnd({ data, prog, onClose }: { data: CasoData; prog: CasoProgress; onClose: () => void }) {
   const win = prog.done === 'resolvido'
-  const score = win ? casoScore(prog) : 0
+  const score = win ? casoScore(prog, data.pistas.length) : 0
   useEffect(() => {
     if (win) playSfx('cash')
   }, [win])
@@ -441,7 +446,7 @@ function CasoEnd({ data, prog, onClose }: { data: CasoData; prog: CasoProgress; 
             ['Tempo', fmtMs(casoTime(prog))],
             ['Dicas', String(prog.hints.length)],
             ['Nota', String(score)],
-            ['Ganhou', brl(casoPayFor(data.level, score))],
+            ['Ganhou', brl(prog.pay ?? casoPayFor(data.level, score))],
           ].map(([k, v]) => (
             <div key={k} className="rounded-2xl bg-white/12 px-2 py-3">
               <div className="font-display text-lg font-extrabold">{v}</div>
@@ -450,6 +455,7 @@ function CasoEnd({ data, prog, onClose }: { data: CasoData; prog: CasoProgress; 
           ))}
         </div>
       )}
+      {win && prog.pay !== undefined && prog.pay < casoPayFor(data.level, score) && <p className="mt-3 text-[12.5px] font-semibold text-white/75">Teto do dia nos jogos: {brl(ARCADE_DAY_CAP)}.</p>}
       <ArcBtn from="#fde047" to="#f59e0b" dark size="lg" className="mt-6" onClick={onClose}>
         <Play size={16} fill="currentColor" /> Próximo caso
       </ArcBtn>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNoPeek } from './NotePeek'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Heart, Swords, Trophy } from 'lucide-react'
+import { ArrowRight, Heart, Swords, Trophy, Zap } from 'lucide-react'
 import { db } from '../db/db'
 import { useKV } from '../db/kv'
 import { logSimulado, logSimuladoError } from '../db/practice'
@@ -19,6 +19,7 @@ import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { BossArt } from './BossArt'
 import { MathText } from './MathText'
 import { Spinner } from './Voice'
+import { FireCanvas } from './FireCanvas'
 
 const weekKey = (ms = Date.now()) => toISODate(new Date(weekStart(ms)))
 
@@ -164,6 +165,35 @@ export function SundayBossCard() {
 
 type Phase = 'intro' | 'gerando' | 'luta' | 'fim'
 
+const GOLD = { background: 'linear-gradient(145deg,#ffe066,#f5a524)', boxShadow: '0 12px 22px -10px #c27c0e' }
+
+/** Anel do golpe rápido: esvazia em 25 s; enquanto tem tempo, o acerto bate mais forte. */
+function FastRing({ start, stopped }: { start: number; stopped: boolean }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (stopped) return
+    const t = window.setInterval(() => setNow(Date.now()), 200)
+    return () => window.clearInterval(t)
+  }, [stopped])
+  const left = Math.max(0, BOSS_FAST_MS - (now - start))
+  const frac = left / BOSS_FAST_MS
+  const r = 22
+  const c = 2 * Math.PI * r
+  const color = frac > 0.5 ? '#ffcf4d' : frac > 0.2 ? '#ff9b3d' : '#ff5d8f'
+  return (
+    <div className="relative grid h-[56px] w-[56px] shrink-0 place-items-center" title={left > 0 ? 'Acertar antes do fim do anel bate mais forte' : 'Golpe rápido acabou'}>
+      <svg viewBox="0 0 56 56" className="absolute inset-0 -rotate-90">
+        <circle cx="28" cy="28" r={r} fill="rgba(0,0,0,.25)" stroke="rgba(255,255,255,.15)" strokeWidth="5" />
+        <circle cx="28" cy="28" r={r} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: 'stroke-dashoffset .2s linear, stroke .3s' }} />
+      </svg>
+      <span className={`relative flex flex-col items-center leading-none ${left > 0 && frac <= 0.2 && !stopped ? 'boss-tick' : ''}`}>
+        <Zap size={13} className={left > 0 ? 'fill-[#ffcf4d] text-[#ffcf4d]' : 'text-white/30'} />
+        <b className="font-display text-sm tabular-nums">{Math.ceil(left / 1000)}</b>
+      </span>
+    </div>
+  )
+}
+
 /** A luta: uma questão por vez; acerto bate no chefão, erro custa uma vida. */
 export function SundayBossPage() {
   const navigate = useNavigate()
@@ -181,10 +211,12 @@ export function SundayBossPage() {
   const [picked, setPicked] = useState<number | null>(null)
   const [hit, setHit] = useState<{ n: number; key: number } | null>(null)
   const [broke, setBroke] = useState(false)
+  const resRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState('')
   const [result, setResult] = useState<BossRun | null>(null)
   const answers = useRef<(number | null)[]>([])
   const qStart = useRef(0)
+  const runAt = useRef(0)
   const box = useRef<HTMLDivElement>(null)
   const wk = weekKey()
   const mine = runs.filter((r) => r.week === wk)
@@ -218,6 +250,10 @@ export function SundayBossPage() {
       setLives(BOSS_LIVES)
       setPicked(null)
       qStart.current = Date.now()
+      // A tentativa conta desde já (nasce perdida); o fim da luta troca pelo resultado
+      const startAt = Date.now()
+      runAt.current = startAt
+      await saveBoss({ week: wk, at: startAt, won: false, correct: 0, total: 0, hp: BOSS_HP })
       playSfx('boss')
       setPhase('luta')
     } catch (e) {
@@ -230,10 +266,10 @@ export function SundayBossPage() {
     const done = answers.current.length
     const list = qs.slice(0, done)
     const correct = list.filter((q, k) => answers.current[k] === q.correta).length
-    const run: BossRun = { week: wk, at: Date.now(), won, correct, total: done, hp: Math.max(0, finalHp) }
+    const run: BossRun = { week: wk, at: runAt.current || Date.now(), won, correct, total: done, hp: Math.max(0, finalHp) }
     setResult(run)
     setPhase('fim')
-    await saveBoss(run)
+    await saveBoss(run, runAt.current || undefined)
     const rows = new Map<string, { subjectId: string; topicId?: string; done: number; correct: number }>()
     list.forEach((q, k) => {
       if (!q.materia) return
@@ -258,6 +294,8 @@ export function SundayBossPage() {
     const ms = Date.now() - qStart.current
     setPicked(k)
     answers.current[i] = k
+    // No celular o resultado e o Próxima ficam abaixo da tela: rola até eles
+    window.setTimeout(() => resRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80)
     if (k === q.correta) {
       const n = hitOf(ms)
       const left = hp - n
@@ -269,6 +307,12 @@ export function SundayBossPage() {
       const l = lives - 1
       setLives(l)
       setBroke(true)
+      const el = box.current
+      if (el) {
+        el.classList.remove('rush-shake')
+        void el.offsetWidth
+        el.classList.add('rush-shake')
+      }
       window.setTimeout(() => setBroke(false), 600)
       playSfx('bad')
       if (l <= 0) window.setTimeout(() => void end(false, hp), 1800)
@@ -303,7 +347,7 @@ export function SundayBossPage() {
                 <Spinner color="#fff" /> O chefão está chegando…
               </span>
             ) : canFight ? (
-              <button onClick={start} className="act-btn inline-flex items-center gap-2 rounded-2xl bg-white px-6 py-3 font-display text-base font-extrabold text-[#3a1d8f]">
+              <button onClick={start} className="act-btn inline-flex items-center gap-2 rounded-2xl px-6 py-3 font-display text-base font-extrabold text-amber-950" style={GOLD}>
                 <Swords size={18} /> Lutar ({BOSS_TRIES - mine.length} {BOSS_TRIES - mine.length === 1 ? 'tentativa' : 'tentativas'})
               </button>
             ) : (
@@ -334,11 +378,12 @@ export function SundayBossPage() {
           <p className="mt-3 text-xs text-white/70">Os erros foram para o caderno de erros.</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             {!result.won && isSunday() && mine.length < BOSS_TRIES && (
-              <button onClick={() => setPhase('intro')} className="rounded-2xl bg-white px-5 py-2.5 font-bold text-[#3a1d8f]">
+              <button onClick={() => setPhase('intro')} className="act-btn inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 font-display font-bold text-amber-950" style={GOLD}>
+                <Swords size={16} />
                 Tentar de novo
               </button>
             )}
-            <button onClick={() => navigate('/')} className="rounded-2xl bg-white/15 px-5 py-2.5 font-bold">
+            <button onClick={() => navigate('/')} className="act-btn inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/[.08] px-5 py-2.5 font-display font-bold">
               Voltar ao início
             </button>
           </div>
@@ -350,7 +395,11 @@ export function SundayBossPage() {
   const ok = picked !== null && picked === q.correta
   return (
     <div ref={box} className="mx-auto max-w-3xl">
-      <div className="mb-3 flex items-center gap-4 rounded-[22px] px-4 py-3 text-white" style={{ background: 'linear-gradient(135deg, #4b23b8, #1a0f45)' }}>
+      {broke && <div aria-hidden="true" className="boss-flash pointer-events-none fixed inset-0 z-[60]" />}
+      <div className="relative mb-3 flex items-center gap-4 overflow-hidden rounded-[22px] px-4 py-3 text-white" style={{ background: 'linear-gradient(135deg, #4b23b8, #1a0f45)' }}>
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <FireCanvas height={0.35 + 0.5 * (1 - hp / BOSS_HP)} intensity={0.25 + 0.6 * (1 - hp / BOSS_HP)} embers={6 + Math.round(10 * (1 - hp / BOSS_HP))} />
+        </span>
         <div className="relative shrink-0">
           <BossArt size={86} hurt={!!hit} key={`art-${hit?.key ?? 0}`} defeated={hp <= 0} />
           {hit && (
@@ -359,7 +408,7 @@ export function SundayBossPage() {
             </span>
           )}
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1">
           <div className="mb-1 flex justify-between text-xs font-bold">
             <span>Chefão</span>
             <span className="tabular-nums">{hp}/{BOSS_HP}</span>
@@ -378,6 +427,7 @@ export function SundayBossPage() {
             </span>
           </div>
         </div>
+        <FastRing key={q.id} start={qStart.current} stopped={picked !== null} />
       </div>
       <div key={q.id} className="page-in rounded-[22px] border border-line bg-white p-5 sm:p-7">
         <div className="mb-3 text-xs font-bold text-muted">
@@ -396,12 +446,12 @@ export function SundayBossPage() {
           })}
         </div>
         {picked !== null && (
-          <div className={`page-in mt-4 rounded-2xl p-4 text-sm ${ok ? 'bg-emerald-50' : 'bg-rose-50'}`}>
+          <div ref={resRef} className={`page-in mt-4 scroll-mb-28 rounded-2xl p-4 text-sm ${ok ? 'bg-emerald-50' : 'bg-rose-50'}`}>
             <b className={ok ? 'text-emerald-700' : 'text-rose-700'}>{ok ? `Acertou! −${hit?.n ?? 0} de vida nele${hit?.n === hitOf(0) ? ' (golpe rápido)' : ''}.` : 'Errou: ele te acertou.'}</b>
             {!ok && q.resolucao && <MathText text={q.resolucao} className="mt-2 whitespace-pre-wrap text-slate-700" />}
             {hp > 0 && lives > 0 && (
               <div className="mt-3">
-                <button onClick={next} className="inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2 font-bold text-white">
+                <button onClick={next} className="act-btn inline-flex items-center gap-2 rounded-xl px-5 py-2.5 font-display font-bold text-white" style={{ background: 'linear-gradient(145deg,#9b74ff,#5b2fd6)', boxShadow: '0 12px 20px -10px #5b2fd6' }}>
                   {i + 1 >= qs.length ? 'Ver resultado' : 'Próxima'} <ArrowRight size={16} />
                 </button>
               </div>

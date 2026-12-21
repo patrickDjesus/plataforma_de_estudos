@@ -76,12 +76,30 @@ const score = (me: DuelStats, past: DuelStats) => {
   return { wins, losses }
 }
 
-/** Esta semana até agora contra o mesmo trecho (dia e hora) da semana passada. */
+/** Desde esta semana o rival é a média das 3 semanas anteriores (folgar uma semana não deixa a seguinte fácil). */
+export const DUEL_AVG_SINCE = new Date(2026, 11, 21).getTime()
+export const DUEL_AVG_WEEKS = 3
+
+/** O rival: o mesmo trecho (`len` ms desde a segunda) da semana passada ou a média das 3 anteriores. */
+export function rivalStats(input: DuelInput, start: number, len: number): DuelStats {
+  if (start < DUEL_AVG_SINCE) {
+    const prev = addWeeks(start, -1)
+    return statsBetween(input, prev, prev + len)
+  }
+  const weeks = Array.from({ length: DUEL_AVG_WEEKS }, (_, k) => {
+    const w = addWeeks(start, -(k + 1))
+    return statsBetween(input, w, w + len)
+  })
+  const out = {} as DuelStats
+  for (const { id } of DUEL_METRICS) out[id] = Math.round(weeks.reduce((a, w) => a + w[id], 0) / weeks.length)
+  return out
+}
+
+/** Esta semana até agora contra o mesmo trecho (dia e hora) do rival. */
 export function duelNow(input: DuelInput, now = Date.now()): Duel {
   const start = weekStart(now)
-  const prev = addWeeks(start, -1)
   const me = statsBetween(input, start, now + 1)
-  const past = statsBetween(input, prev, prev + (now + 1 - start))
+  const past = rivalStats(input, start, now + 1 - start)
   return { me, past, ...score(me, past) }
 }
 
@@ -91,8 +109,7 @@ export function duelPrizes(input: DuelInput, now = Date.now(), since = DUEL_SINC
   const cur = weekStart(now)
   for (let w = weekStart(since); w < cur; w = addWeeks(w, 1)) {
     const end = addWeeks(w, 1)
-    const prev = addWeeks(w, -1)
-    const { wins, losses } = score(statsBetween(input, w, end), statsBetween(input, prev, w))
+    const { wins, losses } = score(statsBetween(input, w, end), rivalStats(input, w, end - w))
     if (duelWon(wins, losses)) out.push({ at: end, amount: DUEL_PRIZE })
   }
   return out

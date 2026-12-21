@@ -56,8 +56,11 @@ export const nextMonthStart = (month: string) => {
   const [y, m] = month.split('-').map(Number)
   return new Date(y, m, 1).getTime()
 }
+/** Questões extras (registradas à mão) rendem no máximo isto de rank por dia (desde v162). */
+export const EXTRA_DAY_CAP = 13
+export const EXTRA_CAP_SINCE = '2026-12-21'
 /** Prêmio em R$ pelo rank em que a temporada acabou (por tier: Ferro … Mestre). */
-export const SEASON_PRIZE = [0, 60, 120, 200, 320, 480, 700]
+export const SEASON_PRIZE = [0, 200, 400, 700, 1100, 1800, 3000]
 /** Temporadas pagam prêmio a partir deste mês (as antigas só aparecem no histórico). */
 export const SEASON_SINCE = '2026-12'
 export const seasonPrize = (pos: number) => SEASON_PRIZE[Math.min(SEASON_PRIZE.length - 1, Math.floor(pos / 3))]

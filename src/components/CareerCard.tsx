@@ -132,7 +132,7 @@ export function CareerCard({ track, color, themes, onGo }: { track: Track; color
             <span className="font-bold text-ink">Falta:</span>
             <span className="min-w-0 flex-1">{list.map((x) => x.text).join(' · ')}{c.pending ? ` · ${c.pending} ${c.pending === 1 ? 'entrega espera' : 'entregas esperam'} a nota do projeto` : ''}</span>
             {go && onGo && (
-              <button onClick={() => onGo(go)} className="rounded-lg px-2.5 py-1 text-xs font-bold text-white hover:brightness-110" style={{ background: color }}>
+              <button onClick={() => onGo(go)} className="act-btn inline-flex items-center rounded-xl px-3.5 py-1.5 font-display text-xs font-bold text-white" style={{ background: `linear-gradient(145deg, color-mix(in srgb, ${color} 70%, white), ${color})`, boxShadow: `0 10px 18px -10px ${color}` }}>
                 {go === 'empresa' ? 'Ir ao Empresarial' : 'Ir ao Treino'}
               </button>
             )}

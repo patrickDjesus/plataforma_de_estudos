@@ -56,6 +56,8 @@ export function applyCosmetics(equip: Record<string, string> = {}) {
   }
   if (equip.cursor) root.dataset.cursor = equip.cursor
   else delete root.dataset.cursor
+  if (equip.fundo) root.dataset.sitebg = equip.fundo
+  else delete root.dataset.sitebg
   if (equip.fonte && FONTS[equip.fonte]) {
     loadFont(equip.fonte)
     root.style.setProperty('--cm-font', fontStack(equip.fonte))

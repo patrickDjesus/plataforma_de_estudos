@@ -805,11 +805,15 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 .bg-dots { background-image: radial-gradient(color-mix(in srgb, var(--color-brand) 45%, #b9c1d2) 1.6px, transparent 2px); background-size: 22px 22px; }
 .bg-grid { background-image: linear-gradient(color-mix(in srgb, var(--color-brand) 18%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-brand) 18%, transparent) 1px, transparent 1px); background-size: 26px 26px; }
 .bg-waves { animation: bg-waves 18s linear infinite; }
+/* Com fundo da loja: os cartões ficam um pouco transparentes para o fundo aparecer de verdade */
+html[data-sitebg] .surface { background-color: rgb(255 255 255 / .78) !important; backdrop-filter: blur(5px); }
+/* O que cai passa por cima, mas fica fraquinho no meio (onde estão o texto e os editores) */
+.bg-front { -webkit-mask-image: linear-gradient(90deg, #000 0, #000 9%, rgba(0,0,0,.22) 22%, rgba(0,0,0,.22) 78%, #000 91%, #000 100%); mask-image: linear-gradient(90deg, #000 0, #000 9%, rgba(0,0,0,.22) 22%, rgba(0,0,0,.22) 78%, #000 91%, #000 100%); }
 @keyframes bg-waves { from { transform: translateX(0) } to { transform: translateX(-50%) } }
 .bg-bubble { background: radial-gradient(circle at 32% 30%, #fff 0 12%, color-mix(in srgb, var(--color-brand) 10%, transparent) 40%, color-mix(in srgb, var(--color-brand) 4%, transparent) 70%); border: 1px solid color-mix(in srgb, var(--color-brand) 16%, transparent); animation: bg-rise linear infinite; }
 @keyframes bg-rise { 0% { transform: translate(0, 0) } 50% { transform: translate(14px, calc(var(--fall) / 2)) } 100% { transform: translate(-6px, var(--fall)) } }
 .bg-snowsky { background: linear-gradient(#cfdff5, transparent 80%); }
-.bg-flake { background: #fff; box-shadow: 0 0 2px 1px rgba(110, 140, 200, .75); animation: bg-fall linear infinite; }
+.bg-flake { background: #fff; box-shadow: 0 0 0 1px rgba(110, 140, 200, .55), 0 0 4px 1px rgba(90, 120, 190, .7); animation: bg-fall linear infinite; }
 @keyframes bg-fall { 0% { transform: translate(0, -12px) } 100% { transform: translate(var(--dx), var(--fall)) } }
 .bg-aurora { opacity: .5; animation: bg-aurora 22s ease-in-out infinite alternate; }
 @keyframes bg-aurora { 0% { transform: translate(0, 0) scale(1) } 50% { transform: translate(8%, 6%) scale(1.15) } 100% { transform: translate(-6%, 10%) scale(.95) } }
@@ -984,6 +988,10 @@ html[data-cursor="cur-fogo"] .cm-editor .cm-cursor, .cur-demo[data-cur="cur-fogo
 .boss-idle { animation: boss-idle 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
 .boss-hurt { animation: boss-hurt .55s ease-out; }
 .boss-dmg { animation: boss-dmg 1s ease-out forwards; }
+.boss-flash { background: radial-gradient(ellipse at center, transparent 45%, rgba(225, 29, 72, .45)); animation: boss-flash .6s ease-out forwards; }
+@keyframes boss-flash { from { opacity: 1 } to { opacity: 0 } }
+.boss-tick { animation: boss-tick .5s ease-in-out infinite alternate; }
+@keyframes boss-tick { from { transform: scale(1) } to { transform: scale(1.18); color: #ff5d8f } }
 .heart-break { animation: heart-break .5s ease-out; }
 
 /* Inglês: avião atravessando a faixa e ondas do microfone */

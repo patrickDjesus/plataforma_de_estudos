@@ -105,6 +105,12 @@ export function deliveryPoints(o: { peso: number; level: ArcLevel; combo: number
 }
 
 export const turnoPay = (points: number) => Math.round(points / 5)
+/** Turno + Caso pagam no máximo isto por dia (depois só valem pontos e recorde): jogar não pode render mais que estudar. */
+export const ARCADE_DAY_CAP = 600
+export const capArcadePay = (amount: number, earnedToday: number) => Math.max(0, Math.min(amount, ARCADE_DAY_CAP - earnedToday))
+/** Quanto Turno e Caso já pagaram neste dia. */
+export const arcadeEarned = (turnos: { day: string; pay: number }[], casos: { day: string; pay: number }[], day: string) =>
+  [...turnos, ...casos].filter((r) => r.day === day).reduce((a, r) => a + r.pay, 0)
 
 export type TurnoRun = { at: number; day: string; level: ArcLevel; points: number; deliveries: number; bestCombo: number; pay: number; empresa: string }
 export const TURNO_KEY = 'sql-turnos'
@@ -134,18 +140,24 @@ Regras:
 Responda SOMENTE com JSON:
 {"titulo":"O caso do ...","setor":"","resumo":"","suspeitos":[{"nome":"","cargo":"","perfil":""}],"culpado":"","montagem":"","pistas":[{"pergunta":"","solucao":"","achado":"","dica":""}],"conclusao":""}`
 
-export type CasoProgress = { found: number[]; hints: number[]; wrongAccuse: string[]; notes: string; ms: number; done?: 'resolvido' | 'perdido' }
+export type CasoProgress = { found: number[]; hints: number[]; wrongAccuse: string[]; notes: string; ms: number; done?: 'resolvido' | 'perdido'; pay?: number }
 export const CASO_PAY = 240
 /** Cada dica e cada acusação errada somam tempo; a nota só olha o tempo. */
 export const CASO_HINT_MS = 3 * 60_000
 export const CASO_WRONG_MS = 5 * 60_000
 export const casoTime = (p: Pick<CasoProgress, 'ms' | 'hints' | 'wrongAccuse'>) => p.ms + p.hints.length * CASO_HINT_MS + p.wrongAccuse.length * CASO_WRONG_MS
 
-/** Nota do caso (40–100) só pelo tempo: até 12 min vale 100, cai até 40 em 45 min. */
-export function casoScore(p: Pick<CasoProgress, 'ms' | 'hints' | 'wrongAccuse'>): number {
+/** Acusar só depois de achar pistas: sem isso dava para chutar e ganhar nota 100 em segundos. */
+export const MIN_PISTAS = 3
+/**
+ * Nota do caso pelo tempo (até 12 min vale 100, cai até 40 em 45 min) menos 10 por pista
+ * que ficou sem achar (`total` = pistas do caso; sem ele, só o tempo).
+ */
+export function casoScore(p: Pick<CasoProgress, 'ms' | 'hints' | 'wrongAccuse'> & { found?: number[] }, total?: number): number {
   const min = casoTime(p) / 60_000
-  if (min <= 12) return 100
-  return Math.max(40, Math.round(100 - ((min - 12) / 33) * 60))
+  const time = min <= 12 ? 100 : Math.max(40, Math.round(100 - ((min - 12) / 33) * 60))
+  const missing = total ? Math.max(0, total - (p.found?.length ?? 0)) : 0
+  return Math.max(10, time - missing * 10)
 }
 export const casoPayFor = (level: ArcLevel, score: number) => Math.round(CASO_PAY * ARC_LEVELS[level].mult * (score / 100))
 export const MAX_ACCUSE = 2

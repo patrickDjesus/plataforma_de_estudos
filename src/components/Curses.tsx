@@ -141,7 +141,7 @@ export function CurseOdds({ track, heat }: { track: CurseTrack; heat: number }) 
   const counts = [1, 2, 3, 4].map((n) => ({ n, p: atLeast(lv, n) })).filter((x) => x.p > 0.004)
   const rar = rarityOdds(track, lv)
   return (
-    <div className="mt-3 rounded-2xl bg-[#160a14] px-3 py-2.5 text-white">
+    <div className="mt-3 min-w-0 max-w-full rounded-2xl bg-[#160a14] px-3 py-2.5 text-white">
       <div className="flex items-center gap-2">
         <span className="flex shrink-0">
           {[0, 1].map((i) => (
@@ -151,7 +151,7 @@ export function CurseOdds({ track, heat }: { track: CurseTrack; heat: number }) 
           ))}
         </span>
         <span className="min-w-0 flex-1 text-[11px] font-extrabold tracking-wider text-[#fca5a5] uppercase">Cartas de maldição</span>
-        <button onClick={() => setShow((v) => !v)} className="shrink-0 text-[11px] font-bold text-white/60 hover:text-white">
+        <button onClick={() => setShow((v) => !v)} className="act-btn shrink-0 rounded-lg border border-white/15 bg-white/[.08] px-2 py-0.5 text-[11px] font-bold text-white/80 hover:text-white">
           {show ? <X size={14} /> : 'Ver cartas'}
         </button>
       </div>
@@ -176,11 +176,11 @@ export function CurseOdds({ track, heat }: { track: CurseTrack; heat: number }) 
         ))}
       </div>
       {show && (
-        <div className="thin-scroll mt-3 flex gap-2 overflow-x-auto pb-1">
+        <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] justify-items-center gap-2 pb-1">
           {Object.values(CURSE)
             .filter((c) => c.tracks.includes(track))
             .map((c) => (
-              <div key={c.id} className={`shrink-0 ${lv < c.minHeat ? 'opacity-35 grayscale' : ''}`} title={lv < c.minHeat ? `Sai a partir do nível ${c.minHeat}` : undefined}>
+              <div key={c.id} className={`${lv < c.minHeat ? 'opacity-35 grayscale' : ''}`} title={lv < c.minHeat ? `Sai a partir do nível ${c.minHeat}` : undefined}>
                 <CurseCard id={c.id} w={112} />
               </div>
             ))}

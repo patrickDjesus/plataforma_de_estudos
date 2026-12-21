@@ -35,7 +35,7 @@ export async function loadDuty(now = new Date()): Promise<Duty> {
   const office = projects.flatMap((p) => p.tasks.flatMap((t) => (t.log ?? []).filter((l) => l.t === 'revisao' && l.ok).map((l) => l.at)))
   const { codeAt, sqlAt } = dutySolves(code, sql)
   const today = toISODate(now)
-  return computeDuty({ codeAt: [...codeAt, ...office], sqlAt: [...sqlAt, ...sqlOffice], questionsToday: stats.byDay.get(today) ?? 0, ...(today >= ENGLISH_DUTY_SINCE ? { english } : {}) }, now)
+  return computeDuty({ codeAt: [...codeAt, ...office], sqlAt: [...sqlAt, ...sqlOffice], questionsToday: stats.dutyByDay.get(today) ?? 0, ...(today >= ENGLISH_DUTY_SINCE ? { english } : {}) }, now)
 }
 
 export function useDuty(): Duty | undefined {
@@ -49,7 +49,7 @@ export async function loadDutyDays(): Promise<Set<string>> {
   const solves = dutySolves(code, sql)
   const codeDays = new Set([...solves.codeAt.map(day), ...projects.flatMap((p) => p.tasks.flatMap((t) => (t.log ?? []).filter((l) => l.t === 'revisao' && l.ok).map((l) => day(l.at))))])
   const sqlDays = new Set([...solves.sqlAt.map(day), ...sqlProjects.flatMap((p) => p.tasks.filter((t) => t.doneAt).map((t) => day(t.doneAt!)))])
-  return new Set([...codeDays].filter((d) => sqlDays.has(d) && (stats.byDay.get(d) ?? 0) >= DUTY_QUESTIONS && (d < ENGLISH_DUTY_SINCE || englishDays.has(d))))
+  return new Set([...codeDays].filter((d) => sqlDays.has(d) && (stats.dutyByDay.get(d) ?? 0) >= DUTY_QUESTIONS && (d < ENGLISH_DUTY_SINCE || englishDays.has(d))))
 }
 
 export function useDutyDays(): Set<string> {

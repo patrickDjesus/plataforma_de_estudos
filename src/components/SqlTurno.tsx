@@ -3,7 +3,7 @@ import { Coffee, Eye, Flag, Flame, Heart, Lightbulb, Pause, Play, Shield, Sparkl
 import { AIError } from '../lib/ai'
 import { checkSql, type Verdict } from '../lib/sqlEngine'
 import { buildTurno } from '../lib/sqlArcadeBuild'
-import { ARC_LEVELS, PERKS, START_MODS, TURNO_KEY, applyPerk, arrivalMs, comboMult, deadlineMs, deliveryPoints, drawPerks, turnoPay, turnoRecord, type ArcLevel, type PerkId, type TurnoCompany, type TurnoMods, type TurnoPedido, type TurnoRun } from '../lib/sqlArcade'
+import { ARCADE_DAY_CAP, ARC_LEVELS, CASO_KEY, PERKS, arcadeEarned, capArcadePay, START_MODS, TURNO_KEY, applyPerk, arrivalMs, comboMult, deadlineMs, deliveryPoints, drawPerks, turnoPay, turnoRecord, type ArcLevel, type PerkId, type TurnoCompany, type TurnoMods, type TurnoPedido, type TurnoRun } from '../lib/sqlArcade'
 import { getKV, setKV, useKV } from '../db/kv'
 import { toISODate } from '../lib/dates'
 import { brl } from '../lib/wallet'
@@ -99,8 +99,10 @@ export function SqlTurno({ onBack }: { onBack: () => void }) {
         <TurnoGame
           level={level}
           start={start}
-          onEnd={async (r) => {
+          onEnd={async (raw) => {
             const list = await getKV<TurnoRun[]>(TURNO_KEY, [])
+            const casos = await getKV<{ day: string; pay: number }[]>(CASO_KEY, [])
+            const r = { ...raw, pay: capArcadePay(raw.pay, arcadeEarned(list, casos, raw.day)) }
             await setKV(TURNO_KEY, [...list, r].slice(-200))
             setResult(r)
             setPhase('end')
@@ -531,11 +533,12 @@ function TurnoEnd({ run, best, onAgain, onBack }: { run: TurnoRun; best: number;
           </div>
         ))}
       </div>
+      {run.pay < turnoPay(run.points) && <p className="mt-3 text-[12.5px] font-semibold text-white/75">Teto do dia nos jogos: {brl(ARCADE_DAY_CAP)}. Os pontos e o recorde contam igual.</p>}
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         <ArcBtn from="#fde047" to="#f59e0b" dark size="lg" onClick={onAgain}>
           <Play size={16} fill="currentColor" /> Mais um turno
         </ArcBtn>
-        <button onClick={onBack} className="rounded-2xl border border-white/30 bg-white/10 px-5 py-3 font-display font-bold hover:bg-white/20">
+        <button onClick={onBack} className="act-btn rounded-2xl border border-white/30 bg-white/10 px-5 py-3 font-display font-bold hover:bg-white/20">
           Voltar
         </button>
       </div>

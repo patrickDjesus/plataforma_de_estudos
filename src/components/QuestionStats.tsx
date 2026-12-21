@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { EXTRA_CAP_SINCE } from '../lib/rank'
 import { ArrowRight, ListChecks } from 'lucide-react'
 import { db } from '../db/db'
 import { useSubjectMap } from '../db/hooks'
@@ -40,16 +41,19 @@ export interface QuestionStats {
   weeks: { weekId: string; done: number }[]
   /** Questões por dia (YYYY-MM-DD). */
   byDay: Map<string, number>
+  /** O que vale para o obrigatório: sem as extras registradas à mão (desde EXTRA_CAP_SINCE). */
+  dutyByDay: Map<string, number>
 }
 
 export async function loadQuestionStats(now = new Date()): Promise<QuestionStats> {
   const [blocks, challenges, practice] = await Promise.all([db.blocks.filter((b) => (b.questions ?? 0) > 0).toArray(), db.challenges.toArray(), db.practice.toArray()])
-  const s: QuestionStats = { total: empty(), manual: empty(), extra: empty(), rush: empty(), simulado: empty(), app: empty(), week: empty(), bySubject: new Map(), weeks: [], byDay: new Map() }
+  const s: QuestionStats = { total: empty(), manual: empty(), extra: empty(), rush: empty(), simulado: empty(), app: empty(), week: empty(), bySubject: new Map(), weeks: [], byDay: new Map(), dutyByDay: new Map() }
   const thisWeek = weekIdOf(now)
   const weekIds = Array.from({ length: 8 }, (_, i) => addDays(thisWeek, (i - 7) * 7))
   const perWeek = new Map(weekIds.map((w) => [w, 0]))
   const put = (subjectId: string | undefined, weekId: string, b: Bucket, src: 'manual' | 'extra' | 'rush' | 'simulado' | 'app', day?: string) => {
     if (day) s.byDay.set(day, (s.byDay.get(day) ?? 0) + b.done)
+    if (day && !(src === 'extra' && day >= EXTRA_CAP_SINCE)) s.dutyByDay.set(day, (s.dutyByDay.get(day) ?? 0) + b.done)
     add(s.total, b)
     add(s[src], b)
     if (weekId === thisWeek) add(s.week, b)

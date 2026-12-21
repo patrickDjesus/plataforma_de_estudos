@@ -12,6 +12,7 @@ import { Card } from '../components/ui'
 import { askConfirm } from '../components/confirm'
 import { QuestionsStrip } from '../components/QuestionStats'
 import { showMascot } from '../lib/mascotBus'
+import { EXTRA_DAY_CAP } from '../lib/rank'
 
 const QUICK = [5, 10, 15, 20, 30, 50]
 
@@ -56,8 +57,8 @@ export function ExtraQuestions() {
     setNote('')
     showMascot({
       pose: 'comemorando',
-      title: `${count} ${count === 1 ? 'questão registrada' : 'questões registradas'}! 📝`,
-      text: `${withCorrect && count ? `${Math.round((correct / count) * 100)}% de acerto. ` : ''}Já entrou no seu total de questões${subject ? ` de ${subject.name}` : ''} e no rank.`,
+      title: `${count} ${count === 1 ? 'questão registrada' : 'questões registradas'}!`,
+      text: `${withCorrect && count ? `${Math.round((correct / count) * 100)}% de acerto. ` : ''}Já entrou no seu total de questões${subject ? ` de ${subject.name}` : ''}. No rank, extras valem até ${EXTRA_DAY_CAP} pontos por dia e não fecham o obrigatório.`,
       autoHideMs: 6000,
     })
   }
@@ -153,7 +154,6 @@ export function ExtraQuestions() {
                     </button>
                   ))}
                 </div>
-                <input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="mt-1.5 w-full rounded-xl border border-line px-3 py-2 text-sm outline-none focus:border-brand" />
               </label>
               <label className="block">
                 <span className="mb-1.5 block text-sm font-bold">De onde? (opcional)</span>

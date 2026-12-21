@@ -3,8 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, CalendarClock, Clock, Home as HomeIcon, Lock, PiggyBank, Receipt, Sparkles, Store, X } from 'lucide-react'
 import { db } from '../db/db'
 import { useDutyDays } from '../db/daily'
-import { BILLS, HOME_NAMES, ITEM, SHOP, brl, folgaThisWeek, type ShopItem, type OutfitSlot, type Payslip, type Wallet } from '../lib/wallet'
-import { BOX_PRICE, COLLECTIBLE, boxOdds, fmtOdds, EQUIP_DEFAULT, RARITY, RARITY_ORDER, SEASONS, SETS, dailyShop, onSaleToday, priceToday, resalePrice, seasonOf, type EquipSlot, type Rarity, type ShopSet } from '../lib/shopCatalog'
+import { BILLS, HOME_NAMES, HOME_RATE, savingsRate, ITEM, SHOP, brl, folgaThisWeek, type ShopItem, type OutfitSlot, type Payslip, type Wallet } from '../lib/wallet'
+import { BOX_PITY, BOX_PRICE, COLLECTIBLE, boxDry, boxOdds, fmtOdds, EQUIP_DEFAULT, RARITY, RARITY_ORDER, SEASONS, SETS, dailyShop, onSaleToday, priceToday, resalePrice, seasonOf, type EquipSlot, type Rarity, type ShopSet } from '../lib/shopCatalog'
 import { dutyStreak } from '../lib/dailyDuty'
 import { themeById } from '../lib/editorThemes'
 import { toISODate } from '../lib/dates'
@@ -402,7 +402,7 @@ export function CarteiraPage() {
     const inSet = SETS.find((s) => s.items.includes(it.id))
     const prizeOf = SETS.find((s) => s.reward === it.id)
     const lines = [
-      it.cat === 'casa' ? `Contas: ${BILLS[it.level!] ? `${brl(BILLS[it.level!])} por semana com entrega` : 'nenhuma'}` : '',
+      it.cat === 'casa' ? `Poupança rende ${(HOME_RATE[it.level!] * 100).toLocaleString('pt-BR')}% por sexta · contas: ${BILLS[it.level!] ? `${brl(BILLS[it.level!])} por semana` : 'nenhuma'}` : '',
       it.note && it.note !== '__sell' ? it.note : '',
       it.id === 'planta-viva' ? `Hoje: ${PLANT_STAGE_NAME[plant].toLowerCase()} (sequência de ${streak} ${streak === 1 ? 'dia' : 'dias'})` : '',
       it.limited && !w.owned.has(it.id) ? 'Exclusivo: só aparece na Vitrine do dia ou na Caixa surpresa.' : '',
@@ -545,8 +545,8 @@ export function CarteiraPage() {
               </button>
             }
           />
-          <Savings savings={w.savings} saldo={w.saldo} />
-          <Stat icon={<HomeIcon size={20} className="text-[#7a5200]" />} label={HOME_NAMES[w.home]} value={BILLS[w.home] ? `${brl(BILLS[w.home])}/semana` : 'Sem contas'} sub={BILLS[w.home] ? 'Só em semana com entrega' : undefined} />
+          <Savings savings={w.savings} saldo={w.saldo} home={w.home} />
+          <Stat icon={<HomeIcon size={20} className="text-[#7a5200]" />} label={HOME_NAMES[w.home]} value={BILLS[w.home] ? `${brl(BILLS[w.home])}/semana` : 'Sem contas'} sub={BILLS[w.home] ? `Poupança rende ${(HOME_RATE[w.home] * 100).toLocaleString('pt-BR')}%` : undefined} />
         </div>
       </div>
 
@@ -702,6 +702,7 @@ function Vitrine({
   }
   const canBox = w.saldo >= BOX_PRICE && !boxDone
   const [odds, setOdds] = useState(false)
+  const dry = useLiveQuery(async () => boxDry((await db.wallet.toArray()).filter((e) => e.item === 'caixa' && e.ref).sort((a, b) => a.at - b.at).map((e) => e.ref!)), [], 0)
   return (
     <Card className="!p-4 sm:!p-5">
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -742,6 +743,9 @@ function Vitrine({
                   </div>
                 </div>
               ))}
+              <div className="mt-2 border-t border-white/10 pt-2 text-[11.5px] font-bold text-[#fcd34d]">
+                {dry >= BOX_PITY - 1 ? 'A próxima é épica ou melhor!' : `Épico garantido em ${BOX_PITY - dry} caixas`}
+              </div>
             </div>
           )}
         </div>
@@ -856,7 +860,7 @@ function Stat({ icon, label, value, sub, tone = 'text-ink', big, extra }: { icon
   )
 }
 
-function Savings({ savings, saldo }: { savings: number; saldo: number }) {
+function Savings({ savings, saldo, home }: { savings: number; saldo: number; home: number }) {
   const [open, setOpen] = useState<'' | 'deposito' | 'saque'>('')
   const [v, setV] = useState('')
   const max = open === 'deposito' ? saldo : savings
@@ -865,7 +869,7 @@ function Savings({ savings, saldo }: { savings: number; saldo: number }) {
     <div className="bg-white px-5 py-4">
       <div className="flex items-center gap-2 text-xs font-bold text-muted">
         <PiggyBank size={20} className="text-[#d0568a]" />
-        Poupança · rende 1% na sexta
+        Poupança · rende {(savingsRate(home, Date.now() + 7 * 864e5) * 100).toLocaleString('pt-BR')}% na sexta
       </div>
       {open ? (
         <div className="mt-1.5 flex items-center gap-1.5">
@@ -884,7 +888,8 @@ function Savings({ savings, saldo }: { savings: number; saldo: number }) {
               setOpen('')
               setV('')
             }}
-            className="h-9 rounded-xl bg-ink px-3 text-xs font-bold text-white disabled:opacity-40"
+            className="act-btn h-9 rounded-xl px-3.5 font-display text-xs font-bold text-white disabled:opacity-40"
+            style={{ background: 'linear-gradient(145deg,#f472b6,#b23c72)', boxShadow: '0 10px 18px -10px #b23c72' }}
           >
             {open === 'deposito' ? 'Guardar' : 'Sacar'}
           </button>
@@ -896,10 +901,10 @@ function Savings({ savings, saldo }: { savings: number; saldo: number }) {
         <div className="mt-1 flex items-center gap-2">
           <span className="font-display text-xl font-extrabold text-[#b23c72] tabular-nums">{brl(savings)}</span>
           <span className="ml-auto flex gap-1">
-            <button onClick={() => setOpen('deposito')} disabled={saldo < 1} className="rounded-lg bg-[#fdeaf2] px-2.5 py-1 text-xs font-bold text-[#b23c72] disabled:opacity-40">
+            <button onClick={() => setOpen('deposito')} disabled={saldo < 1} className="act-btn inline-flex items-center rounded-xl px-3 py-1.5 font-display text-xs font-bold text-white disabled:opacity-40" style={{ background: 'linear-gradient(145deg,#f472b6,#b23c72)', boxShadow: '0 10px 18px -10px #b23c72' }}>
               Guardar
             </button>
-            <button onClick={() => setOpen('saque')} disabled={savings < 1} className="rounded-lg bg-[#f3f4f7] px-2.5 py-1 text-xs font-bold text-slate-600 disabled:opacity-40">
+            <button onClick={() => setOpen('saque')} disabled={savings < 1} className="act-btn inline-flex items-center rounded-xl px-3 py-1.5 font-display text-xs font-bold text-white disabled:opacity-40" style={{ background: 'linear-gradient(145deg,#94a3b8,#475569)', boxShadow: '0 10px 18px -10px #475569' }}>
               Sacar
             </button>
           </span>

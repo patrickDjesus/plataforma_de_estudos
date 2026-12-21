@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COLLECTIBLE, ITEM, LIMITED, SETS, SHOP, dailyShop, drawBox, onSaleToday, priceToday, resalePrice, seasonOf, seeded } from './shopCatalog'
+import { BOX_PITY, COLLECTIBLE, ITEM, LIMITED, SETS, SHOP, boxDry, dailyShop, drawBox, onSaleToday, priceToday, resalePrice, seasonOf, seeded } from './shopCatalog'
 import { computeWallet } from './wallet'
 import { EDITOR_THEMES } from './editorThemes'
 import { ACCENTS } from './cosmetics'
@@ -115,5 +115,20 @@ describe('época, conjuntos e brechó', () => {
   it('venda de item que não tem não mexe no saldo', () => {
     const w = computeWallet([{ at: 1, amount: 500, kind: 'treino' }], [{ id: 'v', at: Date.UTC(2026, 0, 20), kind: 'venda', amount: 999, item: 'coroa' }], Date.UTC(2026, 0, 30))
     expect(w.saldo).toBe(500)
+  })
+})
+
+describe('caixa surpresa: garantia (v162)', () => {
+  it('conta caixas seguidas sem épico e garante na 10ª', () => {
+    const comum = COLLECTIBLE.filter((i) => i.rarity === 'comum').map((i) => i.id)
+    const epico = COLLECTIBLE.find((i) => i.rarity === 'epico')!.id
+    expect(boxDry([epico, ...comum.slice(0, 3)])).toBe(3)
+    expect(boxDry([...comum.slice(0, 3), epico])).toBe(0)
+    // sorte sempre "comum" (rand baixo cai no 1º peso) vira épico/lendário com a garantia
+    for (let k = 0; k < 20; k++) {
+      const id = drawBox(new Set(), () => 0.01, BOX_PITY - 1)!
+      expect(['epico', 'lendario']).toContain(ITEM[id].rarity)
+    }
+    expect(ITEM[drawBox(new Set(), () => 0.01, 0)!].rarity).toBe('comum')
   })
 })

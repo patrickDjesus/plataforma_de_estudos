@@ -856,16 +856,16 @@ export function SiteBg({ id, contained = false }: { id?: string; contained?: boo
   if (!id) return null
   const box = contained ? 'absolute inset-0 overflow-hidden' : 'pointer-events-none fixed inset-0 -z-10 overflow-hidden'
   /** O que cai (neve, pétalas, bolhas) passa por cima das páginas, abaixo do topo e das janelas. */
-  const front = contained ? box : 'pointer-events-none fixed inset-0 z-30 overflow-hidden'
+  const front = contained ? box : 'bg-front pointer-events-none fixed inset-0 z-30 overflow-hidden'
   const fall = contained ? '170px' : '112vh'
   if (id === 'fundo-pontos') return <div aria-hidden="true" className={`${box} bg-dots`} />
   if (id === 'fundo-caderno') return <div aria-hidden="true" className={`${box} bg-grid`} />
   if (id === 'fundo-ondas')
     return (
       <div aria-hidden="true" className={box}>
-        <svg className="bg-waves absolute bottom-0 left-0 h-[34%] w-[200%]" viewBox="0 0 800 100" preserveAspectRatio="none">
+        <svg className="bg-waves absolute bottom-0 left-0 h-[48%] w-[200%]" viewBox="0 0 800 100" preserveAspectRatio="none">
           {[0, 1, 2].map((i) => (
-            <path key={i} d={`M0 ${40 + i * 18} Q100 ${20 + i * 18} 200 ${40 + i * 18} T400 ${40 + i * 18} T600 ${40 + i * 18} T800 ${40 + i * 18} L800 100 L0 100 Z`} fill="var(--color-brand)" opacity={0.12 + i * 0.06} />
+            <path key={i} d={`M0 ${30 + i * 20} Q100 ${8 + i * 20} 200 ${30 + i * 20} T400 ${30 + i * 20} T600 ${30 + i * 20} T800 ${30 + i * 20} L800 100 L0 100 Z`} fill="var(--color-brand)" opacity={0.18 + i * 0.09} />
           ))}
         </svg>
       </div>
@@ -885,7 +885,7 @@ export function SiteBg({ id, contained = false }: { id?: string; contained?: boo
         {!contained && <div aria-hidden="true" className={`${box} bg-snowsky`} />}
         <div aria-hidden="true" className={contained ? `${box} bg-snowsky` : front}>
           {Array.from({ length: contained ? 18 : 44 }, (_, i) => {
-            const s = 3 + n01(i, 1) * (contained ? 4 : 6)
+            const s = (contained ? 5 : 3) + n01(i, 1) * (contained ? 5 : 6)
             return <span key={i} className="bg-flake absolute top-0 rounded-full" style={{ width: s, height: s, left: `${n01(i, 2) * 100}%`, animationDuration: `${8 + n01(i, 3) * 12}s`, animationDelay: `${-n01(i, 4) * 20}s`, ['--fall' as string]: fall, ['--dx' as string]: `${(n01(i, 5) - 0.5) * 80}px` }} />
           })}
         </div>

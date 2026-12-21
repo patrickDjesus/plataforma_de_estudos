@@ -15,7 +15,7 @@ export const RATE: Record<Role, number> = { Estagiário: 60, Júnior: 110, 'Jún
 export const SAVINGS_RATE = 0.01
 export const CLEAN_STREAK = 5
 
-export type EarnKind = 'treino' | 'pipeline' | 'desafio_sql' | 'empresarial' | 'projeto' | 'sequencia' | 'promocao' | 'temporada' | 'chefao' | 'duelo' | 'turno' | 'caso' | 'auditoria'
+export type EarnKind = 'treino' | 'pipeline' | 'desafio_sql' | 'empresarial' | 'projeto' | 'sequencia' | 'promocao' | 'temporada' | 'chefao' | 'duelo' | 'turno' | 'caso' | 'auditoria' | 'obrigatorio' | 'ingles'
 export const EARN_LABEL: Record<EarnKind, string> = {
   treino: 'Treino de código',
   pipeline: 'Pipelines',
@@ -30,10 +30,24 @@ export const EARN_LABEL: Record<EarnKind, string> = {
   turno: 'Turno ao vivo (SQL)',
   caso: 'Casos SQL resolvidos',
   auditoria: 'Auditoria da semana',
+  obrigatorio: 'Obrigatório do dia fechado',
+  ingles: 'Treinos de inglês',
 }
 
 /** Prêmios que não vêm das entregas (temporada do rank, chefão, duelo): já calculados fora. */
-export type Prize = { at: number; amount: number; kind: 'temporada' | 'chefao' | 'duelo' | 'turno' | 'caso' | 'auditoria' }
+export type Prize = { at: number; amount: number; kind: 'temporada' | 'chefao' | 'duelo' | 'turno' | 'caso' | 'auditoria' | 'obrigatorio' | 'ingles' }
+
+/** Estudo do dia a dia também paga (desde v162): obrigatório fechado e rodadas do treino de inglês (até 3/dia). */
+export const DUTY_PAY = 50
+export const ENGLISH_PAY = 20
+export const STUDY_PAY_SINCE = '2026-12-21'
+const dayAt = (iso: string, min: number) => new Date(iso + 'T00:00:00').getTime() + min * 60000
+export function studyPrizes(dutyDays: Iterable<string>, enRounds: { id: string; rounds: number }[]): Prize[] {
+  const out: Prize[] = []
+  for (const d of dutyDays) if (d >= STUDY_PAY_SINCE) out.push({ at: dayAt(d, 23 * 60 + 50), amount: DUTY_PAY, kind: 'obrigatorio' })
+  for (const r of enRounds) if (r.id >= STUDY_PAY_SINCE && r.rounds > 0) out.push({ at: dayAt(r.id, 21 * 60), amount: ENGLISH_PAY * Math.min(3, r.rounds), kind: 'ingles' })
+  return out
+}
 
 export interface Earning {
   at: number
@@ -102,6 +116,10 @@ export { ITEM, SHOP, type ShopCat, type ShopItem, type OutfitSlot } from './shop
 export const HOME_NAMES = ['Quarto na casa da família', 'Quitinete', 'Apartamento', 'Apê com varanda', 'Casa com quintal']
 /** Aluguel, luz e internet por semana trabalhada, por casa. */
 export const BILLS = [0, 120, 260, 480, 760]
+/** Rendimento da poupança por casa (v162): casa melhor rende mais. Vale das sextas a partir de HOME_RATE_SINCE. */
+export const HOME_RATE = [0.01, 0.015, 0.02, 0.025, 0.03]
+export const HOME_RATE_SINCE = new Date(2026, 11, 25).getTime()
+export const savingsRate = (home: number, at = Date.now()) => (at >= HOME_RATE_SINCE ? (HOME_RATE[home] ?? SAVINGS_RATE) : SAVINGS_RATE)
 
 /* ---------------- Pagamento de sexta ---------------- */
 
@@ -185,11 +203,12 @@ export function computeWallet(earnings: Earning[], events: WalletEvent[], now = 
     }
     else if (ev.t === 'sexta') {
       const gross = week.reduce((a, e) => a + e.amount, 0)
-      const interest = Math.floor(savings * SAVINGS_RATE)
+      const interest = Math.floor(savings * savingsRate(home, ev.at))
       savings += interest
-      const bills = gross > 0 ? Math.min(saldo, BILLS[home] ?? 0) : 0
+      // Desde HOME_RATE_SINCE as contas vêm toda sexta (antes: só em semana com entrega)
+      const bills = gross > 0 || ev.at >= HOME_RATE_SINCE ? Math.min(saldo, BILLS[home] ?? 0) : 0
       saldo -= bills
-      if (gross || interest) payslips.push({ at: ev.at, lines: group(week), gross, interest, bills, home, net: gross + interest - bills })
+      if (gross || interest || bills) payslips.push({ at: ev.at, lines: group(week), gross, interest, bills, home, net: gross + interest - bills })
       week = []
     } else {
       const w = ev.w

@@ -385,12 +385,25 @@ export function boxOdds(owned: Set<string>): [Rarity, number][] {
 export const fmtOdds = (p: number) => (p >= 10 ? Math.round(p) : Math.round(p * 10) / 10).toString().replace('.', ',') + '%'
 
 /** Sorteia um item que você ainda não tem (pode vir exclusivo). null = coleção completa. */
-export function drawBox(owned: Set<string>, rand: () => number = Math.random): string | null {
+/** Garantia: a cada PITY caixas sem épico ou lendário, a próxima é épica ou melhor. */
+export const BOX_PITY = 10
+/** Quantas caixas seguidas (das mais novas para trás) saíram sem épico ou lendário. */
+export function boxDry(boxItems: string[]): number {
+  let n = 0
+  for (const id of [...boxItems].reverse()) {
+    const r = ITEM[id]?.rarity
+    if (r === 'epico' || r === 'lendario') break
+    n++
+  }
+  return n
+}
+export function drawBox(owned: Set<string>, rand: () => number = Math.random, dry = 0): string | null {
   const left = COLLECTIBLE.filter((it) => !owned.has(it.id) && !it.season && !it.secret)
   if (!left.length) return null
+  const pity = dry >= BOX_PITY - 1 && left.some((it) => it.rarity === 'epico' || it.rarity === 'lendario')
   const want = pickWeighted(
     rand,
-    BOX_WEIGHTS.filter(([rr]) => left.some((it) => it.rarity === rr)),
+    BOX_WEIGHTS.filter(([rr]) => left.some((it) => it.rarity === rr) && (!pity || rr === 'epico' || rr === 'lendario')),
   )
   const pool = left.filter((it) => it.rarity === want)
   return pool[Math.floor(rand() * pool.length)].id

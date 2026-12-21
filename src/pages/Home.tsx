@@ -145,12 +145,12 @@ export function HomePage() {
       </Card>
 
       {subjects.size > 0 && ![...subjects.values()].some((s) => s.areaId === 'faculdade') && (
-        <Card className="hidden flex-wrap items-center gap-3 border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 sm:flex">
+        <Card className="flex flex-wrap items-center gap-3 border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:px-5">
           <Capybara pose="pensando" size={44} />
           <span className="min-w-0 flex-1">
             <b>A Faculdade está sem matérias.</b> Cadastre as do semestre para o planejador reservar os 2/3 do tempo e a semana temática ter um tema de Faculdade.
           </span>
-          <button onClick={() => navigate('/materias')} className="rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-600">
+          <button onClick={() => navigate('/materias')} className="act-btn inline-flex items-center rounded-xl px-3.5 py-2 font-display text-xs font-bold text-white" style={{ background: 'linear-gradient(145deg,#fbbf24,#d97706)', boxShadow: '0 10px 18px -10px #d97706' }}>
             Cadastrar matérias
           </button>
         </Card>
