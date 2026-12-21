@@ -24,7 +24,7 @@ describe('parseReviewQ', () => {
   const b = questionOf({ ...base, question: 'Q', yourAnswer: '', correctAnswer: 'x' })
   it('aceita questão válida', () => {
     const q = parseReviewQ('{"enunciado":"E","alternativas":["a","b","c","d","e"],"correta":3,"erros":["","","","",""],"resolucao":"1. a\\n2. b","ideia":"i"}', b)
-    expect(q?.correta).toBe(3)
+    expect(q?.alternativas[q.correta!]).toBe('d')
     expect(stepsOf(q!.resolucao)).toEqual(['a', 'b'])
   })
   it('recusa índice inválido', () => {

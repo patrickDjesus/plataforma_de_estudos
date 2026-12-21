@@ -2,6 +2,7 @@
  * Inglês: nível (A1 → C1), conferência local das respostas, nivelamento, temas e textos para a IA.
  * Foco em produzir: você pensa em português e diz em inglês, com correção na hora.
  */
+import { shuffleAlts } from './shuffleAlts'
 import type { EnDay, EnError, EnLog, EnSound, ReviewRating } from '../db/types'
 import { fromISODate, weekIdOf } from './dates'
 
@@ -1335,6 +1336,10 @@ export function parseBossEnglish(x: unknown, n: number): BossEnQ[] {
     })
     .filter((q) => q.enunciado && q.alternativas.length === 4 && Number.isInteger(q.correta) && q.correta >= 0 && q.correta < 4)
     .slice(0, n)
+    .map((q) => {
+      const r = shuffleAlts({ alternativas: q.alternativas, correta: q.correta, resolucao: q.explicacao })
+      return { ...q, alternativas: r.alternativas, correta: r.correta ?? q.correta, explicacao: r.resolucao ?? q.explicacao }
+    })
 }
 
 /* ---------------- Cidade que acende (faixa do topo) ---------------- */

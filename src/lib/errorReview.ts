@@ -1,3 +1,4 @@
+import { shuffleAlts } from './shuffleAlts'
 import type { ErrorEntry, StoredQ } from '../db/types'
 import { RULES, parseLoose, rawList, type RushQ } from './rush'
 
@@ -97,7 +98,7 @@ export function parseReviewQ(text: string, base: StoredQ): StoredQ | null {
   const ci = Number(x.correta)
   if (alts.length < 4 || !Number.isInteger(ci) || ci < 0 || ci >= alts.length) return null
   const erros = Array.isArray(x.erros) ? x.erros.map(String) : []
-  return {
+  return shuffleAlts<StoredQ>({
     enunciado: String(x.enunciado).trim(),
     alternativas: alts,
     correta: ci,
@@ -109,7 +110,7 @@ export function parseReviewQ(text: string, base: StoredQ): StoredQ | null {
     conceito: base.conceito,
     topico: base.topico,
     dificuldade: base.dificuldade,
-  }
+  })
 }
 
 /** Resolução em passos (sem a numeração que a IA às vezes escreve). */

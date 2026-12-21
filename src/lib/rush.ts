@@ -1,3 +1,4 @@
+import { shuffleAlts } from './shuffleAlts'
 /**
  * Motor do Rush de questões: fila adaptativa (dificuldade 0–10), chefões, combo,
  * itens, missões e revisões que voltam na fila depois de um erro.
@@ -599,7 +600,7 @@ export function normQ(S: RushState, x: Record<string, unknown>, materia: string)
   const tol = Number(x.tolerancia)
   const dif = Number(x.dificuldade)
   const id = newId(S)
-  return {
+  return shuffleAlts<RushQ>({
     id,
     dificuldade: Number.isFinite(dif) ? Math.max(0, Math.min(10, Math.round(dif))) : 3,
     materia,
@@ -618,10 +619,10 @@ export function normQ(S: RushState, x: Record<string, unknown>, materia: string)
     erros: Array.isArray(x.erros) ? x.erros.map(String) : [],
     ideia: String(x.ideia || ''),
     dica: String(x.dica || ''),
-    kind: 'nova',
+    kind: 'nova' as const,
     family: id,
     gen: 0,
-  }
+  })
 }
 
 /** Modo só teoria: tira da fila as questões com conta (inclusive as que vieram antes e com rótulo errado). */

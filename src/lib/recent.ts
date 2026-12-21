@@ -1,3 +1,4 @@
+import { shuffleAlts } from './shuffleAlts'
 import type { CodeChallenge, Note, OfficeProject, SqlChallenge, SqlProject } from '../db/types'
 import { MIN_WORDS, noteText, wordCount } from './recall'
 
@@ -210,7 +211,8 @@ export function parseRecentQs(raw: unknown, items: RecentItem[]): RecentQ[] {
     if (!ids.has(item) || !q || opcoes.length < 2 || opcoes.some((v) => !v) || !Number.isInteger(certa) || certa < 0 || certa >= opcoes.length) continue
     const code = String(o.code ?? '').trim()
     if (asksMemorizedData(code, q, opcoes[certa])) continue
-    out.push({ item, q, code: code || undefined, opcoes: opcoes.slice(0, 5), certa, porque: String(o.porque ?? '').trim() })
+    const mix = shuffleAlts({ alternativas: opcoes.slice(0, 5), correta: certa, resolucao: String(o.porque ?? '').trim() })
+    out.push({ item, q, code: code || undefined, opcoes: mix.alternativas, certa: mix.correta ?? certa, porque: mix.resolucao ?? '' })
   }
   // mantém a ordem dos itens (as 2 do mesmo item juntas)
   return items.flatMap((i) => out.filter((q) => q.item === i.id).slice(0, 3))
