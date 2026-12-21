@@ -176,3 +176,37 @@ export function TimerPill() {
     </div>
   )
 }
+
+/**
+ * Celular (v165): o topo não tem a pílula, então fica um anel pequeno com os minutos de hoje ao lado do saldo.
+ * Verde contando, amarelo parado/fora do site; tocar mostra o resumo.
+ */
+export function PhoneTodayRing() {
+  const timer = useTimer()
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const i = setInterval(() => tick((n) => n + 1), 5000)
+    return () => clearInterval(i)
+  }, [])
+  const elapsed = timer ? elapsedOf(timer) : 0
+  const today = useToday(timer ? elapsed : 0, timer ?? undefined)
+  const p = today.goal ? Math.min(1, today.done / today.goal) : 0
+  const mins = Math.floor(today.done / 60)
+  const counting = !!timer?.startedAt || today.live.active
+  const stopped = !counting && !!today.live.source && !!today.live.why
+  const color = p >= 1 ? '#e8a800' : stopped ? '#f59e0b' : '#22b573'
+  const label = mins >= 60 ? `${Math.floor(mins / 60)}h` : `${mins}`
+  const status = timer ? 'cronômetro ligado' : counting ? `contando (${today.live.source ? LIVE_NAME[today.live.source] : ''})` : stopped ? (today.live.why === 'fora' ? 'fora do site' : 'parado') : ''
+  return (
+    <button
+      type="button"
+      onClick={() => showMascot({ pose: p >= 1 ? 'comemorando' : 'acenando', title: 'Hoje', text: `${fmtDuration(Math.floor(today.done))}${today.goal ? ` de ${fmtDuration(today.goal)}` : ''}${today.extra >= 60 ? ` · +${fmtDuration(Math.floor(today.extra))} extra` : ''}${status ? ` · ${status}` : ''}.`, autoHideMs: 4500 })}
+      className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full"
+      style={{ background: `conic-gradient(${color} ${p * 360}deg, #e6e8ee 0deg)` }}
+      aria-label={`Hoje: ${mins} minutos`}
+    >
+      <span className="grid h-[27px] w-[27px] place-items-center rounded-full bg-white font-display text-[11px] font-extrabold text-ink tabular-nums">{label}</span>
+      {(counting || stopped) && <span className={`absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ${stopped ? 'bg-[#f59e0b]' : 'live-dot bg-[#22b573]'}`} />}
+    </button>
+  )
+}

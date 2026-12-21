@@ -49,6 +49,13 @@ function QuestionCard({ S, q }: { S: RushState; q: RushQ }) {
   const said = useRef({ t60: false, t150: false, typing: false, picks: 0, idle: false })
   const lastAct = useRef(Date.now())
 
+  // celular: cada questão nova rola até o enunciado (abria lá embaixo, na lista de "Próximas")
+  useEffect(() => {
+    if (window.innerWidth >= 640 || !card.current) return
+    const top = card.current.getBoundingClientRect().top + window.scrollY - 80
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+  }, [S.qStart])
+
   // relógio da questão + Mendi que comenta o tempo e cochila
   useEffect(() => {
     if (ph !== 'answer' || S.paused) return
@@ -92,6 +99,14 @@ function QuestionCard({ S, q }: { S: RushState; q: RushQ }) {
     }
     // foco no "Próxima"
     window.setTimeout(() => document.getElementById('rush-next')?.focus({ preventScroll: true }), 0)
+    // celular: rola até o resultado (o Próxima ficava abaixo da barra de baixo)
+    if (window.innerWidth < 640)
+      window.setTimeout(() => {
+        const el = document.querySelector('[data-verdict]') ?? document.getElementById('rush-next')
+        if (!el) return
+        const top = el.getBoundingClientRect().top + window.scrollY - 90
+        if (el.getBoundingClientRect().bottom > window.innerHeight - 140) window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+      }, 350)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ph, L.correct])
 
@@ -311,7 +326,7 @@ function QuestionCard({ S, q }: { S: RushState; q: RushQ }) {
               </button>
             ))}
           </div>
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="mt-5 flex flex-wrap items-center gap-2 max-sm:sticky max-sm:bottom-[calc(62px+env(safe-area-inset-bottom))] max-sm:z-20 max-sm:-mx-3 max-sm:rounded-2xl max-sm:bg-white/92 max-sm:px-3 max-sm:py-2 max-sm:shadow-[0_-8px_20px_-14px_rgba(16,24,40,.35)] max-sm:backdrop-blur">
             <button
               type="button"
               onClick={() => submit(ctx, { choice: selected, answer: ans, rac })}
@@ -418,7 +433,7 @@ function Feedback({ S, q, color }: { S: RushState; q: RushQ; color: string }) {
       {L.note && <div className="rush-enter rounded-2xl bg-amber-100 px-4 py-2.5 text-sm font-bold text-amber-900">{L.note}</div>}
       <SpawnLine S={S} />
       <Solution q={q} interactive={!ok && !L.overridden} />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 max-sm:sticky max-sm:bottom-[calc(62px+env(safe-area-inset-bottom))] max-sm:z-20 max-sm:-mx-3 max-sm:rounded-2xl max-sm:bg-white/92 max-sm:px-3 max-sm:py-2 max-sm:shadow-[0_-8px_20px_-14px_rgba(16,24,40,.35)] max-sm:backdrop-blur">
         <button
           id="rush-next"
           type="button"

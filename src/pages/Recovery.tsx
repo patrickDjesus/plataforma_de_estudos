@@ -115,7 +115,7 @@ export function RecoveryPage() {
 
   return (
     <>
-      <SceneBanner title="Recuperação" subtitle="Lembrar sem olhar é o que fixa. Aqui fica tudo que pede revisão." from="#3e63f2" to="#7d97ff" pose="pensando" scene={recoveryScene} />
+      <SceneBanner title="Revisar" subtitle="Lembrar sem olhar é o que fixa. Aqui fica tudo que pede revisão." from="#3e63f2" to="#7d97ff" pose="pensando" scene={recoveryScene} />
       <div className="mb-5">
         <Tabs<RecTab>
           value={tab}

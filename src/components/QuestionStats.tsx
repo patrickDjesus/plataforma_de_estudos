@@ -210,10 +210,10 @@ export function QuestionsSummary() {
                       <div className="mb-0.5 flex justify-between gap-2 text-xs">
                         <span className="truncate font-semibold">{sub.name}</span>
                         <span className="shrink-0 tabular-nums">
-                          <b>{b.done}</b>
+                          <b>{b.done}</b> <span className="text-muted">{b.done === 1 ? 'questão' : 'questões'}</span>
                           {sp !== null && (
                             <span className="ml-1.5 font-bold" style={{ color: accColor(sp) }}>
-                              {sp}%
+                              · {sp}%
                             </span>
                           )}
                         </span>

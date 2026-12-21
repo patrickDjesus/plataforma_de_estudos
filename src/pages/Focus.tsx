@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, Check, Pause, Play, SkipForward, Square, X } from 'lucide-react'
+import { BookOpen, Check, Pause, Play, SkipForward, Square, Timer, X } from 'lucide-react'
 import { db } from '../db/db'
 import { useMemory } from '../db/mastery'
 import { agoLabel, memoryColor } from '../lib/memory'
@@ -13,7 +13,7 @@ import { tint } from '../lib/colors'
 import { fmtDuration } from '../lib/dates'
 import { noteText } from '../lib/ai'
 import { askBlockQuestions, showMascot } from '../lib/mascotBus'
-import { buildPhases, loadFocus, saveFocus } from '../lib/focus'
+import { SHORT_FOCUS, buildPhases, loadFocus, saveFocus } from '../lib/focus'
 import { ratingFromScore } from '../lib/challenge'
 import { ChallengeRunner } from '../components/ChallengeRunner'
 import { VoiceTextarea } from '../components/Voice'
@@ -98,7 +98,8 @@ export function FocusPage() {
   const topic = data?.topic
   const color = subject?.color ?? '#3e63f2'
   const total = block ? Math.max(10, block.end - block.start) : 50
-  const phases = useMemo(() => buildPhases(total, settings.focusMinutes ?? 25, settings.focusPauseMinutes ?? 5), [total, settings.focusMinutes, settings.focusPauseMinutes])
+  const [short, setShort] = useState(false)
+  const phases = useMemo(() => (short ? buildPhases(Math.min(SHORT_FOCUS, total), SHORT_FOCUS, 0) : buildPhases(total, settings.focusMinutes ?? 25, settings.focusPauseMinutes ?? 5)), [short, total, settings.focusMinutes, settings.focusPauseMinutes])
   const phase = phases[phaseIdx]
   const note = useMemo(() => notes.find((n) => topic && n.topicId === topic.id) ?? notes.find((n) => !topic && n.subjectId === subject?.id), [notes, topic, subject])
   const allTitles = useMemo(() => new Set(notes.map((n) => n.title.trim().toLowerCase())), [notes])
@@ -109,6 +110,7 @@ export function FocusPage() {
     if (resumedOnce.current || !data?.block) return
     resumedOnce.current = true
     const saved = loadFocus(data.block.id)
+    if (saved?.short) setShort(true)
     if (saved?.step === 'depois' && !data.block.done) {
       setPhaseIdx(Math.min(saved.phaseIdx, phases.length - 1))
       setStep('depois')
@@ -144,7 +146,7 @@ export function FocusPage() {
   // Guarda onde parou
   useEffect(() => {
     if (!block || (step !== 'durante' && step !== 'depois')) return
-    saveFocus(block.id, { step, phaseIdx, endsAt, ...(paused ? { pausedLeft } : {}) })
+    saveFocus(block.id, { step, phaseIdx, endsAt, ...(paused ? { pausedLeft } : {}), ...(short ? { short: true } : {}) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, phaseIdx, endsAt, paused])
 
@@ -192,12 +194,13 @@ export function FocusPage() {
 
   const title = isReview ? `Revisão: ${topic?.name ?? subject?.name}` : (topic?.name ?? subject?.name ?? 'Estudo')
 
-  const begin = async () => {
+  const begin = async (quick = false) => {
     const t = await db.timer.get('timer')
     if (t?.blockId === block.id) await resumeTimer()
     else await startTimer({ blockId: block.id, subjectId: block.subjectId, topicId: block.topicId, label: topic?.name ?? subject?.name ?? 'Estudo' })
+    setShort(quick)
     setPhaseIdx(0)
-    startPhase(phases[0].minutes * 60)
+    startPhase((quick ? Math.min(SHORT_FOCUS, total) : phases[0].minutes) * 60)
     setStep('durante')
   }
 
@@ -216,20 +219,21 @@ export function FocusPage() {
     setSaving(true)
     const extra = { goal: goal.trim() || undefined, confidence: confidence ?? undefined, recall: recall.trim() || undefined }
     saveFocus(block.id, null)
-    const sessionId = await stopTimer(true, true)
+    // "Só 15 min" salva o tempo e o bloco continua aberto (o tempo enche o bloco aos poucos)
+    const sessionId = await stopTimer(!short, true)
     if (sessionId) await updateSession(sessionId, extra)
     else if (extra.goal || extra.confidence || extra.recall)
       await addSession({ blockId: block.id, subjectId: block.subjectId, topicId: block.topicId, startedAt: Date.now(), seconds: 0, ...extra })
     if (isReview && rating && topic) await rateReview(topic.id, rating, block.id)
     if (!isReview && topicDone && topic && !topic.done) await setTopicDone(topic.id, true)
     navigate('/', { replace: true })
-    if (block.questions === undefined) askBlockQuestions(block.id)
+    if (!short && block.questions === undefined) askBlockQuestions(block.id)
     window.setTimeout(
       () =>
         showMascot({
           pose: 'comemorando',
-          title: 'Bloco concluído! 🎉',
-          text: `${title}${confidence ? ` · confiança ${confidence}/5` : ''}.${topicDone ? ' Agendei a primeira revisão para amanhã.' : ''}`,
+          title: short ? `${SHORT_FOCUS} min salvos` : 'Bloco concluído!',
+          text: `${title}${confidence ? ` · confiança ${confidence}/5` : ''}.${short ? ' O resto do bloco fica aberto.' : ''}${topicDone ? ' Agendei a primeira revisão para amanhã.' : ''}`,
           autoHideMs: 7000,
         }),
       900,
@@ -287,13 +291,25 @@ export function FocusPage() {
               ))}
             </div>
             <button
-              onClick={begin}
+              onClick={() => void begin()}
               className="mt-7 flex w-full items-center justify-center gap-2 rounded-2xl py-4 font-display text-lg font-bold text-white transition hover:-translate-y-0.5"
               style={{ background: color, boxShadow: `0 16px 34px -14px ${color}` }}
             >
               <Play size={20} /> Começar foco
             </button>
-            <p className="mt-2 text-center text-xs text-muted">Dica: silencie as notificações e feche as outras abas.</p>
+            {total > SHORT_FOCUS && (
+              <button
+                onClick={() => void begin(true)}
+                className="act-btn mt-2.5 flex w-full items-center justify-center gap-2 rounded-2xl py-3 font-display text-[15px] font-bold text-white"
+                style={{ background: 'linear-gradient(145deg, #4b5563, #1f2937)', boxShadow: '0 10px 18px -10px #1f2937' }}
+              >
+                <Timer size={18} className="act-ic act-wiggle" /> Só {SHORT_FOCUS} min agora
+              </button>
+            )}
+            <p className="mt-2 text-center text-xs text-muted">
+              <span className="sm:hidden">Dica: silencie as notificações. O tempo enche o bloco aos poucos.</span>
+              <span className="max-sm:hidden">Dica: silencie as notificações e feche as outras abas.</span>
+            </p>
           </div>
         </div>
       )}

@@ -26,6 +26,7 @@ import {
 } from '../../lib/rush'
 import { fixRushAnswer, logRushAnswer, logRushError } from '../../db/practice'
 import { db } from '../../db/db'
+import { weekIdOf } from '../../lib/dates'
 import { playSfx, type Sfx } from '../../lib/sfx'
 import { generatingFor, runtime, rush } from './store'
 
@@ -410,6 +411,26 @@ export function togglePause() {
     } else d.paused = Date.now()
   })
   say(rush.get().paused ? 'pause' : 'wake')
+}
+
+/**
+ * Atalho "10 questões" do obrigatório (v165, Lucas no ônibus): sem Rush rolando, já começa um Rush de 10
+ * com as matérias da semana (ou as da última vez). Sem matéria nenhuma, abre a montagem com a meta 10.
+ */
+export async function quickRush(n: number): Promise<boolean> {
+  const s = rush.get()
+  if (s.started) return true
+  const subs = await db.subjects.toArray()
+  const week = await db.weeks.get(weekIdOf(new Date()))
+  const themed = Object.values(week?.themes ?? {}).filter((id): id is string => !!id && subs.some((x) => x.id === id && x.id !== 'trilha-ia'))
+  const ids = themed.length ? themed : s.cfg.subjects.map((x) => x.id).filter((id) => subs.some((x) => x.id === id))
+  rush.update((d) => {
+    d.cfg.goal = n
+    if (ids.length) d.cfg.subjects = ids.map((id) => d.cfg.subjects.find((x) => x.id === id) ?? { id, focus: '', topicIds: [] })
+  })
+  if (!ids.length) return false
+  startRush()
+  return true
 }
 
 export function startRush() {

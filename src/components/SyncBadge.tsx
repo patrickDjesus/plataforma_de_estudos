@@ -73,7 +73,6 @@ function SyncInfo({ open, onClose }: { open: boolean; onClose: () => void }) {
             <div className="text-sm font-bold">{d.lastOkAt ? new Date(d.lastOkAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'nesta visita, nenhuma'}</div>
           </div>
         </div>
-        <div className="rounded-xl border border-line px-3 py-2 font-mono text-[11.5px] break-all text-slate-600">{text}</div>
         <div className="flex flex-wrap gap-2">
           <Btn variant="primary" onClick={() => retrySync()}>
             <RefreshCw size={15} /> Tentar de novo
@@ -93,6 +92,11 @@ function SyncInfo({ open, onClose }: { open: boolean; onClose: () => void }) {
           </Btn>
         </div>
         <p className="text-xs text-muted">Nada se perde: o que está neste navegador sobe assim que a nuvem responder. Só não limpe os dados do navegador.</p>
+        {/* detalhe técnico só para quem abre (assustava no celular) */}
+        <details className="text-[11.5px] text-muted">
+          <summary className="cursor-pointer font-semibold">Detalhes técnicos</summary>
+          <div className="mt-2 rounded-xl border border-line px-3 py-2 font-mono break-all text-slate-600">{text}</div>
+        </details>
       </div>
     </Modal>
   )

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import { ClipboardPlus, History } from 'lucide-react'
+import { ClipboardPlus, History, MessageCircleQuestion } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { useRush } from '../pages/rush/store'
 import { Capybara, type CapiPose } from './Capybara'
 import { playSfx } from '../lib/sfx'
 
@@ -327,6 +329,9 @@ export function modeInfo(id: string) {
 
 /** Tela de escolha de modo das Questões, estilo menu de jogo: cada cartão é uma ilustração. */
 export function QuestionModes({ onPick, onExtra }: { onPick: (id: ModeId) => void; onExtra: (id: 'registrar' | 'historico') => void }) {
+  const R = useRush()
+  const navigate = useNavigate()
+  const rushOn = R.started && R.stats.done > 0
   return (
     <div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -353,17 +358,25 @@ export function QuestionModes({ onPick, onExtra }: { onPick: (id: ModeId) => voi
             {/* brilho que passa no hover */}
             <span className="qm-shine pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 bg-gradient-to-r from-transparent via-white/35 to-transparent" />
 
+            {m.id === 'rush' && rushOn && (
+              <span className="absolute top-4 right-4 z-10 flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#e2401b] shadow">
+                <span className="en-ping relative h-2 w-2 rounded-full bg-[#e2401b]" /> {Math.min(R.stats.done, R.cfg.goal)}/{R.cfg.goal}
+              </span>
+            )}
             <div className="relative z-10 font-display text-[28px] leading-none font-extrabold drop-shadow-[0_2px_4px_rgba(0,0,0,.18)]">{m.title}</div>
             <div className="relative z-10 mt-2 text-[13px] leading-snug font-semibold text-white/90 drop-shadow-[0_1px_2px_rgba(0,0,0,.15)]">{m.tag}</div>
 
             <span className="absolute inset-x-4 bottom-4 z-10 rounded-2xl bg-white py-2.5 text-center text-[13px] font-extrabold tracking-wide uppercase shadow-[0_8px_16px_-8px_rgba(0,0,0,.4)] transition group-hover:-translate-y-0.5" style={{ color: m.ink }}>
-              Jogar ▸
+              {m.id === 'rush' && rushOn ? 'Continuar ▸' : 'Jogar ▸'}
             </span>
           </button>
         ))}
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
+        <button onClick={() => navigate('/duvida')} className="act-btn inline-flex items-center gap-2 rounded-xl px-3.5 py-2 font-display text-sm font-bold text-white" style={{ background: 'linear-gradient(145deg, #8b6bff, #5b3fd6)', boxShadow: '0 10px 18px -10px #5b3fd6' }}>
+          <MessageCircleQuestion size={16} className="act-ic act-wiggle" /> Tirar dúvida
+        </button>
         <button onClick={() => onExtra('registrar')} className="inline-flex items-center gap-2 rounded-xl border border-line bg-white px-3.5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">
           <ClipboardPlus size={15} /> Registrar extras
         </button>

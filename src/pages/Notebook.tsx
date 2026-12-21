@@ -207,12 +207,27 @@ export function NotebookPage() {
               </span>
 
             </div>
-            <input
+            {/* título quebra linha (no celular o input cortava "Características dos se") */}
+            <textarea
               key={note.id + note.title}
               defaultValue={note.title}
-              onBlur={(e) => rename(note, e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-              className="mb-4 w-full bg-transparent text-3xl font-extrabold tracking-tight outline-none"
+              rows={1}
+              ref={(el) => {
+                if (el) (el.style.height = 'auto'), (el.style.height = `${el.scrollHeight}px`)
+              }}
+              onInput={(e) => {
+                const el = e.currentTarget
+                el.style.height = 'auto'
+                el.style.height = `${el.scrollHeight}px`
+              }}
+              onBlur={(e) => rename(note, e.target.value.replace(/\s*\n\s*/g, ' '))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  ;(e.target as HTMLTextAreaElement).blur()
+                }
+              }}
+              className="mb-4 block w-full resize-none overflow-hidden bg-transparent text-2xl leading-tight font-extrabold tracking-tight outline-none sm:text-3xl"
             />
             <NoteEditor key={note.id} note={note} subject={subject} allTitles={allTitles} reloadToken={editorVersion} />
           </Card>

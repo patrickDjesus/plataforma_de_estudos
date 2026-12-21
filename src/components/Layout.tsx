@@ -6,7 +6,7 @@ import { db } from '../db/db'
 import { clearPlannedTopics, currentWeekId, removeEmptySeedNotes, dropAiTrack } from '../db/repo'
 import { addDays } from '../lib/dates'
 import { isPhoneRoute, useIsPhone } from '../lib/phone'
-import { TimerPill } from './TimerPill'
+import { PhoneTodayRing, TimerPill } from './TimerPill'
 import { useTimerPresence } from '../db/timerPresence'
 import { Logo } from './Logo'
 import { SyncBadge } from './SyncBadge'
@@ -33,7 +33,7 @@ function NavLabel({ text, compact }: { text: string; compact: boolean }) {
 const NAV = [
   { to: '/', label: 'Início', icon: House },
   { to: '/calendario', label: 'Semana', icon: CalendarRange },
-  { to: '/recuperacao', label: 'Recuperação', icon: Brain },
+  { to: '/recuperacao', label: 'Revisar', icon: Brain },
   { to: '/questoes', label: 'Questões', icon: FileQuestion },
   { to: '/caderno', label: 'Caderno', icon: BookOpen },
   { to: '/ingles', label: 'Inglês', icon: Languages },
@@ -103,6 +103,7 @@ export function Layout() {
               <SearchButton compact />
               <NotePeekButton compact />
               <SyncBadge />
+              <PhoneTodayRing />
               <WalletPill full />
             </div>
           </div>
@@ -114,7 +115,7 @@ export function Layout() {
           {NAV.filter((n) => ['/', '/calendario', '/recuperacao', '/questoes', '/caderno', '/ingles'].includes(n.to)).map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex min-w-0 flex-col items-center gap-0.5 py-2.5 text-[10px] font-bold ${isActive ? 'text-brand' : 'text-slate-500'}`}>
               <Icon size={21} strokeWidth={2} />
-              {to === '/recuperacao' ? 'Revisar' : label}
+              {label}
             </NavLink>
           ))}
         </nav>

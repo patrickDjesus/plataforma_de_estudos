@@ -145,10 +145,10 @@ export function HomePage() {
       </Card>
 
       {subjects.size > 0 && ![...subjects.values()].some((s) => s.areaId === 'faculdade') && (
-        <Card className="flex flex-wrap items-center gap-3 border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:px-5">
+        <Card className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm text-amber-900 sm:px-5" style={{ background: '#fffbeb', borderColor: '#fde68a' }}>
           <Capybara pose="pensando" size={44} />
-          <span className="min-w-0 flex-1">
-            <b>A Faculdade está sem matérias.</b> Cadastre as do semestre para o planejador reservar os 2/3 do tempo e a semana temática ter um tema de Faculdade.
+          <span className="min-w-[11rem] flex-1">
+            <b>A Faculdade está sem matérias.</b> Cadastre as do semestre: elas ficam com 2/3 do tempo.
           </span>
           <button onClick={() => navigate('/materias')} className="act-btn inline-flex items-center rounded-xl px-3.5 py-2 font-display text-xs font-bold text-white" style={{ background: 'linear-gradient(145deg,#fbbf24,#d97706)', boxShadow: '0 10px 18px -10px #d97706' }}>
             Cadastrar matérias
@@ -699,7 +699,6 @@ function WeakPoints() {
         <h3 className="flex items-center gap-2 font-sans text-sm font-semibold">
           <Target size={18} /> Pontos fracos
         </h3>
-        <span className="text-[11px] text-muted">Domínio = desafios e questões 50% · revisões e cartões 25% · confiança 15% · tempo 10% (só conta o que você usa)</span>
       </div>
       <p className="mb-4 text-xs text-muted">O planejador já dá prioridade a esses tópicos. Um desafio rápido ajuda a subir o domínio.</p>
       {weak.length === 0 ? (

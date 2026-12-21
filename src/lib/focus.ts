@@ -21,7 +21,10 @@ export interface FocusSaved {
   phaseIdx: number
   endsAt: number
   pausedLeft?: number
+  /** "Só 15 min" (celular, ônibus): uma fase só de 15 min. */
+  short?: boolean
 }
+export const SHORT_FOCUS = 15
 const focusKey = (blockId: string) => `mendonca-foco-${blockId}`
 export function loadFocus(blockId: string): FocusSaved | null {
   try {

@@ -126,14 +126,14 @@ export function EnglishPage() {
   if (mode?.kind === 'nivel')
     return (
       <div>
-        {banner}
+        <div className="max-sm:hidden">{banner}</div>
         <EnglishPlacement onCancel={() => setMode(null)} onDone={() => setMode(null)} />
       </div>
     )
   if (mode?.kind === 'treino')
     return (
       <div>
-        {banner}
+        <div className="max-sm:hidden">{banner}</div>
         <Trainer key={`${mode.round}-${mode.quick ? 'q' : ''}`} level={level} foco={foco} round={mode.round} quick={mode.quick} onClose={() => setMode(null)} onMore={() => setMode({ kind: 'treino', round: mode.round + 1 })} />
       </div>
     )
@@ -141,7 +141,7 @@ export function EnglishPage() {
   if (mode?.kind === 'erros')
     return (
       <div>
-        {banner}
+        <div className="max-sm:hidden">{banner}</div>
         <Card className="mx-auto max-w-3xl p-5 sm:p-7">
           <FocusHead title="Erros da semana" onClose={close}>
             <span className="en-hov ml-1">
@@ -182,7 +182,7 @@ export function EnglishPage() {
     })()
     return (
       <div>
-        {banner}
+        <div className="max-sm:hidden">{banner}</div>
         <Card className="mx-auto max-w-3xl p-5 sm:p-7">
           <FocusHead title={mode.id === 'conversa' && mode.scene ? mode.scene.title : d.title} onClose={close}>
             <span className="en-hov ml-1">
@@ -197,7 +197,7 @@ export function EnglishPage() {
   if (mode?.kind === 'frases')
     return (
       <div>
-        {banner}
+        <div className="max-sm:hidden">{banner}</div>
         <Card className="mx-auto max-w-3xl p-5 sm:p-7">
           <FocusHead title="Frases para lembrar" onClose={() => setMode(null)}>
             <span className="en-hov ml-1">

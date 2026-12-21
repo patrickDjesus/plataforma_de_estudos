@@ -13,7 +13,9 @@ import { RushQuestion } from './RushQuestion'
 import { RushReport } from './RushReport'
 import { Arena, arenaHeat, Banner, BossIntro, ComboMeter, FxLayer, useCountUp } from './RushFx'
 import { generatingFor, rush, runtime, useRuntime, useRush } from './store'
-import { checkAI, ensureFill, errCopy, fill, goNext, onMega, onToast, restartRush, setLookups, sfx, togglePause, toast, type Toast } from './actions'
+import { checkAI, ensureFill, errCopy, fill, goNext, onMega, onToast, quickRush, restartRush, setLookups, sfx, togglePause, toast, type Toast } from './actions'
+import { useSearchParams } from 'react-router-dom'
+import { DUTY_QUESTIONS } from '../../lib/dailyDuty'
 import { FxText, Fx } from '../../components/Fx'
 
 export function RushPage() {
@@ -28,13 +30,23 @@ export function RushPage() {
     setLookups({ subject: (id) => subjects.get(id)?.name ?? 'Matéria', topic: (id) => tmap.get(id) })
   }, [subjects, topics])
 
-  // ao abrir: confere a IA e retoma a fila
+  // ao abrir: confere a IA e retoma a fila; ?rapido=1 (quadrinho "10 questões") já começa um Rush de 10
+  const [params, setParams] = useSearchParams()
   useEffect(() => {
     checkAI()
-    const s = rush.get()
-    if (s.started && !s.current && s.queue.length) goNext(true)
-    else ensureFill()
-  }, [])
+    const quick = params.get('rapido')
+    if (quick) {
+      const next = new URLSearchParams(params)
+      next.delete('rapido')
+      setParams(next, { replace: true })
+    }
+    void (async () => {
+      if (quick && (await quickRush(DUTY_QUESTIONS))) return
+      const s = rush.get()
+      if (s.started && !s.current && s.queue.length) goNext(true)
+      else ensureFill()
+    })()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const showSide = S.started && S.view === 'rush'
   const onFire = S.started && S.view === 'rush' && S.stats.streak >= 5

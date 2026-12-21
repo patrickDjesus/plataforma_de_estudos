@@ -12,8 +12,10 @@ import { sfx, startRush, toast, ensureFill } from './actions'
 import { centerOf, confetti } from '../../lib/sfx'
 import { RuleCard, SetupLayout, StepCard, SummaryCard, ChoiceTile, Toggle } from '../../components/SetupKit'
 
-const GOALS = [50, 100, 200, 300, 500]
-const GOAL_LABEL = ['aquecer', 'normal', 'puxado', 'maratona', 'lenda']
+const GOALS = [10, 25, 50, 100, 200, 300, 500]
+const GOAL_LABEL = ['rapidinho', 'curtinho', 'aquecer', 'normal', 'puxado', 'maratona', 'lenda']
+/** "Como funciona" fica recolhido depois da 1ª vez (empurrava o Começar para baixo no celular). */
+const RULES_SEEN = 'mendonca-rush-regras'
 const OR = '#e2401b'
 const OR_SOFT = '#fff3ec'
 
@@ -26,6 +28,16 @@ export function RushSetup() {
   const [more, setMore] = useState(false)
   const [err, setErr] = useState('')
   const [openTopics, setOpenTopics] = useState<string | null>(null)
+  const [rulesSeen] = useState(() => {
+    try {
+      const seen = localStorage.getItem(RULES_SEEN) === '1'
+      localStorage.setItem(RULES_SEEN, '1')
+      return seen
+    } catch {
+      return false
+    }
+  })
+  const [rulesOpen, setRulesOpen] = useState(false)
   const [q, setQ] = useState('')
   const mastery = useMastery()
   const memory = useMemory()
@@ -264,7 +276,7 @@ export function RushSetup() {
 
       {/* 2. Meta */}
       <StepCard n={2} title="Qual a meta de hoje?" color={OR}>
-        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+        <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-7">
           {GOALS.map((g, i) => (
             <ChoiceTile key={g} on={d.goal === g} color={OR} soft={OR_SOFT} onClick={() => (setD({ ...d, goal: g }), sfx('pop'))} className="px-2 py-3.5 text-center">
               <span className="block font-display text-[22px] font-extrabold" style={d.goal === g ? { color: OR } : undefined}>
@@ -324,7 +336,12 @@ export function RushSetup() {
         )}
       </div>
 
-      {!S.started && (
+      {!S.started && rulesSeen && !rulesOpen && (
+        <button type="button" onClick={() => setRulesOpen(true)} className="flex w-full items-center justify-between rounded-[22px] border border-line bg-white px-5 py-4 text-sm font-bold text-slate-600">
+          Como funciona <ChevronDown size={16} />
+        </button>
+      )}
+      {!S.started && (!rulesSeen || rulesOpen) && (
         <StepCard n={3} title="Como funciona" color={OR}>
           <div className="grid gap-3 sm:grid-cols-3">
             <RuleCard badge="combo" title="Combo" text="Acertos seguidos multiplicam os pontos." bg="#fff7f2" />
@@ -334,6 +351,26 @@ export function RushSetup() {
         </StepCard>
       )}
       </SetupLayout>
+      {/* celular: o resumo com o botão fica no fim da página; aqui o Começar fica sempre à mão */}
+      <div className="sticky bottom-[calc(66px+env(safe-area-inset-bottom))] z-20 mt-4 sm:hidden">
+        {err && <p className="mb-2 rounded-xl bg-rose-50 px-3 py-2 text-center text-sm font-bold text-rose-700 shadow">{err}</p>}
+        <button
+          type="button"
+          onClick={(e) => go(e.currentTarget)}
+          className="act-btn flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 font-display text-base font-bold text-white"
+          style={{ background: `linear-gradient(145deg, #ff9a3d, ${OR})`, boxShadow: `0 12px 22px -10px ${OR}` }}
+        >
+          {S.started ? (
+            <>
+              Salvar e voltar <Save size={18} />
+            </>
+          ) : (
+            <>
+              Começar · {d.goal} questões <Rocket size={18} className="act-ic act-go" />
+            </>
+          )}
+        </button>
+      </div>
     </div>
   )
 }

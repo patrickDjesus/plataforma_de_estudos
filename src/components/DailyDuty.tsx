@@ -86,7 +86,7 @@ export function DailyDuty({ compact = false }: { compact?: boolean }) {
   const items = [
     { id: 'codigo', art: CodeArt, title: 'Missão de código', short: 'Código', sub: duty.code ? 'Resolvida hoje' : '1 desafio ou tarefa da empresa', ok: duty.code, color: '#0f8a63' },
     { id: 'banco', art: SqlArt, title: 'Banco de dados', short: 'Banco', sub: duty.sql ? 'Resolvido hoje' : '1 desafio de SQL', ok: duty.sql, color: '#0b5cad' },
-    { id: 'rush', art: QuestionsArt, title: `${DUTY_QUESTIONS} questões`, sub: `${Math.min(duty.questions, DUTY_QUESTIONS)}/${DUTY_QUESTIONS} feitas`, ok: duty.questions >= DUTY_QUESTIONS, color: '#e2551b', progress: Math.min(1, duty.questions / DUTY_QUESTIONS) },
+    { id: 'rush', to: '/questoes?aba=rush&rapido=1', art: QuestionsArt, title: `${DUTY_QUESTIONS} questões`, sub: `${Math.min(duty.questions, DUTY_QUESTIONS)}/${DUTY_QUESTIONS} feitas`, ok: duty.questions >= DUTY_QUESTIONS, color: '#e2551b', progress: Math.min(1, duty.questions / DUTY_QUESTIONS) },
     ...(duty.english === undefined ? [] : [{ id: 'ingles', art: EnglishArt, title: 'Inglês', sub: duty.english ? 'Treino feito' : 'Treino de 10 min', ok: duty.english, color: '#6a3fd6', to: '/ingles' }]),
   ] as { id: string; art: ReactNode; title: string; short?: string; sub: string; ok: boolean; color: string; progress?: number; to?: string }[]
   const words = ['', '', '', 'três', 'quatro']
@@ -134,6 +134,8 @@ export function DailyDuty({ compact = false }: { compact?: boolean }) {
                 )}
               </span>
               <span className="hidden text-xs text-muted sm:block">{it.sub}</span>
+              {/* celular: o número dentro do quadrinho (o texto de baixo não cabe) */}
+              <span className={`block text-[11px] font-extrabold tabular-nums sm:hidden ${it.ok ? 'text-[#0f8a63]' : 'text-muted'}`}>{it.ok ? 'feito' : it.id === 'rush' ? `${Math.min(duty.questions, DUTY_QUESTIONS)}/${DUTY_QUESTIONS}` : '0/1'}</span>
               {it.progress !== undefined && !it.ok && (
                 <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[#f1f2f5]">
                   <span className="essential-motion block h-full rounded-full transition-[width] duration-700" style={{ width: `${it.progress * 100}%`, background: it.color }} />
