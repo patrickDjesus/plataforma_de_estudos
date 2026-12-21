@@ -19,6 +19,8 @@ const LANG_NAME: Record<Lang, string> = { python: 'Python', javascript: 'JavaScr
 /* ---------------- Tela cheia da janela do editor ---------------- */
 
 const FullCtx = createContext<{ full: boolean; toggle: () => void } | null>(null)
+/** Se a janela do editor em volta está em tela cheia. */
+export const useIdeFull = () => useContext(FullCtx)?.full ?? false
 
 /** Janela escura de editor (bolinhas, nome do arquivo, botões). Pode abrir em tela cheia. */
 export function IdeWindow({ file, actions, children, className = '', goal, fill = false, peekHint }: { file: string; actions?: ReactNode; children: ReactNode; className?: string; goal?: ReactNode; fill?: boolean; peekHint?: string }) {

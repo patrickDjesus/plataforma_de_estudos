@@ -205,7 +205,7 @@ export function TaskTimer({ taskId, on, short, hardMin, dark }: { taskId: string
     }, 1000)
     return () => window.clearInterval(t)
   }, [taskId])
-  const sec = base.s + (on ? Math.min(5, (now - base.at) / 1000) : 0)
+  const sec = base.s + (on ? Math.min(5, Math.max(0, (now - base.at) / 1000)) : 0)
   const { free, half } = slowLimits(short)
   const m = sec / 60
   const mmss = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Bug, CheckCircle2, Eye, Gauge, ClipboardPaste, Copy, Download, Sparkles, Dices, Dumbbell, Gamepad2, GraduationCap, HeartPulse, Landmark, Loader2, Lock, Plus, Send, Store, Trash2, Truck, UtensilsCrossed, Wrench, XCircle } from 'lucide-react'
+import { ArrowRight, Bug, CheckCircle2, Eye, Gauge, Lightbulb, Play, Sparkles, X as XIcon, Dices, Dumbbell, Gamepad2, GraduationCap, HeartPulse, Landmark, Loader2, Lock, Plus, Send, Store, Trash2, Truck, UtensilsCrossed, Wrench, XCircle } from 'lucide-react'
 import { db, uid } from '../db/db'
 import type { OfficeLog, OfficeProject, OfficeTask, SideTask } from '../db/types'
 import { AIError, getAI } from '../lib/ai'
@@ -13,7 +13,9 @@ import { Scores } from './Scores'
 import { askConfirm } from './confirm'
 import { applyConceptResult, conceptId, conceptState, pickCandidates } from '../lib/concepts'
 import { Boss, bossGender, type BossMood } from './OfficeBoss'
-import { CodeEditor, GradeRing, LANG_NAME, RichText, runCode, type Lang, type RunResult } from './CodeLab'
+import { CodeEditor, GradeRing, IdeWindow, LANG_NAME, RichText, runCode, type Lang, type RunResult } from './CodeLab'
+import { useIdeFull } from './CodeEditor'
+import { ide } from './ideButton'
 import { DeliveryToast, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
 import { codeHeatRules, heatMood, heatOf, shownCriteria, shownExamples } from '../lib/heat'
 import { sidePay, taskPay } from '../lib/wallet'
@@ -526,9 +528,12 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   const [run, setRun] = useState<RunResult | null>(null)
   const [q, setQ] = useState('')
   const box = useRef<HTMLDivElement>(null)
+  const work = useRef<HTMLDivElement>(null)
+  const pane = useRef<HTMLElement>(null)
   const thread = useRef<HTMLDivElement>(null)
   const [show, setShow] = useState<DeliveryInfo | null>(null)
   const [finale, setFinale] = useState(false)
+  const [tab, setTab] = useState<'tarefa' | 'conversa'>('tarefa')
   const task = p.tasks[view]
   const isCurrent = view === p.current && !p.finishedAt
   const cs = cleanCurses(p.curses)
@@ -553,7 +558,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
 
   // Abre já no projeto
   useEffect(() => {
-    box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    ;(work.current ?? box.current)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [])
 
   // Salva o arquivo enquanto você digita
@@ -580,7 +585,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   useEffect(() => {
     const el = thread.current
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
-  }, [log.length, loading, view, p.finishedAt])
+  }, [log.length, loading, view, p.finishedAt, tab])
 
   const fresh = async () => (await db.projects.get(p.id)) ?? p
   const patchTask = async (i: number, patch: (t: OfficeTask) => Partial<OfficeTask>, extra: Partial<OfficeProject> = {}) => {
@@ -619,6 +624,8 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
     setCode(src)
     setLoading('entregar')
     setError('')
+    setTermOpen(true)
+    setRunAt(Date.now() - 1)
     const attempt = task.attempts + 1
     try {
       await db.projects.update(p.id, { code: src })
@@ -690,6 +697,8 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
     await patchTask(i, (t) => ({ patched: true, startedAt: t.startedAt ?? Date.now() }), { current: i, code: nextCode })
     setView(i)
     setRun(null)
+    setTermOpen(false)
+    setTab('tarefa')
     playSfx('pop')
   }
 
@@ -718,47 +727,43 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   const pick = (i: number) => {
     setView(i)
     setRun(null)
+    setTermOpen(false)
     setError('')
   }
 
-  // ---------- Copiar, baixar e colar ----------
-  const [paste, setPaste] = useState('')
-  const [copied, setCopied] = useState(false)
-  const copyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(code)
-    } catch {
-      // sem permissão: seleciona um campo escondido e copia do jeito antigo
-      const t = document.createElement('textarea')
-      t.value = code
-      document.body.appendChild(t)
-      t.select()
-      document.execCommand('copy')
-      t.remove()
-    }
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1800)
-  }
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([code], { type: 'text/plain' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = p.fileName
-    a.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-  const pasteFromClipboard = async () => {
-    try {
-      setPaste(await navigator.clipboard.readText())
-    } catch {
-      setError('O navegador não deixou ler a área de transferência. Cola com Ctrl+V na caixa.')
-    }
-  }
-  const pastedLines = paste.trim() ? paste.replace(/\n+$/, '').split('\n').length : 0
+  // ---------- Rodar e terminal ----------
+  const [termOpen, setTermOpen] = useState(false)
+  const [runAt, setRunAt] = useState(0)
   const canDeliver = isCurrent && !!task && !task.done
-  const step = (n: number, on = true) => (
-    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-[13px] font-extrabold text-white ${on ? 'bg-[#3e63f2]' : 'bg-[#c3c8d4]'}`}>{n}</span>
-  )
+  const talk = log.filter((e) => e.t === 'revisao' || e.t === 'resposta' || e.t === 'dica').length
+  // Revisão nova (ou resposta, ou dica) abre a conversa; trocar de tarefa não
+  const seen = useRef({ view, n: log.length })
+  useEffect(() => {
+    const s = seen.current
+    if (s.view !== view) {
+      seen.current = { view, n: log.length }
+      return
+    }
+    const last = log[log.length - 1]
+    if (log.length > s.n && last && last.t !== 'entrega' && last.t !== 'pergunta') setTab('conversa')
+    seen.current = { view, n: log.length }
+  }, [log, view])
+  // No terminal: a última revisão, se veio depois do último Rodar
+  const termReview = lastReview && lastReview.at >= runAt ? lastReview : undefined
+  const tryRun = async () => {
+    if (!task || loading || !code.trim()) return
+    setLoading('rodar')
+    setError('')
+    setTermOpen(true)
+    setRunAt(Date.now())
+    try {
+      // Roda com os exemplos que você vê; sem exemplos (carta), só roda
+      const tests = task.fn && !has(cs, 'semExemplos') ? (task.tests ?? []).slice(0, shownExamples(p.heat)) : []
+      setRun(await runCode(p.lang, code, tests.length ? task.fn : undefined, tests.length ? tests : undefined))
+    } finally {
+      setLoading((l) => (l === 'rodar' ? '' : l))
+    }
+  }
 
   return (
     <div ref={box} className="scroll-mt-[84px] space-y-4">
@@ -780,13 +785,33 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
       )}
 
       {task && (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="min-w-0 space-y-4">
-            {/* 1. A tarefa */}
-            <section className="rounded-[22px] border border-line bg-white p-5">
-              <div className="mb-4 flex flex-wrap items-center gap-2">
-                {step(1)}
-                <span className="mr-2 font-display text-[17px] font-bold">A tarefa</span>
+        <div ref={work} className="grid scroll-mt-[128px] items-start gap-4 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+          {/* Esquerda: a tarefa ou a conversa com a gerente */}
+          <aside ref={pane} className="flex min-w-0 scroll-mt-[84px] flex-col overflow-hidden rounded-[22px] border border-line bg-white lg:sticky lg:top-[84px] lg:h-[calc(100dvh-120px)] lg:min-h-[520px]">
+            <div className={`flex shrink-0 items-end gap-3 px-4 pt-2 transition-colors ${mood === 'bravo' ? 'bg-[#ffe1e5]' : mood === 'feliz' ? 'bg-[#e3f8ee]' : 'bg-[#eef1f8]'}`}>
+              <Boss gender={gender} mood={mood} size={76} />
+              <div className="min-w-0 pb-3">
+                <div className="truncate text-[14px] font-bold">{p.manager.name}</div>
+                <div className="truncate text-[12px] text-muted">{loading === 'entregar' ? 'testando…' : loading === 'perguntar' ? 'digitando…' : p.manager.role.toLowerCase()}</div>
+              </div>
+            </div>
+            <div role="tablist" className="flex shrink-0 gap-1 border-b border-line px-3">
+              {(['tarefa', 'conversa'] as const).map((k) => (
+                <button
+                  key={k}
+                  role="tab"
+                  aria-selected={tab === k}
+                  onClick={() => setTab(k)}
+                  className={`-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-[13.5px] font-bold transition ${tab === k ? 'border-[#3e63f2] text-ink' : 'border-transparent text-muted hover:text-ink'}`}
+                >
+                  {k === 'tarefa' ? 'Tarefa' : 'Conversa'}
+                  {k === 'conversa' && talk > 0 && <span className="rounded-full bg-[#eef2ff] px-1.5 text-[11px] text-[#3e63f2]">{talk}</span>}
+                </button>
+              ))}
+            </div>
+            {tab === 'tarefa' ? (
+              <div className="thin-scroll min-h-0 flex-1 overflow-y-auto p-5">
+                <div className="mb-4 flex flex-wrap items-center gap-1.5">
                 {p.tasks.map((t, i) => {
                   const locked = i > p.current
                   const on = i === view
@@ -802,271 +827,329 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
                     </button>
                   )
                 })}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${KIND[task.kind].cls}`}>
-                  {KIND[task.kind].icon}
-                  {KIND[task.kind].label}
-                </span>
-                {task.fn && <code className="rounded-md bg-[#eef2ff] px-2 py-0.5 font-mono text-[12px] font-semibold text-[#3e63f2]">{task.fn}</code>}
-                {task.concept && task.conceptKind === 'novo' && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-[#fff4dc] px-2 py-0.5 font-mono text-[11.5px] font-semibold text-[#b7791f]" title="Recurso que você ainda não usou. Pesquisa e se vira!">
-                    <Sparkles size={11} /> novo: {task.concept}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${KIND[task.kind].cls}`}>
+                    {KIND[task.kind].icon}
+                    {KIND[task.kind].label}
                   </span>
-                )}
-              </div>
-              <h2 className="mt-2 font-display text-[24px] leading-tight font-extrabold">{task.title}</h2>
-              <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-slate-700">{task.message}</p>
+                  {task.fn && <code className="rounded-md bg-[#eef2ff] px-2 py-0.5 font-mono text-[12px] font-semibold text-[#3e63f2]">{task.fn}</code>}
+                  {task.concept && task.conceptKind === 'novo' && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[#fff4dc] px-2 py-0.5 font-mono text-[11.5px] font-semibold text-[#b7791f]" title="Recurso que você ainda não usou. Pesquisa e se vira!">
+                      <Sparkles size={11} /> novo: {task.concept}
+                    </span>
+                  )}
+                </div>
+                <h2 className="mt-2 font-display text-[24px] leading-tight font-extrabold">{task.title}</h2>
+                <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-slate-700">{task.message}</p>
 
-              <div className="mt-5 grid gap-5 md:grid-cols-2">
-                <div>
-                  <div className="mb-2 text-[11px] font-bold tracking-wider text-muted uppercase">Pra aprovar</div>
-                  <ul className="space-y-2">
-                    {task.criteria.map((c, i) => {
-                      const st = task.done ? true : crit?.[i]
-                      const hidden = task.done ? [] : task.criteria.map((_, k) => k).filter((k) => k >= shownCriteria(task.criteria.length, p.heat) && crit?.[k] !== false)
-                      if (hidden.includes(i))
-                        return i !== hidden[0] ? null : (
-                          <li key={i} className="flex gap-2.5 text-[14px] leading-snug text-slate-500 italic">
-                            <Lock size={16} className="mt-0.5 shrink-0" style={{ color: heatOf(p.heat).color }} />
-                            <span>
-                              {first} vai cobrar {hidden.length === 1 ? 'mais 1 coisa' : `mais ${hidden.length} coisas`} que não escreveu. Erra e descobre.
+                <div className="mt-5 grid gap-5">
+                  <div>
+                    <div className="mb-2 text-[11px] font-bold tracking-wider text-muted uppercase">Pra aprovar</div>
+                    <ul className="space-y-2">
+                      {task.criteria.map((c, i) => {
+                        const st = task.done ? true : crit?.[i]
+                        const hidden = task.done ? [] : task.criteria.map((_, k) => k).filter((k) => k >= shownCriteria(task.criteria.length, p.heat) && crit?.[k] !== false)
+                        if (hidden.includes(i))
+                          return i !== hidden[0] ? null : (
+                            <li key={i} className="flex gap-2.5 text-[14px] leading-snug text-slate-500 italic">
+                              <Lock size={16} className="mt-0.5 shrink-0" style={{ color: heatOf(p.heat).color }} />
+                              <span>
+                                {first} vai cobrar {hidden.length === 1 ? 'mais 1 coisa' : `mais ${hidden.length} coisas`} que não escreveu. Erra e descobre.
+                              </span>
+                            </li>
+                          )
+                        return (
+                          <li key={i} className="flex gap-2.5 text-[14px] leading-snug">
+                            {st === true ? <CheckCircle2 size={18} className="shrink-0 text-[#0f8a63]" /> : st === false ? <XCircle size={18} className="shrink-0 text-[#d92f45]" /> : <span className="mt-px h-[18px] w-[18px] shrink-0 rounded-full border-2 border-slate-300" />}
+                            <span className={st === false ? 'font-semibold text-[#9e1d2f]' : 'text-slate-700'}>
+                              <RichText text={c} />
                             </span>
                           </li>
                         )
-                      return (
-                        <li key={i} className="flex gap-2.5 text-[14px] leading-snug">
-                          {st === true ? <CheckCircle2 size={18} className="shrink-0 text-[#0f8a63]" /> : st === false ? <XCircle size={18} className="shrink-0 text-[#d92f45]" /> : <span className="mt-px h-[18px] w-[18px] shrink-0 rounded-full border-2 border-slate-300" />}
-                          <span className={st === false ? 'font-semibold text-[#9e1d2f]' : 'text-slate-700'}>
-                            <RichText text={c} />
-                          </span>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-                {task.fn && !!task.tests?.length && !has(cs, 'semExemplos') && (
-                  <div>
-                    <div className="mb-2 text-[11px] font-bold tracking-wider text-muted uppercase">Exemplos</div>
-                    <div className="space-y-1.5">
-                      {task.tests.slice(0, shownExamples(p.heat)).map((x, i) => {
-                        const [call, out] = exampleLine(task, x, p.lang).split(' → ')
-                        return (
-                          <div key={i} className="thin-scroll overflow-x-auto rounded-lg bg-[#f4f5f8] px-3 py-1.5 font-mono text-[12.5px] whitespace-nowrap">
-                            {call} <span className="text-[#8a93a8]">→</span> <b className="text-[#0f8a63]">{out}</b>
-                          </div>
-                        )
                       })}
+                    </ul>
+                  </div>
+                  {task.fn && !!task.tests?.length && !has(cs, 'semExemplos') && (
+                    <div>
+                      <div className="mb-2 text-[11px] font-bold tracking-wider text-muted uppercase">Exemplos</div>
+                      <div className="space-y-1.5">
+                        {task.tests.slice(0, shownExamples(p.heat)).map((x, i) => {
+                          const [call, out] = exampleLine(task, x, p.lang).split(' → ')
+                          return (
+                            <div key={i} className="thin-scroll overflow-x-auto rounded-lg bg-[#f4f5f8] px-3 py-1.5 font-mono text-[12.5px] whitespace-nowrap">
+                              {call} <span className="text-[#8a93a8]">→</span> <b className="text-[#0f8a63]">{out}</b>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <>
+              <div ref={thread} className="thin-scroll flex min-h-[220px] flex-1 flex-col gap-2.5 overflow-y-auto px-4 py-4">
+                {log.length === 0 && !loading && <p className="py-6 text-center text-[13px] text-muted">Quando você entregar, a revisão aparece aqui.</p>}
+                {log.map((e, i) =>
+                  e.t === 'entrega' ? (
+                    <div key={i} className="flex justify-end">
+                      <span className="inline-flex items-center gap-1.5 rounded-2xl rounded-br-md bg-[#3e63f2] px-3 py-1.5 text-[12.5px] font-semibold text-white">
+                        <Send size={11} /> {e.n}ª entrega
+                      </span>
+                    </div>
+                  ) : e.t === 'pergunta' ? (
+                    <div key={i} className="flex justify-end">
+                      <div className="max-w-[85%] rounded-2xl rounded-br-md bg-[#3e63f2] px-3.5 py-2 text-[13.5px] text-white">{e.text}</div>
+                    </div>
+                  ) : e.t !== 'revisao' ? (
+                    <Bubble key={i} tone={e.t === 'dica' ? 'dica' : undefined}>
+                      <RichText text={e.text} />
+                    </Bubble>
+                  ) : (
+                    <div key={i} className="space-y-2">
+                      <span className={`ml-1 inline-flex rounded-md px-2 py-0.5 text-[11px] font-extrabold ${e.ok ? 'bg-[#e9f9f2] text-[#0f8a63]' : 'bg-[#ffecef] text-[#c9273b]'}`}>{e.ok ? 'Aprovado' : 'Voltou pra você'}</span>
+                      <Bubble tone={e.ok ? 'ok' : e.mood === 'bravo' ? 'bravo' : 'erro'}>
+                        <p>{e.fala}</p>
+                        {e.problemas.length > 0 && (
+                          <div className="mt-2 border-t border-black/5 pt-2">
+                            <div className="mb-1 text-[10.5px] font-bold tracking-wider text-muted uppercase">O que eu testei</div>
+                            <ul className="space-y-1.5">
+                              {e.problemas.map((pt, k) => (
+                                <li key={k} className="flex gap-1.5 text-[13px]">
+                                  <XCircle size={14} className="mt-0.5 shrink-0 text-[#d92f45]" />
+                                  <RichText text={pt} />
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {e.concept && (
+                          <p className={`mt-2 border-t border-black/5 pt-2 text-[12.5px] font-semibold ${e.concept.used ? 'text-[#0f8a63]' : 'text-[#8a5a00]'}`}>
+                            {e.concept.used ? (e.concept.kind === 'revisao' ? 'Lembrou do ' : 'Usou o ') : 'Dava pra usar '}
+                            <code className="font-mono">{e.concept.name}</code>
+                            {e.concept.used ? '. Foi pro banco de conceitos.' : ' aqui. Ele volta numa próxima.'}
+                          </p>
+                        )}
+                        {e.extra && <p className="mt-2 border-t border-black/5 pt-2 text-[12.5px] text-slate-500">Só uma ideia, não conta: {e.extra}</p>}
+                      </Bubble>
+                      {e === lastReview && lastReview.ok && isCurrent && (
+                        <div className="pl-1">
+                          {view < p.tasks.length - 1 ? (
+                            <button
+                              onClick={() => {
+                                  void nextTask()
+                              }}
+                              className="act-btn inline-flex items-center gap-2 rounded-xl bg-[#3e63f2] px-4 py-2 text-sm font-bold text-white"
+                            >
+                              Pegar a próxima tarefa →
+                            </button>
+                          ) : (
+                            !p.finishedAt && (
+                              <button onClick={() => void finish(code)} disabled={!!loading} className="act-btn inline-flex items-center gap-2 rounded-xl bg-[#3e63f2] px-4 py-2 text-sm font-bold text-white disabled:opacity-60">
+                                {loading === 'final' && <Loader2 size={14} className="animate-spin" />} {loading === 'final' ? 'Fechando o projeto…' : 'Entregar o projeto'}
+                              </button>
+                            )
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ),
+                )}
+                {(loading === 'entregar' || loading === 'perguntar') && (
+                  <div className="w-fit rounded-2xl rounded-bl-md bg-[#f3f5fa] px-4 py-3">
+                    <span className="of-typing flex gap-1">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  </div>
+                )}
+                {p.finishedAt && view === p.tasks.length - 1 && (
+                  <div className="capi-pop flex items-center gap-3 rounded-2xl border-2 border-[#c9d4ff] bg-white p-3">
+                    <GradeRing grade={p.grade ?? 0} size={64} />
+                    <div className="min-w-0 text-[13px] text-slate-700">
+                      <div className="font-display font-bold text-[#3e63f2]">Projeto entregue</div>
+                      <p className="mt-0.5">{p.verdict}</p>
+                      {p.scores && <Scores s={p.scores} />}
                     </div>
                   </div>
                 )}
+                {error && <p className="text-center text-[13px] font-semibold text-rose-600">{error}</p>}
               </div>
-            </section>
 
-            {/* 2. Copiar o código */}
-            <section className="rounded-[22px] border border-line bg-white p-5">
-              <div className="mb-3 flex flex-wrap items-center gap-3">
-                {step(2)}
-                <div className="min-w-0">
-                  <h3 className="font-display text-[17px] font-bold">Copie o código e faça no VS Code</h3>
-                  <p className="text-[13px] text-muted">
-                    Salve como <code className="font-mono text-[12.5px] text-ink">{p.fileName}</code>. A tarefa de agora está no fim do arquivo{task.kind === 'nova' ? ', com um TODO' : ''}.
-                  </p>
-                </div>
-                <span className="ml-auto flex gap-2">
-                  <button onClick={() => void copyCode()} className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-bold text-white transition ${copied ? 'bg-[#0f8a63]' : 'bg-[#121826] hover:bg-[#262b36]'}`}>
-                    {copied ? <CheckCircle2 size={16} /> : <Copy size={16} />} {copied ? 'Copiado!' : 'Copiar código'}
+              {canDeliver && away && <p className="border-t border-[#eef0f4] p-3 text-center text-[12.5px] font-semibold text-muted">{first} está de férias. Sem perguntas neste projeto.</p>}
+              {canDeliver && !away && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    void ask()
+                  }}
+                  className="flex gap-2 border-t border-[#eef0f4] p-3"
+                >
+                  <input value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Mensagem para ${first}`} placeholder={`Perguntar pra ${first}…`} className="h-11 min-w-0 flex-1 rounded-xl bg-[#f1f3f8] px-3.5 text-sm outline-none focus:bg-white focus:ring-2 focus:ring-[#c9d4ff]" />
+                  <button disabled={!q.trim() || !!loading} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#121826] text-white disabled:opacity-30" aria-label="Enviar mensagem">
+                    <Send size={15} />
                   </button>
-                  <button onClick={download} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-sm font-bold text-slate-700 hover:bg-slate-50" title={`Baixar ${p.fileName}`}>
-                    <Download size={16} /> Baixar
-                  </button>
-                </span>
-              </div>
-              <div className="overflow-hidden rounded-2xl">
-                <CodeEditor value={code} onChange={() => {}} readOnly lang={p.lang} bare />
-              </div>
-            </section>
+                </form>
+              )}
+              </>
+            )}
+          </aside>
 
-            {/* 3. Colar e entregar */}
-            <section className={`rounded-[22px] border bg-white p-5 ${canDeliver ? 'border-line' : 'border-line opacity-70'}`}>
-              <div className="mb-3 flex flex-wrap items-center gap-3">
-                {step(3, canDeliver)}
-                <div className="min-w-0">
-                  <h3 className="font-display text-[17px] font-bold">Cole aqui o arquivo inteiro e entregue</h3>
-                  <p className="text-[13px] text-muted">Ctrl+A no VS Code, Ctrl+C, cola aqui e Ctrl+Enter entrega. {p.manager.name.split(' ')[0]} revisa só a tarefa de agora.</p>
-                </div>
-                {canDeliver && (
-                  <button onClick={() => void pasteFromClipboard()} className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-xl border border-line px-3 text-[13px] font-bold text-slate-700 hover:bg-slate-50">
-                    <ClipboardPaste size={15} /> Colar
+          {/* Direita: o editor, que é onde o relógio conta */}
+          <div className="min-w-0">
+            <IdeWindow
+              file={p.fileName}
+              fill
+              className="h-[72vh] min-h-[460px] lg:h-[calc(100dvh-120px)] lg:min-h-[520px]"
+              peekHint={task.title}
+              goal={<TaskGoal task={task} heat={p.heat} lang={p.lang} hideExamples={has(cs, 'semExemplos')} hint={hintUsed ? task.hint : undefined} />}
+              actions={
+                <>
+                  {canDeliver && task.hint && !hintUsed && !away && (
+                    <button
+                      onClick={() => {
+                        void askHint()
+                        setTab('conversa')
+                      }}
+                      {...ide('hint')}
+                      title={`Pedir uma luz ${gender === 'f' ? 'pra' : 'pro'} ${first} (−1,5 na nota)`}
+                    >
+                      <Lightbulb size={13} /> Dica <span className="opacity-70">−1,5</span>
+                    </button>
+                  )}
+                  <button onClick={() => void tryRun()} disabled={!!loading || !code.trim()} {...ide('run')} title="Shift+Enter">
+                    {loading === 'rodar' ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} fill="currentColor" />} Rodar
+                  </button>
+                  {canDeliver ? (
+                    <button onClick={() => void deliver()} disabled={!!loading || !code.trim()} {...ide('send')} title="Ctrl+Shift+Enter">
+                      {loading === 'entregar' ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />} {loading === 'entregar' ? 'Revisando…' : 'Entregar'}
+                    </button>
+                  ) : isCurrent && task.done && view < p.tasks.length - 1 ? (
+                    <button onClick={() => void nextTask()} {...ide('ok')}>
+                      Próxima tarefa <ArrowRight size={13} />
+                    </button>
+                  ) : isCurrent && task.done && !p.finishedAt ? (
+                    <button onClick={() => void finish(code)} disabled={!!loading} {...ide('ok')}>
+                      {loading === 'final' ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />} Entregar o projeto
+                    </button>
+                  ) : null}
+                </>
+              }
+            >
+              <CodeEditor value={code} onChange={setCode} lang={p.lang} bare fill readOnly={!!p.finishedAt} onRun={() => void tryRun()} onSubmit={() => canDeliver && void deliver()} />
+              {termOpen && (loading === 'rodar' || loading === 'entregar' || run || termReview) && (
+                <OfficeTerminal
+                  run={run}
+                  busy={loading === 'rodar' ? 'Rodando…' : loading === 'entregar' ? `${first} está testando…` : ''}
+                  review={loading === 'entregar' ? undefined : termReview}
+                  onClose={() => setTermOpen(false)}
+                  onChat={() => {
+                    setTab('conversa')
+                    // No celular a conversa fica em cima do editor
+                    if (window.innerWidth < 1024) pane.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }}
+                />
+              )}
+            </IdeWindow>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Terminal embaixo do editor do Empresarial: testes que você vê e o resultado da entrega. */
+function OfficeTerminal({ run, busy, review, onClose, onChat }: { run: RunResult | null; busy: string; review?: Extract<OfficeLog, { t: 'revisao' }>; onClose: () => void; onChat: () => void }) {
+  const full = useIdeFull()
+  const quiet = run && !run.error && !run.results.length && !run.logs.length && !run.hint
+  return (
+    <div className="thin-scroll max-h-[42%] shrink-0 overflow-y-auto border-t border-white/10 bg-[#14161a] px-4 py-2.5 font-mono text-[12.5px]">
+      <div className="mb-1 flex items-center text-[10.5px] font-bold tracking-wider text-[#596071] uppercase">
+        Terminal
+        <button onClick={onClose} className="ml-auto grid h-5 w-5 place-items-center rounded text-[#8a93a8] hover:bg-white/10 hover:text-white" aria-label="Fechar terminal">
+          <XIcon size={13} />
+        </button>
+      </div>
+      {busy ? (
+        <p className="flex items-center gap-2 font-sans text-[13px] text-[#a9b8ff]">
+          <Loader2 size={14} className="animate-spin" /> {busy}
+        </p>
+      ) : (
+        <>
+          {review && (
+            <div className={`mb-2 rounded-xl px-3 py-2 font-sans text-[13px] ${review.ok ? 'bg-[#2fcf9b]/12 text-[#7ef0b5]' : 'bg-rose-500/12 text-rose-200'}`}>
+              <div className="flex flex-wrap items-center gap-2 font-bold">
+                {review.ok ? <CheckCircle2 size={15} /> : <XCircle size={15} />}
+                {review.ok ? 'Aprovado' : 'Voltou pra você'}
+                {!full && (
+                  <button onClick={onChat} className="ml-auto text-[12px] font-semibold text-[#a9b8ff] underline-offset-2 hover:underline">
+                    Ver conversa
                   </button>
                 )}
               </div>
-              <textarea
-                value={paste}
-                onChange={(e) => setPaste(e.target.value)}
-                onKeyDown={(e) => {
-                  // Ctrl+Enter entrega o que foi colado
-                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && paste.trim() && !loading) {
-                    e.preventDefault()
-                    void deliver(paste)
-                  }
-                }}
-                disabled={!canDeliver}
-                spellCheck={false}
-                aria-label="Código para entregar"
-                placeholder={canDeliver ? `Cole o ${p.fileName} aqui…` : task.done ? 'Tarefa aprovada.' : 'Tarefa encerrada.'}
-                className="thin-scroll h-[240px] w-full resize-y rounded-2xl border border-[#262a33] bg-[#16181d] p-4 font-mono text-[13px] leading-[1.6] whitespace-pre text-[#e6e9f2] outline-none placeholder:text-[#596071] focus:border-[#3e63f2]"
-              />
-              {run && (
-                <div className="mt-3 overflow-hidden rounded-2xl">
-                  <RunPanel run={run} onClose={() => setRun(null)} />
-                </div>
+              {full && review.fala && <p className="mt-1 text-[#c9cede]">{review.fala}</p>}
+              {full && review.problemas.length > 0 && (
+                <ul className="mt-1.5 space-y-1">
+                  {review.problemas.map((pt, k) => (
+                    <li key={k} className="flex gap-1.5 text-[12.5px] text-[#e6c4c9]">
+                      <XCircle size={13} className="mt-0.5 shrink-0 text-rose-400" />
+                      <RichText text={pt} />
+                    </li>
+                  ))}
+                </ul>
               )}
-              {canDeliver && (
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  <button
-                    onClick={() => void deliver(paste)}
-                    disabled={!!loading || !paste.trim()}
-                    className="act-btn inline-flex h-[52px] items-center justify-center gap-2.5 rounded-2xl px-7 font-display text-[17px] font-extrabold text-white disabled:opacity-50"
-                    style={{ background: 'linear-gradient(145deg, #5b7cff, #3e63f2)', boxShadow: '0 14px 24px -12px #3e63f2' }}
-                  >
-                    {loading === 'entregar' ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />} {loading === 'entregar' ? 'Revisando…' : 'Entregar'}
-                  </button>
-                  {pastedLines > 0 && <span className="text-[13px] text-muted">{pastedLines} linhas coladas</span>}
-                  {task.hint && !hintUsed && !away && (
-                    <button type="button" onClick={() => void askHint()} className="ml-auto text-[13px] font-semibold text-muted hover:text-[#b7791f]">
-                      Travou? Pedir uma luz {gender === 'f' ? 'pra' : 'pro'} {first}
-                    </button>
-                  )}
-                </div>
-              )}
-            </section>
-          </div>
-
-          {/* A gerente e a conversa */}
-          <aside className="flex min-w-0 flex-col overflow-hidden rounded-[22px] border border-line bg-white lg:sticky lg:top-[84px] lg:max-h-[calc(100dvh-100px)]">
-            <div className={`relative flex h-[150px] shrink-0 items-end justify-center transition-colors ${mood === 'bravo' ? 'bg-[#ffe1e5]' : mood === 'feliz' ? 'bg-[#e3f8ee]' : 'bg-[#eef1f8]'}`}>
-              <svg aria-hidden="true" viewBox="0 0 340 150" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-                <circle cx="60" cy="36" r="42" fill="#ffffff" opacity=".45" />
-                <circle cx="292" cy="138" r="56" fill="#ffffff" opacity=".45" />
-              </svg>
-              <span className="relative">
-                <Boss gender={gender} mood={mood} size={140} />
-              </span>
-              <span className="absolute bottom-3 left-3.5 rounded-full bg-white px-2.5 py-1 text-xs font-bold shadow-[0_4px_10px_-6px_rgba(16,24,40,.4)]">
-                {p.manager.name} <span className="font-medium text-muted">· {loading === 'entregar' ? 'testando…' : loading === 'perguntar' ? 'digitando…' : p.manager.role.toLowerCase()}</span>
+            </div>
+          )}
+          {run?.error && <p className="whitespace-pre-wrap text-rose-300">{run.error}</p>}
+          {run?.results.map((r, i) => (
+            <div key={i} className="flex items-start gap-2 text-[#c9cede]">
+              {r.ok ? <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-[#2fcf9b]" /> : <XCircle size={14} className="mt-0.5 shrink-0 text-rose-400" />}
+              <span className="min-w-0 break-all">
+                {r.label} → <b className={r.ok ? 'text-[#7ef0b5]' : 'text-rose-300'}>{r.got}</b>
+                {!r.ok && <span className="text-[#596071]"> (esperado {r.expected})</span>}
               </span>
             </div>
+          ))}
+          {run?.hint && <p className="mt-1.5 rounded-lg bg-[#ffd34d]/10 px-2.5 py-1.5 font-sans text-[12.5px] font-semibold text-[#ffe08a]">{run.hint}</p>}
+          {!!run?.logs.length && <pre className="mt-1.5 whitespace-pre-wrap text-[#8a93a8]">{run.logs.join('\n')}</pre>}
+          {quiet && !review && <p className="text-[#8a93a8]">Rodou sem erro.</p>}
+        </>
+      )}
+    </div>
+  )
+}
 
-            <div ref={thread} className="thin-scroll flex min-h-[220px] flex-1 flex-col gap-2.5 overflow-y-auto px-4 py-4">
-              {log.length === 0 && !loading && <p className="py-6 text-center text-[13px] text-muted">Quando você entregar, a revisão aparece aqui.</p>}
-              {log.map((e, i) =>
-                e.t === 'entrega' ? (
-                  <div key={i} className="flex justify-end">
-                    <span className="inline-flex items-center gap-1.5 rounded-2xl rounded-br-md bg-[#3e63f2] px-3 py-1.5 text-[12.5px] font-semibold text-white">
-                      <Send size={11} /> {e.n}ª entrega
-                    </span>
-                  </div>
-                ) : e.t === 'pergunta' ? (
-                  <div key={i} className="flex justify-end">
-                    <div className="max-w-[85%] rounded-2xl rounded-br-md bg-[#3e63f2] px-3.5 py-2 text-[13.5px] text-white">{e.text}</div>
-                  </div>
-                ) : e.t !== 'revisao' ? (
-                  <Bubble key={i} tone={e.t === 'dica' ? 'dica' : undefined}>
-                    <RichText text={e.text} />
-                  </Bubble>
-                ) : (
-                  <div key={i} className="space-y-2">
-                    <span className={`ml-1 inline-flex rounded-md px-2 py-0.5 text-[11px] font-extrabold ${e.ok ? 'bg-[#e9f9f2] text-[#0f8a63]' : 'bg-[#ffecef] text-[#c9273b]'}`}>{e.ok ? 'Aprovado' : 'Voltou pra você'}</span>
-                    <Bubble tone={e.ok ? 'ok' : e.mood === 'bravo' ? 'bravo' : 'erro'}>
-                      <p>{e.fala}</p>
-                      {e.problemas.length > 0 && (
-                        <div className="mt-2 border-t border-black/5 pt-2">
-                          <div className="mb-1 text-[10.5px] font-bold tracking-wider text-muted uppercase">O que eu testei</div>
-                          <ul className="space-y-1.5">
-                            {e.problemas.map((pt, k) => (
-                              <li key={k} className="flex gap-1.5 text-[13px]">
-                                <XCircle size={14} className="mt-0.5 shrink-0 text-[#d92f45]" />
-                                <RichText text={pt} />
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                      {e.concept && (
-                        <p className={`mt-2 border-t border-black/5 pt-2 text-[12.5px] font-semibold ${e.concept.used ? 'text-[#0f8a63]' : 'text-[#8a5a00]'}`}>
-                          {e.concept.used ? (e.concept.kind === 'revisao' ? 'Lembrou do ' : 'Usou o ') : 'Dava pra usar '}
-                          <code className="font-mono">{e.concept.name}</code>
-                          {e.concept.used ? '. Foi pro banco de conceitos.' : ' aqui. Ele volta numa próxima.'}
-                        </p>
-                      )}
-                      {e.extra && <p className="mt-2 border-t border-black/5 pt-2 text-[12.5px] text-slate-500">Só uma ideia, não conta: {e.extra}</p>}
-                    </Bubble>
-                    {e === lastReview && lastReview.ok && isCurrent && (
-                      <div className="pl-1">
-                        {view < p.tasks.length - 1 ? (
-                          <button
-                            onClick={() => {
-                              setPaste('')
-                              void nextTask()
-                            }}
-                            className="act-btn inline-flex items-center gap-2 rounded-xl bg-[#3e63f2] px-4 py-2 text-sm font-bold text-white"
-                          >
-                            Pegar a próxima tarefa →
-                          </button>
-                        ) : (
-                          !p.finishedAt && (
-                            <button onClick={() => void finish(code)} disabled={!!loading} className="act-btn inline-flex items-center gap-2 rounded-xl bg-[#3e63f2] px-4 py-2 text-sm font-bold text-white disabled:opacity-60">
-                              {loading === 'final' && <Loader2 size={14} className="animate-spin" />} {loading === 'final' ? 'Fechando o projeto…' : 'Entregar o projeto'}
-                            </button>
-                          )
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ),
-              )}
-              {(loading === 'entregar' || loading === 'perguntar') && (
-                <div className="w-fit rounded-2xl rounded-bl-md bg-[#f3f5fa] px-4 py-3">
-                  <span className="of-typing flex gap-1">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                </div>
-              )}
-              {p.finishedAt && view === p.tasks.length - 1 && (
-                <div className="capi-pop flex items-center gap-3 rounded-2xl border-2 border-[#c9d4ff] bg-white p-3">
-                  <GradeRing grade={p.grade ?? 0} size={64} />
-                  <div className="min-w-0 text-[13px] text-slate-700">
-                    <div className="font-display font-bold text-[#3e63f2]">Projeto entregue</div>
-                    <p className="mt-0.5">{p.verdict}</p>
-                    {p.scores && <Scores s={p.scores} />}
-                  </div>
-                </div>
-              )}
-              {error && <p className="text-center text-[13px] font-semibold text-rose-600">{error}</p>}
-            </div>
-
-            {canDeliver && away && <p className="border-t border-[#eef0f4] p-3 text-center text-[12.5px] font-semibold text-muted">{first} está de férias. Sem perguntas neste projeto.</p>}
-            {canDeliver && !away && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  void ask()
-                }}
-                className="flex gap-2 border-t border-[#eef0f4] p-3"
-              >
-                <input value={q} onChange={(e) => setQ(e.target.value)} aria-label={`Mensagem para ${first}`} placeholder={`Perguntar pra ${first}…`} className="h-11 min-w-0 flex-1 rounded-xl bg-[#f1f3f8] px-3.5 text-sm outline-none focus:bg-white focus:ring-2 focus:ring-[#c9d4ff]" />
-                <button disabled={!q.trim() || !!loading} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#121826] text-white disabled:opacity-30" aria-label="Enviar mensagem">
-                  <Send size={15} />
-                </button>
-              </form>
-            )}
-          </aside>
+/** A tarefa em poucas linhas, para a caixa Objetivo da tela cheia. */
+function TaskGoal({ task, heat, lang, hideExamples, hint }: { task: OfficeTask; heat?: number; lang: Lang; hideExamples: boolean; hint?: string }) {
+  const n = task.done ? task.criteria.length : shownCriteria(task.criteria.length, heat)
+  return (
+    <div className="space-y-2.5">
+      <div className="font-display text-[15px] font-bold text-white">{task.title}</div>
+      <p>{task.message}</p>
+      <ul className="space-y-1">
+        {task.criteria.slice(0, n).map((c, i) => (
+          <li key={i} className="flex gap-2">
+            <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#7ef0b5]" />
+            <RichText text={c} />
+          </li>
+        ))}
+        {n < task.criteria.length && <li className="text-[#8a93a8] italic">+ {task.criteria.length - n} que não foi dito</li>}
+      </ul>
+      {task.fn && !!task.tests?.length && !hideExamples && (
+        <div className="space-y-1">
+          {task.tests.slice(0, shownExamples(heat)).map((x, i) => {
+            const [call, out] = exampleLine(task, x, lang).split(' → ')
+            return (
+              <div key={i} className="thin-scroll overflow-x-auto rounded-lg bg-black/25 px-2.5 py-1 font-mono text-[12px] whitespace-nowrap">
+                {call} <span className="text-[#596071]">→</span> <b className="text-[#7ef0b5]">{out}</b>
+              </div>
+            )
+          })}
         </div>
       )}
+      {hint && <p className="rounded-lg bg-[#ffd34d]/10 px-2.5 py-1.5 text-[#ffe08a]">{hint}</p>}
     </div>
   )
 }
