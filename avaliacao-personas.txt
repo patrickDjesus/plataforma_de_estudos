@@ -1,0 +1,558 @@
+AVALIAÇÃO DO MENDONÇA POR 5 USUÁRIOS DE TESTE
+21/12/2026 · versão 160 do site
+
+COMO FOI FEITO
+- 5 pessoas inventadas usaram o site como usuários (ninguém mexeu em código).
+- Todas usaram uma cópia local, num navegador de teste com banco próprio.
+  Seus dados reais (nuvem do claude.ai e o seu navegador) não foram tocados.
+- A IA era falsa: as respostas da Mendi eram montadas no formato que o site pede.
+  Por isso eles julgaram as telas, o fluxo e as regras. A qualidade do texto da IA não foi avaliada.
+- Onde aparece "(pelo código)", a pessoa leu a regra no código em vez de jogar aquilo.
+- "—" = está bom assim, nada a mudar.
+- Nada das sugestões foi feito ainda. A única exceção é o bug do Diego no
+  "Erros que voltam", que era da minha função nova: já foi consertado na v160.
+
+
+==================================================================
+RESUMO GERAL
+==================================================================
+
+NOTAS
+- Lucas (apressado, celular) .................. 7
+- Ana (iniciante em programação) .............. 7
+- Rafa (gamer competitivo) .................... 7,5
+- Diego (cansado, 1h à noite, inglês) ......... 7,5
+- Marina (calma e metódica, PC) ............... 7
+Média: 7,2. Frase comum: lindo, animado e cheio de coisa boa para aprender,
+mas com regras que cobram demais, brechas no jogo e o plano da semana instável.
+
+O QUE MAIS DE UM APONTOU (do mais importante ao menos)
+0. Plano da semana instável (Marina). Este é o mais grave para quem segue o plano.
+   - Editar um bloco (escolher tópico) refaz a semana: a matéria ganha +1h e as outras perdem.
+     As horas por área se afastam do 70/20/10 escolhido.
+   - "Próximo bloco" à noite aponta para amanhã, com blocos de hoje por fazer. "Começar agora" abre o de amanhã.
+   - O tópico escolhido no Foco some ao sair e voltar.
+   - [[Ligação]] cria a nota dentro do tópico errado (duplicada na lateral).
+   - Semana temática deixa matérias obrigatórias com 0 min, sem avisar.
+1. Plano padrão de 3h por dia pesado demais (Lucas, Diego, Marina).
+   O check-in já vem com 3h, seg–sáb, e bloco perdido tira rank.
+   Ideia comum: perguntar logo no 1º check-in "quanto tempo você tem por dia?" (30 min / 1h / 2h / 3h).
+2. Obrigatório de 4 missões pesa (Ana, Diego).
+   Quem só fez inglês fica em 1/4 e perde a sequência. A folga custa R$ 800 e o inglês não paga nada.
+   Ideia: "Dia leve" grátis 1 vez por semana.
+3. Celular: Rush e Chefão com botão escondido (Lucas).
+   A questão abre fora da tela e Conferir/Próxima ficam atrás da barra de baixo.
+   Também falta no celular: o aviso da Faculdade vazia, o tempo de hoje (pílula) e um atalho para Tirar dúvida.
+4. Brechas que dão rank e dinheiro de graça (Rafa):
+   - Caso SQL vence chutando, sem pista nenhuma (nota 100, R$ 528 em 12 s).
+     Isso veio do novo jeito de dar nota só pelo tempo (v157).
+   - "Registrar questões extras" sem limite e com data livre (+104 de rank em 30 s; fecha o obrigatório).
+   - Chefão: F5 apaga a derrota.
+   - Economia invertida: Turno paga ~R$ 2.268 em 20 min, contra R$ 60 de uma entrega do Treino.
+5. Fundos da loja (Rafa). Mesmo depois da v158:
+   - Ondas/Pontinhos/Aurora ainda quase não aparecem.
+   - Neve/Bolhas/Cerejeira passam por cima do texto e do editor.
+   - Neve branca some em cartão branco.
+6. Código pune mais do que ensina (Ana).
+   - Dica custa −1,5 sem avisar, e só existe 1 dica (o Banco tem 3).
+   - Teste mostra `null` em vez de None; erro dentro do teste sai em inglês e sem linha.
+   - O texto do QA diz que a devolução tira 1,5, mas tira 2.
+7. Botões chapados fora do padrão act-btn (Ana, Rafa):
+   - Continuar, Próxima tarefa, botões de estimativa.
+   - Me explica o erro, Próximo desafio.
+   - Poupança Guardar/Sacar, Ir ao Treino.
+   - Botões do Chefão.
+8. Avisos empilhados no Rush (Lucas, Rafa): 2–3 avisos pretos juntos cobrem a resposta.
+9. Treino de inglês "10 min" que passa de 15–20 min, e fim do treino que desanima (Diego).
+10. Coisas que não valem nada (Rafa): pontos do Rush fora do Rush; casas da Imobiliária.
+11. Calendário e foco (Marina, Lucas):
+    - Bloco sem hora mostra horário.
+    - "Feito?" já vem com 10 questões marcadas.
+    - "Começar agora" aparece com o bloco rodando, e o Foco reabre em 25:00.
+    - Pomodoro 25+5+25 não fecha com bloco de 50 ou de 30.
+12. Coisas que aparecem na 1ª semana sem sentido (Lucas, Marina):
+    - "Repetir a semana passada".
+    - Duelo 0 × 0.
+    - Frase da roleta "Inglês e Faculdade seguem normais".
+13. Nivelamento da Maestria fácil demais (Marina): Esmeralda com força 16, e vira piso para sempre.
+14. Simulado (Marina):
+    - Promete "pular e voltar", mas não volta.
+    - "Já marquei as da semana" marca as matérias erradas.
+    - Não diz quais acertos parecem chute.
+15. Restos e detalhes (Marina):
+    - "Capivarístico!" (resto da capivara).
+    - Emoji 🃏 no Início.
+    - Esc não fecha "Checar informações".
+
+O QUE TODOS GOSTARAM (manter)
+- Visual, animações e velocidade (tudo abre em menos de 1 s).
+- Rush (combo, fogo, chefão) e Chefão de domingo.
+- Banco de dados para aprender: "o seu × o esperado", erros em português, cartão "Novo: COMANDO".
+- Inglês: tudo por voz, Conserto relâmpago, "Por quê?" fechado, Erros que voltam com combo.
+- Loja e caixa surpresa; dinheiro não compra nota nem cargo.
+- Mendi gentil, sem bronca.
+
+JÁ CONSERTADO
+- v160: o "Erros que voltam" recusava frase certa em outra ordem e aceitava frase sem "the" (achado do Diego).
+  Agora aceita outra ordem, exige todas as palavras e pergunta à IA na dúvida.
+
+
+
+==================================================================
+LUCAS (APRESSADO, CELULAR)
+==================================================================
+
+Testado na cópia local (iPhone 13 simulado na maior parte do tempo, e um pouco no PC). A IA era falsa: as respostas dela foram inventadas por mim no formato que o código pede, então julguei o fluxo e as telas, não a qualidade do conteúdo da IA. O Chefão foi testado adiantando o relógio para domingo, 27/12.
+
+
+--- Nota geral (0–10) e frase-resumo ---
+7/10. É bonito, animado e carrega rápido, e o Chefão e o Inglês são ótimos no celular. Mas no ônibus eu passo mais tempo rolando a tela e procurando botão do que respondendo questão. O Rush, que é o que eu mais usaria, é a parte mais chata de usar no celular.
+
+
+--- O que está bom (manter) ---
+- Carrega rápido: toda página abriu em menos de 1 s, e a 1ª questão do Rush apareceu em meio segundo.
+- A barra de baixo com 6 ícones grandes é fácil de tocar e dá para achar tudo.
+- O Chefão de domingo é o melhor do celular: um toque na alternativa já responde, tem barra de vida, corações e prêmio claro. Dá vontade de jogar.
+- Inglês → Treino de hoje: três etapas com ícone, "10 min" e um botão COMEÇAR. A etapa "Conserta aí" (sublinha só a palavra errada e pede para falar de novo) é rápida e não tem texto longo.
+- No Rush, o "Mandou bem! +50 pts / rápido +25%" e a Mendi chorando no "Quase!" deixam o jogo vivo. Os botões "Explica mais simples / Me dá um macete" são curtinhos e úteis.
+- Caderno no celular: a lista de matérias colorida e grande é fácil de tocar, e o microfone verde para ditar a nota é ótimo para quem não quer digitar.
+- Tirar dúvida responde direto, sem enrolação.
+- Treino de código: dá para fazer um desafio simples no celular, e o "+R$ 60" na hora da entrega é viciante.
+
+
+--- O que melhorar (do mais importante ao menos; para cada: onde, o problema, sugestão concreta) ---
+1. Rush no celular abre no lugar errado da tela. Onde: Questões → Rush → Começar Rush. Problema: a tela continua lá embaixo (em "Próximas / Por matéria / Erros do Rush") e a questão fica escondida em cima; tenho que rolar para cima para achar a pergunta. Sugestão: ao começar e a cada "Próxima", rolar a tela até o enunciado.
+2. No celular, Conferir e Próxima ficam escondidos atrás da barra de baixo. Onde: Rush (Conferir e Próxima) e Chefão (Próxima e o "Errou/Acertou"). Problema: com 5 alternativas, o botão fica abaixo da tela, então toda questão é tocar, rolar, tocar, rolar. No Chefão isso ainda come o bônus de "responder em menos de 25 s". Sugestão: deixar Conferir/Próxima presos logo acima da barra de baixo, ou rolar sozinho até o resultado depois de responder.
+3. Do "10 questões" do obrigatório até a 1ª questão são muitos passos. Onde: Início → quadrinho "10 questões". Problema: abre a montagem do Rush vazia: escolher matéria (nenhuma vem marcada, nem a da semana), escolher meta (a menor é 50), passar pelo "Como funciona" e rolar 3 telas até "Começar Rush" (o botão fica a ~2.100 px do topo). Sugestão: esse atalho já abrir um Rush de 10 com a matéria da semana marcada; na montagem, vir com a matéria da semana marcada, ter a meta "10" e deixar o botão Começar sempre visível.
+4. Três avisos pretos empilhados quando erro no Rush. Onde: Rush, ao errar. Problema: "3 revisões entraram na fila…", "Escudo usado…" e "Dei uma segurada na dificuldade…" aparecem juntos e cobrem 1/3 da tela, bem em cima da resolução. Sugestão: juntar tudo num aviso só, curto ("Escudo segurou · 3 revisões na fila"), ou mostrar só o mais importante.
+5. Bloco de 50 min não combina com ônibus. Onde: Início → "Começar agora" → Modo foco. Problema: o bloco é 2× 25 min, só um cronômetro, sem conteúdo; em 10 min de viagem não dá. Ainda aparece "Dica: deixe o celular longe", e eu estou no celular. Sugestão: no celular, oferecer "só 15 min" no Modo foco (o tempo já enche o bloco aos poucos). Trocar a dica no celular. Na nota vazia ("Este bloco não tem uma nota ligada"), pôr um botão para criar a nota ali mesmo.
+6. Faculdade sem matérias não aparece no Início do celular. Onde: Início. Problema: no PC aparece o aviso laranja "A Faculdade está sem matérias / Cadastrar matérias" e o "Comece por aqui". No celular não aparece nada, e eu (Engenharia de Dados) fiquei a semana inteira só com Biologia e Inglês sem perceber. Sugestão: mostrar o mesmo aviso curto no celular.
+7. Tirar dúvida é escondido no celular. Onde: celular (não tem "Mais" na barra de baixo). Problema: só achei pela lupa digitando "dúvida". Sugestão: um atalho na tela de Questões ou no toque na Mendi do topo.
+8. No Inglês, o banner grande fica em cima durante o treino. Onde: Inglês → Treino de hoje. Problema: o banner roxo ocupa quase metade da 1ª tela, e a caixa de resposta fica lá embaixo. Sugestão: durante o treino, encolher o banner ou rolar até a etapa atual.
+9. O plano padrão é pesado demais e o rank cai sem eu entender. Onde: check-in (3 h por dia, de segunda a sábado, já vem marcado) e Duelo da semana. Problema: aceitei o padrão, fiz só Rush e, no domingo, o Duelo mostrava "Pontos de rank −118" (cada bloco perdido tira pontos). Para quem estuda 15 min no ônibus, isso desanima. Sugestão: no check-in, perguntar "quanto tempo você tem por dia?" com opções pequenas (30 min, 1 h…) e avisar que bloco perdido tira rank.
+10. "Feito?" vem com 10 questões já marcadas. Onde: Semana → Feito?. Problema: a janela "Fez questões?" já vem com 10, e no apressado eu toco "Salvar 10 questões" sem ter feito nenhuma, o que infla os números. Sugestão: vir em 0, ou o botão principal ser "Só marcar feito".
+11. Rush em andamento não aparece. Onde: Questões. Problema: saí no meio do Rush e, ao voltar, a porta mostra só "JOGAR ▸", sem dizer que tem um Rush rolando. Sugestão: selo "continuar 7/50" na porta do Rush e no Início.
+
+
+--- O que tirar ou não faz sentido (se nada: "—") ---
+- No celular, os 3 cartões "Como funciona" (Combo, Chefões, Volta da ideia) na montagem do Rush toda vez: depois da 1ª vez, só empurram o botão Começar para baixo.
+- "Repetir a semana passada" no 1º check-in, quando ainda não existe semana passada.
+- Duelo da semana na 1ª semana: é um quadro enorme de "0 × 0" em 6 linhas.
+- Na aba Metas do Início, a fórmula "Domínio = desafios e questões 50% · revisões e cartões 25% · confiança 15% · tempo 10%" é texto de técnico.
+- Na janela do "Só neste aparelho" aparecem coisas como "status=local | db indisponível | fila=395 | claude=true", que eu não entendo. Basta a frase "Nada se perde…" com o botão "Tentar de novo".
+
+
+--- Ideias novas de qualidade de vida / aprendizado (curtas, até 6) ---
+1. Confiança opcional no Rush: se eu não tocar em Certeza/Acho/Chute, conta como "Acho" e eu só toco Conferir, ou toco duas vezes na alternativa para conferir.
+2. Inglês de fone no ônibus: Escuta e Repita comigo tocando uma frase atrás da outra sozinhos, para treinar sem olhar a tela.
+3. Aviso de quanto falta para fechar o dia no topo do Início do celular: "Faltam 4 questões e o inglês para fechar hoje".
+4. Quadrinhos do obrigatório com número no celular: "3/10" e "feito ✓" dentro de cada quadrinho, como no PC (no celular aparece só o nome).
+5. Revisão de erros de bolso: os erros de ontem em cartões rápidos de 1 toque (acertei/errei) logo na aba Revisar → Hoje.
+6. Missão de código e banco "de bolso" no celular: um desafio bem curto, de completar uma linha, para quem está longe do PC. (É só uma ideia: hoje o obrigatório pede um desafio de verdade, e digitar código no celular é sofrido.)
+
+
+--- Bugs encontrados (passos para repetir; se nenhum: "—") ---
+1. Rush começa com a questão fora da tela (celular). Questões → Rush → marcar Biologia → 50 → Começar Rush. A tela fica rolada lá embaixo e a questão some acima.
+2. Conferir/Próxima embaixo da barra (celular). Em qualquer questão do Rush ou do Chefão com 5 alternativas, depois de escolher, o botão fica abaixo da área visível (medi o Próxima do Chefão em 679 px numa tela de 664 px).
+3. Aviso do check-in espremido (celular). Na 1ª abertura, o quadro amarelo "A Faculdade está sem matérias…" mostra uma palavra por linha, porque o botão "Cadastrar agora" rouba a largura.
+4. Resumo do check-in com horas diferentes do plano gerado. Faculdade vazia → o resumo diz "Ensino Médio 3.6h / Idiomas 1.8h / total 18h", mas a semana gerada fica com Biologia 12 h e Inglês 6 h.
+5. Título da nota cortado (celular). Caderno → Biologia → "Características dos seres vivos": o título aparece como "Características dos se", cortado sem reticências.
+6. Botão errado no Início com bloco rodando. Começar agora → Começar foco → Sair: o cartão diz "ESTUDANDO AGORA", mas o botão ainda diz "Começar agora" (devia ser "Voltar ao foco").
+7. Bloco "sem hora" mostrando horário. No plano "horas por dia", tocar num bloco abre a janela com "06:50–07:40" e "PENDENTE", mesmo o bloco não tendo hora marcada.
+8. Topo quebra em duas linhas (celular). Com o selo "Só neste aparelho" visível e saldo de R$ 60, o selo e o saldo quebram em 2 linhas no topo. (Com a nuvem ligada esse selo some, então isso é raro.)
+9. (Pequeno) Resultados → Por matéria mostra "Biologia 1100%" (o "1" da contagem gruda no "100%").
+
+
+--- Parte por parte (uma linha cada: Início, Semana/Calendário, Revisar, Questões/Rush, Código, Banco de dados, Caderno, Inglês, Chefão, Carteira/Loja, Ajustes, Outras) — use "—" se está bom assim ---
+- Início: bonito e rápido. No celular faltam o aviso da Faculdade vazia e o número dentro de cada quadrinho do obrigatório, e o botão diz "Começar agora" mesmo com o bloco rodando.
+- Semana/Calendário: claro e fácil. "Feito?" vem com 10 questões já marcadas, e o bloco sem hora mostra um horário.
+- Revisar: limpo e com textos curtos. Funciona, mas no 1º dia está quase tudo vazio. O nome na barra é "Revisar" e a página se chama "Recuperação"; é melhor usar o mesmo nome nos dois.
+- Questões/Rush: o jogo é ótimo, mas no celular a questão abre fora da tela, os botões ficam escondidos, a montagem é longa (3 telas, mínimo de 50 questões) e erro dispara 3 avisos de uma vez.
+- Código: dá para fazer um desafio curto no celular, e o salário na hora é viciante. O quadro de cargo com "Falta: 25 entregas · média 8…" em cima é muito texto antes da tarefa.
+- Banco de dados: as portas (Treino, Turno, Caso, Auditoria) são lindas e animadas. Escrever SQL no ônibus não é para mim; julguei só pela tela de entrada.
+- Caderno: lista fácil e ditado ótimo. O título da nota fica cortado no celular, e a barra de formatação ocupa meia tela.
+- Inglês: o melhor no celular junto com o Chefão. Só o banner grande em cima durante o treino atrapalha.
+- Chefão: — (só o botão Próxima, que fica abaixo da tela).
+- Carteira/Loja: — (bonita. Para o apressado é um extra; abre pelo selo do saldo).
+- Ajustes: — (não abre no celular, o que faz sentido).
+- Outras: Tirar dúvida responde bem, mas só dá para achar pela busca no celular. O selo "Só neste aparelho" abre com detalhes técnicos. O Modo foco no celular é só um cronômetro de 50 min.
+
+
+==================================================================
+MARINA (CALMA E METÓDICA, PC)
+==================================================================
+
+
+--- Nota geral (0–10) e frase-resumo ---
+7/10: as ferramentas de memória são ótimas (Lembrar, Explicar, O que você fez, revisão de erros, Melhorar texto), mas o planejamento da semana me traiu. Mexi num bloco e o plano mudou sozinho. O "Próximo bloco" me mandava para o dia seguinte. E as horas por área foram se afastando do que eu escolhi.
+
+(Testei com a IA falsa do harness. Quando a tela dependia da IA, montei respostas plausíveis seguindo o formato do código. Algumas coisas só julguei lendo o código, e aviso onde.)
+
+
+--- O que está bom (manter) ---
+- Check-in: o aviso "A Faculdade está sem matérias", a roleta animada e o resumo final com horas por área estão bons. O modo "horas por dia" é simples de usar.
+- Modo foco: a tela "antes" sugere tópicos (vermelhos e não estudados) e um objetivo. A tela "depois" tem confiança, "Tela em branco" e desafio rápido. É o que eu quero de um bloco.
+- Caderno: o "Melhorar texto" mostra "Juntei num lugar só" com os assuntos, e dá para "Manter a minha". O "Checar informações" traz trecho riscado, correção e motivo, com botão Corrigir. Os flashcards sugeridos chegam para eu aprovar.
+- Caderno rápido (Ctrl+J) e busca (Ctrl+K) são rápidos. A busca acha texto de dentro da nota e mostra o trecho.
+- Lembrar: a nota de 0 a 10 com "Esqueceu / Escreveu errado / Lembrou" é exatamente o tipo de retorno que fixa.
+- Explique pra Mendi: funciona pelo microfone, e a pergunta de aprofundar com caixa de resposta é muito boa.
+- O que você fez: a pergunta é sobre a MINHA nota, e o resultado diz "Volta em 3 dias".
+- Revisão de erros: questão nova da mesma ideia, motivo do distrator com o tipo ("Reduz"), passos, ideia-chave e "Por que errou da primeira vez?".
+- Simulado: nota TRI, "Onde você perdeu pontos" (assuntos, contas × teoria) e gabarito com o tempo de cada questão.
+- Pendentes "Fiz / Não fiz" no Início: o prazo de 24h é justo.
+- Celular: o Início está enxuto e a barra de baixo tem Revisar e Caderno.
+
+
+--- O que melhorar (do mais importante ao menos) ---
+1. O plano muda sozinho quando mexo num bloco (Semana, "Editar bloco").
+   - Problema: escolhi um tópico num bloco de Cálculo e salvei. Cálculo ganhou +1h na semana, Matemática caiu de 3h para 2h20, Inglês de 1h40 para 1h20, e blocos de outros dias trocaram de lugar. Depois de alguns ajustes, o "Plano da semana por área" (Metas) mostrava Faculdade 14h20 / Ensino Médio 2h20 / Idiomas 1h20. Eu tinha escolhido 70/20/10, ou seja, 12,6h / 3,6h / 1,8h.
+   - Sugestão: editar um bloco só muda aquele bloco. O bloco editado continua contando na cota da matéria, e as horas por área não saem do que eu escolhi.
+2. "Próximo bloco" aponta para amanhã (Início e "Comece por aqui").
+   - Problema: à noite ele mostra "Cálculo I · quarta-feira", mesmo com 3 blocos de hoje por fazer. O "Começar agora" abre o bloco de amanhã, e o tempo estudado vai para o dia errado. A Mendi, no mesmo momento, diz "Próximo: Derivadas" (que é o de hoje).
+   - Sugestão: no modo horas por dia, o próximo bloco é o primeiro não feito de hoje.
+3. O tópico escolhido no Foco some ("O que estudar?").
+   - Problema: escolho "Derivadas", começo, saio do Foco e volto ao site. O cartão volta a "Cálculo I", embora a pílula continue dizendo "Derivadas". No fim, o "Fez questões?" pergunta de novo "O que você estudou?" já em "Não quero dizer".
+   - Sugestão: guardar a escolha até o bloco terminar.
+4. A [[ligação]] cria uma nota no lugar errado (Caderno).
+   - Problema: escrevi [[Derivadas]] na nota de Limites e cliquei. Nasceu uma nota "Derivadas" pendurada no tópico Limites, com o painel "Flashcards · Limites". Na lateral ficou "Derivadas" duas vezes, e o tópico Derivadas de verdade ficou sem nota.
+   - Sugestão: se existe um tópico com esse nome, a nota nasce nele.
+5. Semana temática deixa obrigatórias de fora (check-in).
+   - Problema: com Faculdade em 70%, as 12,6h foram todas para Cálculo I. Engenharia de Dados e Estatística, marcadas como "Obrigatória", ficaram com 0 min na semana inteira, e nada me avisou.
+   - Sugestão: um aviso no resumo ("Eng. de Dados e Estatística ficam sem bloco") ou um bloco mínimo para as obrigatórias.
+6. O Simulado promete o que não faz.
+   - A regra diz "Dá pra pular e voltar antes do tempo acabar", mas só existe "Próxima" e "Deixar em branco". Não dá para voltar. Faltam números da questão para pular entre elas.
+   - "Já marquei as da semana" marcou Cálculo, Eng. de Dados e Estatística, e não as da semana (Cálculo, Matemática, Inglês).
+   - "3 acertos parecem chute" não diz quais são. Uma marquinha no gabarito resolve.
+7. O nivelamento dá nível alto fácil demais (Maestria).
+   - Problema: 12 questões (2 de 3 por degrau) levaram Cálculo I direto a Esmeralda, que vira piso e nunca baixa, com força média de 16. Pelo caminho normal, Esmeralda pede força 60. Duas certas em três com 5 alternativas pode ser sorte.
+   - Sugestão: mais questões nos degraus de cima, ou exigir uma força mínima para o piso valer.
+8. Pendentes com o dia errado (Início).
+   - Problema: na terça, os blocos de segunda aparecem como "terça-feira, 30min · faltam 5h". Parece que são de hoje.
+   - Sugestão: mostrar o dia do bloco ("de segunda").
+9. "Perdido · remarcado" que não remarca (Semana).
+   - Problema: com a semana cheia, o "Não fiz" só tira o tempo. O total de Cálculo caiu 30 min.
+   - Sugestão: se não couber, escrever "Perdido" sem "remarcado", ou oferecer um espaço no domingo.
+10. Bloco sem hora mostrando hora (janela do bloco).
+    - Problema: no modo horas por dia aparece "Horário 06:00 → 06:50", com um editor de início e fim. A etiqueta "PENDENTE" ali quer dizer "não feito", com outro sentido do "Pendente · fez?" do calendário.
+    - Sugestão: esconder a hora nos blocos sem hora e trocar a etiqueta por "A fazer".
+11. Pomodoro que não fecha com o bloco (Foco).
+    - Bloco de 50 min vira 25 + 5 + 25 = 55 min. Bloco de 30 min vira 25 min e perde 5.
+    - Reabrir o Foco com o cronômetro já rodando recomeça em 25:00. Depois do sinal final, sair e voltar perde a tela "Como foi?".
+    - Sugestão: ajustar as fases ao tamanho do bloco e lembrar em que fase eu estava.
+12. Foco sem caminho para a nota.
+    - Problema: aparece "Este bloco não tem uma nota ligada. Use o Caderno para criar uma.", sem botão.
+    - Sugestão: um botão "Criar nota de Limites" ali mesmo, para anotar durante o foco.
+13. "Fez questões?" já vem com 10.
+    - Problema: o botão grande diz "Salvar 10 questões" mesmo que eu não tenha feito nenhuma. Um clique distraído conta 10 questões, e clicar fora fecha sem salvar.
+    - Sugestão: começar em 0.
+14. Cartões e Lembrar não dizem quando voltam.
+    - Problema: "Difícil: volta amanhã / Ok: espaça um pouco / Fácil: espaça bastante" é vago.
+    - Sugestão: mostrar os dias ("3 d", "9 d"), como o "Volta em 3 dias" do O que você fez.
+15. Números que não batem entre telas.
+    - A pílula mostrava 50 min enquanto o dia dizia "3min de 3h", porque o cronômetro pausado no fim do foco não conta até eu concluir.
+    - O rodapé da semana e Metas contam só blocos marcados (50 min). Resultados conta o tempo (57 min).
+    - Sugestão: um número só, ou uma legenda curta dizendo o que cada um conta.
+16. Ajustes contraditório.
+    - Problema: "Mesma matéria seguida: 2 no máx.", mas o plano põe 3 blocos de Cálculo seguidos (é inevitável com Faculdade temática a 70%).
+    - Sugestão: avisar no check-in ou esconder o ajuste quando não tem como valer.
+17. Pequenos acabamentos.
+    - O nome da matéria no cartão sai cortado pelo selo de tempo ("Matemátic:").
+    - No mapa, os tópicos saem cortados ("Li… 59%") mesmo com espaço sobrando, e o mapa geral fica ilegível de longe.
+    - "Força média dos tópicos 16" aparece na lista de pontos da Maestria e parece ponto.
+    - "Por que errou?" (Erros) mostra quatro ícones sem legenda.
+    - Os botões Continuar e Voltar do check-in e o "Fazer desafio" são chapados, fora do padrão de degradê.
+
+
+--- O que tirar ou não faz sentido ---
+- O texto da roleta diz "Inglês e Faculdade seguem normais", mas as duas áreas também têm matéria da semana (Cálculo I e Inglês). É bom tirar ou corrigir essa frase.
+- "Repetir a semana passada" aparece na primeira semana, quando não existe semana passada. O mesmo vale para "Pré-preenchido com a semana anterior" nos horários fixos.
+
+
+--- Ideias novas de qualidade de vida / aprendizado (curtas, até 6) ---
+1. Feriados no check-in: marcar 24/25/31 como folga. O plano pôs 3h no Natal sem perguntar.
+2. "Fechar a semana" no domingo: uma tela curta com plano × feito por matéria e tópicos que ficaram vermelhos, com um botão que leva ao check-in.
+3. Fila de revisão única do dia: um "Revisar tudo" que junta cartões, Lembrar, erros e O que você fez numa sequência só, com o total de minutos certo (hoje o "~1 min" ignora o Lembrar).
+4. Anotar dentro do Foco: criar ou abrir a nota do tópico no painel do foco, e o "Tela em branco" do fim compara com essa nota.
+5. Tópico planejado com antecedência: poder deixar o tópico de cada bloco da semana sem o plano se refazer (depende do item 1).
+6. Prêmio pequeno na Carteira por semana com o plano cumprido (≥ 80%). Para quem estuda do meu jeito, a Carteira fica sempre em R$ 0. Não compra nota nem rank.
+
+
+--- Bugs encontrados (passos para repetir) ---
+1. Editar bloco desequilibra a semana: Semana → clicar num bloco de Cálculo → Qual tópico? "Regra da cadeia" → Salvar. O rodapé passou de "Cálculo I 13h20 · Inglês 1h40 · Matemática 3h" para "14h20 · 1h20 · 2h20", e blocos de outros dias trocaram de matéria.
+2. Próximo bloco errado: modo horas por dia, à noite (ex.: 20h50 de segunda), com blocos de hoje não feitos → Início mostra "PRÓXIMO BLOCO … terça-feira". "Começar agora" abre o bloco de terça. (Pelo código, os blocos sem hora guardam horas falsas de 06:00 a 09:00 e a conta usa essa hora.)
+3. Tópico do Foco some: bloco → Começar agora → "O que estudar?" Derivadas → Começar foco → Sair. O cartão volta para "Cálculo I" e a pílula diz "Derivadas". Ao concluir, "O que você estudou?" vem em "Não quero dizer".
+4. [[Ligação]] no tópico errado: nota "Limites" → escrever [[Derivadas]] → clicar. Nasce uma nota "Derivadas" dentro do tópico Limites ("Flashcards · Limites"), duplicada na lateral.
+5. Simulado marca as matérias erradas: criar 3 matérias na Faculdade + semana temática → Questões → Simulado. "Já marquei as da semana" vem com as 3 primeiras matérias, não com as da semana.
+6. Pendente com dia errado: deixar blocos de segunda sem marcar → terça no Início, "Ficou pendente" mostra "terça-feira, 30min".
+7. Foco reinicia: Play no cartão do calendário → depois "Começar agora" no mesmo bloco → o pomodoro começa em 25:00, ignorando o tempo já rodado. Terminar as fases, sair antes de concluir e voltar recomeça "Foco 1 de 2".
+8. Resto da capivara: ao concluir um bloco pode aparecer "Capivarístico!" (a mascote agora é a coruja Mendi).
+9. Esc não fecha a janela "Checar informações" (só o X fecha).
+10. Alternativa com cara de código: no "O que você fez", uma alternativa com parênteses ou "=" (ex.: "Quando f(a) existe") sai em letra de código, diferente das outras, e chama atenção.
+11. Emoji no Início: "🃏 1 flashcard para revisar hoje", fora do padrão de ícones desenhados.
+
+
+--- Parte por parte ---
+- Início: "Próximo bloco" e "Comece por aqui" apontam para amanhã à noite. Pendentes com o dia errado. Emoji 🃏. O resto (obrigatório, Duelo, Chefão, notas recentes) está claro.
+- Semana/Calendário: editar bloco embaralha a semana e muda as horas por área. "Perdido · remarcado" sem remarcar. A janela do bloco sem hora mostra hora. Plano no Natal. Nome cortado no cartão.
+- Revisar: muito bom. Faltam os dias de volta nos Cartões e no Lembrar, e uma fila única "Revisar tudo".
+- Questões/Rush: Simulado sem voltar questão (a regra promete), pré-seleção errada e "chute" sem dizer quais. O Rush em si não testei a fundo (fora da minha persona).
+- Código: — (não é o meu foco; não testei).
+- Banco de dados: — (não é o meu foco; não testei).
+- Caderno: [[ligação]] cai no tópico errado, Esc não fecha a checagem. Melhorar texto, Checar e Ctrl+J estão ótimos.
+- Inglês: — (só abri: pede o nivelamento primeiro, parece claro).
+- Chefão: — (só vi o cartão no Início; ele pega até tópico com 4 min de estudo, mas está ok).
+- Carteira/Loja: — (bonita. Para quem estuda por blocos e revisões, quase não entra dinheiro: veja a ideia 6).
+- Ajustes: "Mesma matéria seguida: 2" não é respeitado com semana temática. Pomodoro 25+5 não fecha com bloco de 50 ou 30.
+- Outras: Maestria/nivelamento sobe rápido demais (Esmeralda com força 16). Mapa geral ilegível e tópicos cortados. Tirar dúvida funciona bem, mas sem matéria escolhida não aparece "Salvar na nota" e o tempo não conta. Celular está ok.
+
+
+==================================================================
+ANA (INICIANTE EM PROGRAMAÇÃO)
+==================================================================
+
+
+--- Nota geral (0–10) e frase-resumo ---
+7/10. O Banco de dados me ensina de verdade: ele mostra "o seu × o esperado" e explica o erro em português. O Código ainda me pune mais do que me ensina: a nota cai rápido, quase não tem dica e os erros às vezes aparecem em inglês ou como null.
+
+(Testei no PC numa cópia local com a IA falsa. Rodei Python e SQL de verdade, errando de propósito. O que dependia da resposta da IA eu montei a partir dos prompts do código. Onde avaliei só lendo o código, está escrito "(pelo código)".)
+
+
+--- O que está bom (manter) ---
+- Comparação "O SEU × O ESPERADO" no Banco (Desafios e Empresarial). Escrevi 'sao paulo' e vi na hora "0 linhas, deveria ter 2" com as duas tabelas lado a lado. Esqueci o ORDER BY e ele disse "as linhas estão certas, mas fora da ordem". Foi a parte em que eu mais aprendi.
+- Erros de SQL em português: "Erro de escrita perto de SELEC", "A tabela cliente não existe. Confira o nome na lista de tabelas". Perfeito para quem está começando.
+- 3 dicas no Banco, da mais leve para a mais forte, e o botão "Me explica o erro" da Mendi.
+- Cartão "Novo: WHERE / ORDER BY / SUM / UPDATE" no Empresarial de banco (Estagiário): explica o comando com um exemplo que não é a resposta. Era exatamente do que eu precisava.
+- Empresarial de banco no Estagiário: uma coisa por pedido, 2 tabelas, a gerente responde no chat. A tela de fim do projeto (estatísticas, R$ 420, carimbo B) me deu sensação de progresso.
+- Falar com a Mendi → Revisar meu código: ela marca a linha 2 ("e se todos forem negativos?") e deixa um trecho trancado com cadeado para eu descobrir. É o melhor professor do site.
+- Terminal livre do Código: mini-exercício com "Começar no editor", Conferir e "Outro igual / Mais difícil". Dá para treinar sem medo, porque não conta nota.
+- Erro de sintaxe do Python traduzido e com linha ("Linha 1: erro de escrita (dois-pontos, parênteses…)"), e o aviso "Será que tem um laço que nunca termina?" (pelo código).
+- Perguntar a quem pediu (Treino): perguntei "E se vier preço negativo?" e a resposta me deu a regra que faltava.
+- Portas do Banco (Treino, Turno, Caso SQL, Auditoria) lindas, com nível Fácil/Médio/Difícil nos modos de jogo.
+
+
+--- O que melhorar (do mais importante ao menos) ---
+1. Código › Treino: errar custa caro demais e quase não tem ajuda.
+   - Problema: no meu 1º pedido, uma devolução e uma dica me deram nota 6,5. No Banco, 2 conferências erradas e 2 dicas me deram 3. A dica custa 1,5 e o botão não avisa. Entre "Dica" (só 1) e "Solução" (nota 0) não existe meio-termo. Uma iniciante para de tentar.
+   - Sugestão: mostrar o custo no botão ("Dica −1,5"). Dar ao Código as mesmas 3 dicas em degraus do Banco. No Estagiário, a 1ª conferência errada no Banco não desconta, porque ela serve para aprender.
+2. Código › Treino: mensagem de erro dentro dos testes.
+   - Problema: com print no lugar de return aparece → null (esperado 2). Eu nem sei o que é null em Python. Variável com nome errado aparece em inglês, sem a linha: "Erro: NameError: name 'total' isn't defined".
+   - Sugestão: mostrar None/True/False (o Terminal livre já tem showVal). Se a função devolveu None e imprimiu algo, avisar "Você usou print? A função precisa de return". Usar a mesma tradução em português também nos erros dentro dos testes.
+3. Código: falta o cartão "Novo: …" que o Banco tem.
+   - Onde: Treino de código e Desafios de banco (hoje o cartão só aparece no Empresarial de banco).
+   - Sugestão: quando o pedido pede algo que eu nunca usei (for, dicionário, .split(), GROUP BY), mostrar o mesmo cartão "Novo: COMANDO" com 2 frases e um exemplo inventado.
+4. Cartão "Novo: WHERE" começa fechado.
+   - Onde: Empresarial de banco. Quem nunca viu o comando nem percebe que dá para abrir.
+   - Sugestão: abrir sozinho na 1ª vez que o comando aparece.
+5. Revisão do Treino é mais fraca que a "Falar com a Mendi".
+   - Problema: no Treino, a Revisão só dá um resumo e uma lista. A mentora guiada (linha marcada, cadeado, pista) fica em outra porta.
+   - Sugestão: no Treino, "Revisão" abrir a versão guiada (passos com linha e pista), sem entregar o código.
+6. Entrevista ignora o cargo.
+   - Problema: no Estagiário, "Só banco" já pede funções de janela e retenção mês a mês (INTERVIEW_PLAN/makeSql('Entrevista'), pelo código). Iniciante vai zerar.
+   - Sugestão: a Entrevista seguir o nível do cargo ("entrevista de estágio" no Estagiário).
+7. Pedido incompleto (regra escondida) já no Estagiário (25% das vezes).
+   - Problema: a dica "Pergunte a quem pediu" só aparece depois de eu levar −2.
+   - Sugestão: no Estagiário, mostrar antes de entregar um aviso curto ("Algo ficou sem dizer? Pergunte a Rafael").
+8. Terminal livre do Banco não tem a Mendi do lado.
+   - Problema: o do Código tem conversa e mini-exercícios. O do Banco é só editor.
+   - Sugestão: a mesma conversa com mini-exercícios de SQL rodando no banco dela.
+9. Erros de código e SQL não vão para o Caderno de erros.
+   - Problema: a Recuperação diz "eles chegam dos desafios…", mas meus erros (esqueci ORDER BY, usei print) não aparecem lá.
+   - Sugestão: guardar o tipo de devolução como erro "Por conceito" (ex.: ORDER BY, return).
+10. Botões chapados (fora do padrão act-btn com degradê):
+    - Código: "Continuar", "Próxima tarefa" e os botões de estimativa "5 min… 45 min".
+    - Banco: "Me explica o erro", "Dá pra melhorar?", "Outros jeitos de resolver" e "Próximo desafio".
+    - Mentora: "Anterior/Próximo".
+11. "Certo!" do Desafio de banco não mostra a nota. O do Código mostra ("Nota 6,5 para a promoção"). Eu só vi minha nota 3 depois, no cartão do cargo.
+12. Palavras que assustam iniciante: "corta em 20 min" no relógio do Empresarial (corta o quê?) e "Cartas de maldição" já no Normal do Estagiário (12%).
+    - Sugestão: "paga inteiro até 20 min". Sem maldição no Normal para Estagiário e Júnior.
+
+
+--- O que tirar ou não faz sentido ---
+—
+
+
+--- Ideias novas de qualidade de vida / aprendizado ---
+- Desafio gêmeo: depois de ver a solução (nota 0), a Mendi passa um pedido parecido que vale nota normal. Assim ver a solução vira estudo, não castigo.
+- Tema "Primeiros passos" no Treino de código (variáveis, if, for separados). Os ícones de "Variáveis e contas", "Condições (if)" e "Laços (for/while)" já existem no código, mas os temas não aparecem na lista.
+- Rodar passo a passo no Treino: mostrar o valor de cada variável a cada volta do for. É a forma mais rápida de eu entender por que deu 1 em vez de 2.
+- Botão "Por que deu errado?" no relatório do QA do Código, como o "Me explica o erro" do Banco.
+- Placar "você melhorou" no cartão do cargo: nota das últimas 5 entregas contra as 5 anteriores, para a iniciante ver que está subindo mesmo com média baixa.
+- "Ver dados" de um clique no Desafio de banco: roda SELECT * FROM tabela LIMIT 10 sozinho (vi que existe o "ver" na lista de tabelas; deixar mais visível na 1ª vez).
+
+
+--- Bugs encontrados ---
+1. Texto errado do desconto: o relatório do QA diz "Cada entrega devolvida tira 1,5 da nota", mas deliveryScore tira 2 (1,5 é a dica).
+   - Repetir: Código → Treino → Receber tarefa → entregar código errado → ler o aviso. Depois entregar certo com 1 dica: a nota sai 6,5 (10 − 2 − 1,5).
+   - Arquivo: CodeLab.tsx, linha ~1187.
+2. Python mostra null em vez de None (e true/false em vez de True/False) nos testes do Treino e no "Conferir" do mini-exercício do Terminal livre.
+   - Repetir: escrever a função com print(c) no lugar de return c → Rodar → "→ null (esperado 2)".
+   - Causa: o worker usa json.dumps e JSON.stringify (python.worker.ts). Já existe showVal em playground.ts, mas ele não é usado no resultado dos testes.
+3. Erro dentro do teste sai em inglês e sem linha: "Erro: NameError: name 'total' isn't defined".
+   - Repetir: return total com a variável chamada c → Rodar.
+   - Causa: explain() só traduz o erro que acontece fora de __mx_run.
+4. Atalho escrito de dois jeitos no Banco: o terminal diz "aperte Ctrl+Enter (ou Rodar)" e o comentário inicial do Terminal livre diz "Ctrl+Enter roda", mas a barra do editor diz "Shift+Enter roda". Os dois funcionam, mas confunde.
+5. Cartão do cargo antes da 1ª entrega: "média 8 (está 0)". Parece que já tirei zero. Deveria dizer "sem entregas ainda".
+
+
+--- Parte por parte ---
+- Início: o obrigatório de 4 missões por dia (código + SQL + 10 questões + inglês) é pesado para iniciante; de resto —
+- Semana/Calendário: —
+- Revisar: Recuperação não recebe erros de código/SQL (item 9); o resto —
+- Questões/Rush: — (não foi meu foco)
+- Código: Terminal livre e "Falar com a Mendi" ótimos; o Treino precisa de mais ajuda e de erros mais claros (itens 1, 2, 3, 5 e 7); a Entrevista ignora o cargo (item 6).
+- Banco de dados: o melhor lugar para aprender (comparação, erros em português, cartão "Novo"). Faltam: nota no "Certo!", cartão "Novo" aberto, Mendi no Terminal livre e menos castigo por conferir. Turno, Caso e Auditoria avaliei só pelo menu e pelo código: ok com o nível Fácil.
+- Caderno: Caderno rápido (Ctrl+J) abre bem dentro do editor; —
+- Inglês: — (fora do meu foco)
+- Chefão: — (não testado)
+- Carteira/Loja: — (o salário caindo na entrega me animou)
+- Ajustes: —
+- Outras: Tirar dúvida só lista as matérias cadastradas. Sem matéria de programação cadastrada, não dá para perguntar de código ali (a dúvida de código fica no "Falar com a Mendi"). Fora isso —
+
+
+==================================================================
+DIEGO (CANSADO, 1H À NOITE, FOCO EM INGLÊS)
+==================================================================
+
+
+--- Nota geral (0–10) e frase-resumo ---
+7,5/10. O inglês é forte: dá para fazer quase tudo falando, o "Erros que voltam" com combo é gostoso, e o "Por quê?" fechado tira texto da frente. O que me faz querer largar não é o inglês. É a cobrança em volta: o dia só "fecha" com código, SQL e 10 questões, o Treino de hoje de "10 min" passa disso, e o conserto às vezes diz que errei quando falei certo.
+
+
+--- O que está bom (manter) ---
+- Conserto relâmpago: a frase errada aparece com o pedaço piscando e um espaço tracejado onde falta palavra, sem entregar a resposta. Eu conserto falando, tenho 2 chances e depois vejo riscado em vermelho e verde. A Mendi fala a frase e eu repito. Entendi tudo sem ler nada.
+- "Por quê?" fechado: a explicação só abre se eu quiser. Para quem está cansado, isso é o principal.
+- Erros que voltam no começo do treino: combo ×2, ×3 com fogo e confete (testei acertando 3 seguidas), "ontem / há 3 dias", etiqueta do tipo de erro. Parece jogo e não aula.
+- Tudo por voz: o microfone confere sozinho quando paro de falar e não precisei apertar "Conferir". A Conversa (Café em Nova York) foi do começo ao fim só falando, com nota e "Pro seu banco" no fim.
+- Nivelamento curto (uns 3 min no meu teste, para em 2 "Não sei" seguidos). A tela de resultado é clara (A2 · Básico, Leitura/Tradução/Fala).
+- Repita comigo, Escuta, Sons, Como eu digo isso?: todos abrem rápido, são curtos e têm "Como se fala" com a sílaba forte.
+- Inglês de fora (série, podcast…): registrar com 2 toques é ótimo para quem vê série cansado no sofá.
+- Mensagens da Mendi gentis: "Não deu → Acontece… o importante é não parar". Depois das 23h ela manda ir dormir. Nada de bronca.
+- Detector "está aí?" funciona: parei 75 s, a pílula mostrou "Parado" e voltou a contar quando mexi.
+- Final do treino com confete, "Mais 10 min" e "Fechar" lado a lado. Dá para parar sem culpa.
+
+
+--- O que melhorar (do mais importante ao menos) ---
+1. Obrigatório do dia / sequência (Início). O problema: "O dia só fecha com as quatro missões". Na noite de 20 min eu faço o inglês e mesmo assim fico com 1/4 e a sequência em 0. A folga custa R$ 800 e inglês não rende dinheiro nenhum na Carteira, então nunca consigo comprar a folga só estudando inglês. É aqui que eu me sinto culpado e largo. Sugestão: um "Dia leve" (1 por semana, de graça) em que só o treino de inglês (ou só 1 missão qualquer) já segura a sequência. Outra opção: o treino de inglês pagar um pouquinho na Carteira para dar para juntar a folga.
+2. "Erros que voltam" recusa frase certa (Inglês › Treino de hoje). A conferência é só local e presa a uma única forma. "I went to the gym yesterday" (certo, só mudei a ordem) e "I arrived home late" (certo) contaram como erro, e o erro "volta outro dia". Já "Yesterday I went to gym" (sem o "the", errado) passou. Sugestão: na dúvida, perguntar à IA (como a Tradução já faz) ou aceitar a frase quando ela tem todas as palavras certas, em qualquer ordem. Também dar a 2ª chance aqui, como no Conserto da tradução.
+3. Treino de hoje diz "10 min" mas não é (Inglês › Hoje). São 5 etapas: até 3 erros, até 5 frases, a regra + 4 de gramática, 5 traduções e 1 min de fala. Com conserto e repetição, isso passa fácil de 15–20 min (estimei pela quantidade de etapas, porque a IA falsa responde na hora). Sugestão: botão "Só 5 min" que faz só os erros que voltam + 3 traduções + a fala, e o tempo no cartão calculado pelo que vai cair de verdade.
+4. Fim do treino desanima (Inglês › Treino feito). Mostrou "1/9 certas, 7 travadas" e a barra do nível caiu de 44% para 22%, sem nenhuma palavra. Eu consertei e repeti quase todas, mas isso não aparece. Sugestão: mostrar "Consertou 6" em verde ao lado das certas. A barra pode baixar, mas sem animação de queda na noite ruim (ou com um "amanhã volta").
+5. Celular não mostra o tempo de hoje (topo do celular). No celular não existe a pílula: não vejo o estudado hoje, a meta, nem "Parado / Fora do site". Sugestão: um anel pequeno com os minutos de hoje ao lado do saldo.
+6. Frases para lembrar: o conserto compara com a frase guardada, não com a minha (Inglês › Treino › Frases). Se eu digo outra forma válida e a IA marca "quase", a tela "Conserta aí" pinta a frase inteira de vermelho e eu tenho que adivinhar a frase guardada. Vi isso com dados de teste e confirmei pelo código (natural: p.en). Sugestão: usar a versão corrigida da MINHA frase, como a Tradução faz.
+7. "Erros que voltam" sem o português. "Você disse: I arrived in home late" três dias depois, e eu já não lembro o que queria dizer. Sugestão: guardar e mostrar a frase em português pequena embaixo.
+8. Treinos não dizem quanto tempo levam (Inglês › Treinos). São 11 portas e só algumas dizem "1 min" ou "5 frases". Com 20 minutos eu não sei qual escolher. Sugestão: um chip "~3 min" em cada porta e uma porta destacada "Sugestão de hoje".
+9. Progresso fala de C1 (Inglês › Progresso). "C1 em 2 anos: ~54 min por dia" assusta. Minha meta é falar no trabalho (B2). Sugestão: mostrar o próximo degrau que importa ("B2 em 2 anos: ~33 min/dia") e o banner mostrar "25 min" em vez de "0 h" enquanto não passa de 1 hora.
+10. Meta do dia vem com 3h (planejamento da semana). O padrão do check-in é 3h por dia em seg–sáb e o Idiomas fica com 10%. A pílula me lembra "/ 3h" o tempo todo. Sugestão: no 1º check-in perguntar "quanto tempo você tem por dia?" com 30 min / 1h / 2h / 3h logo de cara.
+11. Começar o inglês exige planejar a semana. Sem a semana planejada, abrir o Inglês joga para o check-in. Sugestão: deixar /ingles abrir sem semana planejada.
+12. Fala de 1 minuto: parar cedo dá número estranho. Parei com 5 s e apareceu "242 palavras/min". Sugestão: só mostrar palavras/min com 20 s ou mais.
+
+
+--- O que tirar ou não faz sentido ---
+- Na tela "Qual é o seu nível?" os selos A1…C1 parecem botões mas não clicam. Ou viram botões (eu já sei que sou A2 e escolheria direto, sem os 8 min), ou saem.
+
+
+--- Ideias novas de qualidade de vida / aprendizado (curtas, até 6) ---
+1. "Ligação com a Mendi" (já planejada): faria muita falta para mim. Deitado e cansado, uma conversa sem apertar o microfone a cada fala seria o meu treino de todo dia.
+2. "Dia leve" gratuito 1×/semana que salva a sequência só com o treino de inglês.
+3. "Só 5 min": um treino mínimo de noite cansada (erros que voltam + 3 traduções + fala).
+4. Repetir falando no "Como eu digo isso?": depois de traduzir, um botão "Fale você" que confere a forma simples.
+5. Conserto também no fim da Conversa e da Fala de 1 minuto: hoje os erros só aparecem riscados. Um "conserta 1 falando" no fim fixaria melhor.
+6. Ouvir no fone: no fim do treino, um "Ouvir minhas frases de hoje" que só toca as frases certas em sequência, para ouvir no ônibus.
+
+
+--- Bugs encontrados (passos para repetir) ---
+1. Conserto aceita frase errada e recusa frase certa. [JÁ CONSERTADO NA v160] Gravar no kv en-erros um erro de ontem {de: "Yesterday I go to the gym", para: "Yesterday I went to the gym"} → Inglês › Começar → no "Erros que voltam" falar "I went to the gym yesterday" → aparece "Assim fica · volta outro dia" (marcou erro). Falar "Yesterday I went to gym" (errado) → passa. O mesmo com {de: "I arrived in home late", para: "I got home late"} respondendo "I arrived home late" → erro. Testado direto na função fixedIt.
+2. "1 minutos" no fim do Treino de hoje (o rótulo é sempre plural).
+3. Selos de nível não clicam na tela "Qual é o seu nível?" (parecem botões).
+
+
+--- Parte por parte ---
+- Início: bonito, mas "O dia só fecha com as quatro missões" pesa para quem só faz inglês. Precisa de um Dia leve. No celular falta o tempo de hoje.
+- Semana/Calendário: —. Só a meta padrão de 3h/dia é alta para quem trabalha (o check-in deveria perguntar o tempo antes).
+- Revisar: —
+- Questões/Rush: — (passei rápido. A porta é clara, "JOGAR ▸".)
+- Código: — (não é minha praia. Só a "Explique seu código" do Inglês fica trancada até resolver um desafio, o que faz sentido.)
+- Banco de dados: —
+- Caderno: —
+- Inglês: o melhor do site. Melhorar: conferência local que recusa frase certa, "10 min" que não é 10, fim do treino desanimador, português nos erros que voltam, tempo em cada porta, meta B2 no Progresso.
+- Chefão: — (bom que ele puxa meus erros de inglês da semana.)
+- Carteira/Loja: inglês não ganha nada, então a folga de R$ 800 fica fora do meu alcance.
+- Ajustes: — (falta só um jeito de deixar o obrigatório mais leve.)
+- Outras: detector "está aí?" funcionou certinho. Mendi gentil. O "Tirar dúvida" é bom para tirar dúvida de inglês em português.
+
+Notas do teste: IA e microfone foram falsos. O tempo real das etapas, o texto das correções e a "queda de nível" dependem da IA, então julguei a duração pela quantidade de etapas e pelo código. Os bugs 1 e 2 foram reproduzidos de verdade, no PC e no celular.
+
+
+==================================================================
+RAFA (GAMER COMPETITIVO)
+==================================================================
+
+Como testei: cópia local do site (banco próprio do navegador de teste, nada dos dados reais), no PC (1366×860) e no celular (iPhone 13). A IA era falsa: montei respostas no formato que o código pede (questões do Rush e do Chefão, caso SQL, turno, auditoria). Para testar a loja, dei R$ 120.000 a mim mesmo na cópia local. Onde escrevo "pelo código", li a regra no código e não joguei aquilo de verdade.
+
+
+--- Nota geral (0–10) e frase-resumo ---
+7,5. Parece um jogo de verdade (Rush com fogo e chefão, Turno com cartas, Caso SQL de cortiça, loja com caixa e raridades). O problema é o equilíbrio: os modos de jogo pagam muito mais que estudar, e dá para ganhar dinheiro e rank chutando ou burlando em 10 segundos.
+
+
+--- O que está bom (manter) ---
+- Rush: combo, faixa "DIFICULDADE 7", fogo subindo, chefão com tela vermelha, missões, itens (50/50, escudo, pular) e a conquista "Gabaritou" aparecendo na hora. É o modo mais viciante do site.
+- Portas do Banco (Treino/Turno/Caso/Auditoria): os desenhos estão muito bons, dá vontade de clicar.
+- Turno ao vivo: fila com prazo, combo até ×3 e a escolha de 1 entre 3 cartas a cada 3 entregas, com o relógio parado. Escolher a carta é a melhor parte. A pausa esconde os pedidos, então não dá para pausar e ficar pensando no pedido.
+- Caso SQL: quadro de cortiça, carimbo INOCENTE/CULPADO e a tela "CASO ENCERRADO" ficaram lindos.
+- Medidor de dificuldade + cartas de maldição: a régua do verde ao vermelho, o fogo no banner, as chances visíveis (1+ 100%, 2+ 70%…) e as cartas com raridade estão no nível de jogo de cartas.
+- Caixa surpresa: a animação de abrir, as chances ao passar o mouse e o fato de nunca repetir item são justos.
+- Loja: raridade com cor, "Só na vitrine", oferta de −30%, conjuntos com prêmio secreto, Brechó pagando a metade e o Álbum 0/146 (colecionador gosta disso).
+- Rank com divisões + temporada do mês: a escada Ferro→Mestre e o escudo que segura a divisão estão bons.
+- Dinheiro não compra nota nem cargo. Concordo 100%, é isso que deixa o rank honesto.
+
+
+--- O que melhorar (do mais importante ao menos) ---
+1. Caso SQL: dá para vencer chutando. Onde: Banco → Caso SQL. Problema: abri um caso no Difícil e acusei sem rodar nenhuma consulta. Errei a primeira, acertei a segunda: nota 100 e R$ 528 em 12 segundos, com 0 de 5 pistas. Com 4 suspeitos e 2 chances, chutar acerta 50% das vezes, e perder não custa nada. Como não há limite de casos por dia, chutar sem parar vira uma máquina de dinheiro. Sugestão: só liberar "Acusar" com pelo menos 3 pistas achadas, ou multiplicar a nota pelas pistas achadas (0 pistas = paga 0).
+2. "Registrar questões extras" vira rank e obrigatório grátis. Onde: Questões → Registrar extras. Problema: registrei "20 questões, 20 certas" 8 vezes em 30 s: +104 pontos de rank (subi de Ferro III para Ferro II) e o "10 questões" do obrigatório ficou marcado. Não há limite, e dá para escolher qualquer data passada. Pelo código, registrar numa data de um mês já fechado aumenta o prêmio daquela temporada depois que ela fechou, e preencher dias passados pode fechar obrigatórios antigos. Sugestão: no máximo +13 de rank por dia vindo de extras, extras não contam para o obrigatório e só aceitam hoje ou ontem.
+3. A economia está invertida: jogar paga muito mais que trabalhar. Problema: no Turno (Difícil), 12 entregas com combo deram 11.340 pontos = R$ 2.268. Uma pessoa faz isso em uns 20 min. No mesmo tempo, uma entrega de Estagiário no Treino paga R$ 60. O Chefão paga R$ 150, o Duelo R$ 80 e a temporada no Mestre R$ 700 por mês. Já um lendário custa de R$ 31 mil a R$ 90 mil. Quem joga pelo dinheiro vai farmar Turno e Caso e largar o Treino, que é o que sobe de cargo. Sugestão: pôr teto diário nos modos de jogo (ex.: Turno paga cheio até R$ 400/dia e depois só pontos/recorde) e aumentar o que é de "esforço real": Chefão em uns R$ 600, temporada em uns R$ 3.000 no Mestre e bônus de obrigatório fechado.
+4. Chefão de domingo: recarregar a página apaga a derrota. Onde: /chefao. Problema: errei 2 questões, apertei F5 e voltou "Lutar (3 tentativas)". A tentativa só é gravada no fim da luta. Dá para tentar infinitas vezes e ainda ver as questões antes. Sugestão: gravar a tentativa no momento em que começa, como a prova de promoção, que já nasce reprovada.
+5. Fundos da loja: ou somem atrás dos cartões ou cobrem o texto. Onde: Carteira → Tintas → Fundo. Problema: comprei Ondas (R$ 1.750). As ondas ficam só no pé da tela, atrás dos cartões, e quase não aparecem no PC. No celular não aparecem nada. Pontinhos, Caderno e Aurora também só aparecem nas bordas. Já Neve, Bolhas e Cerejeira passam por cima de tudo: pétala em cima de "Olá, estudante!" e em cima do editor de SQL do Caso. Neve branca sobre cartão branco também some. Sugestão: deixar os fundos "de trás" aparecerem de verdade (cartões levemente transparentes ou o desenho também dentro da faixa do topo) e fazer os "da frente" passarem atrás dos cartões ou pararem dentro de editor e questão. Na loja, um botão "Provar no site por 10 s" antes de comprar.
+6. Pontos do Rush não valem nada fora do Rush. Problema: fiz 4.824 pontos com combo ×1,9, chefão e missões (+150, +300 pts), mas o rank só conta "acertos ÷ 2". O combo, o chefão e a dificuldade não mudam nada lá fora, e não existe recorde salvo: "Novo Rush" zera. Pelo código, espalhar acertos por vários tópicos ainda rende quase o dobro de rank que acertar tudo num tópico só. Sugestão: guardar o recorde do Rush (dia e semana) e dar um pequeno bônus de rank por chefão do Rush derrotado (ex.: +3, até 3 por dia).
+7. Chefão de domingo é sem graça perto do Rush. Problema: só tem barra de vida e o "−18" em cima do monstro. Não tem relógio visível (o golpe rápido de 25 s é invisível), nem fogo, nem tremida. Os botões "Próxima" e "Voltar ao início" são chapados. Sugestão: reaproveitar a arena do Rush (fogo, tremer ao levar dano, relógio de 25 s com anel) e usar botões act-btn com degradê.
+8. Caixa surpresa sem garantia. Problema: abri 12 caixas (R$ 24.000) e vieram 5 comuns de ~R$ 400. Com 2% de lendário, perder dinheiro em sequência desanima. Sugestão: garantia de épico ou melhor a cada 10 caixas sem épico, com contador visível ("faltam 3").
+9. Duelo e contas de casa podem ser burlados (pelo código). Folgar numa semana deixa a seguinte fácil de vencer no Duelo. As contas da casa só são cobradas em semana com entrega, então não trabalhar livra o aluguel. Sugestão: comparar o Duelo com a média das últimas 3 semanas e cobrar contas toda semana (sem entrega a conta fica pendente, sem tirar nada de rank ou nota).
+10. Botões chapados: "Guardar/Sacar" da Poupança (rosinha pequeno), "Ir ao Treino" do cartão de cargo e os botões do Chefão. Pôr no padrão act-btn com degradê.
+
+
+--- O que tirar ou não faz sentido ---
+- Pontos do Rush do jeito que estão (missão "+150 pts" que não vale nada fora do Rush): ligar a algo (recorde ou rank) ou tirar o número.
+- Casas na Imobiliária: R$ 45 mil para trocar só a janela e ainda pagar R$ 760 por semana. Ou dá algo visível a mais (a cena da mesa muda, mais espaço para bichos) ou não faz sentido comprar.
+
+
+--- Ideias novas de qualidade de vida / aprendizado (curtas, até 6) ---
+1. Prêmio exclusivo da temporada: moldura ou título que só ganha quem fecha o mês em Ouro+ (não se compra). Gamer liga mais para isso do que para R$ 200.
+2. Conquistas dos modos de jogo e da coleção: combo 10 no Turno, 5 casos sem dica, auditoria perfeita, Álbum 25/50/100%.
+3. Caso SQL "provar a acusação": ao acusar, escolher 2 pistas que provam o culpado. Treina raciocínio e acaba com o chute.
+4. Placar pessoal semanal: melhor Rush, melhor Turno e caso mais rápido da semana contra a semana passada, com seta de recorde batido.
+5. Revanche de segunda: as questões erradas do Chefão voltam como mini-chefão de 3 questões na segunda, por um prêmio pequeno.
+6. Provar o item no site (fundo, cor, rastro) por alguns segundos antes de comprar.
+
+
+--- Bugs encontrados ---
+1. "Ver cartas" estoura a página no PC. Banco de dados → Treino → Empresarial → arrastar a dificuldade para Impossível → "Ver cartas". A fileira de cartas alarga a página (1851 px numa tela de 1366), aparece rolagem para o lado e o painel "Seus empregos" some da tela.
+2. Chefão: recarregar não gasta tentativa. Domingo → /chefao → Lutar → errar 2 → F5. Volta "Lutar (3 tentativas)".
+3. Caso SQL vence sem nenhuma pista. Abrir caso → Acusar alguém sem rodar nada → errar → acusar outro e acertar. Dá nota 100 e paga.
+4. Questões extras sem limite e com data livre. Registrar extras → 20 questões, 20 certas → repetir. O rank sobe +13 por clique e o "10 questões" do obrigatório fecha.
+5. Fundo Ondas quase invisível (PC e celular), e Cerejeira/Neve/Bolhas cobrindo texto e o editor de SQL. É o que o dono reclamou ("tá no fundo do fundo").
+6. Avisos do Rush empilhando: na subida de dificuldade apareceram 2 avisos iguais "As questões vão ficar um pouco mais difíceis!" mais o de missão, cobrindo o quadro "Isso aí!" da resposta.
+7. Celular: o selo do saldo quebra em duas linhas ("R$" em cima de "120.000") na barra do topo.
+8. Prévia da "Neve" na vitrine parece vazia (floco branco em fundo branco).
+
+
+--- Parte por parte ---
+- Início: Rank, Duelo e cartão do Chefão estão bons. O prêmio da temporada (até R$ 700) é pequeno demais perto do resto.
+- Semana/Calendário: —
+- Revisar: — (não era meu foco, não testei a fundo).
+- Questões/Rush: o melhor modo do site. Falta o combo e o chefão valerem algo fora do Rush, e "Registrar extras" precisa de limite.
+- Código: — (testei só a parte do Empresarial, que é igual à do banco).
+- Banco de dados: portas e modos lindos. O Caso aceita chute, o Turno paga demais e sem teto, e "Ver cartas" estoura a página.
+- Caderno: —
+- Inglês: — (fora do meu foco).
+- Chefão: luta fraca visualmente, recarregar a página não gasta tentativa e paga pouco (R$ 150).
+- Carteira/Loja: loja ótima. Fundos quase invisíveis ou cobrindo texto, caixa sem garantia, casas sem motivo para comprar, botões da Poupança chapados.
+- Ajustes: —
+- Outras: a economia geral está desequilibrada (Turno e Caso pagam muito mais que estudar).
