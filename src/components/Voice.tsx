@@ -14,6 +14,27 @@ export function Spinner({ size = 18, color = 'currentColor' }: { size?: number; 
   )
 }
 
+/**
+ * Sem ditado aqui (app do Claude no celular não tem): avisa para usar o microfone do próprio teclado,
+ * que escreve na caixa como se fosse digitado.
+ */
+export function KeyboardMicHint({ className = '', en = true }: { className?: string; en?: boolean }) {
+  const [none, setNone] = useState(false)
+  useEffect(() => {
+    let alive = true
+    void getVoice().then((e) => alive && setNone(!e))
+    return () => {
+      alive = false
+    }
+  }, [])
+  if (!none) return null
+  return (
+    <p className={`flex items-center gap-1.5 text-[12px] font-semibold text-[#6a3fd6] ${className}`}>
+      <Mic size={13} className="shrink-0" /> Fale pelo microfone do teclado{en ? ' (teclado em inglês)' : ''}.
+    </p>
+  )
+}
+
 /** Botão de microfone: o que você fala vira texto (anexado ao campo). */
 export function MicButton({ onFinal, onPartial, onLive, color = '#3e63f2', className = '', big = false, lang }: { onFinal: (t: string) => void; onPartial?: (t: string) => void; onLive?: (on: boolean) => void; color?: string; className?: string; big?: boolean; lang?: VoiceLang }) {
   const [engine, setEngine] = useState<VoiceEngine | null>(null)

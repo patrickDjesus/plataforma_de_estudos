@@ -3,7 +3,7 @@ import { Check, Snail, Square, Volume2 } from 'lucide-react'
 import { getSpeaker, type Speaker } from '../lib/tts'
 import { CEFR, cefrOf, levelProgress, type Cefr } from '../lib/english'
 import { AIError, getAI, type AIProvider } from '../lib/ai'
-import { MicButton } from './Voice'
+import { KeyboardMicHint, MicButton } from './Voice'
 import { Btn } from './ui'
 
 export const EN_COLOR = '#6a3fd6'
@@ -194,6 +194,7 @@ export function SayIt({ onSubmit, onSkip, onInput, disabled = false, placeholder
             value={text}
             disabled={disabled}
             placeholder={placeholder}
+            lang={lang === 'en-US' ? 'en' : 'pt-BR'}
             onChange={(e) => {
               setText(e.target.value)
               onInput?.(!!e.target.value.trim())
@@ -207,6 +208,7 @@ export function SayIt({ onSubmit, onSkip, onInput, disabled = false, placeholder
             className="w-full resize-none rounded-2xl border border-line bg-white px-4 py-3 text-[16px] leading-snug outline-none transition focus:border-[#6a3fd6] focus:ring-4 focus:ring-[#6a3fd6]/10 disabled:opacity-60"
           />
           {partial && <p className="mt-1 truncate text-xs text-muted italic">{partial}…</p>}
+          {lang === 'en-US' && <KeyboardMicHint className="mt-1" />}
         </div>
         <MicButton
           big

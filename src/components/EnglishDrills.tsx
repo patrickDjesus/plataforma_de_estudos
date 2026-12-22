@@ -6,7 +6,7 @@ import { getVoice, VOICE_ERRORS, type VoiceEngine } from '../lib/voice'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { STUCK_GAP_MS, pickThemes, type Foco, bridgePrompt, cefrIndex, countWords, judgePrompt, localCheck, parseMisheard, parseSound, phraseRating, recallPrompt, speakPrompt, translatePrompt, wpmOf, type Misheard, type Verdict } from '../lib/english'
 import { Capybara } from './Capybara'
-import { Spinner, MicButton } from './Voice'
+import { KeyboardMicHint, Spinner, MicButton } from './Voice'
 import { Btn, Card, Ring } from './ui'
 import { EN_COLOR, EnBtn, ListenButton, MicBars, SayIt, aiMsg, needAI, strList } from './EnglishKit'
 import { BridgeArt } from './EnglishArt'
@@ -417,7 +417,8 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
               autoFocus
               rows={6}
               disabled={r.current.done}
-              placeholder="Write in English without stopping…"
+              placeholder="Speak or write in English without stopping…"
+              lang="en"
               onPaste={(e) => e.preventDefault()}
               onChange={(e) => {
                 if (state === 'idle') begin()
@@ -428,6 +429,7 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
               }}
               className="w-full resize-none rounded-2xl border border-line bg-white p-4 text-[15px] leading-relaxed outline-none focus:border-[#6a3fd6]"
             />
+            <KeyboardMicHint className="mt-1.5" />
             <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
               {counter}
               {state === 'rec' && (
@@ -829,6 +831,7 @@ export function BridgeCard({ level, compact = false, bare = false }: { level: nu
         />
       </div>
       {partial && <p className="mt-1 text-xs text-muted italic">{partial}…</p>}
+      <KeyboardMicHint en={false} className="mt-1.5" />
       <EnBtn className="mt-2.5" onClick={() => ask()} disabled={busy || !text.trim()}>
         {busy ? <Loader2 size={16} className="animate-spin" /> : <ArrowRight size={17} className="act-ic act-go" />} Traduzir
       </EnBtn>
