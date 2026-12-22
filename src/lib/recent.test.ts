@@ -43,7 +43,7 @@ describe('parseRecentQs / itemScore', () => {
       items,
     )
     expect(qs).toHaveLength(2)
-    expect(itemScore(qs, { 0: qs[0].certa, 1: qs[1].certa }, 'codigo:c')).toBe(5)
+    expect(itemScore(qs, { 0: qs[0].certa, 1: (qs[1].certa + 1) % 4 }, 'codigo:c')).toBe(5)
   })
 })
 
