@@ -36,6 +36,11 @@ describe('subtract', () => {
 })
 
 describe('buildSlots', () => {
+  it('horário fixo: o bloco que foi para outro dia não é reposto no dia de origem', () => {
+    const moved = { date: '2026-11-10', start: 19 * 60, end: 19 * 60 + 50, kind: 'study' as const, from: '2026-11-09' }
+    const slots = buildSlots(base({ busy: [moved] }))
+    expect(slots.filter((s) => s.date === '2026-11-09').reduce((a, s) => a + s.end - s.start, 0)).toBe(100)
+  })
   it('corta 19–22h em 3 blocos de 50 min com pausa', () => {
     const slots = buildSlots(base())
     expect(slots.filter((s) => s.date === '2026-11-09')).toHaveLength(3)
@@ -177,6 +182,13 @@ describe('modo flexível (horas por dia)', () => {
   it('o que já foi feito no dia desconta da meta', () => {
     const slots = buildSlots(flex({ busy: [{ date: '2026-11-09', start: 360, end: 410, kind: 'study', done: true }] }))
     expect(slots.filter((s) => s.date === '2026-11-09').reduce((a, s) => a + s.end - s.start, 0)).toBe(70)
+  })
+  it('bloco arrastado para outro dia leva o tempo junto (o dia de origem não ganha outro no lugar)', () => {
+    const moved = { date: '2026-11-10', start: 360, end: 410, kind: 'study' as const, from: '2026-11-09' }
+    const slots = buildSlots(flex({ busy: [moved] }))
+    const sum = (d: string) => slots.filter((s) => s.date === d).reduce((a, s) => a + s.end - s.start, 0)
+    expect(sum('2026-11-09')).toBe(70)
+    expect(sum('2026-11-10')).toBe(90)
   })
   it('planWeek preenche as horas com matérias', () => {
     const plan = planWeek(flex())

@@ -98,6 +98,8 @@ export interface Block {
   questions?: number
   /** Quantas dessas questões acertou (opcional). */
   correct?: number
+  /** Dia em que o bloco estava antes de ele arrastar para outro dia: o tempo vai junto (o dia de origem não ganha bloco novo no lugar). */
+  from?: string
 }
 
 export type ReviewRating = 'dificil' | 'ok' | 'facil'

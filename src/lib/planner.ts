@@ -23,7 +23,7 @@ export interface PlanInput {
   subjects: Subject[] // já sem as pausadas
   topics: Topic[]
   /** Blocos que permanecem (manuais, concluídos, eventos): ocupam horário. */
-  busy: (Pick<Block, 'date' | 'start' | 'end'> & Partial<Pick<Block, 'kind' | 'done' | 'missed' | 'topicId' | 'subjectId' | 'studiedSeconds'>>)[]
+  busy: (Pick<Block, 'date' | 'start' | 'end'> & Partial<Pick<Block, 'kind' | 'done' | 'missed' | 'topicId' | 'subjectId' | 'studiedSeconds' | 'from'>>)[]
   settings: PlannerSettings
   /** Planeja só a partir deste momento (para check-in no meio da semana). */
   now: Date
@@ -110,9 +110,50 @@ export function subtract(win: TimeWindow, busy: TimeWindow[]): TimeWindow[] {
   return parts
 }
 
+/**
+ * Bloco que ele arrastou para outro dia leva o tempo junto: o dia de origem perde esses minutos
+ * (senão o plano enchia o buraco com outro bloco) e o de destino ganha (o resto do dia continua igual).
+ */
+export function movedMinutes(busy: PlanInput['busy']): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const b of busy) {
+    if (!b.from || b.from === b.date || (b.missed && !b.done)) continue
+    if (b.kind !== undefined && b.kind !== 'study' && b.kind !== 'revisao') continue
+    const len = b.end - b.start
+    out.set(b.from, (out.get(b.from) ?? 0) - len)
+    out.set(b.date, (out.get(b.date) ?? 0) + len)
+  }
+  return out
+}
+
+/** Corta do fim do dia os horários que sobram depois que ele tirou um bloco de lá. */
+function trimMoved(slots: Slot[], moved: Map<string, number>): Slot[] {
+  const out = [...slots]
+  for (const [date, delta] of moved) {
+    let cut = -delta
+    for (let i = out.length - 1; i >= 0 && cut > 0; i--) {
+      const s = out[i]
+      if (s.date !== date) continue
+      const len = s.end - s.start
+      if (len <= cut) {
+        out.splice(i, 1)
+        cut -= len
+      } else {
+        out[i] = { ...s, end: s.end - cut }
+        cut = 0
+      }
+    }
+  }
+  return out
+}
+
 /** Corta as janelas livres da semana em horários de estudo. */
 export function buildSlots(input: PlanInput): Slot[] {
   if (input.dailyMinutes) return buildFlexSlots(input, input.dailyMinutes)
+  return trimMoved(buildFixedSlots(input), movedMinutes(input.busy))
+}
+
+function buildFixedSlots(input: PlanInput): Slot[] {
   const { availability, busy, settings, now, weekId } = input
   const dates = weekDates(weekId)
   const todayIso = dates.find((d) => daysUntil(d, now) === 0)
@@ -145,11 +186,12 @@ export function buildSlots(input: PlanInput): Slot[] {
  */
 function buildFlexSlots(input: PlanInput, daily: number[]): Slot[] {
   const { busy, settings, now, weekId } = input
+  const moved = movedMinutes(busy)
   const slots: Slot[] = []
   weekDates(weekId).forEach((date, i) => {
     if (daysUntil(date, now) < 0) return
     const kept = busy.filter((b) => b.date === date && (b.kind === undefined || b.kind === 'study' || b.kind === 'revisao') && !(b.missed && !b.done))
-    let left = Math.max(0, (daily[i] ?? 0) - kept.reduce((a, b) => a + (b.end - b.start), 0))
+    let left = Math.max(0, (daily[i] ?? 0) + (moved.get(date) ?? 0) - kept.reduce((a, b) => a + (b.end - b.start), 0))
     let s = Math.max(FLEX_DAY_START, ...kept.map((b) => b.end))
     while (left >= settings.minBlockMinutes && s + settings.minBlockMinutes <= 24 * 60) {
       // não deixa sobrar um pedacinho menor que o bloco mínimo: junta no último

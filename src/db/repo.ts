@@ -385,7 +385,9 @@ async function applyDeadline(subjectId: string, date: string) {
 export async function updateBlock(id: string, patch: Partial<Block>) {
   // Mexer à mão num bloco o torna "fixo": o replanejamento não o apaga mais
   const before = await db.blocks.get(id)
-  await db.blocks.update(id, { ...patch, auto: false })
+  // Trocou de dia: guarda o dia de origem (o 1º, se arrastar de novo; voltar para ele apaga)
+  const from = before && patch.date && patch.date !== before.date ? (before.from ?? before.date) : before?.from
+  await db.blocks.update(id, { ...patch, auto: false, from: from && from !== (patch.date ?? before?.date) ? from : undefined })
   const b = await db.blocks.get(id)
   if (b?.kind === 'prova' && b.subjectId) await applyDeadline(b.subjectId, b.date)
   // Só o tópico ou o nome mudou: o resto da semana fica como estava
