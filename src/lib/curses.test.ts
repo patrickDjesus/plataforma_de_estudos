@@ -46,3 +46,12 @@ describe('cartas de maldição', () => {
     expect(taskPay('Estagiário', 10, 1, 16 * 60_000, { curses: c, last: false })).toBe(75)
   })
 })
+
+describe('cartas escolhidas', () => {
+  it('juntam com as sorteadas, sem repetir e só da trilha', async () => {
+    const { withChosen } = await import('./curses')
+    expect(withChosen(['qaSeco'], ['producao', 'qaSeco', 'semCaderno'], 'banco')).toEqual(['semCaderno', 'qaSeco', 'producao'])
+    expect(withChosen([], ['producao', 'colega'], 'codigo')).toEqual(['colega'])
+    expect(withChosen([], undefined, 'codigo')).toEqual([])
+  })
+})

@@ -1,3 +1,4 @@
+import { getKV } from '../db/kv'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowRight, Bug, CheckCircle2, Eye, Gauge, Lightbulb, Play, Sparkles, X as XIcon, Dices, Dumbbell, Gamepad2, GraduationCap, HeartPulse, Landmark, Loader2, Lock, Plus, Send, Store, Trash2, Truck, UtensilsCrossed, Wrench, XCircle } from 'lucide-react'
@@ -19,7 +20,7 @@ import { ide } from './ideButton'
 import { DeliveryToast, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
 import { codeHeatRules, heatMood, heatOf, shownCriteria, shownExamples } from '../lib/heat'
 import { sidePay, taskPay } from '../lib/wallet'
-import { INCIDENT_MIN, URGENT_MIN, cleanCurses, cursePromptRules, drawCurses, noCurses, has } from '../lib/curses'
+import { INCIDENT_MIN, URGENT_MIN, cleanCurses, cursePromptRules, drawCurses, withChosen, CHOSEN_KEY, type ChosenCurses, noCurses, has } from '../lib/curses'
 import { CurseOdds, CurseReveal, CurseStrip, TaskTimer } from './Curses'
 import { SideTaskModal } from './SideTask'
 import { useNoPeek } from './NotePeek'
@@ -322,7 +323,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
       if (!ai) throw new AIError('unavailable', 'O Claude não está disponível aqui. Abra o Mendonça pelo claude.ai.')
       const lv = LEVELS.find((l) => l.id === level)!
       const cand = pickCandidates(lang, LEVELS.indexOf(lv) + 1, await db.concepts.toArray(), Date.now())
-      let curses = drawCurses('codigo', heat, Math.random, level)
+      let curses = withChosen(drawCurses('codigo', heat, Math.random, level), (await getKV<ChosenCurses>(CHOSEN_KEY, {}))['codigo'], 'codigo')
       type Raw = { titulo?: string; tipo?: string; mensagem?: string; criterios?: string[]; funcao?: string; codigoExtra?: string; testes?: { args?: unknown[]; esperado?: unknown }[]; dica?: string; conceito?: string; conceitoTipo?: string }
       const o = await ai.json<{ ramo?: string; empresa?: string; produto?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; arquivo?: string; codigoInicial?: string; tarefas?: Raw[]; urgente?: { titulo?: string; quem?: string; mensagem?: string; funcao?: string; testes?: { args?: unknown[]; esperado?: unknown }[]; solucao?: string } }>(
         projectPrompt(lang, lv, sector, projects.map((p) => p.company), cand.novos, cand.revisao, managerMemory(projects, lang), heat) + curseAskCode(curses, lang),
@@ -399,7 +400,7 @@ function OfficeHome({ lang, projects, onOpen }: { lang: Lang; projects: OfficePr
         <HeatVignette heat={heat} />
         <RoleBanner role={level} from="#6d8bff" to="#3e63f2" heat={heat} />
         <HeatMeter value={heat} onChange={setHeat}>
-          {!noCurses(heat, level) && <CurseOdds track="codigo" heat={heat} />}
+          <CurseOdds track="codigo" heat={heat} noDraw={noCurses(heat, level)} />
         </HeatMeter>
 
         <div className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Empresa</div>

@@ -1,7 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { Siren, Skull, X } from 'lucide-react'
-import { CURSE, RARITY_NAME, atLeast, cleanCurses, curseBonus, rarityOdds, type CurseId, type CurseTrack } from '../lib/curses'
+import { Check, Siren, Skull, X } from 'lucide-react'
+import { CHOSEN_KEY, CURSE, RARITY_NAME, atLeast, cleanCurses, curseBonus, rarityOdds, type ChosenCurses, type CurseId, type CurseTrack } from '../lib/curses'
+import { setKV, useKV } from '../db/kv'
 import { heatOf, slowFactor, slowLimits } from '../lib/heat'
 import { taskSeconds } from '../lib/taskClock'
 import { playSfx } from '../lib/sfx'
@@ -135,9 +136,17 @@ export function CurseStrip({ ids, heat }: { ids?: string[]; heat?: number }) {
 }
 
 /** Chances de maldição no medidor de dificuldade. */
-export function CurseOdds({ track, heat }: { track: CurseTrack; heat: number }) {
+export function CurseOdds({ track, heat, noDraw = false }: { track: CurseTrack; heat: number; noDraw?: boolean }) {
   const [show, setShow] = useState(false)
   const lv = heatOf(heat).lv
+  // Cartas que ele mesmo põe (mais desafio): entram em todo projeto novo
+  const all = useKV<ChosenCurses>(CHOSEN_KEY, {})
+  const mine = cleanCurses(all?.[track]).filter((id) => CURSE[id].tracks.includes(track))
+  const toggle = (id: CurseId) => {
+    const next = mine.includes(id) ? mine.filter((x) => x !== id) : [...mine, id]
+    playSfx(mine.includes(id) ? 'click' : 'curse')
+    void setKV(CHOSEN_KEY, { ...(all ?? {}), [track]: next })
+  }
   const counts = [1, 2, 3, 4].map((n) => ({ n, p: atLeast(lv, n) })).filter((x) => x.p > 0.004)
   const rar = rarityOdds(track, lv)
   return (
@@ -152,9 +161,21 @@ export function CurseOdds({ track, heat }: { track: CurseTrack; heat: number }) 
         </span>
         <span className="min-w-0 flex-1 text-[11px] font-extrabold tracking-wider text-[#fca5a5] uppercase">Cartas de maldição</span>
         <button onClick={() => setShow((v) => !v)} className="act-btn shrink-0 rounded-lg border border-white/15 bg-white/[.08] px-2 py-0.5 text-[11px] font-bold text-white/80 hover:text-white">
-          {show ? <X size={14} /> : 'Ver cartas'}
+          {show ? <X size={14} /> : mine.length ? 'Escolher' : 'Ver cartas'}
         </button>
       </div>
+      {mine.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-extrabold text-white/70">Suas cartas:</span>
+          {mine.map((id) => (
+            <button key={id} onClick={() => toggle(id)} className="inline-flex items-center gap-1 rounded-full bg-[#7f1d1d] px-2 py-0.5 text-[11.5px] font-bold text-white hover:bg-[#991b1b]" title="Tirar">
+              {CURSE[id].name} <X size={11} />
+            </button>
+          ))}
+          <span className="rounded-full bg-[#fcd34d]/15 px-2 py-0.5 text-[11.5px] font-extrabold text-[#fcd34d]">+{pct(curseBonus(mine))}</span>
+        </div>
+      )}
+      {!noDraw && (<>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {counts.map((x) => (
           <span key={x.n} className="rounded-full bg-white/10 px-2 py-0.5 text-[11.5px] font-bold">
@@ -175,16 +196,28 @@ export function CurseOdds({ track, heat }: { track: CurseTrack; heat: number }) 
           </span>
         ))}
       </div>
+      </>)}
       {show && (
-        <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] justify-items-center gap-2 pb-1">
-          {Object.values(CURSE)
-            .filter((c) => c.tracks.includes(track))
-            .map((c) => (
-              <div key={c.id} className={`${lv < c.minHeat ? 'opacity-35 grayscale' : ''}`} title={lv < c.minHeat ? `Sai a partir do nível ${c.minHeat}` : undefined}>
-                <CurseCard id={c.id} w={112} />
-              </div>
-            ))}
-        </div>
+        <>
+          <p className="mt-3 text-[11.5px] font-bold text-white/70">Toque numa carta para pôr no próximo projeto (além das sorteadas).</p>
+          <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] justify-items-center gap-2 pb-1">
+            {Object.values(CURSE)
+              .filter((c) => c.tracks.includes(track))
+              .map((c) => {
+                const on = mine.includes(c.id)
+                return (
+                  <button key={c.id} onClick={() => toggle(c.id)} className={`relative rounded-[10px] transition hover:-translate-y-0.5 ${on ? 'ring-[3px] ring-[#fcd34d] ring-offset-2 ring-offset-[#160a14]' : lv < c.minHeat ? 'opacity-50' : ''}`} title={on ? 'Tirar' : lv < c.minHeat ? `Sorteio só a partir do nível ${c.minHeat}; escolhida vale sempre` : 'Pôr no projeto'}>
+                    <CurseCard id={c.id} w={112} />
+                    {on && (
+                      <span className="absolute -top-2 -right-2 grid h-6 w-6 place-items-center rounded-full bg-[#fcd34d] text-[#160a14] shadow">
+                        <Check size={15} strokeWidth={3.5} />
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+          </div>
+        </>
       )}
     </div>
   )

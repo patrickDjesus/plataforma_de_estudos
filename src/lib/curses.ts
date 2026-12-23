@@ -121,6 +121,17 @@ export function drawCurses(track: CurseTrack, heat: number, rnd: () => number = 
   return out.sort((a, b) => order.indexOf(CURSE[a].rarity) - order.indexOf(CURSE[b].rarity))
 }
 
+/** Cartas que ele escolheu na mão (kv `cartas-escolhidas`): entram em todo projeto novo, junto com as sorteadas. */
+export const CHOSEN_KEY = 'cartas-escolhidas'
+export type ChosenCurses = Partial<Record<CurseTrack, CurseId[]>>
+
+/** Junta as escolhidas com as sorteadas, sem repetir, da mais comum para a mais rara. */
+export function withChosen(drawn: CurseId[], chosen: readonly string[] | undefined, track: CurseTrack): CurseId[] {
+  const mine = cleanCurses(chosen).filter((id) => CURSE[id].tracks.includes(track))
+  const order: CurseRarity[] = ['comum', 'raro', 'epico', 'lendario']
+  return [...new Set([...mine, ...drawn])].sort((a, b) => order.indexOf(CURSE[a].rarity) - order.indexOf(CURSE[b].rarity))
+}
+
 export const has = (list: readonly string[] | undefined, id: CurseId) => !!list?.includes(id)
 export const cleanCurses = (list: unknown): CurseId[] => (Array.isArray(list) ? list.filter((x): x is CurseId => typeof x === 'string' && x in CURSE) : [])
 

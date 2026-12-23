@@ -1,3 +1,4 @@
+import { getKV } from '../db/kv'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ConceptCard } from './ConceptCard'
 import { ide } from './ideButton'
@@ -23,7 +24,7 @@ import { sidePay, taskPay } from '../lib/wallet'
 import { taskSeconds, useTaskClock } from '../lib/taskClock'
 import { ProjectFinale } from './ProjectFinale'
 import { heatOf } from '../lib/heat'
-import { INCIDENT_MIN, RUN_LIMIT, URGENT_MIN, backupCost, cleanCurses, cursePromptRules, drawCurses, noCurses, has } from '../lib/curses'
+import { INCIDENT_MIN, RUN_LIMIT, URGENT_MIN, backupCost, cleanCurses, cursePromptRules, drawCurses, withChosen, CHOSEN_KEY, type ChosenCurses, noCurses, has } from '../lib/curses'
 import { CurseOdds, CurseReveal, CurseStrip, TaskTimer } from './Curses'
 import { SideTaskModal } from './SideTask'
 import { useNoPeek } from './NotePeek'
@@ -67,7 +68,7 @@ export function SqlOffice() {
       // Por que a última tentativa falhou (aparece no erro, para saber o que houve)
       let why = ''
       // Cartas de maldição: sorteadas uma vez (as tentativas não sorteiam de novo)
-      let curses = drawCurses('banco', heat, Math.random, level)
+      let curses = withChosen(drawCurses('banco', heat, Math.random, level), (await getKV<ChosenCurses>(CHOSEN_KEY, {}))['banco'], 'banco')
       for (let attempt = 0; attempt < 3; attempt++) {
         const plan = planProject(level, recent)
         const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
@@ -200,7 +201,7 @@ export function SqlOffice() {
         <HeatVignette heat={heat} />
         <RoleBanner role={level} from="#38bdf8" to="#0b5cad" heat={heat} />
         <HeatMeter value={heat} onChange={setHeat}>
-          {!noCurses(heat, level) && <CurseOdds track="banco" heat={heat} />}
+          <CurseOdds track="banco" heat={heat} noDraw={noCurses(heat, level)} />
         </HeatMeter>
         {error && <p className="mb-3 text-sm font-semibold text-rose-600">{error}</p>}
         <button
