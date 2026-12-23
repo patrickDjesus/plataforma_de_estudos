@@ -72,6 +72,29 @@ function MarkedAnswer({ from, to }: { from: string; to: string }) {
   )
 }
 
+/** A frase certa com as palavras que mudaram em lacuna (só a 1ª letra aparece). */
+function ClozeLine({ from, to }: { from: string; to: string }) {
+  const toks = wordDiff(from, to).filter((t) => t.k !== 'del')
+  return (
+    <p className="font-display text-[19px] leading-relaxed font-bold text-ink">
+      {toks.map((t, i) => {
+        if (t.k === 'same') return <span key={i}>{t.w} </span>
+        const m = t.w.match(/^([\p{L}\p{N}'’]+)(.*)$/u)
+        const word = m ? m[1] : t.w
+        return (
+          <span key={i}>
+            <span className="rounded-md bg-amber-100 px-1 tracking-[0.12em] text-amber-800">
+              {word[0]}
+              {'_'.repeat(Math.max(1, word.length - 1))}
+            </span>
+            {m ? m[2] : ''}{' '}
+          </span>
+        )
+      })}
+    </p>
+  )
+}
+
 /** "Por quê?": a explicação fica fechada, só abre se ele quiser. */
 export function WhyToggle({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -255,6 +278,10 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
 
   const [tries, setTries] = useState(0)
   const [busy, setBusy] = useState(false)
+  // Dicas em degraus: 1 = o motivo, 2 = a frase certa com lacunas, 3 = a frase certa (aí é só falar)
+  const [hint, setHint] = useState(0)
+  const maxHint = 3
+  const nextHint = () => setHint((h) => Math.min(maxHint, h + 1 + (h === 0 && !e?.p ? 1 : 0)))
   const answer = async (t: string | null) => {
     setBusy(true)
     const ok = t !== null && (await checkFix(e.de, e.para, t))
@@ -262,10 +289,12 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
     // 1ª tentativa errada: mais 1 chance (não conta como "de primeira" se acertar depois)
     if (!ok && t !== null && tries === 0) {
       setTries(1)
+      // errou a 1ª: já abre a próxima dica
+      nextHint()
       playSfx('bad')
       return
     }
-    const first = ok && tries === 0
+    const first = ok && tries === 0 && hint === 0
     const secs = Math.min(60, (Date.now() - started.current) / 1000)
     total.current += secs
     setRes(ok ? 'ok' : 'miss')
@@ -290,6 +319,7 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
     setRes(null)
     setRepeated(false)
     setTries(0)
+    setHint(0)
     started.current = Date.now()
   }
   if (!e) return null
@@ -310,12 +340,34 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
         Você disse {e.d && <span>· {dayName(e.d)}</span>}
         {tipo && <span className="rounded-full bg-[#fff1e2] px-2 py-0.5 text-[11px] font-extrabold text-[#c2560f]">{tipo}</span>}
       </div>
-      <p className={`font-display text-[22px] leading-snug font-bold text-rose-600 sm:text-[24px] ${e.pt ? 'mb-1' : 'mb-4'}`}>“{e.de}”</p>
-      {e.pt && <p className="mb-4 text-[13.5px] font-semibold text-muted">Queria dizer: {e.pt}</p>}
+      {res === null ? <MarkedAnswer from={e.de} to={e.para} /> : <p className="font-display text-[20px] leading-snug font-bold text-rose-600">“{e.de}”</p>}
+      {e.pt && <p className="mt-1 text-[13.5px] font-semibold text-muted">Queria dizer: {e.pt}</p>}
       {res === null && (
         <>
+          <p className="mt-2 mb-3 text-[13px] font-bold text-[#6a3fd6]">Conserte o que está marcado e fale a frase inteira.</p>
+          {hint > 0 && (
+            <div className="en-rise mb-3 space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3.5">
+              {e.p && (
+                <p className="flex gap-2 text-[14px] text-slate-700">
+                  <Lightbulb size={16} className="mt-0.5 shrink-0 text-amber-600" /> {e.p}
+                </p>
+              )}
+              {hint === 2 && <ClozeLine from={e.de} to={e.para} />}
+              {hint >= 3 && (
+                <div className="flex items-center gap-2">
+                  <p className="flex-1 font-display text-[19px] font-bold text-emerald-700">{e.para}</p>
+                  <ListenButton text={e.para} small />
+                </div>
+              )}
+            </div>
+          )}
           {tries > 0 && <p className="fx-shake mb-2 text-sm font-extrabold text-rose-600">Ainda não · mais 1 chance</p>}
           <SayIt key={`${idx}-${tries}`} disabled={busy} submitLabel="Consertei" placeholder="Fale do jeito certo…" onSubmit={(t) => void answer(t)} onSkip={() => void answer(null)} />
+          {hint < maxHint && (
+            <EnBtn tone="ambar" className="mt-2" onClick={nextHint} disabled={busy}>
+              <Lightbulb size={16} className="act-ic act-wiggle" /> {hint === 0 ? 'Dica' : hint === 1 ? 'Mais uma dica' : 'Mostrar a frase'}
+            </EnBtn>
+          )}
         </>
       )}
       {res === 'ok' && (
