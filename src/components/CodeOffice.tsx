@@ -21,6 +21,7 @@ import { DeliveryToast, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, u
 import { codeHeatRules, heatMood, heatOf, shownCriteria, shownExamples } from '../lib/heat'
 import { sidePay, taskPay } from '../lib/wallet'
 import { INCIDENT_MIN, URGENT_MIN, cleanCurses, settleCurses, cursePromptRules, drawCurses, withChosen, CHOSEN_KEY, type ChosenCurses, noCurses, has } from '../lib/curses'
+import { setSideStart, sideWait } from '../lib/sideTimer'
 import { CurseOdds, CurseReveal, CurseStrip, TaskTimer } from './Curses'
 import { SideTaskModal } from './SideTask'
 import { useNoPeek } from './NotePeek'
@@ -548,6 +549,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   const away = has(cs, 'ferias')
   // Urgente: chega uns 70 s depois de pegar a tarefa marcada (ou a seguinte)
   const urgentDue = !!urgent && !urgent.shownAt && !urgent.paidAt && !urgent.failedAt && !p.finishedAt && isCurrent && view >= urgent.at
+  const [kick, setKick] = useState(0)
   useEffect(() => {
     if (!urgentDue) return
     const t = window.setTimeout(async () => {
@@ -555,9 +557,9 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
       if (!cur?.urgent || cur.urgent.shownAt) return
       await db.projects.update(p.id, { urgent: { ...cur.urgent, shownAt: Date.now() } })
       playSfx('boss')
-    }, 70_000)
+    }, sideWait(p.id, 'urgent', 70_000))
     return () => window.clearTimeout(t)
-  }, [urgentDue, p.id])
+  }, [urgentDue, p.id, kick])
   const done = p.tasks.filter((t) => t.done).length
   const gender = bossGender(p.manager)
   const first = p.manager.name.split(' ')[0]
@@ -628,7 +630,13 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   }
 
   const deliver = async (src: string = code) => {
-    if (!task || !src.trim() || loading) return
+    if (!task || !src.trim() || loading || urgentOpen) return
+    // Última tarefa: o urgente que ainda não veio chega agora
+    if (view === p.tasks.length - 1 && urgent && !urgent.shownAt && !urgent.paidAt && !urgent.failedAt) {
+      setSideStart(p.id, 'urgent', 0)
+      setKick((k) => k + 1)
+      return
+    }
     setCode(src)
     setLoading('entregar')
     setError('')
@@ -759,7 +767,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   // No terminal: a última revisão, se veio depois do último Rodar
   const termReview = lastReview && lastReview.at >= runAt ? lastReview : undefined
   const tryRun = async () => {
-    if (!task || loading || !code.trim()) return
+    if (!task || loading || !code.trim() || urgentOpen) return
     setLoading('rodar')
     setError('')
     setTermOpen(true)
@@ -1046,7 +1054,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
                 </>
               }
             >
-              <CodeEditor value={code} onChange={setCode} lang={p.lang} bare fill readOnly={!!p.finishedAt} onRun={() => void tryRun()} onSubmit={() => canDeliver && void deliver()} />
+              <CodeEditor value={code} onChange={setCode} lang={p.lang} bare fill readOnly={!!p.finishedAt || urgentOpen} onRun={() => void tryRun()} onSubmit={() => canDeliver && void deliver()} />
               {termOpen && (loading === 'rodar' || loading === 'entregar' || run || termReview) && (
                 <OfficeTerminal
                   run={run}
@@ -1292,7 +1300,8 @@ function CodeSide({ project: p, side, onPaid }: { project: OfficeProject; side: 
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [run, setRun] = useState<RunResult | null>(null)
-  const dry = has(settleCurses(p.curses), 'qaSeco')
+  // Janela do urgente tem regra própria: o QA seco não vale aqui (senão fica às cegas)
+  const dry = false
   const save = (patch: Partial<SideTask>) => db.projects.update(p.id, { urgent: { ...side, ...patch, code } })
   const test = async () => {
     const r = await runCode(p.lang, code, side.fn, side.tests)

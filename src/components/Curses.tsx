@@ -281,7 +281,9 @@ export function TaskTimer({ taskId, on, short, hardMin, dark }: { taskId: string
   const left = hard ? hardMin * 60 - sec : 0
   const c = hard ? (left <= 0 ? '#ef4444' : left < 180 ? '#f97316' : '#fca5a5') : m <= free * 0.75 ? '#22c55e' : m <= free ? '#eab308' : m < half ? '#f97316' : '#ef4444'
   const k = hard ? Math.min(1, sec / (hardMin * 60)) : Math.min(1, m / half)
-  const label = hard ? (left > 0 ? `Faltam ${mmss(left)}` : 'Estourou: paga metade') : m <= free ? `${mmss(sec)} · paga inteiro até ${free} min` : m < half ? `${mmss(sec)} · salário −${Math.round((1 - slowFactor(sec * 1000, short)) * 100)}%` : `${mmss(sec)} · paga metade`
+  const cut = Math.round((1 - slowFactor(sec * 1000, short)) * 100)
+  // Incidente + Prazo pela metade: os dois cortes aparecem
+  const label = hard ? `${left > 0 ? `Faltam ${mmss(left)}` : 'Estourou: paga metade'}${cut > 0 ? ` · demora −${cut}%` : ''}` : m <= free ? `${mmss(sec)} · paga inteiro até ${free} min` : m < half ? `${mmss(sec)} · salário −${Math.round((1 - slowFactor(sec * 1000, short)) * 100)}%` : `${mmss(sec)} · paga metade`
   return (
     <span className={`inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-[12px] font-extrabold tabular-nums ${dark ? 'bg-black/25 text-white' : 'bg-[#f1f3f8] text-slate-700'} ${hard && left < 180 ? 'curse-alarm' : ''}`} title="Tempo trabalhando neste pedido (só conta com você mexendo)">
       <svg viewBox="0 0 20 20" className="h-4 w-4 -rotate-90">

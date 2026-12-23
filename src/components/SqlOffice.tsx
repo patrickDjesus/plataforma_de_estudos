@@ -29,6 +29,7 @@ import { CurseOdds, CurseReveal, CurseStrip, TaskTimer } from './Curses'
 import { SideTaskModal } from './SideTask'
 import { useNoPeek } from './NotePeek'
 import { payFee } from './Wallet'
+import { setSideStart, sideWait } from '../lib/sideTimer'
 import { RATE } from '../lib/wallet'
 
 
@@ -318,10 +319,17 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
   const setup = useMemo(() => stateBefore(p, view), [p, view])
   const live = useLiveDb(() => (prod ? prodDb(task.id, setup) : freshDb(setup)), `${p.id}-${view}-${prod ? 'p' : 'n'}`)
   /** Roda no terminal (conta as execuções e guarda o banco de produção). */
+  const runsSeen = useRef<Record<string, number>>({})
   const runSql = (sql: string) => {
-    if (!sql.trim() || runsLeft <= 0) return null
+    if (!sql.trim() || urgentOpen || backOpen) return null
+    // Conta na hora (Shift+Enter seguido não fura o limite)
+    const used = Math.max(task.runs ?? 0, runsSeen.current[task.id] ?? 0)
+    if (limited && used >= RUN_LIMIT) return null
     const out = live.run(sql)
-    if (limited) void patchTask(view, { runs: (task.runs ?? 0) + 1 })
+    if (limited) {
+      runsSeen.current[task.id] = used + 1
+      void patchTask(view, { runs: used + 1 })
+    }
     if (prod && live.db.current) saveSnap(task.id, live.db.current.export())
     return out
   }
@@ -336,6 +344,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
 
   useEffect(() => {
     setCode(task?.code || `-- ${task?.title ?? ''}\n`)
+    live.setLog([])
     setVerdict(null)
     setHint(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -398,7 +407,16 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
   }
 
   const deliver = async () => {
-    if (!task || !isCurrent) return
+    if (!task || !isCurrent || urgentOpen || backOpen) return
+    // Último pedido: o urgente e o bug que volta que ainda não vieram chegam agora (não dá para fugir deles terminando rápido)
+    if (view === p.tasks.length - 1) {
+      const pend = urgent && !urgent.shownAt && !urgent.paidAt && !urgent.failedAt ? 'urgent' : back && !back.shownAt && !back.paidAt && !back.failedAt ? 'back' : ''
+      if (pend) {
+        setSideStart(p.id, pend, 0)
+        setKick((k) => k + 1)
+        return
+      }
+    }
     setBusy('entregar')
     try {
       const ch = { kind: task.answer, setup, solution: task.solution, check: task.check }
@@ -411,7 +429,9 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
         if (!v.ok && /UNIQUE|PRIMARY KEY|repetido|já existe/i.test(v.reason ?? ''))
           v = { ...v, reason: 'Isso já está no banco de produção (rodou antes e o id já existe). Confira com um SELECT; se estragou, use o backup.' }
       } else v = await checkSql(ch, codeRef.current)
-      if (prod && live.db.current) saveSnap(task.id, live.db.current.export())
+      // Exporta já: depois de marcar entregue a tela troca o banco ao vivo por um limpo
+      const prodBytes = prod && live.db.current ? live.db.current.export() : null
+      if (prodBytes) saveSnap(task.id, prodBytes)
       setVerdict(v)
       const now = Date.now()
       const fala = await managerSays(v.ok, v.reason ?? '', v.shape)
@@ -425,10 +445,10 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
         await patchTask(view, { done: true, doneAt: now, attempts: task.attempts + 1, code: codeRef.current, log, ...mark }, finished ? { current: next, finishedAt: now } : { current: next })
         if (!finished) await patchTask(next, { log: [{ at: now + 2, who: 'gerente', text: p.tasks[next].message }] })
         // Produção: o próximo pedido começa no banco do jeito que você deixou
-        if (prod && live.db.current) {
+        if (prodBytes) {
           if (!finished) {
             const SQL = await loadSql()
-            const d = new SQL.Database(live.db.current.export())
+            const d = new SQL.Database(prodBytes)
             try {
               if (p.tasks[next].patch) d.exec(p.tasks[next].patch!)
               saveSnap(p.tasks[next].id, d.export())
@@ -469,6 +489,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
   // Urgente: chega uns 70 s depois de abrir o pedido marcado (ou o seguinte, se passou rápido)
   // (depende só de "está na hora", não do objeto: o rascunho salvo a cada 700 ms não zera a contagem)
   const urgentDue = !!urgent && !urgent.shownAt && !urgent.paidAt && !urgent.failedAt && !p.finishedAt && isCurrent && view >= urgent.at
+  const [kick, setKick] = useState(0)
   useEffect(() => {
     if (!urgentDue) return
     const t = window.setTimeout(async () => {
@@ -476,9 +497,9 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
       if (!cur?.urgent || cur.urgent.shownAt) return
       await db.sqlProjects.update(p.id, { urgent: { ...cur.urgent, shownAt: Date.now() } })
       playSfx('boss')
-    }, 70_000)
+    }, sideWait(p.id, 'urgent', 70_000))
     return () => window.clearTimeout(t)
-  }, [urgentDue, p.id])
+  }, [urgentDue, p.id, kick])
 
   // Bug que volta: o dado novo entra; se a consulta dele aguentou, ganha; se não, ele conserta
   const backDue = !!back && !back.shownAt && !back.paidAt && !back.failedAt && !p.finishedAt && isCurrent && view >= back.at
@@ -498,10 +519,10 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
         await db.sqlProjects.update(p.id, { comeback: { ...back, shownAt: now } })
         playSfx('bad')
       }
-    }, 15_000)
+    }, sideWait(p.id, 'back', 15_000))
     return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [backDue, p.id])
+  }, [backDue, p.id, kick])
 
   const sidePaid = (p.urgent?.paidAt ? sidePay(p.level, p.heat, p.curses) : 0) + (p.comeback?.paidAt ? sidePay(p.level, p.heat, p.curses) : 0)
   const done = p.tasks.filter((t) => t.done).length
@@ -514,7 +535,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
       <HeatVignette heat={p.heat} />
       <DeliveryToast info={show} onDone={() => setShow(null)} />
       {urgentOpen && urgent && <SqlSide key="u" kind="urgente" project={p} side={urgent} setup={stateBefore(p, urgent.at)} solution={urgent.solution ?? ''} onPaid={(amount) => setShow({ title: urgent.title, ms: 0, amount, slowCut: 0, at: Date.now() })} />}
-      {backOpen && back && <SqlSide key="v" kind="volta" project={p} side={back} setup={`${stateBefore(p, back.of)}\n${back.data}`} solution={back.solution ?? p.tasks[back.of].solution} checkSetup={back.solution ? undefined : stateBefore(p, back.of)} start={p.tasks[back.of].code} onPaid={(amount) => setShow({ title: back.title, ms: 0, amount, slowCut: 0, at: Date.now() })} />}
+      {backOpen && back && <SqlSide key="v" kind="volta" project={p} side={back} setup={`${stateBefore(p, back.of)}\n${back.data}`} solution={back.solution ?? p.tasks[back.of].solution} checkSetup={back.solution ? undefined : stateBefore(p, back.of)} start={has(cs, 'memoria') ? `-- ${back.title}\n` : p.tasks[back.of].code} onPaid={(amount) => setShow({ title: back.title, ms: 0, amount, slowCut: 0, at: Date.now() })} />}
       <ProjectFinale
         info={finale ? { company: p.company, role: p.level, heat: p.heat, grade: p.grade, noGrade: !!p.finishedAt && p.finishedAt < SQL_GRADE_SINCE, failed: !!gradeErr, tasks: p.tasks.map((t) => ({ title: t.title, attempts: t.attempts, score: t.career?.score, ms: t.career?.ms })), curses: paidCs, side: sidePaid } : null}
         onClose={() => setFinale(false)}
@@ -727,7 +748,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
                     <SchemaPanel schema={live.schema} onPeek={(t) => live.run(`SELECT * FROM ${t} LIMIT 50;`)} />
                   )}
                 </div>
-                <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={() => runSql(codeRef.current)} onSubmit={() => !busy && code.trim() && void deliver()} schema={sqlSchema} readOnly={task.done && !isCurrent} />
+                <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={() => runSql(codeRef.current)} onSubmit={() => !busy && code.trim() && void deliver()} schema={sqlSchema} readOnly={(task.done && !isCurrent) || urgentOpen || backOpen} />
               </div>
               <TerminalLog log={live.log} onClear={() => live.setLog([])} />
             </IdeWindow>
@@ -777,7 +798,8 @@ function SqlSide({ kind, project: p, side, setup, solution, checkSetup, start, o
     const next = { ...side, ...patch, code: codeRef.current }
     return field === 'urgent' ? db.sqlProjects.update(p.id, { urgent: next }) : db.sqlProjects.update(p.id, { comeback: { ...p.comeback!, ...next } })
   }
-  const dry = has(settleCurses(p.curses), 'qaSeco')
+  // Janela do urgente/volta tem regra própria: o QA seco não vale aqui (senão fica às cegas)
+  const dry = false
   const submit = async () => {
     setBusy(true)
     setErr('')

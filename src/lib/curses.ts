@@ -187,6 +187,12 @@ export function cursePromptRules(list: readonly string[] | undefined, track: Cur
   const out: string[] = []
   if (has(list, 'memoria'))
     out.push('MEMÓRIA CURTA: do 2º pedido em diante, cada pedido depende do resultado do anterior ("pega aqueles clientes que deram no relatório de antes e..."), sem repetir o filtro por extenso. A dependência é sempre de VALORES que aparecem no pedido anterior (nomes, cidades, ids, datas); a "solucao" usa esses valores direto (sem subconsulta se o cargo não usa subconsulta); quem não lembrou relê o pedido antigo e refaz a consulta. A referência tem que ser achável SÓ pelo texto do pedido antigo + o banco (nunca "a primeira daquela lista" sem dizer a ordem: diga "a primeira em ordem alfabética"). A "solucao" de cada pedido continua completa e sozinha.')
+  if (has(list, 'memoria'))
+    out.push('MEMÓRIA CURTA no NÍVEL DE CAOS 5 (pedido por exemplo): a ligação com o pedido anterior vai na frase de para que serve ("dos clientes daquela lista de antes"); a amostra de linhas continua igual.')
+  if (has(list, 'semExemplos') && track === 'codigo')
+    out.push('SEM EXEMPLOS: a mensagem NUNCA traz exemplos de entrada → saída, nem no NÍVEL DE CAOS 5 (aí o gerente descreve a regra em 1 ou 2 frases curtas e objetivas no lugar dos exemplos). Tudo que os testes cobram tem que estar dito em palavras na mensagem, nos critérios ou no arquivo.')
+  if (has(list, 'ferias'))
+    out.push('GERENTE DE FÉRIAS: ninguém responde perguntas neste projeto. Nenhum pedido pode ser vago nem depender de perguntar: vale mais que a regra de pedido vago do cargo. Tudo que a conferência cobra tem que dar para descobrir pelo que está na tela (mensagem, exemplos, dados, arquivo).')
   if (has(list, 'colega') && track === 'codigo')
     out.push('CÓDIGO DO COLEGA: em UMA tarefa (não a primeira), o "codigoExtra" traz uma função auxiliar pronta que um colega escreveu (com o nome dele num comentário, tipo "# feito pelo Júlio, já testei") e que a tarefa precisa usar. Ela tem UM bug sutil (borda, arredondamento, comparação) que faz um dos testes falhar se ele confiar nela. A mensagem não avisa do bug. Use só recursos do cargo.')
   return out.join('\n')
