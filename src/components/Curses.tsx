@@ -110,7 +110,7 @@ export function CurseReveal({ ids, heat, onClose, instant }: { ids: string[]; he
 }
 
 /** Faixa das cartas ativas no projeto (clique abre as cartas grandes). */
-export function CurseStrip({ ids, heat }: { ids?: string[]; heat?: number }) {
+export function CurseStrip({ ids, paid, heat }: { ids?: string[]; paid?: string[]; heat?: number }) {
   const list = cleanCurses(ids)
   const [big, setBig] = useState(false)
   if (!list.length) return null
@@ -128,7 +128,7 @@ export function CurseStrip({ ids, heat }: { ids?: string[]; heat?: number }) {
           <span className="block text-[11px] font-extrabold tracking-wider text-[#fca5a5] uppercase">{list.length === 1 ? '1 maldição' : `${list.length} maldições`}</span>
           <span className="block truncate text-[12.5px] font-semibold text-white/80">{list.map((id) => CURSE[id].name).join(' · ')}</span>
         </span>
-        <span className="shrink-0 rounded-full bg-[#fcd34d]/15 px-2.5 py-1 text-xs font-extrabold text-[#fcd34d]">+{pct(curseBonus(list))}</span>
+        <span className="shrink-0 rounded-full bg-[#fcd34d]/15 px-2.5 py-1 text-xs font-extrabold text-[#fcd34d]">+{pct(curseBonus(paid ?? list))}</span>
       </button>
       {big && <CurseReveal ids={list} heat={heat} instant onClose={() => setBig(false)} />}
     </>

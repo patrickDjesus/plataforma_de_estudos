@@ -547,14 +547,17 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   const dry = has(cs, 'qaSeco')
   const away = has(cs, 'ferias')
   // Urgente: chega uns 70 s depois de pegar a tarefa marcada (ou a seguinte)
+  const urgentDue = !!urgent && !urgent.shownAt && !urgent.paidAt && !urgent.failedAt && !p.finishedAt && isCurrent && view >= urgent.at
   useEffect(() => {
-    if (!urgent || urgent.shownAt || urgent.paidAt || urgent.failedAt || p.finishedAt || !isCurrent || view < urgent.at) return
-    const t = window.setTimeout(() => {
-      void db.projects.update(p.id, { urgent: { ...urgent, shownAt: Date.now() } })
+    if (!urgentDue) return
+    const t = window.setTimeout(async () => {
+      const cur = await db.projects.get(p.id)
+      if (!cur?.urgent || cur.urgent.shownAt) return
+      await db.projects.update(p.id, { urgent: { ...cur.urgent, shownAt: Date.now() } })
       playSfx('boss')
     }, 70_000)
     return () => window.clearTimeout(t)
-  }, [urgent, p.id, p.finishedAt, isCurrent, view])
+  }, [urgentDue, p.id])
   const done = p.tasks.filter((t) => t.done).length
   const gender = bossGender(p.manager)
   const first = p.manager.name.split(' ')[0]
@@ -584,6 +587,8 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   const lastReview = [...log].reverse().find((e) => e.t === 'revisao') as Extract<OfficeLog, { t: 'revisao' }> | undefined
   const mood: BossMood = loading === 'entregar' ? 'pensando' : task?.done ? 'feliz' : lastReview ? lastReview.mood : 'neutro'
   const crit = dry && !task?.feedback?.ok ? undefined : task?.feedback?.criteria
+  // QA seco não diz qual critério falhou, mas o que estava escondido aparece (senão ninguém descobre)
+  const unlocked = task?.feedback?.criteria
 
   useEffect(() => {
     const el = thread.current
@@ -781,7 +786,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
       {(cs.length > 0 || (task && isCurrent && !task.done)) && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-0 flex-1">
-            <CurseStrip ids={cs} heat={p.heat} />
+            <CurseStrip ids={cs} paid={paidCs} heat={p.heat} />
           </div>
           {task && isCurrent && !task.done && <TaskTimer taskId={task.id} on={!urgentOpen} short={has(cs, 'prazoCurto')} hardMin={has(cs, 'incidente18h') && view === p.tasks.length - 1 ? INCIDENT_MIN : undefined} />}
         </div>
@@ -852,7 +857,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
                     <ul className="space-y-2">
                       {task.criteria.map((c, i) => {
                         const st = task.done ? true : crit?.[i]
-                        const hidden = task.done ? [] : task.criteria.map((_, k) => k).filter((k) => k >= shownCriteria(task.criteria.length, p.heat) && crit?.[k] !== false)
+                        const hidden = task.done ? [] : task.criteria.map((_, k) => k).filter((k) => k >= shownCriteria(task.criteria.length, p.heat) && unlocked?.[k] !== false)
                         if (hidden.includes(i))
                           return i !== hidden[0] ? null : (
                             <li key={i} className="flex gap-2.5 text-[14px] leading-snug text-slate-500 italic">

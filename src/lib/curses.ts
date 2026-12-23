@@ -131,6 +131,7 @@ export function drawCurses(track: CurseTrack, heat: number, rnd: () => number = 
 export const CLASHES: { keep: CurseId; drop: CurseId; why: string }[] = [
   { keep: 'esquema', drop: 'tresRodadas', why: 'Com o esquema escondido você precisa rodar para descobrir as colunas.' },
   { keep: 'memoria', drop: 'tresRodadas', why: 'A Memória curta faz você refazer a consulta antiga.' },
+  { keep: 'qaSeco', drop: 'tresRodadas', why: 'Com o QA seco você só acha o erro rodando e comparando.' },
   { keep: 'semExemplos', drop: 'qaSeco', why: 'Sem exemplo e sem saber onde errou, não tem como achar o erro.' },
 ]
 
@@ -185,7 +186,7 @@ export const backupCost = (rate: number) => Math.max(20, Math.round(rate * 0.5))
 export function cursePromptRules(list: readonly string[] | undefined, track: CurseTrack): string {
   const out: string[] = []
   if (has(list, 'memoria'))
-    out.push('MEMÓRIA CURTA: do 2º pedido em diante, cada pedido depende do resultado do anterior ("pega aqueles clientes que deram no relatório de antes e..."), sem repetir o filtro por extenso; quem não lembrou relê o pedido antigo e refaz a consulta. A referência tem que ser achável SÓ pelo texto do pedido antigo + o banco (nunca "a primeira daquela lista" sem dizer a ordem: diga "a primeira em ordem alfabética"). A "solucao" de cada pedido continua completa e sozinha.')
+    out.push('MEMÓRIA CURTA: do 2º pedido em diante, cada pedido depende do resultado do anterior ("pega aqueles clientes que deram no relatório de antes e..."), sem repetir o filtro por extenso. A dependência é sempre de VALORES que aparecem no pedido anterior (nomes, cidades, ids, datas); a "solucao" usa esses valores direto (sem subconsulta se o cargo não usa subconsulta); quem não lembrou relê o pedido antigo e refaz a consulta. A referência tem que ser achável SÓ pelo texto do pedido antigo + o banco (nunca "a primeira daquela lista" sem dizer a ordem: diga "a primeira em ordem alfabética"). A "solucao" de cada pedido continua completa e sozinha.')
   if (has(list, 'colega') && track === 'codigo')
     out.push('CÓDIGO DO COLEGA: em UMA tarefa (não a primeira), o "codigoExtra" traz uma função auxiliar pronta que um colega escreveu (com o nome dele num comentário, tipo "# feito pelo Júlio, já testei") e que a tarefa precisa usar. Ela tem UM bug sutil (borda, arredondamento, comparação) que faz um dos testes falhar se ele confiar nela. A mensagem não avisa do bug. Use só recursos do cargo.')
   return out.join('\n')

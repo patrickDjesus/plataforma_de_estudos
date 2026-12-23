@@ -24,7 +24,7 @@ import { sidePay, taskPay } from '../lib/wallet'
 import { taskSeconds, useTaskClock } from '../lib/taskClock'
 import { ProjectFinale } from './ProjectFinale'
 import { heatOf } from '../lib/heat'
-import { INCIDENT_MIN, RUN_LIMIT, URGENT_MIN, backupCost, cleanCurses, settleCurses, cursePromptRules, drawCurses, withChosen, CHOSEN_KEY, type ChosenCurses, noCurses, has } from '../lib/curses'
+import { INCIDENT_MIN, RUN_LIMIT, URGENT_MIN, backupCost, cleanCurses, settleCurses, cursePromptRules, drawCurses, withChosen, CHOSEN_KEY, type ChosenCurses, noCurses, has, GENTLE_ROLES } from '../lib/curses'
 import { CurseOdds, CurseReveal, CurseStrip, TaskTimer } from './Curses'
 import { SideTaskModal } from './SideTask'
 import { useNoPeek } from './NotePeek'
@@ -35,12 +35,12 @@ import { RATE } from '../lib/wallet'
 type RawTask = { titulo?: string; tipo?: string; mensagem?: string; resposta?: string; mudanca?: string; solucao?: string; conferencia?: string; dica?: string; conceito?: { nome?: string; explicacao?: string; exemplo?: string } | null }
 
 /** O que as cartas pedem a mais para a IA na hora de montar a empresa. */
-function curseAsk(curses: string[]): string {
+function curseAsk(curses: string[], level: string): string {
   const out = [cursePromptRules(curses, 'banco')]
   if (has(curses, 'urgente'))
     out.push(`Acrescente no JSON "urgente": {"titulo":"curto","quem":"nome e cargo de outra pessoa da empresa (diretor, financeiro, cliente grande)","mensagem":"pedido URGENTE de 1 ou 2 frases que chega no meio do trabalho, com pressa","solucao":"um SELECT simples do nível do cargo que só LÊ as tabelas da montagem"}.`)
   if (has(curses, 'bugVolta'))
-    out.push(`Acrescente no JSON "volta": {"pedido":N (número de um pedido de "consulta" que NÃO seja um dos 2 últimos),"dado":"INSERT de 1 a 3 linhas novas nas tabelas que esse pedido usa, com dado real que pega quem fez a consulta sem cuidado: NULL, espaço sobrando, maiúscula diferente, duplicado ou valor no limite (sem quebrar chave)","mensagem":"o(a) gerente avisando, 1 ou 2 frases, que aquele relatório saiu errado depois que entrou dado novo","solucao":"a consulta daquele pedido CONSERTADA para tratar o dado novo (mesmas colunas e mesmo sentido; com os dados antigos dá o mesmo resultado da original), só com comandos do nível do cargo"}. A consulta original daquele pedido TEM que dar resultado errado com o dado novo.`)
+    out.push(`Acrescente no JSON "volta": {"pedido":N (número de um pedido de "consulta" que NÃO seja um dos 2 últimos),"dado":"INSERT de 1 a 3 linhas novas nas tabelas que esse pedido usa, com dado real que pega quem fez a consulta sem cuidado: NULL, espaço sobrando, maiúscula diferente, duplicado ou valor no limite (sem quebrar chave)","mensagem":"o(a) gerente avisando, 1 ou 2 frases, que aquele relatório saiu errado depois que entrou dado novo","solucao":"a consulta daquele pedido CONSERTADA para tratar o dado novo (mesmas colunas e mesmo sentido; com os dados antigos dá o mesmo resultado da original), só com comandos do nível do cargo"}. A consulta original daquele pedido TEM que dar resultado errado com o dado novo.${GENTLE_ROLES.includes(level) ? ' Cargo iniciante: use só armadilha que se conserta com WHERE (IS NOT NULL, comparação, AND/OR). Nada de LOWER, UPPER, TRIM, COALESCE, DISTINCT, GROUP BY ou subconsulta no conserto.' : ''}`)
   return out.filter(Boolean).length ? `\n${out.filter(Boolean).join('\n')}` : ''
 }
 
@@ -73,7 +73,7 @@ export function SqlOffice() {
         const plan = planProject(level, recent)
         const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
         const o = await ai.json<{ empresa?: string; setor?: string; resumo?: string; gerente?: { nome?: string; cargo?: string; genero?: string }; montagem?: string; pedidos?: RawTask[]; urgente?: { titulo?: string; quem?: string; mensagem?: string; solucao?: string }; volta?: { pedido?: number; dado?: string; mensagem?: string; solucao?: string } }>(
-          projectPrompt(level, projects.map((p) => p.company), plan, pick(HOOKS), pick(SECTORS), heat) + curseAsk(curses),
+          projectPrompt(level, projects.map((p) => p.company), plan, pick(HOOKS), pick(SECTORS), heat) + curseAsk(curses, level),
           { tier: 'complex', fresh: true },
         )
         if (!o?.empresa || !o.montagem || !Array.isArray(o.pedidos)) {
@@ -163,6 +163,7 @@ export function SqlOffice() {
           const t = p.tasks[of]
           const fixed = String(o.volta?.solucao ?? '').trim()
           const ok = t && t.answer === 'consulta' && of <= p.tasks.length - 3 && o.volta?.dado && o.volta.mensagem && fixed
+            && !(GENTLE_ROLES.includes(level) && /\b(LOWER|UPPER|TRIM|COALESCE|IFNULL|DISTINCT|GROUP\s+BY)\b|\(\s*SELECT/i.test(fixed))
           const after = ok ? `${stateBefore(p, of)}\n${String(o.volta!.dado)}` : ''
           const pass = (setup: string, solution: string, code: string) => checkSql({ kind: 'consulta', setup, solution }, code).then((v) => v.ok).catch(() => false)
           // O conserto roda com o dado novo, bate com o pedido original nos dados antigos e a consulta original cai na armadilha
@@ -384,8 +385,9 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
   const lastAnswer = [...(task?.log ?? [])].reverse().find((l) => l.who === 'gerente' && l.ok !== undefined)
   const mood: BossMood = busy === 'entregar' ? 'pensando' : task?.done ? 'feliz' : lastAnswer && !lastAnswer.ok ? (task.attempts >= 3 ? 'bravo' : 'chateado') : 'neutro'
 
-  const managerSays = async (ok: boolean, reason: string) => {
-    if (!ok && has(cs, 'qaSeco')) return DRY[Math.floor(Math.random() * DRY.length)]
+  const managerSays = async (ok: boolean, reason: string, shape?: boolean) => {
+    // QA seco esconde ONDE o resultado difere; erro de SQL e formato (colunas, número no lugar de lista) continuam ditos
+    if (!ok && has(cs, 'qaSeco')) return shape ? `${DRY[Math.floor(Math.random() * DRY.length)]} ${reason}` : DRY[Math.floor(Math.random() * DRY.length)]
     try {
       const ai = await getAI()
       if (!ai) throw new Error()
@@ -406,13 +408,13 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
         // Produção: alteração que ele já rodou no terminal vale como está (rodar de novo daria "id repetido")
         const asIs = task.answer === 'alteracao' ? await checkSql(ch, '', live.db.current, []) : null
         v = asIs?.ok ? asIs : await checkSql(ch, codeRef.current, live.db.current, live.run(codeRef.current) ?? [])
-        if (!v.ok && /UNIQUE|PRIMARY KEY/i.test(v.reason ?? ''))
+        if (!v.ok && /UNIQUE|PRIMARY KEY|repetido|já existe/i.test(v.reason ?? ''))
           v = { ...v, reason: 'Isso já está no banco de produção (rodou antes e o id já existe). Confira com um SELECT; se estragou, use o backup.' }
       } else v = await checkSql(ch, codeRef.current)
       if (prod && live.db.current) saveSnap(task.id, live.db.current.export())
       setVerdict(v)
       const now = Date.now()
-      const fala = await managerSays(v.ok, v.reason ?? '')
+      const fala = await managerSays(v.ok, v.reason ?? '', v.shape)
       const log = [...task.log, { at: now, who: 'voce' as const, text: codeRef.current.trim() }, { at: now + 1, who: 'gerente' as const, text: fala, ok: v.ok }]
       if (v.ok) {
         const next = view + 1
@@ -465,20 +467,27 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
   const sqlSchema = useMemo(() => Object.fromEntries(live.schema.map((t) => [t.name, hideSchema ? [] : t.columns.map((c) => c.name)])), [live.schema, hideSchema])
 
   // Urgente: chega uns 70 s depois de abrir o pedido marcado (ou o seguinte, se passou rápido)
+  // (depende só de "está na hora", não do objeto: o rascunho salvo a cada 700 ms não zera a contagem)
+  const urgentDue = !!urgent && !urgent.shownAt && !urgent.paidAt && !urgent.failedAt && !p.finishedAt && isCurrent && view >= urgent.at
   useEffect(() => {
-    if (!urgent || urgent.shownAt || urgent.paidAt || urgent.failedAt || p.finishedAt || !isCurrent || view < urgent.at) return
-    const t = window.setTimeout(() => {
-      void db.sqlProjects.update(p.id, { urgent: { ...urgent, shownAt: Date.now() } })
+    if (!urgentDue) return
+    const t = window.setTimeout(async () => {
+      const cur = await db.sqlProjects.get(p.id)
+      if (!cur?.urgent || cur.urgent.shownAt) return
+      await db.sqlProjects.update(p.id, { urgent: { ...cur.urgent, shownAt: Date.now() } })
       playSfx('boss')
     }, 70_000)
     return () => window.clearTimeout(t)
-  }, [urgent, p.id, p.finishedAt, isCurrent, view])
+  }, [urgentDue, p.id])
 
   // Bug que volta: o dado novo entra; se a consulta dele aguentou, ganha; se não, ele conserta
+  const backDue = !!back && !back.shownAt && !back.paidAt && !back.failedAt && !p.finishedAt && isCurrent && view >= back.at
   useEffect(() => {
-    if (!back || back.shownAt || back.paidAt || back.failedAt || p.finishedAt || !isCurrent || view < back.at) return
-    const old = p.tasks[back.of]
+    if (!backDue || !back) return
     const t = window.setTimeout(async () => {
+      const cur = await db.sqlProjects.get(p.id)
+      if (!cur?.comeback || cur.comeback.shownAt) return
+      const old = cur.tasks[back.of]
       const v = await checkSql({ kind: 'consulta', setup: `${stateBefore(p, back.of)}\n${back.data}`, solution: back.solution ?? old.solution }, old.code).catch(() => null)
       const now = Date.now()
       if (v?.ok) {
@@ -492,7 +501,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
     }, 15_000)
     return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [back, p.id, p.finishedAt, isCurrent, view])
+  }, [backDue, p.id])
 
   const sidePaid = (p.urgent?.paidAt ? sidePay(p.level, p.heat, p.curses) : 0) + (p.comeback?.paidAt ? sidePay(p.level, p.heat, p.curses) : 0)
   const done = p.tasks.filter((t) => t.done).length
@@ -539,7 +548,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
         </div>
       </div>
 
-      <CurseStrip ids={cs} heat={p.heat} />
+      <CurseStrip ids={cs} paid={paidCs} heat={p.heat} />
       {/* Pedidos */}
       <div className="flex flex-wrap items-center gap-1.5">
         {p.tasks.map((t, i) => {
@@ -674,13 +683,12 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
                     onClick={async () => {
                       if (prod) {
                         if (!(await askConfirm(`Restaurar o backup do banco de produção custa R$ ${backup}. Continuar?`, false))) return
-                        if (!(await payFee(backup, 'backup-producao'))) {
-                          setBackupErr('Sem saldo para o backup. Conserte o banco na mão.')
-                          return
-                        }
+                        // Sem saldo o backup sai de graça: produção não pode virar beco sem saída
+                        if (!(await payFee(backup, 'backup-producao'))) setBackupErr('Sem saldo: o backup saiu de graça desta vez.')
+                        else setBackupErr('')
                         clearSnap(task.id)
                       } else if (!(await askConfirm('Voltar o banco para como estava quando o pedido chegou? (seu SQL fica)', false))) return
-                      setBackupErr('')
+                      if (!prod) setBackupErr('')
                       await live.reset()
                       live.setLog([])
                     }}
