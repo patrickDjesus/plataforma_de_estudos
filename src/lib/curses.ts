@@ -114,22 +114,53 @@ export function drawCurses(track: CurseTrack, heat: number, rnd: () => number = 
     let k = 0
     while (k < pool.length - 1 && (x -= rarityWeight(pool[k].rarity, heat)) > 0) k++
     out.push(pool[k].id)
-    pool = pool.filter((_, j) => j !== k)
+    pool = pool.filter((c, j) => j !== k && !clashOf(c.id, out))
   }
   // Ordem da revelação: da mais comum para a mais rara
   const order: CurseRarity[] = ['comum', 'raro', 'epico', 'lendario']
   return out.sort((a, b) => order.indexOf(CURSE[a].rarity) - order.indexOf(CURSE[b].rarity))
 }
 
-/** Cartas que ele escolheu na mão (kv `cartas-escolhidas`): entram em todo projeto novo, junto com as sorteadas. */
+/* ---------------- Cartas que não combinam ---------------- */
+
+/**
+ * Pares que juntos deixam o pedido impossível (v177). A 1ª fica, a 2ª é barrada:
+ * no sorteio ela não sai, na escolha aparece trancada e em projeto antigo ela para de valer
+ * (o adicional dela continua pago).
+ */
+export const CLASHES: { keep: CurseId; drop: CurseId; why: string }[] = [
+  { keep: 'esquema', drop: 'tresRodadas', why: 'Com o esquema escondido você precisa rodar para descobrir as colunas.' },
+  { keep: 'memoria', drop: 'tresRodadas', why: 'A Memória curta faz você refazer a consulta antiga.' },
+  { keep: 'semExemplos', drop: 'qaSeco', why: 'Sem exemplo e sem saber onde errou, não tem como achar o erro.' },
+]
+
+/** Carta da lista que barra esta (e o motivo), ou null. */
+export function clashOf(id: CurseId, list: readonly string[] | undefined): { with: CurseId; why: string } | null {
+  for (const c of CLASHES) {
+    if (c.keep === id && has(list, c.drop)) return { with: c.drop, why: c.why }
+    if (c.drop === id && has(list, c.keep)) return { with: c.keep, why: c.why }
+  }
+  return null
+}
+
+/** Tira da lista as cartas barradas, mantendo as primeiras (as que ele escolheu vêm antes). */
+export function settleCurses(list: unknown): CurseId[] {
+  const l = cleanCurses(list)
+  return l.filter((id) => !CLASHES.some((c) => c.drop === id && l.includes(c.keep)))
+}
+
+/** Cartas que ele escolheu na mão/** Cartas que ele escolheu na mão (kv `cartas-escolhidas`): entram em todo projeto novo, junto com as sorteadas. */
 export const CHOSEN_KEY = 'cartas-escolhidas'
 export type ChosenCurses = Partial<Record<CurseTrack, CurseId[]>>
 
 /** Junta as escolhidas com as sorteadas, sem repetir, da mais comum para a mais rara. */
 export function withChosen(drawn: CurseId[], chosen: readonly string[] | undefined, track: CurseTrack): CurseId[] {
-  const mine = cleanCurses(chosen).filter((id) => CURSE[id].tracks.includes(track))
+  const mine = settleCurses(cleanCurses(chosen).filter((id) => CURSE[id].tracks.includes(track)))
+  const out = [...mine]
+  // Sorteada que não combina com uma escolhida fica de fora
+  for (const id of drawn) if (!out.includes(id) && !clashOf(id, out)) out.push(id)
   const order: CurseRarity[] = ['comum', 'raro', 'epico', 'lendario']
-  return [...new Set([...mine, ...drawn])].sort((a, b) => order.indexOf(CURSE[a].rarity) - order.indexOf(CURSE[b].rarity))
+  return out.sort((a, b) => order.indexOf(CURSE[a].rarity) - order.indexOf(CURSE[b].rarity))
 }
 
 export const has = (list: readonly string[] | undefined, id: CurseId) => !!list?.includes(id)

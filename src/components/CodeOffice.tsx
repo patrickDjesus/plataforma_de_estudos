@@ -20,7 +20,7 @@ import { ide } from './ideButton'
 import { DeliveryToast, HeatChip, HeatFx, HeatMeter, HeatVignette, heatColors, useHeatPref, type DeliveryInfo } from './Heat'
 import { codeHeatRules, heatMood, heatOf, shownCriteria, shownExamples } from '../lib/heat'
 import { sidePay, taskPay } from '../lib/wallet'
-import { INCIDENT_MIN, URGENT_MIN, cleanCurses, cursePromptRules, drawCurses, withChosen, CHOSEN_KEY, type ChosenCurses, noCurses, has } from '../lib/curses'
+import { INCIDENT_MIN, URGENT_MIN, cleanCurses, settleCurses, cursePromptRules, drawCurses, withChosen, CHOSEN_KEY, type ChosenCurses, noCurses, has } from '../lib/curses'
 import { CurseOdds, CurseReveal, CurseStrip, TaskTimer } from './Curses'
 import { SideTaskModal } from './SideTask'
 import { useNoPeek } from './NotePeek'
@@ -537,7 +537,9 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
   const [tab, setTab] = useState<'tarefa' | 'conversa'>('tarefa')
   const task = p.tasks[view]
   const isCurrent = view === p.current && !p.finishedAt
-  const cs = cleanCurses(p.curses)
+  // Regras: sem as cartas barradas por outra; salário: todas as cartas que vieram
+  const cs = settleCurses(p.curses)
+  const paidCs = cleanCurses(p.curses)
   const urgent = p.urgent
   const urgentOpen = !!urgent?.shownAt && !urgent.paidAt && !urgent.failedAt && !p.finishedAt
   useTaskClock(task?.id, isCurrent && !!task && !task.done && !urgentOpen)
@@ -673,8 +675,8 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
         }
         const last = view === p.tasks.length - 1
         if (!task.done && !task.career && !last) {
-          const full = taskPay(p.level, score, p.heat, 0, { curses: cs })
-          const got = taskPay(p.level, score, p.heat, ms, { curses: cs, last })
+          const full = taskPay(p.level, score, p.heat, 0, { curses: paidCs })
+          const got = taskPay(p.level, score, p.heat, ms, { curses: paidCs, last })
           setShow({ title: task.title, ms, amount: got, slowCut: full - got, at: Date.now() })
         } else playSfx('ok')
         if (last) {
@@ -771,7 +773,7 @@ function ProjectView({ project, onBack }: { project: OfficeProject; onBack: () =
       <HeatVignette heat={p.heat} />
       <DeliveryToast info={show} onDone={() => setShow(null)} />
       <ProjectFinale
-        info={finale ? { company: p.company, role: p.level, heat: p.heat, grade: p.grade, failed: !!error && loading !== 'final' && typeof p.grade !== 'number', tasks: p.tasks.map((t) => ({ title: t.title, attempts: t.attempts, score: t.career?.score, ms: t.career?.ms })), curses: cs, side: urgent?.paidAt ? sidePay(p.level, p.heat, p.curses) : 0 } : null}
+        info={finale ? { company: p.company, role: p.level, heat: p.heat, grade: p.grade, failed: !!error && loading !== 'final' && typeof p.grade !== 'number', tasks: p.tasks.map((t) => ({ title: t.title, attempts: t.attempts, score: t.career?.score, ms: t.career?.ms })), curses: paidCs, side: urgent?.paidAt ? sidePay(p.level, p.heat, p.curses) : 0 } : null}
         onClose={() => setFinale(false)}
       />
       <StoreBanner project={p} done={done} onBack={onBack} />
@@ -1285,7 +1287,7 @@ function CodeSide({ project: p, side, onPaid }: { project: OfficeProject; side: 
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [run, setRun] = useState<RunResult | null>(null)
-  const dry = has(p.curses, 'qaSeco')
+  const dry = has(settleCurses(p.curses), 'qaSeco')
   const save = (patch: Partial<SideTask>) => db.projects.update(p.id, { urgent: { ...side, ...patch, code } })
   const test = async () => {
     const r = await runCode(p.lang, code, side.fn, side.tests)
@@ -1331,7 +1333,7 @@ function CodeSide({ project: p, side, onPaid }: { project: OfficeProject; side: 
       <div className="flex h-[50vh] min-h-0 flex-col overflow-hidden rounded-2xl sm:h-auto sm:min-h-[200px] sm:flex-1">
         <CodeEditor value={code} onChange={setCode} lang={p.lang} bare fill onRun={() => void test()} onSubmit={() => !busy && void submit()} />
       </div>
-      {!dry && !has(p.curses, 'semExemplos') && side.fn && !!side.tests?.length && (
+      {!dry && !has(settleCurses(p.curses), 'semExemplos') && side.fn && !!side.tests?.length && (
         <div className="shrink-0 space-y-1">
           {side.tests.slice(0, 2).map((x, i) => (
             <div key={i} className="thin-scroll overflow-x-auto rounded-lg bg-[#f4f5f8] px-3 py-1.5 font-mono text-[12px] whitespace-nowrap">

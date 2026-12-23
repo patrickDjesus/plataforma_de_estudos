@@ -24,7 +24,7 @@ import { sidePay, taskPay } from '../lib/wallet'
 import { taskSeconds, useTaskClock } from '../lib/taskClock'
 import { ProjectFinale } from './ProjectFinale'
 import { heatOf } from '../lib/heat'
-import { INCIDENT_MIN, RUN_LIMIT, URGENT_MIN, backupCost, cleanCurses, cursePromptRules, drawCurses, withChosen, CHOSEN_KEY, type ChosenCurses, noCurses, has } from '../lib/curses'
+import { INCIDENT_MIN, RUN_LIMIT, URGENT_MIN, backupCost, cleanCurses, settleCurses, cursePromptRules, drawCurses, withChosen, CHOSEN_KEY, type ChosenCurses, noCurses, has } from '../lib/curses'
 import { CurseOdds, CurseReveal, CurseStrip, TaskTimer } from './Curses'
 import { SideTaskModal } from './SideTask'
 import { useNoPeek } from './NotePeek'
@@ -295,7 +295,9 @@ const DRY = ['Não bateu. Confere de novo.', 'Tá errado isso aí.', 'Ainda não
 function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () => void }) {
   const [view, setView] = useState(Math.min(p.current, p.tasks.length - 1))
   const task = p.tasks[view]
-  const cs = cleanCurses(p.curses)
+  // Regras: sem as cartas barradas por outra; salário: todas as cartas que vieram
+  const cs = settleCurses(p.curses)
+  const paidCs = cleanCurses(p.curses)
   const isCurrent = view === p.current && !p.finishedAt
   const forgotView = has(cs, 'memoria') && !p.finishedAt && !!p.tasks[view]?.done && view !== p.current
   const urgent = p.urgent
@@ -399,7 +401,14 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
     try {
       const ch = { kind: task.answer, setup, solution: task.solution, check: task.check }
       // Produção: entrega roda no banco de verdade dele
-      const v = prod && live.db.current ? await checkSql(ch, codeRef.current, live.db.current, live.run(codeRef.current) ?? []) : await checkSql(ch, codeRef.current)
+      let v: Verdict
+      if (prod && live.db.current) {
+        // Produção: alteração que ele já rodou no terminal vale como está (rodar de novo daria "id repetido")
+        const asIs = task.answer === 'alteracao' ? await checkSql(ch, '', live.db.current, []) : null
+        v = asIs?.ok ? asIs : await checkSql(ch, codeRef.current, live.db.current, live.run(codeRef.current) ?? [])
+        if (!v.ok && /UNIQUE|PRIMARY KEY/i.test(v.reason ?? ''))
+          v = { ...v, reason: 'Isso já está no banco de produção (rodou antes e o id já existe). Confira com um SELECT; se estragou, use o backup.' }
+      } else v = await checkSql(ch, codeRef.current)
       if (prod && live.db.current) saveSnap(task.id, live.db.current.export())
       setVerdict(v)
       const now = Date.now()
@@ -430,8 +439,8 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
           clearSnap(task.id)
         }
         if (!task.career) {
-          const mods = { curses: cs, last: finished }
-          const full = taskPay(p.level, score, p.heat, 0, { curses: cs })
+          const mods = { curses: paidCs, last: finished }
+          const full = taskPay(p.level, score, p.heat, 0, { curses: paidCs })
           const got = taskPay(p.level, score, p.heat, ms, mods)
           if (!finished) setShow({ title: task.title, ms, amount: got, slowCut: full - got, at: now })
         }
@@ -498,7 +507,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
       {urgentOpen && urgent && <SqlSide key="u" kind="urgente" project={p} side={urgent} setup={stateBefore(p, urgent.at)} solution={urgent.solution ?? ''} onPaid={(amount) => setShow({ title: urgent.title, ms: 0, amount, slowCut: 0, at: Date.now() })} />}
       {backOpen && back && <SqlSide key="v" kind="volta" project={p} side={back} setup={`${stateBefore(p, back.of)}\n${back.data}`} solution={back.solution ?? p.tasks[back.of].solution} checkSetup={back.solution ? undefined : stateBefore(p, back.of)} start={p.tasks[back.of].code} onPaid={(amount) => setShow({ title: back.title, ms: 0, amount, slowCut: 0, at: Date.now() })} />}
       <ProjectFinale
-        info={finale ? { company: p.company, role: p.level, heat: p.heat, grade: p.grade, noGrade: !!p.finishedAt && p.finishedAt < SQL_GRADE_SINCE, failed: !!gradeErr, tasks: p.tasks.map((t) => ({ title: t.title, attempts: t.attempts, score: t.career?.score, ms: t.career?.ms })), curses: cs, side: sidePaid } : null}
+        info={finale ? { company: p.company, role: p.level, heat: p.heat, grade: p.grade, noGrade: !!p.finishedAt && p.finishedAt < SQL_GRADE_SINCE, failed: !!gradeErr, tasks: p.tasks.map((t) => ({ title: t.title, attempts: t.attempts, score: t.career?.score, ms: t.career?.ms })), curses: paidCs, side: sidePaid } : null}
         onClose={() => setFinale(false)}
       />
       {/* Faixa da empresa */}
@@ -707,7 +716,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
                       <p className="pt-1 text-[11px] text-[#8a93a8]">Esquema escondido: as colunas você descobre rodando.</p>
                     </div>
                   ) : (
-                    <SchemaPanel schema={live.schema} onPeek={(t) => runSql(`SELECT * FROM ${t} LIMIT 50;`)} />
+                    <SchemaPanel schema={live.schema} onPeek={(t) => live.run(`SELECT * FROM ${t} LIMIT 50;`)} />
                   )}
                 </div>
                 <CodeEditor value={code} onChange={setCode} lang="sql" bare onRun={() => runSql(codeRef.current)} onSubmit={() => !busy && code.trim() && void deliver()} schema={sqlSchema} readOnly={task.done && !isCurrent} />
@@ -760,7 +769,7 @@ function SqlSide({ kind, project: p, side, setup, solution, checkSetup, start, o
     const next = { ...side, ...patch, code: codeRef.current }
     return field === 'urgent' ? db.sqlProjects.update(p.id, { urgent: next }) : db.sqlProjects.update(p.id, { comeback: { ...p.comeback!, ...next } })
   }
-  const dry = has(p.curses, 'qaSeco')
+  const dry = has(settleCurses(p.curses), 'qaSeco')
   const submit = async () => {
     setBusy(true)
     setErr('')
@@ -799,7 +808,7 @@ function SqlSide({ kind, project: p, side, setup, solution, checkSetup, start, o
     >
       <div className="flex flex-col overflow-hidden rounded-2xl bg-[#16181d] sm:grid sm:min-h-0 sm:flex-1 sm:grid-cols-[240px_minmax(0,1fr)] sm:grid-rows-[minmax(0,1fr)]">
         <div className="thin-scroll max-h-[180px] overflow-y-auto border-b border-white/5 p-3 sm:max-h-none sm:border-r sm:border-b-0">
-          {has(p.curses, 'esquema') ? (
+          {has(settleCurses(p.curses), 'esquema') ? (
             live.schema.map((t) => (
               <div key={t.name} className="py-0.5 font-mono text-[12px] font-bold text-white">
                 {t.name}
@@ -811,7 +820,7 @@ function SqlSide({ kind, project: p, side, setup, solution, checkSetup, start, o
         </div>
         <div className="flex min-h-0 min-w-0 flex-col">
           <div className="flex h-[46vh] min-h-0 flex-col sm:h-auto sm:min-h-[180px] sm:flex-1">
-            <CodeEditor value={code} onChange={setCode} lang="sql" bare fill onRun={() => live.run(codeRef.current)} onSubmit={() => void submit()} schema={has(p.curses, 'esquema') ? Object.fromEntries(Object.keys(schema).map((k) => [k, []])) : schema} />
+            <CodeEditor value={code} onChange={setCode} lang="sql" bare fill onRun={() => live.run(codeRef.current)} onSubmit={() => void submit()} schema={has(settleCurses(p.curses), 'esquema') ? Object.fromEntries(Object.keys(schema).map((k) => [k, []])) : schema} />
           </div>
           <div className="flex justify-end border-t border-white/5 p-2">
             <button onClick={() => live.run(codeRef.current)} {...ide('run')}>

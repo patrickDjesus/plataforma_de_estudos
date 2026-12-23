@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Siren, Skull, X } from 'lucide-react'
-import { CHOSEN_KEY, CURSE, RARITY_NAME, atLeast, cleanCurses, curseBonus, rarityOdds, type ChosenCurses, type CurseId, type CurseTrack } from '../lib/curses'
+import { Check, Lock, Siren, Skull, X } from 'lucide-react'
+import { CHOSEN_KEY, CURSE, RARITY_NAME, atLeast, clashOf, cleanCurses, curseBonus, settleCurses, rarityOdds, type ChosenCurses, type CurseId, type CurseTrack } from '../lib/curses'
 import { setKV, useKV } from '../db/kv'
 import { heatOf, slowFactor, slowLimits } from '../lib/heat'
 import { taskSeconds } from '../lib/taskClock'
@@ -141,8 +141,9 @@ export function CurseOdds({ track, heat, noDraw = false }: { track: CurseTrack; 
   const lv = heatOf(heat).lv
   // Cartas que ele mesmo põe (mais desafio): entram em todo projeto novo
   const all = useKV<ChosenCurses>(CHOSEN_KEY, {})
-  const mine = cleanCurses(all?.[track]).filter((id) => CURSE[id].tracks.includes(track))
+  const mine = settleCurses(cleanCurses(all?.[track]).filter((id) => CURSE[id].tracks.includes(track)))
   const toggle = (id: CurseId) => {
+    if (!mine.includes(id) && clashOf(id, mine)) return playSfx('bad')
     const next = mine.includes(id) ? mine.filter((x) => x !== id) : [...mine, id]
     playSfx(mine.includes(id) ? 'click' : 'curse')
     void setKV(CHOSEN_KEY, { ...(all ?? {}), [track]: next })
@@ -212,13 +213,16 @@ export function CurseOdds({ track, heat, noDraw = false }: { track: CurseTrack; 
               .filter((c) => c.tracks.includes(track))
               .map((c) => {
                 const on = mine.includes(c.id)
+                const block = on ? null : clashOf(c.id, mine)
                 const r = RARITY_STYLE[c.rarity]
                 return (
                   <button
                     key={c.id}
                     onClick={() => toggle(c.id)}
                     aria-pressed={on}
-                    className={`flex items-center gap-3 rounded-2xl border-2 p-2.5 text-left transition hover:-translate-y-0.5 ${on ? 'bg-white text-ink' : 'border-white/10 bg-white/[.04] text-white hover:bg-white/[.08]'}`}
+                    aria-disabled={!!block}
+                    title={block ? `Não combina com ${CURSE[block.with].name}. ${block.why}` : undefined}
+                    className={`flex items-center gap-3 rounded-2xl border-2 p-2.5 text-left transition ${block ? 'cursor-not-allowed border-white/5 bg-white/[.02] text-white/45' : 'hover:-translate-y-0.5'} ${block ? '' : on ? 'bg-white text-ink' : 'border-white/10 bg-white/[.04] text-white hover:bg-white/[.08]'}`}
                     style={on ? { borderColor: r.glow, boxShadow: `0 10px 22px -14px ${r.glow}` } : undefined}
                   >
                     <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl p-1" style={{ background: r.bg }}>
@@ -232,6 +236,11 @@ export function CurseOdds({ track, heat, noDraw = false }: { track: CurseTrack; 
                         </span>
                       </span>
                       <span className={`mt-0.5 block text-[13px] leading-snug ${on ? 'text-slate-600' : 'text-white/75'}`}>{c.text}</span>
+                      {block && (
+                        <span className="mt-1 flex items-center gap-1 text-[12px] font-bold text-[#fca5a5]">
+                          <Lock size={11} className="shrink-0" /> Não combina com {CURSE[block.with].name}
+                        </span>
+                      )}
                     </span>
                     <span className="flex shrink-0 flex-col items-end gap-1">
                       <span className={`grid h-7 w-7 place-items-center rounded-full border-2 ${on ? 'border-transparent bg-[#16a34a] text-white' : 'border-white/30 text-transparent'}`}>

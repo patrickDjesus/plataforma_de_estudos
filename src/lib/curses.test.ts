@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COUNT_ODDS, CURSE, atLeast, curseBonus, drawCurses, rarityOdds } from './curses'
+import { COUNT_ODDS, CURSE, atLeast, clashOf, curseBonus, drawCurses, rarityOdds, settleCurses, withChosen } from './curses'
 import { taskPay } from './wallet'
 import { slowFactor } from './heat'
 
@@ -53,5 +53,20 @@ describe('cartas escolhidas', () => {
     expect(withChosen(['qaSeco'], ['producao', 'qaSeco', 'semCaderno'], 'banco')).toEqual(['semCaderno', 'qaSeco', 'producao'])
     expect(withChosen([], ['producao', 'colega'], 'codigo')).toEqual(['colega'])
     expect(withChosen([], undefined, 'codigo')).toEqual([])
+  })
+})
+
+describe('cartas que não combinam', () => {
+  it('a 2ª carta do par é barrada', () => {
+    expect(settleCurses(['tresRodadas', 'esquema', 'qaSeco'])).toEqual(['esquema', 'qaSeco'])
+    expect(settleCurses(['semExemplos', 'qaSeco'])).toEqual(['semExemplos'])
+    expect(clashOf('tresRodadas', ['memoria'])?.with).toBe('memoria')
+  })
+  it('escolhida ganha da sorteada e o sorteio não junta par barrado', () => {
+    expect(withChosen(['esquema', 'urgente'], ['tresRodadas'], 'banco')).toEqual(['tresRodadas', 'urgente'])
+    for (let i = 0; i < 300; i++) {
+      const got = drawCurses('banco', 5, Math.random)
+      expect(settleCurses(got)).toEqual(got)
+    }
   })
 })
