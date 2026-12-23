@@ -199,20 +199,46 @@ export function CurseOdds({ track, heat, noDraw = false }: { track: CurseTrack; 
       </>)}
       {show && (
         <>
-          <p className="mt-3 text-[11.5px] font-bold text-white/70">Toque numa carta para pôr no próximo projeto (além das sorteadas).</p>
-          <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] justify-items-center gap-2 pb-1">
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <p className="text-[12.5px] font-bold text-white/80">Toque para pôr no próximo projeto</p>
+            {mine.length > 0 && (
+              <button onClick={() => void setKV(CHOSEN_KEY, { ...(all ?? {}), [track]: [] })} className="act-btn shrink-0 rounded-lg border border-white/15 bg-white/[.08] px-2.5 py-1 text-[11.5px] font-bold text-white/85 hover:text-white">
+                Tirar todas
+              </button>
+            )}
+          </div>
+          <div className="mt-2 grid gap-2 pb-1 sm:grid-cols-2">
             {Object.values(CURSE)
               .filter((c) => c.tracks.includes(track))
               .map((c) => {
                 const on = mine.includes(c.id)
+                const r = RARITY_STYLE[c.rarity]
                 return (
-                  <button key={c.id} onClick={() => toggle(c.id)} className={`relative rounded-[10px] transition hover:-translate-y-0.5 ${on ? 'ring-[3px] ring-[#fcd34d] ring-offset-2 ring-offset-[#160a14]' : lv < c.minHeat ? 'opacity-50' : ''}`} title={on ? 'Tirar' : lv < c.minHeat ? `Sorteio só a partir do nível ${c.minHeat}; escolhida vale sempre` : 'Pôr no projeto'}>
-                    <CurseCard id={c.id} w={112} />
-                    {on && (
-                      <span className="absolute -top-2 -right-2 grid h-6 w-6 place-items-center rounded-full bg-[#fcd34d] text-[#160a14] shadow">
-                        <Check size={15} strokeWidth={3.5} />
+                  <button
+                    key={c.id}
+                    onClick={() => toggle(c.id)}
+                    aria-pressed={on}
+                    className={`flex items-center gap-3 rounded-2xl border-2 p-2.5 text-left transition hover:-translate-y-0.5 ${on ? 'bg-white text-ink' : 'border-white/10 bg-white/[.04] text-white hover:bg-white/[.08]'}`}
+                    style={on ? { borderColor: r.glow, boxShadow: `0 10px 22px -14px ${r.glow}` } : undefined}
+                  >
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl p-1" style={{ background: r.bg }}>
+                      <CurseEmblem id={c.id} rarity={c.rarity} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <b className="font-display text-[15px] leading-tight">{c.name}</b>
+                        <span className="rounded-full px-1.5 py-px text-[10px] font-extrabold uppercase" style={{ background: on ? r.glow + '33' : r.glow + '26', color: on ? r.b : r.ink }}>
+                          {RARITY_NAME[c.rarity]}
+                        </span>
                       </span>
-                    )}
+                      <span className={`mt-0.5 block text-[13px] leading-snug ${on ? 'text-slate-600' : 'text-white/75'}`}>{c.text}</span>
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <span className={`grid h-7 w-7 place-items-center rounded-full border-2 ${on ? 'border-transparent bg-[#16a34a] text-white' : 'border-white/30 text-transparent'}`}>
+                        <Check size={16} strokeWidth={3.5} />
+                      </span>
+                      <span className={`text-[12px] font-extrabold ${on ? 'text-[#b45309]' : 'text-[#fcd34d]'}`}>+{pct(c.bonus)}</span>
+                    </span>
                   </button>
                 )
               })}
