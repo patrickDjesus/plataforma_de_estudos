@@ -297,6 +297,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
   const task = p.tasks[view]
   const cs = cleanCurses(p.curses)
   const isCurrent = view === p.current && !p.finishedAt
+  const forgotView = has(cs, 'memoria') && !p.finishedAt && !!p.tasks[view]?.done && view !== p.current
   const urgent = p.urgent
   const urgentOpen = !!urgent?.shownAt && !urgent.paidAt && !urgent.failedAt && !p.finishedAt
   const back = p.comeback
@@ -533,19 +534,20 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
       {/* Pedidos */}
       <div className="flex flex-wrap items-center gap-1.5">
         {p.tasks.map((t, i) => {
-          const forgot = has(cs, 'memoria') && !p.finishedAt && t.done && i !== view
-          const locked = i > p.current || forgot
+          // Memória curta: o pedido antigo dá para reler; o SQL dele e o resultado ficam trancados
+          const forgot = has(cs, 'memoria') && !p.finishedAt && t.done
+          const locked = i > p.current
           const on = i === view
           return (
             <button
               key={t.id}
               disabled={locked}
               onClick={() => setView(i)}
-              title={forgot ? 'Memória curta: o que foi entregue fica trancado' : undefined}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold transition ${on ? 'bg-[#121826] text-white' : forgot ? 'bg-[#f3e8ff] text-[#9d7bbf]' : t.done ? 'bg-[#e8f4ff] text-[#0b5cad] hover:brightness-95' : locked ? 'border border-line text-[#a5adbf]' : 'bg-[#eef2ff] text-[#3e63f2]'}`}
+              title={forgot ? 'Memória curta: dá para reler o pedido; seu SQL fica trancado' : undefined}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold transition ${on ? 'bg-[#121826] text-white' : forgot ? 'bg-[#f3e8ff] text-[#7c4fb0] hover:brightness-95' : t.done ? 'bg-[#e8f4ff] text-[#0b5cad] hover:brightness-95' : locked ? 'border border-line text-[#a5adbf]' : 'bg-[#eef2ff] text-[#3e63f2]'}`}
             >
-              {t.done ? <CheckCircle2 size={13} /> : locked ? <Lock size={11} /> : null}
-              {i + 1}. {forgot ? 'Esquecido' : locked ? 'Bloqueado' : t.title}
+              {forgot ? <Lock size={11} /> : t.done ? <CheckCircle2 size={13} /> : locked ? <Lock size={11} /> : null}
+              {i + 1}. {locked ? 'Bloqueado' : t.title}
             </button>
           )
         })}
@@ -576,9 +578,9 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
               </div>
             </div>
             <div className="thin-scroll max-h-[380px] space-y-2.5 overflow-y-auto pr-1">
-              {(task.log.length ? task.log : [{ at: 0, who: 'gerente' as const, text: task.message }]).map((l, k) =>
+              {(task.log.length && !forgotView ? task.log : [{ at: 0, who: 'gerente' as const, text: task.message, ok: undefined as boolean | undefined }]).map((l, k) =>
                 l.who === 'gerente' ? (
-                  <div key={k} className={`rounded-2xl rounded-tl-md px-3.5 py-2.5 text-sm ${l.ok === true ? 'bg-[#e9f9f2] text-[#0b5a3e]' : l.ok === false ? 'bg-[#fff4e5] text-[#7a4a00]' : 'bg-[#f1f4f9] text-slate-800'}`}>
+                  <div key={k} className={`rounded-2xl rounded-tl-md px-3.5 py-2.5 text-sm whitespace-pre-line ${l.ok === true ? 'bg-[#e9f9f2] text-[#0b5a3e]' : l.ok === false ? 'bg-[#fff4e5] text-[#7a4a00]' : 'bg-[#f1f4f9] text-slate-800'}`}>
                     {l.text}
                   </div>
                 ) : (
@@ -635,6 +637,18 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
           </div>
 
           {/* IDE */}
+          {forgotView ? (
+            <div className="grid min-h-[220px] place-items-center rounded-[22px] border-2 border-dashed border-[#d8c4f0] bg-[#faf5ff] p-6 text-center">
+              <div>
+                <Lock size={22} className="mx-auto text-[#9d7bbf]" />
+                <p className="mt-2 font-display text-[16px] font-bold text-[#6b3fa0]">Memória curta</p>
+                <p className="mt-1 max-w-sm text-[13.5px] text-slate-600">O pedido você pode reler. Seu SQL e o resultado ficaram trancados: se precisar do resultado, refaça a consulta no pedido atual.</p>
+                <button onClick={() => setView(p.current)} className="act-btn mt-3 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-display text-sm font-bold text-white" style={{ background: 'linear-gradient(145deg, #a78bfa, #6d28d9)', boxShadow: '0 10px 18px -10px #6d28d9' }}>
+                  Voltar ao pedido {p.current + 1}
+                </button>
+              </div>
+            </div>
+          ) : (
           <div className="min-w-0 space-y-3">
             <IdeWindow
               file={`${p.company.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) || 'empresa'}.db`}
@@ -726,6 +740,7 @@ function ProjectView({ project: p, onBack }: { project: SqlProject; onBack: () =
               </div>
             )}
           </div>
+          )}
         </div>
       )}
     </div>

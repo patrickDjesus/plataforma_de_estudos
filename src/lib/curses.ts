@@ -45,7 +45,7 @@ export const CURSES: Curse[] = [
   { id: 'semExemplos', name: 'Sem exemplos', text: 'Nenhum exemplo de entrada e saída.', bonus: 0.1, rarity: 'comum', tracks: ['codigo'], minHeat: 1 },
   { id: 'tresRodadas', name: 'Só 3 execuções', text: 'Cada pedido roda no máximo 3 vezes.', bonus: 0.15, rarity: 'raro', tracks: ['banco'], minHeat: 1 },
   { id: 'prazoCurto', name: 'Prazo pela metade', text: 'A demora corta o salário a partir de 10 min.', bonus: 0.15, rarity: 'raro', tracks: BOTH, minHeat: 1 },
-  { id: 'memoria', name: 'Memória curta', text: 'Um pedido depende do outro e o que foi entregue tranca.', bonus: 0.15, rarity: 'raro', tracks: ['banco'], minHeat: 2 },
+  { id: 'memoria', name: 'Memória curta', text: 'Um pedido depende do outro. Dá para reler o pedido, mas seu SQL antigo tranca.', bonus: 0.15, rarity: 'raro', tracks: ['banco'], minHeat: 2 },
   { id: 'qaSeco', name: 'QA seco', text: 'O erro volta sem dizer onde.', bonus: 0.2, rarity: 'raro', tracks: BOTH, minHeat: 2 },
   { id: 'esquema', name: 'Esquema escondido', text: 'Você só vê o nome das tabelas.', bonus: 0.2, rarity: 'raro', tracks: ['banco'], minHeat: 2 },
   { id: 'colega', name: 'Código do colega', text: 'Uma tarefa usa a função de um colega. Ela tem um bug.', bonus: 0.2, rarity: 'raro', tracks: ['codigo'], minHeat: 2 },
@@ -154,7 +154,7 @@ export const backupCost = (rate: number) => Math.max(20, Math.round(rate * 0.5))
 export function cursePromptRules(list: readonly string[] | undefined, track: CurseTrack): string {
   const out: string[] = []
   if (has(list, 'memoria'))
-    out.push('MEMÓRIA CURTA: do 2º pedido em diante, cada pedido depende do resultado do anterior ("pega aqueles clientes que deram no relatório de antes e..."), sem repetir o filtro por extenso; quem não lembrou precisa refazer. A "solucao" de cada pedido continua completa e sozinha.')
+    out.push('MEMÓRIA CURTA: do 2º pedido em diante, cada pedido depende do resultado do anterior ("pega aqueles clientes que deram no relatório de antes e..."), sem repetir o filtro por extenso; quem não lembrou relê o pedido antigo e refaz a consulta. A referência tem que ser achável SÓ pelo texto do pedido antigo + o banco (nunca "a primeira daquela lista" sem dizer a ordem: diga "a primeira em ordem alfabética"). A "solucao" de cada pedido continua completa e sozinha.')
   if (has(list, 'colega') && track === 'codigo')
     out.push('CÓDIGO DO COLEGA: em UMA tarefa (não a primeira), o "codigoExtra" traz uma função auxiliar pronta que um colega escreveu (com o nome dele num comentário, tipo "# feito pelo Júlio, já testei") e que a tarefa precisa usar. Ela tem UM bug sutil (borda, arredondamento, comparação) que faz um dos testes falhar se ele confiar nela. A mensagem não avisa do bug. Use só recursos do cargo.')
   return out.join('\n')
