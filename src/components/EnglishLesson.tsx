@@ -327,11 +327,9 @@ export function EnglishLesson({ level, foco, onClose, immersion = false }: { lev
   const speakAll = async (text: string) => {
     const s = spRef.current
     if (!s || !voiceRef.current) return
-    const gen = ++speakGen.current
-    for (const part of voiceParts(text)) {
-      if (gen !== speakGen.current || !voiceRef.current) return
-      await s.speak(part.text, { lang: part.lang }).catch(() => undefined)
-    }
+    speakGen.current++
+    // a fala inteira de uma vez (antes cada pedaço em inglês era um pedido novo: 2–3 s de pausa)
+    await s.speakLines(voiceParts(text)).catch(() => undefined)
   }
   const sayEn = (t: string) => {
     speakGen.current++

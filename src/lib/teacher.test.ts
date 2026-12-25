@@ -106,3 +106,11 @@ describe('correções dos testadores (v180)', () => {
     expect(statusOf({ l: 'x', ok: 0, err: 2, h: 'xx', d: '2026-12-25' })).toBe('fraco')
   })
 })
+
+describe('voz da aula numa fala só', () => {
+  it('junta trechos seguidos do mesmo idioma', () => {
+    const p = voiceParts('Exatamente, Patrick! Você está certo: «in», «on», «at».')
+    expect(p.map((x) => x.lang)).toEqual(['pt', 'en'])
+    expect(p[1].text).toBe('in on at')
+  })
+})

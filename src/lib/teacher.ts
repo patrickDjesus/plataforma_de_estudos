@@ -140,6 +140,13 @@ export function voiceParts(s: string): { text: string; lang: 'pt' | 'en' }[] {
       return { text, lang: langOf(text, x.en) }
     })
     .filter((x) => /[a-zA-ZÀ-ú0-9]/.test(x.text))
+    // trechos seguidos no mesmo idioma viram um só (menos cortes na fala)
+    .reduce<{ text: string; lang: 'pt' | 'en' }[]>((acc, x) => {
+      const last = acc.at(-1)
+      if (last && last.lang === x.lang) last.text = `${last.text} ${x.text}`
+      else acc.push({ ...x })
+      return acc
+    }, [])
 }
 /** Resposta que é pergunta em português ("como assim?", "não entendi"): vai como pergunta, não como erro. */
 export function looksQuestion(s: string): boolean {

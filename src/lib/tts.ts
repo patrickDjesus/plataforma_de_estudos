@@ -7,20 +7,24 @@ import { markActive } from './presence'
 export interface Speaker {
   /** voice: voz do Claude (buttery, airy, glassy, rounded); a do navegador ignora. rate: 0,7 a 1,5 (vence o slow). */
   speak(text: string, opts?: { slow?: boolean; voice?: string; rate?: number; lang?: 'en' | 'pt' }): Promise<void>
+  /** Vários trechos numa fala só, cada um no seu idioma (sem pausa de 2–3 s entre um pedido e outro). */
+  speakLines(lines: { text: string; lang: 'en' | 'pt' }[], opts?: { rate?: number }): Promise<void>
   stop(): void
   /** Avisa quando começa e termina de falar. */
   onState(h: (speaking: boolean) => void): () => void
 }
 
 type ClaudeTTS = {
-  speak(text: string, o?: { language?: string; voice?: string; rate?: number }): Promise<void>
+  speak(text: string | { text: string; language?: string; voice?: string; rate?: number }[], o?: { language?: string; voice?: string; rate?: number }): Promise<unknown>
   stop(): void
   onState(h: (e: { state: string; reason?: string }) => void): () => void
 }
 
 function claudeSpeaker(t: ClaudeTTS): Speaker {
   return {
-    speak: (text, o) => t.speak(text.slice(0, 2000), { language: o?.lang === 'pt' ? 'pt-BR' : 'en', rate: o?.rate ?? (o?.slow ? 0.72 : 1), ...(o?.voice ? { voice: o.voice } : {}) }),
+    speak: (text, o) => t.speak(text.slice(0, 2000), { language: o?.lang === 'pt' ? 'pt-BR' : 'en', rate: o?.rate ?? (o?.slow ? 0.72 : 1), ...(o?.voice ? { voice: o.voice } : {}) }).then(() => undefined),
+    // uma leitura só: a plataforma prepara o próximo trecho enquanto fala o atual
+    speakLines: (lines, o) => t.speak(lines.map((l) => ({ text: l.text.slice(0, 2000), language: l.lang === 'pt' ? 'pt-BR' : 'en' })), { rate: o?.rate ?? 1 }).then(() => undefined),
     stop: () => t.stop(),
     onState: (h) => t.onState(({ state }) => h(state === 'speaking')),
   }
@@ -51,6 +55,26 @@ function browserSpeaker(): Speaker | null {
           resolve()
         }
         synth.speak(u)
+      }),
+    speakLines: (lines, o) =>
+      new Promise<void>((resolve) => {
+        synth.cancel()
+        if (!lines.length) return resolve()
+        // tudo na fila de uma vez: o navegador emenda um trecho no outro
+        lines.forEach((l, i) => {
+          const u = new SpeechSynthesisUtterance(l.text)
+          u.lang = l.lang === 'pt' ? 'pt-BR' : 'en-US'
+          const v = voice(l.lang === 'pt')
+          if (v) u.voice = v
+          u.rate = o?.rate ?? 1
+          if (i === 0) u.onstart = () => emit(true)
+          if (i === lines.length - 1)
+            u.onend = u.onerror = () => {
+              emit(false)
+              resolve()
+            }
+          synth.speak(u)
+        })
       }),
     stop: () => {
       synth.cancel()
