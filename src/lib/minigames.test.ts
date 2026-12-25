@@ -67,4 +67,16 @@ describe('minijogos', () => {
     expect(m.filter((x) => x.ok)).toHaveLength(3)
     expect(m[0].k).toBe('g:prep-tempo')
   })
+  it('banco grande: sem frase repetida, regras com id único e 20+ frases cada', () => {
+    expect(new Set(RULES.map((r) => r.id)).size).toBe(RULES.length)
+    const seen = new Set<string>()
+    for (const r of RULES) {
+      expect(r.items.length, r.id).toBeGreaterThanOrEqual(20)
+      for (const it of r.items) {
+        expect(seen.has(it.s), it.s).toBe(false)
+        seen.add(it.s)
+      }
+    }
+    expect(seen.size).toBeGreaterThan(450)
+  })
 })

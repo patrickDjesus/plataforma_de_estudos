@@ -7,6 +7,7 @@
  */
 import type { Ficha } from './ficha'
 import { grammarKey, statusOf } from './ficha'
+import { EXTRA_ITEMS, NEW_AFTER, NEW_RULES } from './minigamesBank'
 
 export type GameId = 'encaixa' | 'caca' | 'certo' | 'chuva' | 'monte' | 'chefao'
 
@@ -51,7 +52,7 @@ export interface GameRule {
 
 export const NONE = '—'
 
-export const RULES: GameRule[] = [
+const BASE_RULES: GameRule[] = [
   {
     id: 'prep-tempo',
     title: 'in / on / at (tempo)',
@@ -289,6 +290,16 @@ export const RULES: GameRule[] = [
   },
 ]
 
+/** Regras do minigames.ts + frases extras + regras novas (minigamesBank.ts), na ordem da lista. */
+export const RULES: GameRule[] = (() => {
+  const out = BASE_RULES.map((r) => ({ ...r, items: [...r.items, ...(EXTRA_ITEMS[r.id] ?? [])] }))
+  for (const r of NEW_RULES) {
+    const k = out.findIndex((x) => x.id === NEW_AFTER[r.id])
+    out.splice(k < 0 ? out.length : k + 1, 0, r)
+  }
+  return out
+})()
+
 export const ruleById = (id: string) => RULES.find((r) => r.id === id)
 export const fichaKeyOf = (r: GameRule) => (r.grammar ? grammarKey(r.grammar) : `j:${r.id}`)
 
@@ -310,6 +321,11 @@ export function tagLabel(tag: string): string {
   if (tag === '-ing') return 'usam -ing'
   if (tag === 'to') return 'usam to'
   if (tag === 'irregular') return 'são irregulares'
+  if (tag === '-s') return 'levam -s'
+  if (tag === 'sem -s') return 'ficam sem -s'
+  if (tag === '-ed') return 'levam -ed'
+  if (tag === 'presente') return 'usam o presente'
+  if (tag === 'passado') return 'usam o passado'
   return `levam ${tag}`
 }
 
