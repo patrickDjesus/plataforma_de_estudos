@@ -21,7 +21,7 @@ import { ChunksDrill, ErrorDrill, ErrorsCard, FocoToggle } from '../components/E
 import { EnglishPlacement } from '../components/EnglishPlacement'
 import { GrammarDrill, GrammarHome } from '../components/EnglishGrammar'
 import { CodeExplainDrill, PortraitDrill, WordsCard } from '../components/EnglishMore'
-import { EnglishLesson, TeacherNotebook } from '../components/EnglishLesson'
+import { EnglishLesson, FichaCard, TeacherNotebook } from '../components/EnglishLesson'
 import { useKV } from '../db/kv'
 import { TEACHER_KEY, LESSON_MIN, type TeacherNote } from '../lib/teacher'
 
@@ -1063,6 +1063,8 @@ function ProgressTab({ level, placed, immersion, logs, errors, soundStats, onPla
         </Card>
         <OutsideCard logs={logs} />
       </div>
+
+      <FichaCard />
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
         <ErrorsCard errors={errors} today={today} onTrain={onTrain} />

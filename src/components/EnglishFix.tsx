@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, Flame, Lightbulb, RotateCcw, Wrench } from 'lucide-react'
 import type { EnError, EnSound } from '../db/types'
-import { logEnglish, saveFix } from '../db/english'
+import { logEnglish, markFicha, saveFix } from '../db/english'
+import { tipoKey, tipoLabel } from '../lib/ficha'
 import { ECHO_PASS, ERR_TIPOS, fixMaybe, fixPrompt, fixedIt, similarity, wordCheck, wordDiff, type Misheard, type Verdict, type WordMark } from '../lib/english'
 import { toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
@@ -300,6 +301,7 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
     setRes(ok ? 'ok' : 'miss')
     setVerdicts((v) => [...v, ok ? 'ok' : t === null ? 'travou' : 'errou'])
     void saveFix(e.para, first)
+    void markFicha([{ k: tipoKey(e.t), l: tipoLabel(e.t), ok: first, ex: first ? undefined : `${e.de.slice(0, 70)} → ${e.para.slice(0, 70)}` }])
     void logEnglish('erros', { seconds: secs, items: 1, correct: ok ? 1 : 0, stuck: t === null ? 1 : 0 })
     if (ok) {
       const c = combo + 1

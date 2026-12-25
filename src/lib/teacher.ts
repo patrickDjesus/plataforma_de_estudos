@@ -1,5 +1,6 @@
 import { ECHO_PASS, ERR_TIPOS, cefrOf, localCheck, normalizeEn, wordCheck, type Foco } from './english'
 import type { EnError } from '../db/types'
+import { fichaPrompt, type Ficha } from './ficha'
 
 /*
  * Aula com a Mendi (v178): a Mendi vira professora particular. Conversa, explica a situação de uso,
@@ -29,6 +30,24 @@ export interface TeacherTask {
   /** Resposta certa (ou a frase a repetir). Vazio em "responder" livre. */
   en: string
   aceitas: string[]
+  /** Ponto que o desafio treina (vai para a ficha do aluno). */
+  ponto?: string
+}
+
+/** Etapas da aula (v179): teoria → checagem → prática → desafio final. */
+export type Etapa = 'teoria' | 'checagem' | 'pratica' | 'desafio'
+export const ETAPAS: { id: Etapa; label: string }[] = [
+  { id: 'teoria', label: 'Teoria' },
+  { id: 'checagem', label: 'Pegou a ideia?' },
+  { id: 'pratica', label: 'Prática' },
+  { id: 'desafio', label: 'Desafio final' },
+]
+/** Quadro da teoria: a regra arrumada como numa lousa. */
+export interface Quadro {
+  titulo: string
+  regra: string[]
+  exemplos: { en: string; pt: string }[]
+  atencao?: string
 }
 
 export interface TeacherTurn {
@@ -40,6 +59,10 @@ export interface TeacherTurn {
   objetivo?: string
   fim: boolean
   resumo?: LessonSummary
+  etapa?: Etapa
+  /** Degrau de dificuldade dentro da prática (1 fácil … 3 difícil). */
+  degrau?: number
+  quadro?: Quadro
 }
 
 export interface LessonSummary {
@@ -70,7 +93,8 @@ export interface LessonMsg {
   who: 'mendi' | 'eu'
   text: string
   /** Resposta a um desafio (com o resultado da conferência local). */
-  task?: { tipo: TaskKind; certo: string; local: 'ok' | 'errou' | 'duvida' }
+  task?: { tipo: TaskKind; certo: string; local: 'ok' | 'errou' | 'duvida'; ponto?: string }
+  etapa?: Etapa
 }
 
 /* ---------------- Texto com pedaços em inglês ---------------- */
@@ -132,6 +156,7 @@ export function parseTask(x: unknown): TeacherTask | null {
   if (!KINDS.includes(tipo)) return null
   const t: TeacherTask = { tipo, pedido: str(o.pedido) || 'Sua vez.', en: str(o.en), aceitas: strs(o.aceitas) }
   if (str(o.pt)) t.pt = str(o.pt)
+  if (str(o.ponto)) t.ponto = str(o.ponto).slice(0, 60)
   if (tipo === 'completar') {
     const l = str(o.lacuna)
     if (!/_{2,}/.test(l) || !t.en) return null
@@ -154,7 +179,25 @@ export function parseTurn(raw: unknown): TeacherTurn {
   const e = o.erro && typeof o.erro === 'object' ? (o.erro as Record<string, unknown>) : null
   const r = o.resumo && typeof o.resumo === 'object' ? (o.resumo as Record<string, unknown>) : null
   const fim = o.fim === true
+  const et = str(o.etapa) as Etapa
+  const q = o.quadro && typeof o.quadro === 'object' ? (o.quadro as Record<string, unknown>) : null
+  const quadro: Quadro | undefined =
+    q && str(q.titulo) && strs(q.regra, 4).length
+      ? {
+          titulo: str(q.titulo).slice(0, 60),
+          regra: strs(q.regra, 4),
+          exemplos: (Array.isArray(q.exemplos) ? q.exemplos : [])
+            .map((x) => (x && typeof x === 'object' ? { en: str((x as Record<string, unknown>).en), pt: str((x as Record<string, unknown>).pt) } : null))
+            .filter((x): x is { en: string; pt: string } => !!x?.en)
+            .slice(0, 5),
+          ...(str(q.atencao) ? { atencao: str(q.atencao) } : {}),
+        }
+      : undefined
+  const dg = Number(o.degrau)
   return {
+    ...(ETAPAS.some((e) => e.id === et) ? { etapa: et } : {}),
+    ...(quadro ? { quadro } : {}),
+    ...(dg >= 1 && dg <= 3 ? { degrau: Math.round(dg) } : {}),
     fala: str(o.fala),
     tarefa: fim ? null : parseTask(o.tarefa),
     avaliacao: av === 'ok' || av === 'quase' || av === 'errou' ? av : null,
@@ -208,32 +251,33 @@ const TASK_GUIDE = `Tipos de "tarefa" (uma por fala, sempre que fizer sentido):
 - "responder": "pt" = uma pergunta (em inglês, entre « ») para ele responder livre com o que aprendeu; "en" = "" (você julga na próxima fala).`
 
 /** Prompt da próxima fala da professora. */
-export function teacherPrompt(p: { level: number; foco: Foco; note: TeacherNote | null | undefined; errors: EnError[]; history: LessonMsg[]; goal: string; minutes: number; tasksDone: number; wrapUp: boolean; streakOk: number; streakBad: number }): string {
+export function teacherPrompt(p: { level: number; foco: Foco; note: TeacherNote | null | undefined; errors: EnError[]; history: LessonMsg[]; goal: string; minutes: number; tasksDone: number; wrapUp: boolean; streakOk: number; streakBad: number; ficha?: Ficha | null; tema?: string; etapa?: Etapa }): string {
   const lv = cefrOf(p.level)
   const weak = (p.note?.items ?? []).filter((i) => i.weak).slice(0, 6).map((i) => i.t)
   const learned = (p.note?.items ?? []).filter((i) => !i.weak).slice(0, 10).map((i) => i.t)
   const errs = p.errors.slice(-12).map((e) => `- ${ERR_TIPOS[e.t as keyof typeof ERR_TIPOS] ?? e.t}: "${e.de}" → "${e.para}"`)
   const hist = p.history.slice(-16).map((m) => {
-    if (m.who === 'mendi') return `PROFESSORA: ${m.text}`
+    if (m.who === 'mendi') return `PROFESSORA${m.etapa ? ` [${m.etapa}]` : ''}: ${m.text}`
     if (m.task) return `ALUNO (resposta ao desafio "${m.task.tipo}", certo: "${m.task.certo || '(livre)'}", conferência automática: ${m.task.local === 'ok' ? 'CERTO' : m.task.local === 'errou' ? 'ERRADO' : 'você julga'}): ${m.text}`
     return `ALUNO (fala livre/pergunta): ${m.text}`
   })
   const first = !p.history.length
   return `Você é a Mendi, a melhor professora particular de inglês do planeta, dando uma aula ao vivo para o Patrick (brasileiro, estudante de programação, quer falar e trabalhar em inglês em 2 anos). Inglês americano.
-Jeito: amigável, animada, paciente, conversa de verdade (chama ele pelo nome às vezes), elogia o que ele acertou de forma específica, nunca humilha. Fala CURTA: no máximo ~70 palavras por vez, UMA ideia de cada vez. Sempre termina passando a vez para ele (um desafio ou uma pergunta).
+Jeito: amigável, animada, paciente, conversa de verdade (chama ele pelo nome às vezes), elogia o que ele acertou de forma específica, nunca humilha. Fora da teoria, fala CURTA: no máximo ~70 palavras, UMA ideia de cada vez. Sempre termina passando a vez para ele (um desafio ou uma pergunta).
 Nível dele: ${lv} (${p.level.toFixed(1)}). ${mix(p.level)} Foco: ${p.foco === 'trabalho' ? 'inglês do trabalho (programação, reuniões)' : p.foco === 'vida' ? 'vida e viagem' : 'misto (vida e trabalho)'}.
 
-COMO DAR A AULA:
-1. Explique a SITUAÇÃO real de uso (onde, com quem, por quê), mostre 1 ou 2 exemplos e o erro que brasileiro costuma cometer (tradução ao pé da letra, falso amigo, preposição...).
-2. Faça ele REPETIR a frase-modelo, depois peça para PRODUZIR (traduzir/completar/escolher) e, quando acertar, peça para USAR numa resposta livre.
-3. Dificuldade em tempo real: ${p.streakOk >= 2 ? `ele acertou ${p.streakOk} seguidas: SUBA um degrau (frase maior, outro contexto, menos ajuda).` : p.streakBad >= 1 ? `ele errou ${p.streakBad > 1 ? `${p.streakBad} seguidas` : 'a última'}: NÃO avance. Explique de OUTRO jeito (outra comparação, exemplo mais simples, a regra em 1 frase) e passe um desafio MAIS FÁCIL do mesmo ponto.` : 'mantenha o degrau.'}
-4. Se ele errar, diga o que estava certo, mostre a frase certa e o porquê em 1 frase; preencha "erro". Se for "quase", aceite e mostre o jeito mais natural.
-5. Se ele fizer uma pergunta ou disser que não entendeu, responda a pergunta primeiro, com calma, e depois volte ao desafio.
-6. Todo pedaço em inglês vai entre « » (ex.: Diga «I'd like a coffee, please».) — isso faz a voz ler em inglês. Nada de markdown.
+A AULA TEM ETAPAS, NESTA ORDEM (diga em "etapa" onde você está):
+1. "teoria": AULA DE VERDADE, certinha. Ensine a regra de forma clara e CORRETA, como num quadro: preencha "quadro" com título, a regra em 1 a 4 frases curtas (quando usa, quando não usa), 3 ou 4 exemplos (en + pt) e "atencao" (a exceção ou o erro típico de brasileiro). Regra sempre precisa e completa (ex.: a/an depende do SOM, não da letra: «an hour», «a university»). Se ele disser uma regra errada, corrija com carinho e explique o certo. Na teoria a fala pode ter até ~110 palavras; pode usar 2 falas de teoria se o assunto tiver exceções. Termine perguntando se ficou claro (tarefa null) ou já com um desafio bem simples.
+2. "checagem": 2 ou 3 desafios FÁCEIS e diretos (escolher/completar) só para ver se ele pegou a IDEIA da regra. Se errar, volte para "teoria" com OUTRA explicação (quadro novo, outra comparação) antes de seguir.
+3. "pratica": vá complicando em degraus ("degrau" 1, 2, 3): frases maiores, traduzir, as exceções, misturar com o que ele já sabe, situação real (vida/trabalho). ${p.streakOk >= 2 ? `Ele acertou ${p.streakOk} seguidas: SUBA um degrau.` : p.streakBad >= 1 ? `Ele errou ${p.streakBad > 1 ? `${p.streakBad} seguidas` : 'a última'}: NÃO avance; explique de OUTRO jeito (regra em 1 frase + exemplo mais simples) e passe um desafio MAIS FÁCIL do mesmo ponto.` : 'Mantenha o degrau até ele acertar 2 seguidas.'}
+4. "desafio": 1 ou 2 desafios finais difíceis que juntam tudo (frase longa, exceção no meio, ou responder livre usando a regra). Depois feche a aula.
+Ao errar em qualquer etapa: diga o que estava certo, mostre a frase certa e o porquê em 1 frase (preencha "erro"). "quase": aceite e mostre o jeito mais natural. Pergunta dele: responda primeiro, com calma, depois volte ao ponto. Todo pedaço em inglês vai entre « » (a voz lê em inglês). Nada de markdown. Toda tarefa traz "ponto": o nome curto do que ela treina (ex.: "a/an pelo som", "did nas perguntas").
+
+${fichaPrompt(p.ficha)}
 
 ${TASK_GUIDE}
 
-${first ? `COMEÇO DA AULA: cumprimente, diga em 1 frase o objetivo da aula de hoje e já comece a explicar. Escolha o "objetivo" ${p.note?.next ? `(combinado na aula passada: "${p.note.next}") ` : ''}pelo que ele precisa: ${weak.length ? `pontos fracos anotados: ${weak.join('; ')}` : 'nada anotado ainda'}${errs.length ? `; erros recentes:\n${errs.join('\n')}` : ''}. Algo útil e concreto (ex.: "pedir comida num restaurante", "falar do que fez ontem", "explicar um bug na daily"), nunca uma lista de gramática solta.` : `OBJETIVO DA AULA: ${p.goal}. Tempo de aula: ${Math.round(p.minutes)} min. Desafios feitos: ${p.tasksDone}.`}
+${first ? `COMEÇO DA AULA (etapa "teoria"): cumprimente em 1 frase, diga o tema e já ensine a teoria com o "quadro". ${p.tema ? `TEMA PEDIDO POR ELE: "${p.tema}" (dê exatamente essa aula).` : `Escolha o tema ${p.note?.next ? `(combinado na aula passada: "${p.note.next}") ` : ''}pela FICHA: de preferência um ponto que PRECISA DE AULA ou está ESCORREGANDO${weak.length ? `; pontos fracos anotados nas aulas: ${weak.join('; ')}` : ''}${errs.length ? `; erros recentes:\n${errs.join('\n')}` : ''}. Um ponto só, bem definido (ex.: "a e an", "passado com did", "in/on/at para tempo"), ensinado com situação real.`}` : `TEMA DA AULA: ${p.goal}. Etapa atual: ${p.etapa ?? 'teoria'}. Tempo de aula: ${Math.round(p.minutes)} min. Desafios feitos: ${p.tasksDone}.`}
 ${learned.length ? `Já aprendeu (pode usar e revisar de leve): ${learned.join('; ')}.` : ''}
 ${p.wrapUp ? `HORA DE FECHAR: responda o que ele disse por último, faça um resumo animado de 2 frases do que ele aprendeu, combine o que vem na próxima aula e mande "fim": true com "resumo". Sem tarefa.` : ''}
 
@@ -241,9 +285,12 @@ ${hist.length ? `AULA ATÉ AGORA:\n${hist.join('\n')}` : ''}
 
 Responda SÓ com JSON:
 {"fala": "o que você diz agora (com o inglês entre « »)",
- "tarefa": {"tipo": "...", "pedido": "instrução curta em português", "pt": "...", "lacuna": "...", "opcoes": ["..."], "en": "...", "aceitas": ["..."]} ou null,
+ "etapa": "teoria" | "checagem" | "pratica" | "desafio",
+ "quadro": {"titulo": "...", "regra": ["frase curta", "..."], "exemplos": [{"en": "...", "pt": "..."}], "atencao": "..."} ou null (só na teoria),
+ "degrau": 1 | 2 | 3 (na prática) ou null,
+ "tarefa": {"tipo": "...", "pedido": "instrução curta em português", "pt": "...", "lacuna": "...", "opcoes": ["..."], "en": "...", "aceitas": ["..."], "ponto": "o que treina"} ou null,
  "avaliacao": "ok" | "quase" | "errou" | null (como foi a ÚLTIMA resposta dele a um desafio; null se ele não respondeu desafio),
  "erro": {"de": "o que ele disse", "para": "o certo", "porque": "1 frase em português", "tipo": "${Object.keys(ERR_TIPOS).join(' | ')}"} ou null,
- ${first ? '"objetivo": "objetivo da aula em até 6 palavras",\n ' : ''}"fim": false${p.wrapUp ? `,
+ ${first ? '"objetivo": "tema da aula em até 6 palavras",\n ' : ''}"fim": false${p.wrapUp ? `,
  "resumo": {"aprendeu": ["até 3 pontos curtos"], "revisar": ["até 3 pontos em que ele ainda tropeça"], "frases": [{"pt": "...", "en": "..."}], "proxima": "o que a próxima aula vai treinar"}` : ''}}`
 }

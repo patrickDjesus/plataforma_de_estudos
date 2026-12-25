@@ -45,3 +45,33 @@ describe('aula com a Mendi', () => {
     expect(englishDone([{ kind: 'aula', items: 1, seconds: 300 }])).toBe(true)
   })
 })
+
+describe('ficha do aluno', async () => {
+  const { applyMarks, addHits, fichaGroups, fichaPrompt, seedFicha, statusOf } = await import('./ficha')
+  it('separa firme, fraco e escorregando', () => {
+    expect(statusOf({ l: 'x', ok: 6, err: 0, h: 'oooooo', d: '' })).toBe('firme')
+    expect(statusOf({ l: 'x', ok: 1, err: 4, h: 'xxoxx', d: '' })).toBe('fraco')
+    expect(statusOf({ l: 'x', ok: 6, err: 1, h: 'ooooooox'.slice(-7), d: '' })).toBe('escorregando')
+  })
+  it('grava marcas e frases certas sem repetir', () => {
+    let f = applyMarks(null, [{ k: 't:artigo', l: 'Artigo', ok: false, ex: 'a apple → an apple' }, { k: 't:artigo', l: 'Artigo', ok: true }], '2026-12-25')
+    expect(f.pts['t:artigo']).toMatchObject({ ok: 1, err: 1, h: 'xo' })
+    f = addHits(addHits(f, [{ en: 'I have an idea', s: 'aula' }], '2026-12-25'), [{ en: 'I have an idea.', s: 'aula' }], '2026-12-26')
+    expect(f.hits).toHaveLength(1)
+    expect(fichaGroups(f).novo).toHaveLength(1)
+    expect(fichaPrompt(f)).toContain('I have an idea')
+  })
+  it('primeira vez usa os erros e a gramática que já existem', () => {
+    const f = seedFicha([{ d: '2026-12-20', t: 'artigo', de: 'a apple', para: 'an apple' }], { 'to-be': { n: 1, ok: 3, t: 4, d: '2026-12-20' } }, {}, '2026-12-25')
+    expect(f.pts['t:artigo'].err).toBe(1)
+    expect(Object.keys(f.pts).length).toBeGreaterThanOrEqual(1)
+  })
+  it('a aula começa pela teoria com quadro', () => {
+    const p = teacherPrompt({ level: 2, foco: 'misto', note: null, errors: [], history: [], goal: '', minutes: 0, tasksDone: 0, wrapUp: false, streakOk: 0, streakBad: 0, tema: 'a e an' })
+    expect(p).toContain('TEMA PEDIDO POR ELE: "a e an"')
+    expect(p).toContain('"quadro"')
+    const t = parseTurn({ fala: 'x', etapa: 'teoria', quadro: { titulo: 'A ou AN', regra: ['Depende do som'], exemplos: [{ en: 'an hour', pt: 'uma hora' }] } })
+    expect(t.quadro?.exemplos[0].en).toBe('an hour')
+    expect(t.etapa).toBe('teoria')
+  })
+})

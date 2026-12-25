@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, BookmarkPlus, Check, Loader2, Mic, Plus, RotateCcw, Shuffle, Square } from 'lucide-react'
 import type { EnKind, EnPhrase, EnSound } from '../db/types'
-import { addPhrase, logEnglish, markDoor, noteErrors, noteWords, ratePhrase, recentWork } from '../db/english'
+import { addPhrase, fichaHits, logEnglish, markDoor, noteErrors, noteWords, ratePhrase, recentWork } from '../db/english'
 import { getVoice, VOICE_ERRORS, type VoiceEngine } from '../lib/voice'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { STUCK_GAP_MS, pickThemes, type Foco, bridgePrompt, cefrIndex, countWords, judgePrompt, localCheck, parseMisheard, parseSound, phraseRating, recallPrompt, speakPrompt, translatePrompt, wpmOf, type Misheard, type Verdict } from '../lib/english'
@@ -132,6 +132,7 @@ export function TranslateDrill({ level, batch, refetch, onDone, saveAll, kind = 
     void logEnglish(kind, { seconds: secs, items: 1, correct: v === 'ok' ? 1 : 0, stuck: v === 'travou' ? 1 : 0 })
     if (v !== 'ok' || saveAll) void addPhrase({ pt: it.pt, en: natural, alts: [...new Set([it.en, ...it.alts])].filter((a) => a !== natural), tip: it.tip, say: sound, source: saveAll ?? 'traducao' })
     void noteErrors(v === 'quase' || v === 'errou' ? [{ de: answer, para: natural, porque: points[0], tipo: extra.tipo, pt: it.pt }] : [], extra.misheard)
+    if (v === 'ok' && answer) void fichaHits([{ en: answer, pt: it.pt, s: kind }])
   }
 
   const check = async (answer: string, spoken = false) => {
@@ -213,6 +214,7 @@ export function PhraseDrill({ phrases, onDone }: { phrases: EnPhrase[]; onDone: 
     // conserto em cima da frase DELE (corrigida), não da guardada; sem correção dela, vale a guardada
     const natural = fixed && v !== 'ok' && answer ? fixed : p.en
     if (tipo !== undefined || misheard.length) void noteErrors(answer && (v === 'quase' || v === 'errou') && tipo ? [{ de: answer, para: natural, porque: point, tipo, pt: p.pt }] : [], misheard)
+    if (v === 'ok' && answer) void fichaHits([{ en: answer, pt: p.pt, s: 'frases' }])
     total.current += secs
     const own = natural !== p.en
     setShown({ verdict: v, answer, natural, points: point ? [point] : [], tip: v === 'ok' ? undefined : p.tip, sound: own ? undefined : p.say, misheard, phraseId: own || p.say ? undefined : p.id })

@@ -1,10 +1,12 @@
+import { useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, uid } from './db'
 import { getKV, setKV, useKV } from './kv'
 import type { EnError, EnKind, EnLog, EnPhrase, EnSound, ReviewRating, Subject } from './types'
 import { addDays, toISODate } from '../lib/dates'
 import { scheduleNext } from '../lib/review'
-import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, PORTRAIT_CAP, addErrors, addToDay, addWords, englishDone, errTipo, fixKey, flattenDay, markDoorIn, normalizeEn, type Chapter, type DoorId, type DoorMark, type EnglishState, type FixMark, type Foco, type GrammarStat, type Misheard, type Portrait, type SoundStat } from '../lib/english'
+import { FICHA_KEY, addHits, applyMarks, errorMark, seedFicha, type Ficha, type FichaHit, type FichaMark } from '../lib/ficha'
+import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, PORTRAIT_CAP, addErrors, addToDay, addWords, englishDone, errTipo, fixKey, flattenDay, markDoorIn, normalizeEn, SOUNDS, type Chapter, type DoorId, type DoorMark, type EnglishState, type FixMark, type Foco, type GrammarStat, type Misheard, type Portrait, type SoundStat } from '../lib/english'
 
 /** A matéria de Inglês (pelo nome; se não achar, a primeira de Idiomas). */
 export function englishSubjectId(subjects: Subject[]): string | undefined {
@@ -137,8 +139,41 @@ export async function noteErrors(errs: RawErr[], misheard: Misheard[] = [], now 
     ...misheard.filter((m) => m.sound).map((m) => ({ d, t: `som:${m.sound}`, de: m.heard, para: m.meant, ...(m.tip ? { p: m.tip } : {}) })),
   ]
   if (!items.length) return
+  await markFicha(items.map(errorMark), now)
   await setKV(ERR_KEY, addErrors(await getKV<EnError[]>(ERR_KEY, []), items))
 }
+
+/* ---------------- Ficha do aluno (v179): acertos e erros por ponto ---------------- */
+
+/** Ficha ao vivo; na primeira vez monta com o que já existe. */
+export function useFicha(): Ficha | null | undefined {
+  const f = useKV<Ficha | null>(FICHA_KEY, null)
+  useEffect(() => {
+    if (f === null) void loadFicha()
+  }, [f])
+  return f
+}
+/** Lê a ficha; na primeira vez monta com os erros, a Base da gramática e os Sons que já existem. */
+export async function loadFicha(now = new Date()): Promise<Ficha> {
+  const cur = await getKV<Ficha | null>(FICHA_KEY, null)
+  if (cur) return cur
+  const seed = seedFicha(await getKV<EnError[]>(ERR_KEY, []), await getKV<Record<string, GrammarStat>>(GRAMMAR_KEY, {}), await getKV<Record<string, SoundStat>>(SOUND_KEY, {}), toISODate(now))
+  await setKV(FICHA_KEY, seed)
+  return seed
+}
+// uma gravação de cada vez (várias marcas chegam juntas)
+let fichaQ: Promise<unknown> = Promise.resolve()
+function fichaWrite(fn: (f: Ficha) => Ficha, now: Date): Promise<void> {
+  const run = fichaQ.then(async () => {
+    const f = await loadFicha(now)
+    const next = fn(f)
+    if (next !== f) await setKV(FICHA_KEY, next)
+  })
+  fichaQ = run.catch(() => undefined)
+  return run
+}
+export const markFicha = (marks: FichaMark[], now = new Date()) => fichaWrite((f) => applyMarks(f, marks, toISODate(now)), now)
+export const fichaHits = (hits: Omit<FichaHit, 'd'>[], now = new Date()) => fichaWrite((f) => addHits(f, hits, toISODate(now)), now)
 
 /* ---------------- Aquecimento: erros que voltam (v159) ---------------- */
 
@@ -162,6 +197,8 @@ export const useSoundStats = () => useKV<Record<string, SoundStat>>(SOUND_KEY, {
 export async function saveSoundStat(id: string, n: number, ok: number, now = new Date()) {
   const all = await getKV<Record<string, SoundStat>>(SOUND_KEY, {})
   const cur = all[id] ?? { n: 0, ok: 0, d: '' }
+  const label = `Som ${SOUNDS.find((x) => x.id === id)?.short ?? id}`
+  await markFicha([...Array.from({ length: Math.max(0, n - ok) }, () => ({ k: `som:${id}`, l: label, ok: false })), ...Array.from({ length: ok }, () => ({ k: `som:${id}`, l: label, ok: true }))], now)
   await setKV(SOUND_KEY, { ...all, [id]: { n: cur.n + n, ok: cur.ok + ok, d: toISODate(now) } })
 }
 

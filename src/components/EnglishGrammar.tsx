@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
 import { GRAMMAR, GRAMMAR_ITEMS, grammarPrompt, pickThemes, type Foco, type GrammarPoint, type Verdict } from '../lib/english'
-import { markDoor, saveGrammarStat, useGrammarStats } from '../db/english'
+import { markDoor, markFicha, saveGrammarStat, useGrammarStats } from '../db/english'
+import { grammarKey } from '../lib/ficha'
 import { DoneScreen } from './EnglishPractice'
 import { EnBtn, ListenButton, needAI } from './EnglishKit'
 import { GrammarArt } from './EnglishArt'
@@ -68,6 +69,7 @@ export function GrammarDrill({ level, point, foco, onDone, n = GRAMMAR_ITEMS }: 
         kind="gramatica"
         onDone={(r) => {
           void saveGrammarStat(point.id, r.verdicts.length, r.verdicts.filter((v) => v === 'ok').length)
+          void markFicha(r.verdicts.map((v) => ({ k: grammarKey(point.id), l: point.title, ok: v === 'ok' || v === 'quase' })))
           onDone(r)
         }}
       />

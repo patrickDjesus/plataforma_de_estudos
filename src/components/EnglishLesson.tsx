@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, Check, Clock, GraduationCap, HelpCircle, MessageCircleQuestion, Plus, RotateCcw, SkipForward, Snail, Sparkles, Volume2, VolumeX, X } from 'lucide-react'
-import { addPhrase, logEnglish, markDoor, noteErrors, saveEnglishLevel, weekEnglishErrors } from '../db/english'
+import { ArrowRight, BookOpen, Check, Lightbulb, Wand2, Clock, GraduationCap, HelpCircle, MessageCircleQuestion, Plus, RotateCcw, SkipForward, Snail, Sparkles, Volume2, VolumeX, X } from 'lucide-react'
+import { addPhrase, fichaHits, logEnglish, markDoor, markFicha, noteErrors, saveEnglishLevel, useFicha, weekEnglishErrors } from '../db/english'
+import { STATUS_LABEL, fichaGroups, lessonKey } from '../lib/ficha'
 import { getKV, setKV, useKV } from '../db/kv'
 import { toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { nextLevel, type Foco, type Verdict } from '../lib/english'
-import { EXTRA_MIN, LESSON_MIN, LESSON_MIN_TASKS, TEACHER_KEY, checkTask, parseTurn, splitSegs, teacherPrompt, updateNote, voiceParts, type LessonMsg, type LessonSummary, type TeacherNote, type TeacherTask } from '../lib/teacher'
+import { GRAMMAR, nextLevel, type Foco, type Verdict } from '../lib/english'
+import { ETAPAS, EXTRA_MIN, LESSON_MIN, LESSON_MIN_TASKS, TEACHER_KEY, type Etapa, type Quadro, checkTask, parseTurn, splitSegs, teacherPrompt, updateNote, voiceParts, type LessonMsg, type LessonSummary, type TeacherNote, type TeacherTask } from '../lib/teacher'
 import { Capybara } from './Capybara'
 import { Spinner } from './Voice'
 import { Btn } from './ui'
@@ -15,6 +16,7 @@ import { EN_COLOR, EnBtn, ListenButton, SayIt, aiMsg, needAI, useSpeaker } from 
 
 interface Shown extends LessonMsg {
   tarefa?: TeacherTask | null
+  quadro?: Quadro
   /** Resultado do desafio na bolha dele. */
   mark?: 'ok' | 'errou' | 'duvida'
 }
@@ -22,11 +24,15 @@ interface Shown extends LessonMsg {
 const TEAL = ['#14b8a6', '#0f766e'] as const
 
 /** Fala da Mendi com o inglês destacado (toque para ouvir). */
-function LessonText({ text, onSay }: { text: string; onSay: (t: string) => void }) {
+function LessonText({ text, onSay, plain = false }: { text: string; onSay: (t: string) => void; plain?: boolean }) {
   return (
     <>
       {splitSegs(text).map((s, i) =>
-        s.en ? (
+        s.en && plain ? (
+          <b key={i} lang="en" className="text-[#ffd34d]">
+            {s.text}
+          </b>
+        ) : s.en ? (
           <button key={i} onClick={() => onSay(s.text)} className="mx-0.5 inline rounded-lg bg-[#efe8ff] px-1.5 py-px text-left font-semibold text-[#5b2fd0] decoration-[#b49cff] decoration-dotted underline-offset-4 hover:underline" lang="en" title="Ouvir">
             {s.text}
           </button>
@@ -35,6 +41,116 @@ function LessonText({ text, onSay }: { text: string; onSay: (t: string) => void 
         ),
       )}
     </>
+  )
+}
+
+/** Lousa da teoria: regra, exemplos e o cuidado. */
+function QuadroCard({ q }: { q: Quadro }) {
+  return (
+    <div className="en-rise mt-2 overflow-hidden rounded-2xl border-[6px] border-[#8a5a2b] bg-[#123d36] p-3.5 text-[#e8fff9] shadow-[0_12px_22px_-14px_rgba(0,0,0,.6)]">
+      <div className="font-display text-[17px] font-extrabold text-[#ffd34d]">{q.titulo}</div>
+      <ul className="mt-1.5 space-y-1 text-[14px] leading-snug">
+        {q.regra.map((r) => (
+          <li key={r} className="flex gap-1.5">
+            <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#9ff3df]" />
+            <span>
+              <LessonText text={r} onSay={(t) => void t} plain />
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!!q.exemplos.length && (
+        <div className="mt-2.5 space-y-1.5 border-t border-dashed border-white/20 pt-2.5">
+          {q.exemplos.map((x) => (
+            <div key={x.en} className="flex items-center gap-2">
+              <ListenButton text={x.en} small className="!h-7 !w-7 !bg-white/10 !text-[#9ff3df]" />
+              <span className="min-w-0 text-[14.5px]">
+                <b lang="en">{x.en}</b>
+                {x.pt && <span className="text-white/60"> · {x.pt}</span>}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {q.atencao && (
+        <div className="mt-2.5 flex gap-1.5 rounded-xl bg-[#ffd34d]/15 px-2.5 py-2 text-[13.5px] text-[#ffe9a3]">
+          <Lightbulb size={16} className="mt-0.5 shrink-0" />
+          <span>
+            <LessonText text={q.atencao} onSay={(t) => void t} plain />
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Em que parte da aula está. */
+function Steps({ at }: { at: Etapa }) {
+  const i = ETAPAS.findIndex((e) => e.id === at)
+  return (
+    <div className="mb-3 flex items-center gap-1">
+      {ETAPAS.map((e, k) => (
+        <div key={e.id} className="min-w-0 flex-1">
+          <div className="h-1.5 rounded-full transition-colors" style={{ background: k < i ? '#5eead4' : k === i ? '#0f766e' : '#e5e7eb' }} />
+          <div className={`mt-1 truncate text-[10.5px] font-extrabold tracking-wide uppercase ${k === i ? 'text-[#0f766e]' : 'text-slate-400'}`}>{e.label}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Antes de começar: ele escolhe o tema ou deixa a Mendi escolher pela ficha. */
+function TopicPick({ level, onGo }: { level: number; onGo: (tema: string) => void }) {
+  const ficha = useFicha()
+  const [txt, setTxt] = useState('')
+  const g = fichaGroups(ficha)
+  const need = [...g.fraco, ...g.escorregando].filter((r) => !r.k.startsWith('som:')).slice(0, 4)
+  const gram = GRAMMAR.filter((x) => x.min <= level + 0.5).slice(0, 8)
+  const chip = (label: string, tone: 'need' | 'base', key: string) => (
+    <button key={key} onClick={() => (playSfx('pop'), onGo(label))} className={`act-btn rounded-xl border-2 px-3 py-1.5 text-[13.5px] font-bold transition ${tone === 'need' ? 'border-[#fecaca] bg-[#fff5f5] text-[#b42318] hover:border-[#f87171]' : 'border-[#c9f0e8] bg-white text-[#0f766e] hover:border-[#14b8a6]'}`}>
+      {label}
+    </button>
+  )
+  return (
+    <div className="en-rise">
+      <div className="flex items-center gap-3">
+        <Capybara pose="estudando" size={64} />
+        <div className="min-w-0">
+          <div className="font-display text-lg font-extrabold">Qual é a aula de hoje?</div>
+          <p className="text-[13.5px] text-muted">Teoria no quadro, checagem, prática que vai complicando e desafio final.</p>
+        </div>
+      </div>
+      <button onClick={() => (playSfx('whoosh'), onGo(''))} className="act-btn mt-4 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left font-display font-bold text-white" style={{ background: `linear-gradient(145deg, ${TEAL[0]}, ${TEAL[1]})`, boxShadow: `0 12px 22px -12px ${TEAL[1]}` }}>
+        <Wand2 size={20} className="act-ic act-wiggle shrink-0" />
+        <span className="min-w-0 flex-1 leading-tight">
+          A Mendi escolhe
+          <span className="block text-[12px] font-semibold text-white/80">pelo que você mais erra e pelo que está escorregando</span>
+        </span>
+        <ArrowRight size={18} className="act-ic act-go shrink-0" />
+      </button>
+      {!!need.length && (
+        <div className="mt-4">
+          <div className="text-[11px] font-extrabold tracking-wider text-[#b42318] uppercase">Sua ficha pede</div>
+          <div className="mt-1.5 flex flex-wrap gap-2">{need.map((r) => chip(r.l, 'need', r.k))}</div>
+        </div>
+      )}
+      <div className="mt-4">
+        <div className="text-[11px] font-extrabold tracking-wider text-[#0f766e] uppercase">Gramática</div>
+        <div className="mt-1.5 flex flex-wrap gap-2">{gram.map((x) => chip(x.title, 'base', x.id))}</div>
+      </div>
+      <form
+        className="mt-4 flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (txt.trim()) onGo(txt.trim())
+        }}
+      >
+        <input value={txt} onChange={(e) => setTxt(e.target.value)} placeholder="Ou escreva o tema (ex.: a e an, phrasal verbs…)" className="min-w-0 flex-1 rounded-xl border-2 border-line bg-white px-3 py-2 text-[14px] outline-none focus:border-[#14b8a6]" />
+        <button type="submit" disabled={!txt.trim()} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-display text-[13.5px] font-bold text-white disabled:opacity-50" style={{ background: 'linear-gradient(145deg, #9b6bff, #6a3fd6)', boxShadow: '0 10px 18px -10px #6a3fd6' }}>
+          Dar aula <ArrowRight size={15} className="act-ic act-go" />
+        </button>
+      </form>
+    </div>
   )
 }
 
@@ -89,6 +205,10 @@ function TaskCard({ t, onPick, locked }: { t: TeacherTask; onPick: (opt: string)
 export function EnglishLesson({ level, foco, onClose }: { level: number; foco: Foco; onClose: () => void }) {
   const sp = useSpeaker()
   const note = useKV<TeacherNote | null>(TEACHER_KEY, null)
+  const ficha = useFicha()
+  const [tema, setTema] = useState<string | null>(null)
+  const [etapa, setEtapa] = useState<Etapa>('teoria')
+  const etapaRef = useRef<Etapa>('teoria')
   const [msgs, setMsgs] = useState<Shown[]>([])
   const [goal, setGoal] = useState('')
   const [busy, setBusy] = useState(false)
@@ -173,12 +293,16 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
       const ai = await needAI()
       const errors = await weekEnglishErrors().catch(() => [])
       const raw = await ai.json<unknown>(
-        teacherPrompt({ level, foco, note, errors, history, goal, minutes: (Date.now() - t0.current) / 60000, tasksDone: tasksDone.current, wrapUp, streakOk: streak.current.ok, streakBad: streak.current.bad }),
+        teacherPrompt({ level, foco, note, errors, history, goal, ficha, tema: tema || undefined, etapa: etapaRef.current, minutes: (Date.now() - t0.current) / 60000, tasksDone: tasksDone.current, wrapUp, streakOk: streak.current.ok, streakBad: streak.current.bad }),
         { fresh: true, tier: 'default' },
       )
       const o = parseTurn(raw)
       if (!o.fala) throw new Error('vazio')
       if (o.objetivo && !goal) setGoal(o.objetivo)
+      if (o.etapa) {
+        etapaRef.current = o.etapa
+        setEtapa(o.etapa)
+      }
       // A professora julgou a última resposta livre: conta como acerto/erro
       const lastMe = history.at(-1)
       if (lastMe?.who === 'eu' && lastMe.task?.local === 'duvida' && o.avaliacao) {
@@ -186,9 +310,12 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
         if (o.avaliacao === 'errou') streak.current = { ok: 0, bad: streak.current.bad + 1 }
         else streak.current = { ok: streak.current.ok + 1, bad: 0 }
         setMsgs((m) => m.map((x, i) => (i === m.length - 1 && x.who === 'eu' ? { ...x, mark: o.avaliacao === 'errou' ? 'errou' : 'ok' } : x)))
+        const pt = lastMe.task.ponto
+        if (pt) void markFicha([{ k: lessonKey(pt), l: pt, ok: o.avaliacao !== 'errou' }])
+        if (o.avaliacao === 'ok') void fichaHits([{ en: lastMe.text, s: 'aula' }])
       }
       if (o.erro) void noteErrors([{ ...o.erro, tipo: o.erro.tipo }])
-      const msg: Shown = { who: 'mendi', text: o.fala, tarefa: o.tarefa }
+      const msg: Shown = { who: 'mendi', text: o.fala, tarefa: o.tarefa, etapa: o.etapa ?? etapaRef.current, ...(o.quadro ? { quadro: o.quadro } : {}) }
       setMsgs((m) => [...m, msg])
       retry.current = null
       void speakAll(o.fala)
@@ -206,11 +333,11 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
   const opened = useRef(false)
   const lessonNo = useRef(1)
   useEffect(() => {
-    if (opened.current || note === undefined) return
+    if (opened.current || note === undefined || ficha === undefined || tema === null) return
     opened.current = true
     lessonNo.current = (note?.lessons ?? 0) + 1
     void turn([])
-  }, [note]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [note, ficha, tema]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Manda uma fala dele (resposta ao desafio ou pergunta). */
   const send = (text: string, asQuestion = false) => {
@@ -221,8 +348,10 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
     let me: Shown = { who: 'eu', text }
     if (t) {
       const local = checkTask(t, text)
-      me = { ...me, task: { tipo: t.tipo, certo: t.en, local }, mark: local }
+      me = { ...me, task: { tipo: t.tipo, certo: t.en, local, ...(t.ponto ? { ponto: t.ponto } : {}) }, mark: local }
       tasksDone.current++
+      if (local !== 'duvida' && t.ponto) void markFicha([{ k: lessonKey(t.ponto), l: t.ponto, ok: local === 'ok', ...(local === 'errou' ? { ex: `${text.slice(0, 70)} → ${t.en.slice(0, 70)}` } : {}) }])
+      if (local === 'ok' && t.tipo !== 'repetir') void fichaHits([{ en: t.tipo === 'completar' && t.lacuna ? t.lacuna.replace(/_{2,}/, text) : text, ...(t.pt ? { pt: t.pt } : {}), s: 'aula' }])
       if (local !== 'duvida') {
         verdicts.current.push(local === 'ok' ? 'ok' : 'errou')
         streak.current = local === 'ok' ? { ok: streak.current.ok + 1, bad: 0 } : { ok: 0, bad: streak.current.bad + 1 }
@@ -253,8 +382,21 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
   const left = Math.max(0, limit - minutes)
   const mmss = (m: number) => `${Math.floor(m)}:${String(Math.floor((m % 1) * 60)).padStart(2, '0')}`
 
+  if (tema === null)
+    return (
+      <TopicPick
+        level={level}
+        onGo={(t) => {
+          t0.current = Date.now()
+          setNow(Date.now())
+          setTema(t)
+        }}
+      />
+    )
+
   return (
     <div ref={box}>
+      {phase === 'aula' && <Steps at={etapa} />}
       {/* Topo: professora, objetivo e tempo */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-[#e6faf6] px-3 py-1 text-[13px] font-bold text-[#0f766e]">
@@ -288,6 +430,7 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
                     <Volume2 size={14} />
                   </button>
                 </div>
+                {m.quadro && <QuadroCard q={m.quadro} />}
                 {m.tarefa && <TaskCard t={m.tarefa} locked={busy || msgs.indexOf(m) !== lastMendi || msgs.at(-1)?.who === 'eu'} onPick={(o) => send(o)} />}
               </div>
             </div>
@@ -336,6 +479,11 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
             <SayIt key={`q${msgs.length}`} disabled={busy} lang="pt-BR" onSubmit={(t) => send(t, true)} submitLabel="Mandar" placeholder="Pergunte ou responda (pode ser em português)…" />
           ) : null}
           <div className="mt-2 flex flex-wrap gap-2">
+            {!openTask && (
+              <button onClick={() => quick('Entendi, pode seguir.')} disabled={busy} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-2 font-display text-[13px] font-bold text-white disabled:opacity-60" style={{ background: 'linear-gradient(145deg, #22c55e, #15803d)', boxShadow: '0 10px 18px -10px #15803d' }}>
+                <Check size={15} strokeWidth={3} className="act-ic act-wiggle" /> Entendi, pode seguir
+              </button>
+            )}
             <button onClick={() => quick('Não entendi. Explica de outro jeito, mais simples?')} disabled={busy} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-2 font-display text-[13px] font-bold text-white disabled:opacity-60" style={{ background: 'linear-gradient(145deg, #ffb547, #e8930b)', boxShadow: '0 10px 18px -10px #e8930b' }}>
               <HelpCircle size={15} className="act-ic act-wiggle" /> Não entendi
             </button>
@@ -454,6 +602,66 @@ export function TeacherNotebook() {
       {note.next && <p className="text-[12.5px] font-bold">Combinado: {note.next}</p>}
       {!!weak.length && <p className="mt-1 truncate text-[12px] text-white/80">Treinando: {weak.map((i) => i.t).join(' · ')}</p>}
       {!!good.length && <p className="mt-0.5 truncate text-[12px] text-white/70">Já sabe: {good.map((i) => i.t).join(' · ')}</p>}
+    </div>
+  )
+}
+
+const FICHA_TONE = {
+  fraco: { c: '#b42318', bg: '#fff5f5' },
+  escorregando: { c: '#b45309', bg: '#fff7e6' },
+  fixando: { c: '#1d4ed8', bg: '#eff4ff' },
+  firme: { c: '#15803d', bg: '#effcf3' },
+  novo: { c: '#475467', bg: '#f4f5f8' },
+} as const
+
+/** Ficha do aluno: o que ele acerta e erra, por ponto (a professora usa isso na aula). */
+export function FichaCard({ onLesson }: { onLesson?: () => void }) {
+  const ficha = useFicha()
+  const g = fichaGroups(ficha)
+  const cols = (['fraco', 'escorregando', 'fixando', 'firme', 'novo'] as const).filter((k) => g[k].length)
+  return (
+    <div className="rounded-[22px] border border-line bg-white p-5">
+      <div className="flex items-center gap-2">
+        <GraduationCap size={20} className="text-[#0f766e]" />
+        <h3 className="font-display text-[17px] font-bold">Sua ficha</h3>
+        <span className="text-[12px] font-semibold text-muted">acertos e erros por ponto</span>
+        {onLesson && (
+          <button onClick={onLesson} className="act-btn ml-auto inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 font-display text-[12.5px] font-bold text-white" style={{ background: `linear-gradient(145deg, ${TEAL[0]}, ${TEAL[1]})`, boxShadow: `0 10px 18px -10px ${TEAL[1]}` }}>
+            Aula <ArrowRight size={14} className="act-ic act-go" />
+          </button>
+        )}
+      </div>
+      {!cols.length ? (
+        <p className="mt-3 text-sm text-muted">Vai enchendo conforme você treina: cada acerto e erro entra aqui.</p>
+      ) : (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {cols.map((k) => (
+            <div key={k} className="rounded-2xl p-3" style={{ background: FICHA_TONE[k].bg }}>
+              <div className="text-[11px] font-extrabold tracking-wider uppercase" style={{ color: FICHA_TONE[k].c }}>
+                {STATUS_LABEL[k]}
+              </div>
+              <ul className="mt-1.5 space-y-1">
+                {g[k].slice(0, 5).map((r) => (
+                  <li key={r.k} className="flex items-center gap-2 text-[13.5px]">
+                    <span className="min-w-0 flex-1 truncate font-semibold text-slate-700" title={r.ex?.join('\n')}>
+                      {r.l}
+                    </span>
+                    <span className="flex shrink-0 gap-0.5" aria-label={`${r.ok} de ${r.n}`}>
+                      {r.h
+                        .slice(-6)
+                        .split('')
+                        .map((c, i) => (
+                          <span key={i} className="h-2.5 w-1.5 rounded-full" style={{ background: c === 'o' ? '#22c55e' : '#f43f5e' }} />
+                        ))}
+                    </span>
+                    <span className="w-9 shrink-0 text-right text-[12px] font-bold text-slate-500 tabular-nums">{Math.round(r.rate * 100)}%</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
