@@ -7,7 +7,7 @@ import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { PORTRAIT_THEME, cefrIndex, comparePortraits, countWords, explainCodePrompt, makePortrait, overused, parseMisheard, portraitIn, pullLevel, topWords, vocabSize, type Misheard, type Portrait } from '../lib/english'
 import { Capybara } from './Capybara'
 import { Spinner } from './Voice'
-import { Btn, Card, Ring } from './ui'
+import { Card, Ring } from './ui'
 import { EN_COLOR, EnBtn, ListenButton, aiMsg, needAI } from './EnglishKit'
 import { PortraitArt } from './EnglishArt'
 import { SpeakDrill, SpeakRecorder, type Spoken } from './EnglishDrills'
@@ -117,13 +117,13 @@ export function PortraitDrill({ level, onClose }: { level: number; onClose: () =
         )}
         <div className="flex flex-wrap gap-2">
           {list[0].d === today && (
-            <Btn variant="muted" onClick={() => setForce(true)}>
+            <EnBtn tone="cinza" onClick={() => setForce(true)}>
               <RotateCcw size={15} /> Refazer
-            </Btn>
+            </EnBtn>
           )}
-          <Btn variant="muted" onClick={onClose}>
+          <EnBtn tone="cinza" onClick={onClose}>
             Fechar
-          </Btn>
+          </EnBtn>
         </div>
       </div>
     )
@@ -203,7 +203,7 @@ export function CodeExplainDrill({ level, initialId, onClose }: { level: number;
       setFb(f)
       void logEnglish('codigo', { seconds: s.seconds, items: 1, words: countWords(s.text), speakSeconds: s.typed ? 0 : s.seconds, stuck: s.stuck })
       void noteErrors(f.erros, f.misheard)
-      void noteWords(s.text)
+      void noteWords(s.text, f.corrigido)
       void markDoor('codigo', ((f.nota ?? 5) + (f.tecnica ?? 5)) / 20)
       for (const p of f.frases) {
         rememberSound(p.en, p.say)
@@ -294,12 +294,12 @@ export function CodeExplainDrill({ level, initialId, onClose }: { level: number;
             <EnBtn big onClick={() => choose(null)}>
               <Shuffle size={18} className="act-ic act-spin" /> Outro código
             </EnBtn>
-            <Btn variant="muted" onClick={() => choose(pick)}>
+            <EnBtn tone="cinza" onClick={() => choose(pick)}>
               <RotateCcw size={15} /> Explicar de novo
-            </Btn>
-            <Btn variant="muted" onClick={onClose}>
+            </EnBtn>
+            <EnBtn tone="cinza" onClick={onClose}>
               Fechar
-            </Btn>
+            </EnBtn>
           </div>
         </div>
       ) : (
@@ -311,9 +311,9 @@ export function CodeExplainDrill({ level, initialId, onClose }: { level: number;
                 <RotateCcw size={16} className="act-ic act-spin" /> Tentar de novo
               </EnBtn>
             )}
-            <Btn variant="muted" onClick={() => choose(pick)}>
+            <EnBtn tone="cinza" onClick={() => choose(pick)}>
               Falar de novo
-            </Btn>
+            </EnBtn>
           </div>
         </div>
       )}

@@ -132,6 +132,10 @@ export const FACES: Record<string, Face> = {
       </>
     ),
   },
+  prazo: { bg: '#ffe1d6', skin: '#e8b48f', hair: '#2b1a12', style: 'topete', shirt: '#7a2e1f', beard: true, extra: <>{LAPELS('#5a1f14')}{TIE}</> },
+  discordar: { bg: '#e2f3ff', skin: '#c98c64', hair: '#1c1410', style: 'curto', shirt: '#1f6fb2', glasses: true, extra: <path d="M27 48v6M37 48v6" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" /> },
+  feedback: { bg: '#e9fbe6', skin: '#f3cfb0', hair: '#c46a2a', style: 'coque', shirt: '#2f8f4e' },
+  happyhour: { bg: '#fff1d1', skin: '#a8714c', hair: '#3a2416', style: 'cacheado', shirt: '#e0a21b', beard: true },
 }
 
 function hairBack(f: Face) {

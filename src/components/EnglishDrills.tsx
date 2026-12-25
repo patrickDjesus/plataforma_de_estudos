@@ -7,7 +7,7 @@ import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { STUCK_GAP_MS, pickThemes, type Foco, bridgePrompt, cefrIndex, countWords, judgePrompt, localCheck, parseMisheard, parseSound, phraseRating, recallPrompt, speakPrompt, translatePrompt, wpmOf, type Misheard, type Verdict } from '../lib/english'
 import { Capybara } from './Capybara'
 import { KeyboardMicHint, Spinner, MicButton } from './Voice'
-import { Btn, Card, Ring } from './ui'
+import { Card, Ring } from './ui'
 import { EN_COLOR, EnBtn, ListenButton, MicBars, SayIt, aiMsg, needAI, strList } from './EnglishKit'
 import { BridgeArt } from './EnglishArt'
 import { QuickFix, DiffLine, WhyToggle, type FixResult } from './EnglishFix'
@@ -132,13 +132,13 @@ export function TranslateDrill({ level, batch, refetch, onDone, saveAll, kind = 
     void logEnglish(kind, { seconds: secs, items: 1, correct: v === 'ok' ? 1 : 0, stuck: v === 'travou' ? 1 : 0 })
     if (v !== 'ok' || saveAll) void addPhrase({ pt: it.pt, en: natural, alts: [...new Set([it.en, ...it.alts])].filter((a) => a !== natural), tip: it.tip, say: sound, source: saveAll ?? 'traducao' })
     void noteErrors(v === 'quase' || v === 'errou' ? [{ de: answer, para: natural, porque: points[0], tipo: extra.tipo, pt: it.pt }] : [], extra.misheard)
-    if (v === 'ok' && answer) void fichaHits([{ en: answer, pt: it.pt, s: kind }])
+    if (v === 'ok' && answer) void fichaHits([{ en: natural, pt: it.pt, s: kind }])
   }
 
   const check = async (answer: string, spoken = false) => {
     const it = items![idx]
     setPhase('checking')
-    const local = localCheck(answer, [it.en, ...it.alts])
+    const local = localCheck(answer, [it.en, ...it.alts], !spoken)
     if (local === 'ok') return finish('ok', answer, it.en, [])
     try {
       const ai = await needAI()
@@ -214,7 +214,7 @@ export function PhraseDrill({ phrases, onDone }: { phrases: EnPhrase[]; onDone: 
     // conserto em cima da frase DELE (corrigida), não da guardada; sem correção dela, vale a guardada
     const natural = fixed && v !== 'ok' && answer ? fixed : p.en
     if (tipo !== undefined || misheard.length) void noteErrors(answer && (v === 'quase' || v === 'errou') && tipo ? [{ de: answer, para: natural, porque: point, tipo, pt: p.pt }] : [], misheard)
-    if (v === 'ok' && answer) void fichaHits([{ en: answer, pt: p.pt, s: 'frases' }])
+    if (v === 'ok' && answer) void fichaHits([{ en: p.en, pt: p.pt, s: 'frases' }])
     total.current += secs
     const own = natural !== p.en
     setShown({ verdict: v, answer, natural, points: point ? [point] : [], tip: v === 'ok' ? undefined : p.tip, sound: own ? undefined : p.say, misheard, phraseId: own || p.say ? undefined : p.id })
@@ -226,7 +226,7 @@ export function PhraseDrill({ phrases, onDone }: { phrases: EnPhrase[]; onDone: 
   }
   const check = async (answer: string, spoken = false) => {
     setPhase('checking')
-    const local = localCheck(answer, [p.en, ...(p.alts ?? [])])
+    const local = localCheck(answer, [p.en, ...(p.alts ?? [])], !spoken)
     if (local !== 'duvida') return finish(local, answer)
     try {
       const ai = await needAI()
@@ -277,6 +277,7 @@ export interface Spoken {
 export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { theme: string; seconds?: number; onDone: (r: Spoken) => void; onShuffle?: () => void }) {
   const [engine, setEngine] = useState<VoiceEngine | null | undefined>(undefined)
   const [typed, setTyped] = useState(false)
+  const [timeUp, setTimeUp] = useState(false)
   const [state, setState] = useState<'idle' | 'rec' | 'ending'>('idle')
   const [finals, setFinals] = useState('')
   const [partial, setPartial] = useState('')
@@ -298,6 +299,7 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
     if (r.current.done) return
     r.current.done = true
     const text = typed ? r.current.typedText : `${r.current.finals} ${r.current.partial}`.trim()
+    // escrito pode passar um pouco do minuto para fechar a frase; o tempo vale até o limite
     onDone({ text, seconds: Math.min(limit, (Date.now() - r.current.start) / 1000), stuck: r.current.stuck, typed })
   }
 
@@ -317,7 +319,8 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
       }
       if (el >= limit) {
         window.clearInterval(t)
-        if (typed) end()
+        // escrito: não corta no meio da palavra; ele termina a frase e aperta Terminar
+        if (typed) setTimeUp(true)
         else {
           setState('ending')
           engine?.stop()
@@ -434,6 +437,7 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
             <KeyboardMicHint className="mt-1.5" />
             <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
               {counter}
+              {timeUp && <span className="font-bold text-[#d6337f]">Tempo! Termine a frase e aperte Terminar.</span>}
               {state === 'rec' && (
                 <EnBtn tone="rosa" onClick={end} disabled={countWords(finals) < 3}>
                   <Check size={16} strokeWidth={3} className="act-ic act-wiggle" /> Terminar
@@ -471,9 +475,9 @@ export function SpeakRecorder({ theme, seconds = 60, onDone, onShuffle }: { them
                   {counter}
                 </span>
                 {state === 'rec' ? (
-                  <Btn variant="muted" onClick={() => (setState('ending'), engine?.stop())}>
+                  <EnBtn tone="cinza" onClick={() => (setState('ending'), engine?.stop())}>
                     <Square size={14} fill="currentColor" /> Parar
-                  </Btn>
+                  </EnBtn>
                 ) : (
                   <Loader2 size={16} className="animate-spin text-muted" />
                 )}
@@ -497,7 +501,7 @@ export interface SpeakFeedback {
 }
 
 /** Fala de 1 minuto completa: grava, a Mendi corrige, as frases que faltaram vão pro banco. */
-export function SpeakDrill({ level, theme, onShuffle, onDone, kind = 'fala', onGraded }: { level: number; theme: string; onShuffle?: () => void; onDone: (r: { seconds: number; heard: number | null }) => void; kind?: 'fala' | 'retrato'; onGraded?: (s: Spoken, f: SpeakFeedback) => void }) {
+export function SpeakDrill({ level, theme, onShuffle, onDone, kind = 'fala', onGraded }: { level: number; theme: string; onShuffle?: () => void; onDone: (r: { seconds: number; heard: number | null; words: number }) => void; kind?: 'fala' | 'retrato'; onGraded?: (s: Spoken, f: SpeakFeedback) => void }) {
   const [spoken, setSpoken] = useState<Spoken | null>(null)
   const [fresh, setFresh] = useState(0)
   const [fb, setFb] = useState<SpeakFeedback | null>(null)
@@ -535,7 +539,7 @@ export function SpeakDrill({ level, theme, onShuffle, onDone, kind = 'fala', onG
       void noteErrors(f.erros, f.misheard)
       const words = countWords(s.text)
       void logEnglish(kind, { seconds: s.seconds, items: 1, words, speakSeconds: s.typed ? 0 : s.seconds, stuck: s.stuck })
-      void noteWords(s.text).then((w) => setFresh(w.length))
+      void noteWords(s.text, f.corrigido).then((w) => setFresh(w.length))
       void markDoor(kind, kind === 'retrato' ? 1 : Math.max(0.1, 1 - f.erros.length * 0.15 - Math.min(5, s.stuck) * 0.06))
       onGraded?.(s, f)
       playSfx('ok')
@@ -701,12 +705,12 @@ export function SpeakDrill({ level, theme, onShuffle, onDone, kind = 'fala', onG
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              <EnBtn onClick={() => onDone({ seconds: spoken.seconds, heard: fb.nivel })}>
+              <EnBtn onClick={() => onDone({ seconds: spoken.seconds, heard: fb.nivel, words: countWords(spoken.text) })}>
                 Continuar <ArrowRight size={17} className="act-ic act-go" />
               </EnBtn>
-              <Btn variant="muted" onClick={again}>
+              <EnBtn tone="cinza" onClick={again}>
                 <RotateCcw size={16} /> Falar de novo
-              </Btn>
+              </EnBtn>
             </div>
           </div>
         )

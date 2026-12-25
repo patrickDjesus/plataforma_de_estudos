@@ -69,7 +69,26 @@ const CONTRACTIONS: [RegExp, string][] = [
   [/\bgonna\b/g, 'going to'],
   [/\bwanna\b/g, 'want to'],
   [/\bgotta\b/g, 'got to'],
+  [/\bkinda\b/g, 'kind of'],
+  [/\bsorta\b/g, 'sort of'],
+  [/\bokay\b/g, 'ok'],
 ]
+/** Contrações digitadas sem apóstrofo (teclado do celular): "im", "dont", "wheres". Só as que não são outra palavra. */
+const NO_APOS: Record<string, string> = {
+  im: 'i am', youre: 'you are', theyre: 'they are', ive: 'i have', youve: 'you have', weve: 'we have', theyve: 'they have',
+  youll: 'you will', theyll: 'they will', dont: 'do not', doesnt: 'does not', didnt: 'did not', isnt: 'is not', arent: 'are not',
+  wasnt: 'was not', werent: 'were not', havent: 'have not', hasnt: 'has not', hadnt: 'had not', cant: 'can not', couldnt: 'could not',
+  shouldnt: 'should not', wouldnt: 'would not', wont: 'will not', mustnt: 'must not', wheres: 'where is', whats: 'what is',
+  thats: 'that is', theres: 'there is', hows: 'how is', whos: 'who is', heres: 'here is', lets: 'let us', youd: 'you would', theyd: 'they would',
+}
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
+/** 0–100 por extenso ("21" → "twenty one"), para "at 3" bater com "at three". */
+export function numWord(n: number): string {
+  if (n < 20) return ONES[n]
+  if (n === 100) return 'one hundred'
+  return TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : '')
+}
 
 /** Minúsculas, contrações abertas, sem pontuação. */
 export function normalizeEn(s: string): string {
@@ -78,8 +97,36 @@ export function normalizeEn(s: string): string {
   return t
     .replace(/[^a-z0-9' ]+/g, ' ')
     .replace(/'/g, '')
+    .replace(/\b\d{1,3}\b/g, (d) => (Number(d) <= 100 ? numWord(Number(d)) : d))
+    .split(/\s+/)
+    .map((w) => NO_APOS[w] ?? w)
+    .join(' ')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/** Diferença de 1 letra (trocada, a mais ou a menos) em palavra de 5+ letras: erro de digitação. */
+export function typoEq(a: string, b: string): boolean {
+  if (a === b) return true
+  if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false
+  let i = 0
+  let j = 0
+  let diff = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++
+      j++
+      continue
+    }
+    if (++diff > 1) return false
+    if (a.length > b.length) i++
+    else if (b.length > a.length) j++
+    else {
+      i++
+      j++
+    }
+  }
+  return diff + (a.length - i) + (b.length - j) <= 1
 }
 
 /** Parecido de 0 a 1 por palavras (distância de edição entre as listas de palavras). */
@@ -103,15 +150,25 @@ export function similarity(a: string, b: string): number {
 
 export const bestSimilarity = (answer: string, accepted: string[]) => Math.max(0, ...accepted.filter(Boolean).map((a) => similarity(answer, a)))
 
-/** Igual o bastante: certo sem gastar IA. Longe demais: errado. No meio: pergunta à IA. */
-export const SURE_OK = 0.9
-export const SURE_WRONG = 0.34
-export function localCheck(answer: string, accepted: string[]): 'ok' | 'errou' | 'duvida' {
+/** Igual (depois de normalizar; digitado aceita 1 letra trocada em palavra longa): certo sem gastar IA.
+ *  Qualquer outra diferença vai para a IA: 1 palavra errada numa frase longa ("I didn't went…") é justamente o erro que importa,
+ *  e outra forma certa ("Sure" no lugar de "Of course") não pode ser recusada sem ninguém olhar (v180). */
+export function sameAnswer(answer: string, accepted: string, typed = false): boolean {
+  const a = normalizeEn(answer).split(' ').filter(Boolean)
+  const b = normalizeEn(accepted).split(' ').filter(Boolean)
+  return a.length === b.length && a.every((w, i) => w === b[i] || (typed && typoEq(w, b[i])))
+}
+export function localCheck(answer: string, accepted: string[], typed = false): 'ok' | 'errou' | 'duvida' {
   if (!answer.trim()) return 'errou'
-  const s = bestSimilarity(answer, accepted)
-  if (s >= SURE_OK) return 'ok'
-  if (s < SURE_WRONG) return 'errou'
+  if (accepted.filter(Boolean).some((a) => sameAnswer(answer, a, typed))) return 'ok'
   return 'duvida'
+}
+/** Resposta que não tem nada a ver com a certa (nenhuma palavra em comum, ou lixo): não é tentativa, não vira erro anotado. */
+export function isJunk(answer: string, right: string): boolean {
+  const a = normalizeEn(answer).split(' ').filter((w) => w.length > 1)
+  if (!a.length) return true
+  const b = new Set(normalizeEn(right).split(' '))
+  return !a.some((w) => b.has(w))
 }
 
 /** Nota da frase do banco: rápido e certo = fácil; certo = ok; errado ou travou = difícil. */
@@ -164,6 +221,8 @@ export const PHRASE_RETIRE_DAYS = 120
 export const ENGLISH_DUTY_SINCE = '2026-12-14'
 /** Rodadas de 10 minutos por dia (o "mais 10" vai até 30 min). */
 export const MAX_ROUNDS = 3
+/** Fala mínima para uma rodada sem nenhuma frase certa valer (v180). */
+export const MIN_ROUND_WORDS = 15
 export const ROUND_PHRASES = 5
 export const ROUND_TRANSLATIONS = 5
 /** "Só 5 min" (v164): erros que voltam (até 2) + 3 traduções + fala de 1 min. */
@@ -200,7 +259,7 @@ export function englishMaestria(logs: Pick<EnLog, 'kind' | 'items' | 'correct'>[
 /* ---------------- Horas até a fluência ---------------- */
 
 /** Horas de estudo acumuladas (aprox.) para chegar a cada nível, a partir do zero. */
-const HOURS_AT = [0, 0, 100, 300, 550, 800, 1100]
+const HOURS_AT = [0, 0, 100, 300, 550, 900, 1250]
 export function hoursAt(level: number): number {
   const f = Math.floor(level)
   const a = HOURS_AT[Math.min(6, f)]
@@ -253,7 +312,7 @@ export const PLACEMENT_TRANSLATE: { level: number; pt: string; en: string }[] = 
   { level: 3, pt: 'Se eu tivesse mais tempo, eu viajaria para os Estados Unidos.', en: 'If I had more time, I would travel to the United States.' },
   { level: 3.5, pt: 'Faz dois anos que eu tento melhorar meu inglês.', en: "I've been trying to improve my English for two years." },
   { level: 4, pt: 'Eu deveria ter pedido ajuda antes de o prazo acabar.', en: 'I should have asked for help before the deadline.' },
-  { level: 5, pt: 'Por mais que eu entenda o que as pessoas dizem, ainda travo na hora de responder.', en: "Even though I understand what people say, I still freeze up when it's time to answer." },
+  { level: 5, pt: 'Por mais que eu entenda o que as pessoas dizem, ainda travo na hora de responder.', en: "As much as I understand what people say, I still freeze up when it's my turn to answer." },
 ]
 
 export const PLACEMENT_SPEAK = 'Fale sobre você: o que estuda, como é seu dia e por que quer falar inglês.'
@@ -378,8 +437,12 @@ export const ERR_CAP = 200
 export function addErrors(list: EnError[], items: EnError[], cap = ERR_CAP): EnError[] {
   const clean = items
     .filter((e) => e.t && (e.de || e.para))
-    .map((e) => ({ d: e.d, t: e.t, de: e.de.slice(0, 140), para: e.para.slice(0, 140), ...(e.p ? { p: e.p.slice(0, 140) } : {}) }))
-  return [...list, ...clean].slice(-cap)
+    .map((e) => ({ d: e.d, t: e.t, de: e.de.slice(0, 140), para: e.para.slice(0, 140), ...(e.p ? { p: e.p.slice(0, 140) } : {}), ...(e.pt ? { pt: e.pt.slice(0, 160) } : {}) }))
+  // o mesmo erro no mesmo dia entra uma vez só
+  const key = (e: EnError) => `${e.d}|${normalizeEn(e.de)}|${normalizeEn(e.para)}`
+  const seen = new Set(list.map(key))
+  const fresh = clean.filter((e) => !seen.has(key(e)) && (seen.add(key(e)), true))
+  return [...list, ...fresh].slice(-cap)
 }
 
 export interface ErrGroup {
@@ -446,7 +509,7 @@ export const SOUNDS: SoundItem[] = [
     id: 'th',
     short: 'TH',
     label: 'TH (think, this)',
-    tip: 'Ponta da língua entre os dentes e sopra. Não é F, T nem S.',
+    tip: 'Ponta da língua entre os dentes e sopra (think, three). Em this/the/they a língua fica no mesmo lugar, mas vibra: não é D. Nunca F, T nem S.',
     pairs: [
       ['think', 'sink'],
       ['three', 'tree'],
@@ -506,7 +569,7 @@ export const SOUNDS: SoundItem[] = [
       ['rug', 'hug'],
       ['ram', 'ham'],
     ],
-    say: ['really', 'right now', "I'm ready", 'Read it', 'the rest', 'around'],
+    say: ['really', 'right now', "I'm ready", 'Read it', 'the rest', 'Run it again'],
   },
   {
     id: 'ed',
@@ -538,19 +601,19 @@ export const SOUNDS: SoundItem[] = [
     id: 'flap',
     short: 'T→R',
     label: 'T que vira R (water, better)',
-    tip: 'Entre vogais o T americano vira um R rápido, como em "caro": water = UÓ-rer, get it = GUÉ-rit.',
+    tip: 'Entre vogais, quando a sílaba seguinte é fraca, o T americano vira um r rápido, como o de "caro" (nunca o R forte de "rato"): water = UÓrer, get it = GUÉrit. Antes de sílaba forte não muda: attack, hotel.',
     quizTitle: 'Qual é o jeito americano?',
     quiz: [
-      ['water', 'UÓ-rer', 'UÓ-ter'],
-      ['better', 'BÉ-rer', 'BÉ-ter'],
-      ['city', 'SÍ-ri', 'SÍ-ti'],
-      ['a lot of', 'â-LÁ-râv', 'â-LÓT-óf'],
-      ['get it', 'GUÉ-rit', 'GUÉT-it'],
-      ['party', 'PÁR-ri', 'PÁR-ti'],
-      ['computer', 'câm-PIÚ-rer', 'câm-PIÚ-ter'],
-      ['what about', 'uá-râ-BÁUT', 'UÓT-a-baut'],
-      ['later', 'LEI-rer', 'LEI-ter'],
-      ['put it on', 'pu-ri-RÓN', 'PUT-it-on'],
+      ['water', 'UÓrer', 'UÓ-ter'],
+      ['better', 'BÉrer', 'BÉ-ter'],
+      ['city', 'SÍri', 'SÍ-ti'],
+      ['a lot of', 'â-LÁrâv', 'â-LÓT-óf'],
+      ['get it', 'GUÉrit', 'GUÉT-it'],
+      ['party', 'PÁRri', 'PÁR-ti'],
+      ['computer', 'câm-PIÚrer', 'câm-PIÚ-ter'],
+      ['what about', 'uárâ-BÁUT', 'UÓT-a-baut'],
+      ['later', 'LEIrer', 'LEI-ter'],
+      ['put it on', 'purirÁN', 'PUT-it-on'],
     ].map(([word, a, b]) => ({ word, options: [a, b], answer: 0 })),
     say: ['a lot of water', 'Get it out', 'What about it?', "It's better later", 'a pretty city', 'Put it on'],
   },
@@ -568,7 +631,7 @@ export const SOUNDS: SoundItem[] = [
       ['help', 'HÉLP', 'HÉL-pi'],
       ['job', 'DJÁB', 'DJÓ-bi'],
       ['laptop', 'LÉP-tap', 'LÉP-tó-pi'],
-      ['bad', 'BÉD', 'BÉ-dji'],
+      ['hot', 'HÁT', 'HÁ-tchi'],
     ].map(([word, a, b]) => ({ word, options: [a, b], answer: 0 })),
     say: ['a big job', 'Stop it', 'I need help', 'at work', 'my laptop', 'Good luck'],
   },
@@ -597,8 +660,12 @@ export function rankSounds(stats: Record<string, SoundStat>, errors: EnError[], 
 
 /* ---------------- Repita comigo: palavra por palavra ---------------- */
 
-const NUMS: Record<string, string> = { '0': 'zero', '1': 'one', '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine', '10': 'ten', '11': 'eleven', '12': 'twelve', '20': 'twenty', '30': 'thirty', '100': 'hundred', okay: 'ok' }
-const alignWords = (s: string) => normalizeEn(s).split(' ').filter(Boolean).map((w) => NUMS[w] ?? w)
+const alignWords = (s: string) => normalizeEn(s).split(' ').filter(Boolean)
+/** Palavras pequenas que mudam a gramática: errar uma delas reprova mesmo com o resto certo (does × did, a × an, in × on). */
+const KEY_WORDS = new Set('a an the is are am was were be been do does did have has had will would can could should must not to in on at for since of with from by i you he she it we they me him her us them my your his its our their this that these those there'.split(' '))
+const NUM_WORDS = new Set([...ONES, ...TENS.filter(Boolean), 'hundred'])
+/** Mesma raiz com outra terminação (work × worked, go × goes): erro de gramática, não de ditado. */
+const inflected = (a: string, b: string) => a !== b && a.length >= 3 && b.length >= 3 && (a.startsWith(b) || b.startsWith(a)) && /^(s|es|ed|d|ing|ies)$/.test((a.length > b.length ? a : b).slice(Math.min(a.length, b.length)))
 
 export interface WordMark {
   /** A palavra como está escrita */
@@ -609,7 +676,7 @@ export interface WordMark {
 }
 
 /** Compara o que devia ser dito com o que o ditado ouviu, palavra por palavra. */
-export function wordCheck(target: string, heard: string): { marks: WordMark[]; score: number } {
+export function wordCheck(target: string, heard: string, typed = false): { marks: WordMark[]; score: number; pass: boolean } {
   const tokens = target.split(/\s+/).filter(Boolean)
   const sub: { w: string; tok: number }[] = []
   tokens.forEach((t, i) => alignWords(t).forEach((w) => sub.push({ w, tok: i })))
@@ -618,14 +685,15 @@ export function wordCheck(target: string, heard: string): { marks: WordMark[]; s
   const m = h.length
   // distância de edição com caminho de volta
   const D = Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)))
-  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + (sub[i - 1].w === h[j - 1] ? 0 : 1))
+  const eq = (a: string, b: string) => a === b || (typed && !KEY_WORDS.has(a) && !NUM_WORDS.has(a) && typoEq(a, b))
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + (eq(sub[i - 1].w, h[j - 1]) ? 0 : 1))
   const okSub = new Array<boolean>(n).fill(false)
   const heardAt: string[][] = Array.from({ length: n }, () => [])
   let i = n
   let j = m
   while (i > 0 || j > 0) {
-    if (i > 0 && j > 0 && D[i][j] === D[i - 1][j - 1] + (sub[i - 1].w === h[j - 1] ? 0 : 1)) {
-      if (sub[i - 1].w === h[j - 1]) okSub[i - 1] = true
+    if (i > 0 && j > 0 && D[i][j] === D[i - 1][j - 1] + (eq(sub[i - 1].w, h[j - 1]) ? 0 : 1)) {
+      if (eq(sub[i - 1].w, h[j - 1])) okSub[i - 1] = true
       else heardAt[i - 1].unshift(h[j - 1])
       i--
       j--
@@ -638,8 +706,13 @@ export function wordCheck(target: string, heard: string): { marks: WordMark[]; s
     const got = idx.flatMap((x) => heardAt[x]).join(' ')
     return { t, ok, ...(!ok && got ? { heard: got } : {}) }
   })
-  const score = n ? okSub.filter(Boolean).length / n : 0
-  return { marks, score }
+  const hits = okSub.filter(Boolean).length
+  // palavra a mais também conta (ele disse "I don't went": o "don't" sobra)
+  const raw = n ? hits / Math.max(n, m) : 0
+  // errou palavra-chave, número ou terminação: não passa, mesmo com 90% certo (tree × three, does × did)
+  const keyMiss = sub.some((s, x) => !okSub[x] && (KEY_WORDS.has(s.w) || NUM_WORDS.has(s.w) || heardAt[x].some((h2) => inflected(s.w, h2))))
+  const score = keyMiss ? Math.min(raw, ECHO_PASS - 0.01) : raw
+  return { marks, score, pass: score >= ECHO_PASS }
 }
 
 /** Qual som provavelmente fez o ditado ouvir outra palavra (sem IA: pares mínimos e padrões). */
@@ -702,7 +775,7 @@ export const CHUNKS: Chunk[] = [
   { id: 'look-forward', en: 'look forward to', pt: 'estar ansioso por (coisa boa)', lvl: 3 },
   { id: 'hang-out', en: 'hang out', pt: 'sair, passar tempo junto', lvl: 2 },
   { id: 'check-out', en: 'check out', pt: 'dar uma olhada', lvl: 2 },
-  { id: 'pick-up', en: 'pick up', pt: 'pegar; aprender sem querer', lvl: 2 },
+  { id: 'pick-up', en: 'pick up', pt: 'pegar; aprender de ouvido, naturalmente', lvl: 2 },
   { id: 'run-out', en: 'run out of', pt: 'ficar sem, acabar', lvl: 3 },
   { id: 'make-sure', en: 'make sure', pt: 'garantir, ter certeza', lvl: 2, work: true },
   { id: 'take-a-look', en: 'take a look at', pt: 'dar uma olhada em', lvl: 2, work: true },
@@ -710,7 +783,7 @@ export const CHUNKS: Chunk[] = [
   { id: 'heads-up', en: 'give someone a heads-up', pt: 'avisar com antecedência', lvl: 4, work: true },
   { id: 'double-check', en: 'double-check', pt: 'conferir de novo', lvl: 3, work: true },
   { id: 'make-sense', en: 'Does that make sense?', pt: 'Faz sentido?', lvl: 2, work: true },
-  { id: 'follow', en: "I'm not sure I follow", pt: 'Acho que não entendi', lvl: 3, work: true },
+  { id: 'follow', en: "I'm not sure I follow", pt: 'Não sei se tô acompanhando', lvl: 3, work: true },
   { id: 'clarify', en: 'Just to clarify, …', pt: 'Só para deixar claro, …', lvl: 3, work: true },
   { id: 'wondering', en: 'I was wondering if …', pt: 'Eu queria saber se … (educado)', lvl: 3 },
   { id: 'would-you-mind', en: 'Would you mind …ing?', pt: 'Você se importaria de …?', lvl: 3 },
@@ -747,7 +820,9 @@ export function nextChunks(seen: Record<string, string>, level: number, foco: Fo
   const max = Math.floor(level) + 1
   const fits = CHUNKS.filter((c) => c.lvl <= max)
   const want = (c: Chunk) => (foco === 'trabalho' ? (c.work ? 0 : 1) : foco === 'vida' ? (c.work ? 1 : 0) : 0)
-  const fresh = fits.filter((c) => !seen[c.id]).sort((a, b) => want(a) - want(b) || a.lvl - b.lvl)
+  // começa pelos do nível dele (antes um B2 via primeiro todos os de A1)
+  const near = (c: Chunk) => Math.abs(c.lvl - Math.min(max - 1, Math.floor(level)))
+  const fresh = fits.filter((c) => !seen[c.id]).sort((a, b) => want(a) - want(b) || near(a) - near(b) || a.lvl - b.lvl)
   const old = fits.filter((c) => seen[c.id]).sort((a, b) => seen[a.id].localeCompare(seen[b.id]))
   return [...fresh, ...old].slice(0, n)
 }
@@ -779,6 +854,10 @@ export const SCENES: Scene[] = [
   { id: 'bug', title: 'Explicar um bug', role: 'a non-technical client whose sales report is showing wrong numbers', goal: 'Explique o que aconteceu, como vai corrigir e quando fica pronto', min: 3, work: true, voice: 'rounded' },
   { id: 'review', title: 'Code review', role: 'a senior developer reviewing your pull request, picky but fair', goal: 'Explique suas escolhas e discuta as sugestões', min: 3, work: true, voice: 'glassy' },
   { id: 'aumento', title: 'Pedir aumento', role: 'your manager in a one-on-one meeting', goal: 'Peça um aumento com bons argumentos', min: 4, work: true, voice: 'buttery' },
+  { id: 'prazo', title: 'Cliente irritado', role: 'an annoyed client who needs the project delivered a week earlier than planned', goal: 'Negocie o prazo sem prometer o impossível e acalme o cliente', min: 4.5, work: true, voice: 'rounded' },
+  { id: 'discordar', title: 'Discordar do tech lead', role: 'a confident tech lead in a meeting who wants to rewrite the whole system in a new framework', goal: 'Discorde com educação, dê argumentos e proponha outro caminho', min: 4.5, work: true, voice: 'glassy' },
+  { id: 'feedback', title: 'Dar um feedback difícil', role: 'a teammate whose pull requests keep breaking the build; a bit defensive', goal: 'Dê o feedback com tato, sem culpar, e combinem uma solução', min: 5, work: true, voice: 'airy' },
+  { id: 'happyhour', title: 'Happy hour com o time', role: 'an American coworker at a bar after work who loves jokes and sarcasm', goal: 'Bata papo com humor, entenda as piadas e conte uma história sua', min: 4.5, voice: 'buttery' },
 ]
 /** Falas suas numa conversa (depois disso a cena fecha). */
 export const SCENE_TURNS = 6
@@ -880,7 +959,7 @@ export function judgePrompt(pt: string, expected: string, answer: string, level:
 Português: "${pt}"
 Uma forma natural: "${expected}"
 O que ele disse: "${answer}"
-(Pode ter vindo de ditado por voz: ignore maiúsculas, pontuação e pequenos erros de transcrição.)
+${spoken ? '(Veio do ditado por voz: ignore maiúsculas, pontuação e pequenos erros de transcrição.)' : '(Ele DIGITOU: ignore maiúsculas, pontuação e apóstrofo faltando (im, dont); erro de digitação de 1 letra é "quase" só se mudar a palavra; erro de grafia de verdade conta.)'}
 Regras:
 - "ok": passa a mesma ideia e está gramaticalmente certo e natural (outra forma correta também vale).
 - "quase": dá para entender, mas tem erro de gramática, palavra errada ou soa estranho.
@@ -1172,17 +1251,17 @@ export const UPGRADES: Upgrade[] = [
   { w: 'very fast', alt: ['super quick'] },
   { w: 'very hungry', alt: ['starving'] },
   { w: 'very cold', alt: ['freezing'] },
-  { w: 'very hot', alt: ['boiling'] },
+  { w: 'very hot', alt: ['scorching (tempo)', 'spicy (comida)'] },
   { w: 'a lot of', alt: ['plenty of', 'tons of'] },
-  { w: 'i think', alt: ["I'd say", 'I guess', 'I feel like'] },
-  { w: 'thing', alt: ['stuff', 'o nome certo da coisa'] },
+  { w: 'i think', alt: ["I'd say", 'I feel like', 'in my view'] },
+  { w: 'thing', alt: ['the issue', 'the point', 'o nome certo da coisa'] },
   { w: 'nice', alt: ['cool', 'pleasant', 'great'] },
   { w: 'good', alt: ['great', 'solid', 'decent'] },
   { w: 'bad', alt: ['poor', 'rough'] },
-  { w: 'problem', alt: ['issue', 'bug'] },
+  { w: 'problem', alt: ['issue', 'bug (no código)'] },
   { w: 'start', alt: ['kick off', 'get started'] },
   { w: 'finish', alt: ['wrap up', 'get done'] },
-  { w: 'understand', alt: ['figure out', 'get it'] },
+  { w: 'understand', alt: ['get it', 'follow', 'see what you mean'] },
 ]
 const upgradeKey = (w: string) => `~${w}`
 const countPhrase = (text: string, w: string) => {
@@ -1377,17 +1456,28 @@ export const GRAMMAR: GrammarPoint[] = [
   { id: 'past-ed', title: 'Passado regular (-ed)', rule: 'Ação terminada: verbo + -ed (worked, studied, finished, fixed). Vale igual para todas as pessoas.', ex: [['I finished the report yesterday.', 'Eu terminei o relatório ontem.'], ['We talked for an hour.', 'A gente conversou por uma hora.'], ['She fixed the bug.', 'Ela consertou o bug.']], err: 'tempo', min: 1, max: 4.5 },
   { id: 'past-irr', title: 'Passado irregular', rule: 'Os mais usados: go → went, have → had, make → made, get → got, see → saw, say → said, take → took, find → found, write → wrote.', ex: [['I went to the gym.', 'Eu fui pra academia.'], ['He got a new job.', 'Ele conseguiu um emprego novo.'], ['We had a meeting.', 'A gente teve uma reunião.']], err: 'tempo', min: 1, max: 5 },
   { id: 'did', title: 'Pergunta e negativa no passado', rule: "Did + verbo NORMAL (sem -ed). didn't went ✗ → didn't go ✓. Did you see…? ✓", ex: [['Did you see the message?', 'Você viu a mensagem?'], ["I didn't go to class.", 'Eu não fui pra aula.'], ['What did she say?', 'O que ela disse?']], err: 'tempo', min: 1, max: 5 },
-  { id: 'cont', title: 'Agora mesmo (-ing)', rule: 'Acontecendo agora: am/is/are + verbo-ing. I\'m working on it. Não use para gostar/saber/querer (I know ✓, I\'m knowing ✗).', ex: [["I'm studying right now.", 'Tô estudando agora.'], ['What are you doing?', 'O que você tá fazendo?'], ["It's not working.", 'Não tá funcionando.']], err: 'tempo', min: 1, max: 4 },
-  { id: 'future', title: 'Futuro (going to / will)', rule: "going to = plano já decidido (I'm going to travel). will = decisão na hora ou promessa (I'll call you).", ex: [["I'm going to study tonight.", 'Vou estudar hoje à noite.'], ["I'll send it later.", 'Eu mando depois.'], ['Is it going to rain?', 'Vai chover?']], err: 'tempo', min: 1.5, max: 5 },
+  { id: 'cont', title: 'Agora mesmo (-ing)', rule: 'Acontecendo agora: am/is/are + verbo-ing. I\'m working on it. Não use para gostar/saber/querer (I know ✓, I\'m knowing ✗). Exceções com outro sentido: I\'m thinking about it (pensando), I\'m loving it (curtindo muito).', ex: [["I'm studying right now.", 'Tô estudando agora.'], ['What are you doing?', 'O que você tá fazendo?'], ["It's not working.", 'Não tá funcionando.']], err: 'tempo', min: 1, max: 4 },
+  { id: 'future', title: 'Futuro (going to / will)', rule: "going to = plano já decidido (I'm going to travel) ou previsão pelo que você vê (Look at those clouds, it's going to rain). will = decisão na hora, promessa ou opinião sobre o futuro (I'll call you · I think it'll be fine).", ex: [["I'm going to study tonight.", 'Vou estudar hoje à noite.'], ["I'll send it later.", 'Eu mando depois.'], ['Is it going to rain?', 'Vai chover?']], err: 'tempo', min: 1.5, max: 5 },
   { id: 'there', title: 'There is / there are (tem, existe)', rule: '"Tem" no sentido de existir é there is (1) / there are (vários), não have. There was / there were no passado.', ex: [['There is a bug in the code.', 'Tem um bug no código.'], ['There are two problems.', 'Tem dois problemas.'], ['Is there a bathroom here?', 'Tem banheiro aqui?']], err: 'sujeito', min: 1, max: 4.5 },
   { id: 'it', title: 'Sujeito sempre presente (it)', rule: 'Em inglês a frase sempre tem sujeito: "É importante" = It\'s important. "Tá chovendo" = It\'s raining.', ex: [["It's important.", 'É importante.'], ["It's late.", 'Tá tarde.'], ["It doesn't matter.", 'Não importa.']], err: 'sujeito', min: 1, max: 4.5 },
   { id: 'have', title: 'have / has (ter)', rule: 'I/you/we/they have · he/she/it has. Pergunta: Do you have…? Does she have…? (aí volta para have).', ex: [['She has a car.', 'Ela tem um carro.'], ['Do you have time?', 'Você tem tempo?'], ["He doesn't have a laptop.", 'Ele não tem notebook.']], err: 'concordancia', min: 1, max: 4 },
   { id: 'can', title: 'can / could', rule: "can + verbo normal = consegue/pode (I can help). could = podia, ou pedido educado (Could you…?). Negativa: can't.", ex: [['Can you help me?', 'Você pode me ajudar?'], ["I can't hear you.", 'Não tô te ouvindo.'], ['Could you send me the file?', 'Você poderia me mandar o arquivo?']], err: 'outro', min: 1, max: 4 },
   { id: 'artigos', title: 'a / an / the', rule: 'a/an = um qualquer (an antes de som de vogal). the = aquele específico. Falando em geral, sem artigo: I like coffee. Profissão leva a: I\'m a developer.', ex: [["I'm a developer.", 'Sou desenvolvedor.'], ['The meeting is at 3.', 'A reunião é às 3.'], ['I love music.', 'Eu amo música.']], err: 'artigo', min: 1, max: 5 },
-  { id: 'prep-tempo', title: 'in / on / at (tempo)', rule: 'at + hora (at 3 pm) · on + dia (on Monday, on May 5th) · in + mês, ano, período (in December, in 2025, in the morning).', ex: [['The class is on Monday.', 'A aula é na segunda.'], ['I wake up at 7.', 'Eu acordo às 7.'], ['She was born in 2001.', 'Ela nasceu em 2001.']], err: 'preposicao', min: 1, max: 5 },
-  { id: 'comp', title: 'Comparar (bigger, more…)', rule: 'Palavra curta: -er (bigger, faster). Longa: more (more important). the -est / the most para o maior. Irregulares: good → better → the best, bad → worse.', ex: [['This query is faster.', 'Essa consulta é mais rápida.'], ['Python is easier than C.', 'Python é mais fácil que C.'], ["It's the best option.", 'É a melhor opção.']], err: 'outro', min: 1.5, max: 5 },
-  { id: 'perfect', title: 'Present perfect (have done)', rule: 'have/has + particípio para algo sem hora dita ou que vem até agora: I\'ve finished. Have you ever…? Com hora dita, use o passado: I finished it yesterday.', ex: [["I've already finished.", 'Já terminei.'], ['Have you ever been to the US?', 'Você já foi pros EUA?'], ["She hasn't replied yet.", 'Ela ainda não respondeu.']], err: 'tempo', min: 2.5, max: 6 },
+  { id: 'prep-tempo', title: 'in / on / at (tempo)', rule: 'at + hora (at 3 pm) · on + dia (on Monday, on May 5th) · in + mês, ano, período (in December, in 2025, in the morning). Exceções: at night, at noon, on the weekend (americano).', ex: [['The class is on Monday.', 'A aula é na segunda.'], ['I wake up at 7.', 'Eu acordo às 7.'], ['She was born in 2001.', 'Ela nasceu em 2001.']], err: 'preposicao', min: 1, max: 5 },
+  { id: 'comp', title: 'Comparar (bigger, more…)', rule: 'Palavra curta: -er (bigger, faster). 2 sílabas terminando em -y: -ier (easy → easier, busy → busier). Longa: more (more important). the -est / the most para o maior. Irregulares: good → better → the best, bad → worse → the worst.', ex: [['This query is faster.', 'Essa consulta é mais rápida.'], ['Python is easier than C.', 'Python é mais fácil que C.'], ["It's the best option.", 'É a melhor opção.']], err: 'outro', min: 1.5, max: 5 },
+  { id: 'perfect', title: 'Present perfect (have done)', rule: 'have/has + particípio para algo sem hora dita ou que vem até agora: I\'ve finished. Have you ever…? Com hora dita, use o passado: I finished it yesterday. No inglês americano o passado com already/yet também é normal: I already finished · Did you eat yet?', ex: [["I've already finished.", 'Já terminei.'], ['Have you ever been to the US?', 'Você já foi pros EUA?'], ["She hasn't replied yet.", 'Ela ainda não respondeu.']], err: 'tempo', min: 2.5, max: 6 },
   { id: 'for-since', title: 'for / since / ago', rule: 'for + duração (for 2 years) · since + ponto de partida (since 2020) · ago = atrás (2 years ago). "Moro aqui há 2 anos" = I\'ve lived here for 2 years.', ex: [["I've worked here for two years.", 'Trabalho aqui há dois anos.'], ["I've known him since 2019.", 'Conheço ele desde 2019.'], ['I started three months ago.', 'Comecei três meses atrás.']], err: 'preposicao', min: 2, max: 6 },
+  { id: 'used-to', title: 'used to × be used to', rule: 'used to + verbo = costumava (I used to live in Recife). be/get used to + -ing = estar/ficar acostumado (I\'m used to working late).', ex: [['I used to play guitar.', 'Eu tocava violão.'], ["I'm used to waking up early.", 'Tô acostumado a acordar cedo.'], ["You'll get used to it.", 'Você vai se acostumar.']], err: 'tempo', min: 3, max: 6 },
+  { id: 'gerund-inf', title: 'Verbo + -ing ou to', rule: 'Depois de enjoy, avoid, finish, mind, keep, suggest: -ing (I enjoy coding). Depois de want, need, decide, plan, hope, agree: to (I decided to quit). stop to × stop -ing mudam o sentido.', ex: [['I avoid working on weekends.', 'Evito trabalhar no fim de semana.'], ['We decided to rewrite it.', 'Decidimos reescrever.'], ['I stopped smoking.', 'Parei de fumar.']], err: 'outro', min: 3, max: 6 },
+  { id: 'cond-1-2', title: 'If: real × imaginado', rule: 'Real/possível: If + presente, will (If it breaks, I\'ll fix it). Imaginado: If + passado, would (If I had time, I would learn Go). Com be no imaginado: If I were you…', ex: [["If you push it now, it'll break the build.", 'Se você subir agora, quebra o build.'], ['If I had more time, I would travel.', 'Se eu tivesse mais tempo, viajaria.'], ['If I were you, I would ask.', 'Se eu fosse você, perguntaria.']], err: 'tempo', min: 3.5, max: 6 },
+  { id: 'cond-3', title: 'If no passado (should have)', rule: 'O que não aconteceu: If + had + particípio, would have + particípio (If I had tested it, I would have caught the bug). Arrependimento: should have / could have + particípio.', ex: [['If I had known, I would have told you.', 'Se eu soubesse, teria te contado.'], ['I should have tested it.', 'Eu devia ter testado.'], ['You could have asked me.', 'Você podia ter me perguntado.']], err: 'tempo', min: 4, max: 6 },
+  { id: 'mixed-cond', title: 'Condicional misto', rule: 'Passado que mexe no presente: If + had + particípio, would + verbo (If I had studied CS, I would be a senior now). Presente que explica o passado: If I were…, I would have…', ex: [['If I had taken that job, I would live in Lisbon now.', 'Se eu tivesse aceitado aquele emprego, moraria em Lisboa hoje.'], ["If I weren't so shy, I would have asked.", 'Se eu não fosse tão tímido, teria perguntado.'], ['If we had fixed it last week, we would be done.', 'Se tivéssemos consertado semana passada, já teríamos terminado.']], err: 'tempo', min: 4.5, max: 6 },
+  { id: 'wish', title: 'wish / if only', rule: 'Querer o presente diferente: wish + passado (I wish I had more time). Lamentar o passado: wish + had + particípio (I wish I had said no). Reclamar de alguém: wish + would (I wish he would stop).', ex: [['I wish I spoke better English.', 'Queria falar inglês melhor.'], ['I wish I had studied more.', 'Queria ter estudado mais.'], ['If only it were Friday.', 'Se pelo menos fosse sexta.']], err: 'tempo', min: 4.5, max: 6 },
+  { id: 'passive', title: 'Voz passiva', rule: 'be + particípio quando quem fez não importa: The bug was fixed. It\'s being reviewed. Informal: get + particípio (It got deleted). Quem fez vai com by.', ex: [['The feature was released yesterday.', 'A funcionalidade foi lançada ontem.'], ['The code is being reviewed.', 'O código está sendo revisado.'], ['My file got deleted.', 'Meu arquivo foi apagado.']], err: 'tempo', min: 3.5, max: 6 },
+  { id: 'reported', title: 'Discurso indireto', rule: 'Contar o que alguém disse: o tempo volta um passo (is → was, will → would, did → had done). He said, "I\'m tired" → He said he was tired. Pergunta vira ordem normal: She asked where I lived.', ex: [['He said he would call me.', 'Ele disse que me ligaria.'], ['She told me she had finished.', 'Ela me disse que tinha terminado.'], ['They asked if I was ready.', 'Perguntaram se eu estava pronto.']], err: 'tempo', min: 4, max: 6 },
+  { id: 'modal-deduction', title: 'must / might / can\'t (dedução)', rule: 'Certeza de que sim: must (He must be tired). Talvez: might / may / could. Certeza de que não: can\'t (That can\'t be right). No passado: must have / might have / can\'t have + particípio.', ex: [['She must be in a meeting.', 'Ela deve estar numa reunião.'], ['It might be a cache issue.', 'Pode ser problema de cache.'], ["He can't have seen it.", 'Ele não pode ter visto.']], err: 'outro', min: 4, max: 6 },
+  { id: 'relative', title: 'who / which / that / whose', rule: 'who = pessoa, which = coisa, that = os dois (sem vírgula). whose = de quem. Com vírgula (informação extra) não use that: My boss, who lives in Texas, …', ex: [['The guy who fixed it left.', 'O cara que consertou saiu.'], ['The API that we use is down.', 'A API que usamos caiu.'], ["That's the dev whose code broke.", 'Esse é o dev cujo código quebrou.']], err: 'outro', min: 3.5, max: 6 },
+  { id: 'inversion', title: 'Inversão para dar ênfase', rule: 'Formal/forte: palavra negativa no começo e o verbo auxiliar vem antes do sujeito: Never have I seen… · Not only did it fail, but… · Rarely do we… · Had I known (= If I had known).', ex: [['Never have I seen such a mess.', 'Nunca vi uma bagunça dessas.'], ['Not only did it crash, but it lost data.', 'Não só travou como perdeu dados.'], ['Had I known, I would have stayed.', 'Se eu soubesse, teria ficado.']], err: 'ordem', min: 5, max: 6 },
 ]
 
 /** Quantas frases a Base tem por rodada. */
@@ -1411,7 +1501,7 @@ export function pickGrammar(level: number, errors: { d: string; t: string }[], s
     const s = stats[g.id]
     const days = s?.d ? Math.max(0, (new Date(`${today}T12:00:00`).getTime() - new Date(`${s.d}T12:00:00`).getTime()) / 86_400_000) : 10
     const miss = s && s.t ? 1 - s.ok / s.t : 0.5
-    const score = Math.min(errBy(g.err), 6) * 1.5 + miss * 3 + Math.min(days, 10) * 0.4 - (s?.d === today ? 8 : 0) - (s ? 0 : (g.min - 1) * 1.2) + next() * 2
+    const score = Math.min(errBy(g.err), 6) * 1.5 + miss * 3 + Math.min(days, 10) * 0.4 - (s?.d === today ? 8 : 0) - (s ? 0 : Math.abs(g.min - (level - 0.5)) * 1.2) + next() * 2
     return { g, score }
   })
   scored.sort((a, b) => b.score - a.score)
@@ -1456,9 +1546,22 @@ export function wordDiff(from: string, to: string): DiffTok[] {
     } else if (j < b.length && (i >= a.length || L[i][j + 1] >= L[i + 1][j])) out.push({ w: b[j++], k: 'add' })
     else out.push({ w: a[i++], k: 'del' })
   }
-  // riscado antes do verde quando um troca pelo outro
-  for (let k = 1; k < out.length; k++) if (out[k].k === 'del' && out[k - 1].k === 'add') [out[k - 1], out[k]] = [out[k], out[k - 1]]
-  return out
+  // em cada trecho trocado: riscado e logo depois o verde que entra no lugar (−work +worked −in +on)
+  const res: DiffTok[] = []
+  for (let k = 0; k < out.length; ) {
+    if (out[k].k === 'same') {
+      res.push(out[k++])
+      continue
+    }
+    const dels: DiffTok[] = []
+    const adds: DiffTok[] = []
+    while (k < out.length && out[k].k !== 'same') (out[k].k === 'del' ? dels : adds).push(out[k++])
+    for (let x = 0; x < Math.max(dels.length, adds.length); x++) {
+      if (dels[x]) res.push(dels[x])
+      if (adds[x]) res.push(adds[x])
+    }
+  }
+  return res
 }
 
 /**
@@ -1478,14 +1581,19 @@ export function fixedIt(orig: string, target: string, attempt: string): boolean 
   }
   const keep = new Set(words(target))
   const dropped = new Set(wordDiff(orig, target).filter((t) => t.k === 'del').map((t) => wkey(t.w)).filter((w) => w && !keep.has(w)))
-  return !missing.length && left.length <= 1 && !left.some((w) => dropped.has(w))
+  if (missing.length || left.length > 1 || left.some((w) => dropped.has(w))) return false
+  // a ordem também conta: repetir "Where you are going" não conserta o erro de ordem
+  const tw = words(target)
+  let k = 0
+  for (const w of words(attempt)) if (k < tw.length && w === tw[k]) k++
+  return k === tw.length
 }
 /** Vale perguntar à IA: não passou na conta local, mas está perto (outra forma certa de dizer). */
 export const fixMaybe = (target: string, attempt: string) => similarity(attempt, target) >= 0.45
 /** IA confere o conserto quando a conta local não basta. Resposta: {"ok": true|false}. */
-export function fixPrompt(wrong: string, right: string, attempt: string): string {
+export function fixPrompt(wrong: string, right: string, attempt: string, spoken = false): string {
   return `Um brasileiro aprendendo inglês americano tinha dito errado: "${wrong}". Uma forma certa é: "${right}".
-Agora ele tentou consertar dizendo: "${attempt}".
+Agora ele tentou consertar ${spoken ? 'falando (veio do ditado por voz: ignore pontuação e pequenos erros de transcrição)' : 'digitando (ignore pontuação e apóstrofo faltando)'}: "${attempt}".
 A tentativa é inglês correto e natural com o mesmo sentido, e consertou o erro? Aceite outra ordem ou outra palavra se estiver certo; recuse se o erro original continua ou se surgiu outro erro de gramática.
 Responda só JSON: {"ok": true} ou {"ok": false}`
 }

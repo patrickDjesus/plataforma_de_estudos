@@ -3,10 +3,9 @@ import { ArrowRight, Check, Flame, Lightbulb, RotateCcw, Wrench } from 'lucide-r
 import type { EnError, EnSound } from '../db/types'
 import { logEnglish, markFicha, saveFix } from '../db/english'
 import { tipoKey, tipoLabel } from '../lib/ficha'
-import { ECHO_PASS, ERR_TIPOS, fixMaybe, fixPrompt, fixedIt, similarity, wordCheck, wordDiff, type Misheard, type Verdict, type WordMark } from '../lib/english'
+import { ERR_TIPOS, fixMaybe, fixPrompt, fixedIt, similarity, wordCheck, wordDiff, type Misheard, type Verdict, type WordMark } from '../lib/english'
 import { toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { Btn } from './ui'
 import { EnBtn, ListenButton, SayIt, needAI, useSpeaker } from './EnglishKit'
 import { HowItSounds } from './EnglishSound'
 import { WordLine } from './EnglishPractice'
@@ -14,12 +13,12 @@ import { WordLine } from './EnglishPractice'
 /* Conserto relâmpago (v159): em vez de ler o toque, ele conserta falando e repete a certa. */
 
 /** Conserto certo? Conta local primeiro; perto mas diferente (outra ordem/palavra), pergunta à IA. */
-async function checkFix(orig: string, target: string, attempt: string): Promise<boolean> {
+async function checkFix(orig: string, target: string, attempt: string, spoken = false): Promise<boolean> {
   if (fixedIt(orig, target, attempt)) return true
   if (!fixMaybe(target, attempt)) return false
   try {
     const ai = await needAI()
-    const o = await ai.json<{ ok?: unknown }>(fixPrompt(orig, target, attempt), { tier: 'quick', fresh: true })
+    const o = await ai.json<{ ok?: unknown }>(fixPrompt(orig, target, attempt, spoken), { tier: 'quick', fresh: true })
     return o?.ok === true
   } catch {
     return false
@@ -127,9 +126,9 @@ function RepeatStep({ text, onPass }: { text: string; onPass: () => void }) {
       {marks && <WordLine text={text} marks={marks} className="mb-2 font-display text-[17px] font-bold" />}
       <SayIt
         submitLabel="Repeti"
-        onSubmit={(t) => {
-          const r = wordCheck(text, t)
-          if (r.score >= ECHO_PASS) {
+        onSubmit={(t, spoken) => {
+          const r = wordCheck(text, t, !spoken)
+          if (r.pass) {
             playSfx('ok')
             onPass()
           } else {
@@ -173,6 +172,9 @@ export function QuickFix({ r, onNext, nextLabel = 'Próxima' }: { r: FixResult; 
   const [fixed, setFixed] = useState(false)
   const [tries, setTries] = useState(0)
   const [shake, setShake] = useState(0)
+  // Dica em degraus (v180): 1 = o motivo, 2 = a frase certa com lacunas
+  const [hint, setHint] = useState(0)
+  const reason = r.points[0] || r.tip
   const box = useRef<HTMLDivElement>(null)
   const head = step === 'done' && fixed ? { label: 'Consertou!', color: '#0f8a63', bg: '#eafaf3' } : step === 'done' && r.verdict !== 'ok' ? { label: 'Isso!', color: '#0f8a63', bg: '#eafaf3' } : HEAD[r.verdict]
   const why = r.points.length > 0 || !!r.tip || !!r.sound || r.misheard.length > 0
@@ -189,9 +191,9 @@ export function QuickFix({ r, onNext, nextLabel = 'Próxima' }: { r: FixResult; 
     </WhyToggle>
   ) : null
 
-  const tryFix = async (t: string) => {
+  const tryFix = async (t: string, spoken = false) => {
     setBusy(true)
-    const ok = await checkFix(r.answer, r.natural, t)
+    const ok = await checkFix(r.answer, r.natural, t, spoken)
     setBusy(false)
     if (ok) {
       setFixed(true)
@@ -205,7 +207,10 @@ export function QuickFix({ r, onNext, nextLabel = 'Próxima' }: { r: FixResult; 
     playSfx('bad')
     setShake((s) => s + 1)
     if (tries >= 1) setStep('show')
-    else setTries(1)
+    else {
+      setTries(1)
+      setHint((h) => Math.max(h, 1))
+    }
   }
 
   return (
@@ -216,6 +221,16 @@ export function QuickFix({ r, onNext, nextLabel = 'Próxima' }: { r: FixResult; 
           {step === 'fix' && tries > 0 && <span className="ml-auto rounded-full bg-white/80 px-2 py-0.5 text-[11px] text-rose-600">mais 1 chance</span>}
         </div>
         {step === 'fix' && <MarkedAnswer from={r.answer} to={r.natural} />}
+        {step === 'fix' && hint > 0 && (
+          <div className="en-rise mt-3 space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3">
+            {reason && (
+              <p className="flex gap-2 text-[14px] text-slate-700">
+                <Lightbulb size={16} className="mt-0.5 shrink-0 text-amber-600" /> {reason}
+              </p>
+            )}
+            {(hint >= 2 || !reason) && <ClozeLine from={r.answer} to={r.natural} />}
+          </div>
+        )}
         {step === 'show' &&
           (changed ? (
             <DiffLine from={r.answer} to={r.natural} className="font-display text-[20px] font-bold sm:text-[22px]" />
@@ -233,20 +248,27 @@ export function QuickFix({ r, onNext, nextLabel = 'Próxima' }: { r: FixResult; 
 
       {step === 'fix' && (
         <div className="mt-3">
-          <SayIt key={tries} disabled={busy} submitLabel="Consertei" placeholder="Fale a frase consertada…" onSubmit={(t) => void tryFix(t)} />
-          <Btn variant="muted" className="mt-2" onClick={() => setStep('show')}>
-            Ver a certa
-          </Btn>
+          <SayIt key={tries} disabled={busy} submitLabel="Consertei" placeholder="Fale ou escreva a frase consertada…" onSubmit={(t, spoken) => void tryFix(t, spoken)} />
+          <div className="mt-2 flex flex-wrap gap-2">
+            {hint < (reason ? 2 : 1) && (
+              <EnBtn tone="ambar" onClick={() => setHint((h) => h + 1)} disabled={busy}>
+                <Lightbulb size={16} className="act-ic act-wiggle" /> {hint === 0 ? 'Dica' : 'Mais uma dica'}
+              </EnBtn>
+            )}
+            <EnBtn tone="cinza" onClick={() => setStep('show')}>
+              Ver a certa
+            </EnBtn>
+          </div>
         </div>
       )}
       {step === 'show' && (
         <>
-          <RepeatStep text={r.natural} onPass={() => (window.dispatchEvent(new Event('en:consertou')), setStep('done'))} />
+          <RepeatStep text={r.natural} onPass={() => setStep('done')} />
           {Why}
           <div className="mt-3">
-            <Btn variant="muted" onClick={onNext}>
+            <EnBtn tone="cinza" onClick={onNext}>
               Pular <ArrowRight size={15} />
-            </Btn>
+            </EnBtn>
           </div>
         </>
       )}
@@ -283,9 +305,9 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
   const [hint, setHint] = useState(0)
   const maxHint = 3
   const nextHint = () => setHint((h) => Math.min(maxHint, h + 1 + (h === 0 && !e?.p ? 1 : 0)))
-  const answer = async (t: string | null) => {
+  const answer = async (t: string | null, spoken = false) => {
     setBusy(true)
-    const ok = t !== null && (await checkFix(e.de, e.para, t))
+    const ok = t !== null && (await checkFix(e.de, e.para, t, spoken))
     setBusy(false)
     // 1ª tentativa errada: mais 1 chance (não conta como "de primeira" se acertar depois)
     if (!ok && t !== null && tries === 0) {
@@ -304,12 +326,13 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
     void markFicha([{ k: tipoKey(e.t), l: tipoLabel(e.t), ok: first, ex: first ? undefined : `${e.de.slice(0, 70)} → ${e.para.slice(0, 70)}` }])
     void logEnglish('erros', { seconds: secs, items: 1, correct: ok ? 1 : 0, stuck: t === null ? 1 : 0 })
     if (ok) {
-      const c = combo + 1
+      // combo só sobe de primeira e sem dica; com dica, segura o combo
+      const c = first ? combo + 1 : combo
       setCombo(c)
       setBest((b) => Math.max(b, c))
-      playSfx(c >= 2 ? 'big' : 'ok')
+      playSfx(first && c >= 2 ? 'big' : 'ok')
       const [x, y] = centerOf(box.current)
-      confetti(x, y, 18 + c * 10, ['#ff9a3c', '#ffd34d', '#6a3fd6'])
+      confetti(x, y, first ? 18 + c * 10 : 14, ['#ff9a3c', '#ffd34d', '#6a3fd6'])
     } else {
       setCombo(0)
       playSfx('bad')
@@ -364,7 +387,7 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
             </div>
           )}
           {tries > 0 && <p className="fx-shake mb-2 text-sm font-extrabold text-rose-600">Ainda não · mais 1 chance</p>}
-          <SayIt key={`${idx}-${tries}`} disabled={busy} submitLabel="Consertei" placeholder="Fale do jeito certo…" onSubmit={(t) => void answer(t)} onSkip={() => void answer(null)} />
+          <SayIt key={`${idx}-${tries}`} disabled={busy} submitLabel="Consertei" placeholder="Fale do jeito certo…" onSubmit={(t, spoken) => void answer(t, spoken)} onSkip={() => void answer(null)} />
           {hint < maxHint && (
             <EnBtn tone="ambar" className="mt-2" onClick={nextHint} disabled={busy}>
               <Lightbulb size={16} className="act-ic act-wiggle" /> {hint === 0 ? 'Dica' : hint === 1 ? 'Mais uma dica' : 'Mostrar a frase'}
@@ -376,7 +399,7 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
         <div className="en-rise">
           <div className="rounded-2xl bg-[#eafaf3] p-4">
             <div className="mb-1.5 flex items-center gap-2 text-sm font-extrabold text-[#0f8a63]">
-              <Check size={16} strokeWidth={3} /> {combo >= 2 ? `Combo ×${combo}!` : 'Consertou!'}
+              <Check size={16} strokeWidth={3} /> {tries === 0 && hint === 0 && combo >= 2 ? `Combo ×${combo}!` : 'Consertou!'}
             </div>
             <div className="flex items-center gap-2">
               <p className="flex-1 font-display text-[20px] font-bold text-ink">{e.para}</p>
@@ -412,9 +435,9 @@ export function WarmupDrill({ items, onDone }: { items: EnError[]; onDone: (r: {
                 {idx + 1 >= items.length ? 'Continuar' : 'Próxima'} <ArrowRight size={17} className="act-ic act-go" />
               </EnBtn>
             ) : (
-              <Btn variant="muted" onClick={next}>
+              <EnBtn tone="cinza" onClick={next}>
                 Pular <ArrowRight size={15} />
-              </Btn>
+              </EnBtn>
             )}
           </div>
         </div>

@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, BookOpen, Check, Lightbulb, Wand2, Clock, GraduationCap, HelpCircle, MessageCircleQuestion, Plus, RotateCcw, SkipForward, Snail, Sparkles, Volume2, VolumeX, X } from 'lucide-react'
 import { addPhrase, fichaHits, logEnglish, markDoor, markFicha, noteErrors, saveEnglishLevel, useFicha, weekEnglishErrors } from '../db/english'
-import { STATUS_LABEL, fichaGroups, lessonKey } from '../lib/ficha'
+import { STATUS_LABEL, fichaGroups, lessonKey, tipoKey, tipoLabel } from '../lib/ficha'
+import { isPresent } from '../lib/presence'
+import { DiffLine } from './EnglishFix'
 import { getKV, setKV, useKV } from '../db/kv'
 import { toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { GRAMMAR, nextLevel, type Foco, type Verdict } from '../lib/english'
-import { ETAPAS, EXTRA_MIN, LESSON_MIN, LESSON_MIN_TASKS, TEACHER_KEY, type Etapa, type Quadro, checkTask, parseTurn, splitSegs, teacherPrompt, updateNote, voiceParts, type LessonMsg, type LessonSummary, type TeacherNote, type TeacherTask } from '../lib/teacher'
+import { GRAMMAR, isJunk, nextLevel, type Foco, type Verdict } from '../lib/english'
+import { ETAPAS, EXTRA_MIN, LESSON_MIN, LESSON_MIN_TASKS, TEACHER_KEY, type Etapa, type Quadro, checkTask, parseTurn, splitSegs, teacherPrompt, updateNote, voiceParts, type LessonMsg, type LessonSummary, type TeacherNote, type TeacherTask, looksQuestion, shuffleOpts, taskHint } from '../lib/teacher'
 import { Capybara } from './Capybara'
 import { Spinner } from './Voice'
-import { Btn } from './ui'
 import { EN_COLOR, EnBtn, ListenButton, SayIt, aiMsg, needAI, useSpeaker } from './EnglishKit'
 
 /* Aula com a Mendi (v178): professora particular que conversa, explica, faz repetir e passa desafios. */
@@ -17,9 +18,43 @@ import { EN_COLOR, EnBtn, ListenButton, SayIt, aiMsg, needAI, useSpeaker } from 
 interface Shown extends LessonMsg {
   tarefa?: TeacherTask | null
   quadro?: Quadro
-  /** Resultado do desafio na bolha dele. */
-  mark?: 'ok' | 'errou' | 'duvida'
+  /** Resultado do desafio na bolha dele ("sem" = a professora não deu nota). */
+  mark?: 'ok' | 'quase' | 'errou' | 'duvida' | 'sem'
+  /** Frase certa para mostrar riscado/verde debaixo da resposta errada. */
+  fix?: string
+  /** Onde o veredito dele está nas listas (para a professora trocar depois). */
+  vi?: number
+  lvi?: number
 }
+
+/** Aula em andamento: volta depois de F5, de fechar sem querer ou de trocar de aba (v180). */
+const SAVE_KEY = 'mendonca-aula-atual'
+interface SavedLesson {
+  d: string
+  at: number
+  tema: string
+  msgs: Shown[]
+  goal: string
+  etapa: Etapa
+  active: number
+  verdicts: Verdict[]
+  levelV: Verdict[]
+  attempts: number
+  okN: number
+  limit: number
+}
+function loadSaved(): SavedLesson | null {
+  try {
+    const x = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') as SavedLesson | null
+    if (!x || x.d !== toISODate(new Date()) || !x.msgs?.length || Date.now() - x.at > 6 * 3600_000) return null
+    return x
+  } catch {
+    return null
+  }
+}
+/** Para valer o treino do dia: tentativas de verdade, acertos e tempo presente. */
+export const LESSON_MIN_OK = 2
+export const LESSON_MIN_ACTIVE = 240
 
 const TEAL = ['#14b8a6', '#0f766e'] as const
 
@@ -100,12 +135,13 @@ function Steps({ at }: { at: Etapa }) {
 }
 
 /** Antes de começar: ele escolhe o tema ou deixa a Mendi escolher pela ficha. */
-function TopicPick({ level, onGo }: { level: number; onGo: (tema: string) => void }) {
+function TopicPick({ level, onGo, saved, onResume, combinado }: { level: number; onGo: (tema: string) => void; saved: SavedLesson | null; onResume: () => void; combinado?: string }) {
   const ficha = useFicha()
   const [txt, setTxt] = useState('')
   const g = fichaGroups(ficha)
-  const need = [...g.fraco, ...g.escorregando].filter((r) => !r.k.startsWith('som:')).slice(0, 4)
-  const gram = GRAMMAR.filter((x) => x.min <= level + 0.5).slice(0, 8)
+  const need = [...g.fraco, ...g.escorregando].filter((r) => !r.k.startsWith('som:') && r.k !== 't:outro' && r.k !== 't:vocabulario').slice(0, 4)
+  // pontos do nível dele (não só os do começo da lista)
+  const gram = GRAMMAR.filter((x) => x.min <= level + 0.5 && x.max >= level - 1).slice(-8)
   const chip = (label: string, tone: 'need' | 'base', key: string) => (
     <button key={key} onClick={() => (playSfx('pop'), onGo(label))} className={`act-btn rounded-xl border-2 px-3 py-1.5 text-[13.5px] font-bold transition ${tone === 'need' ? 'border-[#fecaca] bg-[#fff5f5] text-[#b42318] hover:border-[#f87171]' : 'border-[#c9f0e8] bg-white text-[#0f766e] hover:border-[#14b8a6]'}`}>
       {label}
@@ -120,7 +156,27 @@ function TopicPick({ level, onGo }: { level: number; onGo: (tema: string) => voi
           <p className="text-[13.5px] text-muted">Teoria no quadro, checagem, prática que vai complicando e desafio final.</p>
         </div>
       </div>
-      <button onClick={() => (playSfx('whoosh'), onGo(''))} className="act-btn mt-4 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left font-display font-bold text-white" style={{ background: `linear-gradient(145deg, ${TEAL[0]}, ${TEAL[1]})`, boxShadow: `0 12px 22px -12px ${TEAL[1]}` }}>
+      {saved && (
+        <button onClick={() => (playSfx('whoosh'), onResume())} className="act-btn mt-4 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left font-display font-bold text-white" style={{ background: 'linear-gradient(145deg, #9b6bff, #6a3fd6)', boxShadow: '0 12px 22px -12px #6a3fd6' }}>
+          <RotateCcw size={20} className="act-ic act-spin shrink-0" />
+          <span className="min-w-0 flex-1 leading-tight">
+            Continuar a aula
+            <span className="block truncate text-[12px] font-semibold text-white/80">{saved.goal || saved.tema || 'de antes'}</span>
+          </span>
+          <ArrowRight size={18} className="act-ic act-go shrink-0" />
+        </button>
+      )}
+      {combinado && (
+        <button onClick={() => (playSfx('whoosh'), onGo(combinado))} className="act-btn mt-3 flex w-full items-center gap-3 rounded-2xl border-2 border-[#99e6d8] bg-[#effcf9] px-4 py-2.5 text-left font-display font-bold text-[#0f766e]">
+          <BookOpen size={18} className="shrink-0" />
+          <span className="min-w-0 flex-1 leading-tight">
+            Combinado da aula passada
+            <span className="block truncate text-[12.5px] font-semibold text-[#0f766e]/80">{combinado}</span>
+          </span>
+          <ArrowRight size={16} className="act-ic act-go shrink-0" />
+        </button>
+      )}
+      <button onClick={() => (playSfx('whoosh'), onGo(''))} className="act-btn mt-3 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left font-display font-bold text-white" style={{ background: `linear-gradient(145deg, ${TEAL[0]}, ${TEAL[1]})`, boxShadow: `0 12px 22px -12px ${TEAL[1]}` }}>
         <Wand2 size={20} className="act-ic act-wiggle shrink-0" />
         <span className="min-w-0 flex-1 leading-tight">
           A Mendi escolhe
@@ -155,7 +211,8 @@ function TopicPick({ level, onGo }: { level: number; onGo: (tema: string) => voi
 }
 
 /** Cartão do desafio dentro da conversa. */
-function TaskCard({ t, onPick, locked }: { t: TeacherTask; onPick: (opt: string) => void; locked: boolean }) {
+function TaskCard({ t, onPick, locked, onSay, seed }: { t: TeacherTask; onPick: (opt: string) => void; locked: boolean; onSay: (t: string) => void; seed: number }) {
+  const opts = useMemo(() => shuffleOpts(t.opcoes ?? [], seed), [t.opcoes, seed])
   const label = { repetir: 'Repita em voz alta', traduzir: 'Diga em inglês', completar: 'Complete', responder: 'Responda', escolher: 'Escolha a certa' }[t.tipo]
   return (
     <div className="en-rise mt-2 rounded-2xl border-2 border-[#99e6d8] bg-[#effcf9] p-3">
@@ -174,7 +231,7 @@ function TaskCard({ t, onPick, locked }: { t: TeacherTask; onPick: (opt: string)
       )}
       {(t.tipo === 'traduzir' || t.tipo === 'responder') && t.pt && (
         <div className="mt-2 rounded-xl bg-white px-3 py-2 text-[16px] font-bold text-ink">
-          <LessonText text={t.pt} onSay={() => undefined} />
+          <LessonText text={t.pt} onSay={onSay} />
         </div>
       )}
       {t.tipo === 'completar' && t.lacuna && (
@@ -191,7 +248,7 @@ function TaskCard({ t, onPick, locked }: { t: TeacherTask; onPick: (opt: string)
       )}
       {t.tipo === 'escolher' && t.opcoes && (
         <div className="mt-2 grid gap-1.5">
-          {t.opcoes.map((o) => (
+          {opts.map((o) => (
             <button key={o} disabled={locked} onClick={() => onPick(o)} className="act-btn rounded-xl border-2 border-[#c9f0e8] bg-white px-3 py-2 text-left text-[15px] font-semibold text-ink transition hover:border-[#14b8a6] disabled:opacity-50" lang="en">
               {o}
             </button>
@@ -202,10 +259,11 @@ function TaskCard({ t, onPick, locked }: { t: TeacherTask; onPick: (opt: string)
   )
 }
 
-export function EnglishLesson({ level, foco, onClose }: { level: number; foco: Foco; onClose: () => void }) {
+export function EnglishLesson({ level, foco, onClose, immersion = false }: { level: number; foco: Foco; onClose: () => void; immersion?: boolean }) {
   const sp = useSpeaker()
   const note = useKV<TeacherNote | null>(TEACHER_KEY, null)
   const ficha = useFicha()
+  const [saved] = useState(loadSaved)
   const [tema, setTema] = useState<string | null>(null)
   const [etapa, setEtapa] = useState<Etapa>('teoria')
   const etapaRef = useRef<Etapa>('teoria')
@@ -215,27 +273,50 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
   const [error, setError] = useState('')
   const [voice, setVoice] = useState(true)
   const [ask, setAsk] = useState(false)
+  const [hint, setHint] = useState(-1)
+  const [confirmEnd, setConfirmEnd] = useState(false)
   const [limit, setLimit] = useState(LESSON_MIN)
   const [phase, setPhase] = useState<'aula' | 'fechando' | 'fim'>('aula')
   const [sum, setSum] = useState<LessonSummary | null>(null)
-  const [now, setNow] = useState(Date.now())
-  const t0 = useRef(Date.now())
+  // tempo da aula = só com ele presente (mexendo, aba aberta); parado ou fora, o relógio para
+  const active = useRef(0)
+  const [, setTick] = useState(0)
   const verdicts = useRef<Verdict[]>([])
+  const levelV = useRef<Verdict[]>([])
   const streak = useRef({ ok: 0, bad: 0 })
-  const tasksDone = useRef(0)
+  const attempts = useRef(0)
+  const okN = useRef(0)
+  const sending = useRef(false)
   const list = useRef<HTMLDivElement>(null)
+  const lastEl = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const retry = useRef<(() => void) | null>(null)
   const ended = useRef(false)
-  const minutes = (now - t0.current) / 60000
+  const minutes = active.current / 60
 
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000)
+    const t = window.setInterval(() => {
+      if (tema !== null && phase === 'aula' && isPresent()) active.current += 1
+      setTick((x) => x + 1)
+    }, 1000)
     return () => window.clearInterval(t)
-  }, [])
+  }, [tema, phase])
   useEffect(() => {
-    list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' })
+    // celular: a página rola até o começo da fala nova; computador: a conversa rola por dentro
+    if (window.innerWidth < 640) lastEl.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    else list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' })
   }, [msgs.length, busy])
+
+  // Guarda a aula a cada fala: F5 ou fechar sem querer não perde nada
+  useEffect(() => {
+    if (tema === null || !msgs.length || phase === 'fim') return
+    const x: SavedLesson = { d: toISODate(new Date()), at: Date.now(), tema, msgs: msgs.slice(-40), goal, etapa, active: active.current, verdicts: verdicts.current, levelV: levelV.current, attempts: attempts.current, okN: okN.current, limit }
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(x))
+    } catch {
+      /* sem espaço: segue sem salvar */
+    }
+  }, [msgs, goal, etapa, limit, tema, phase])
 
   // Voz: lê a fala em pedaços, cada um no seu idioma (português com voz em português)
   const spRef = useRef(sp)
@@ -263,26 +344,61 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
 
   const current = [...msgs].reverse().find((m) => m.who === 'mendi')?.tarefa ?? null
   const openTask = msgs.at(-1)?.who === 'mendi' ? current : null
+  const hintOn = hint === msgs.length
 
   const finish = async (s: LessonSummary | undefined) => {
     if (ended.current) return
     ended.current = true
     setPhase('fim')
     setSum(s ?? null)
+    try {
+      localStorage.removeItem(SAVE_KEY)
+    } catch {
+      /* nada */
+    }
     const today = toISODate(new Date())
-    const seconds = Math.min(3600, (Date.now() - t0.current) / 1000)
-    const counts = tasksDone.current >= LESSON_MIN_TASKS
-    const correct = verdicts.current.filter((v) => v === 'ok' || v === 'quase').length
-    void logEnglish('aula', { seconds, items: counts ? 1 : 0, correct })
-    void markDoor('aula', verdicts.current.length ? correct / verdicts.current.length : 0.5)
-    void setKV(TEACHER_KEY, updateNote(await getKV<TeacherNote | null>(TEACHER_KEY, null), s, goal, today))
-    for (const f of s?.frases ?? []) void addPhrase({ pt: f.pt, en: f.en, source: 'aula' })
-    if (verdicts.current.length) void saveEnglishLevel(nextLevel(level, verdicts.current))
-    playSfx('big')
-    window.setTimeout(() => {
-      const [x, y] = centerOf(box.current)
-      confetti(x, y, 70, ['#14b8a6', '#ffd34d', '#ffffff', '#6a3fd6'])
-    }, 150)
+    const seconds = Math.min(3600, active.current)
+    // vale o treino do dia só com tentativas de verdade, acertos e tempo presente (v180)
+    const counts = attempts.current >= LESSON_MIN_TASKS && okN.current >= LESSON_MIN_OK && seconds >= LESSON_MIN_ACTIVE
+    void logEnglish('aula', { seconds, items: counts ? 1 : 0, correct: okN.current })
+    void markDoor('aula', verdicts.current.length ? okN.current / verdicts.current.length : 0.5)
+    // aula vazia não vira "aula dada" no caderno da professora
+    if (attempts.current >= 2) void setKV(TEACHER_KEY, updateNote(await getKV<TeacherNote | null>(TEACHER_KEY, null), s, goal, today))
+    if (attempts.current >= 2) for (const f of s?.frases ?? []) void addPhrase({ pt: f.pt, en: f.en, source: 'aula' })
+    // o nível anda só pela prática e pelo desafio final (repetir e checagem fácil não contam)
+    if (levelV.current.length >= 2) void saveEnglishLevel(nextLevel(level, levelV.current))
+    playSfx(counts ? 'big' : 'pop')
+    if (counts)
+      window.setTimeout(() => {
+        const [x, y] = centerOf(box.current)
+        confetti(x, y, 70, ['#14b8a6', '#ffd34d', '#ffffff', '#6a3fd6'])
+      }, 150)
+  }
+
+  const setVerdict = (v: Verdict, tipo: TeacherTask['tipo'] | undefined, at?: { vi?: number; lvi?: number }) => {
+    const ok = v === 'ok' || v === 'quase'
+    let vi = at?.vi
+    let lvi = at?.lvi
+    if (vi !== undefined) {
+      const was = verdicts.current[vi]
+      if ((was === 'ok' || was === 'quase') !== ok) okN.current += ok ? 1 : -1
+      verdicts.current[vi] = v
+    } else {
+      vi = verdicts.current.push(v) - 1
+      if (ok) okN.current++
+    }
+    const counts = tipo !== 'repetir' && (etapaRef.current === 'pratica' || etapaRef.current === 'desafio')
+    if (lvi !== undefined) levelV.current[lvi] = v
+    else if (counts) lvi = levelV.current.push(v) - 1
+    streak.current = v === 'errou' ? { ok: 0, bad: streak.current.bad + 1 } : { ok: streak.current.ok + 1, bad: 0 }
+    return { vi, lvi }
+  }
+  const markPoint = (t: { ponto?: string; tipoErro?: string }, ok: boolean, ex?: string) => {
+    const marks = []
+    if (t.ponto) marks.push({ k: lessonKey(t.ponto), l: t.ponto, ok, ...(ex ? { ex } : {}) })
+    // acerto também conta no tipo de erro (antes o tipo só recebia erro); o erro entra aqui uma vez só
+    if (t.tipoErro) marks.push({ k: tipoKey(t.tipoErro), l: tipoLabel(t.tipoErro), ok })
+    if (marks.length) void markFicha(marks)
   }
 
   const turn = async (history: Shown[], wrapUp = false) => {
@@ -293,28 +409,35 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
       const ai = await needAI()
       const errors = await weekEnglishErrors().catch(() => [])
       const raw = await ai.json<unknown>(
-        teacherPrompt({ level, foco, note, errors, history, goal, ficha, tema: tema || undefined, etapa: etapaRef.current, minutes: (Date.now() - t0.current) / 60000, tasksDone: tasksDone.current, wrapUp, streakOk: streak.current.ok, streakBad: streak.current.bad }),
+        teacherPrompt({ level, foco, note, errors, history, goal, ficha, tema: tema || undefined, etapa: etapaRef.current, minutes: active.current / 60, tasksDone: attempts.current, wrapUp, streakOk: streak.current.ok, streakBad: streak.current.bad, immersion }),
         { fresh: true, tier: 'default' },
       )
       const o = parseTurn(raw)
       if (!o.fala) throw new Error('vazio')
       if (o.objetivo && !goal) setGoal(o.objetivo)
+      // A professora julga a última resposta: a nota dela vale mais que a conferência automática
+      const lastMe = history.at(-1) as Shown | undefined
+      const prevTask = [...history].reverse().find((m) => m.who === 'mendi')?.tarefa
+      if (lastMe?.who === 'eu' && lastMe.task) {
+        const local = lastMe.task.local
+        const av = o.avaliacao
+        const canFlip = local === 'duvida' || (local === 'errou' && lastMe.task.tipo !== 'escolher')
+        let patch: Partial<Shown> | null = null
+        if (av && canFlip) {
+          const v: Verdict = av === 'ok' && lastMe.task.dica ? 'quase' : av
+          const at = setVerdict(v, lastMe.task.tipo, local === 'duvida' ? undefined : { vi: lastMe.vi, lvi: lastMe.lvi })
+          const fix = v === 'ok' ? undefined : o.erro?.para || lastMe.task.certo || undefined
+          patch = { mark: v, fix, ...at }
+          if (prevTask) markPoint(prevTask, v === 'ok', v === 'ok' ? undefined : `${lastMe.text.slice(0, 70)} → ${(fix ?? '').slice(0, 70)}`)
+          if (v === 'ok') void fichaHits([{ en: lastMe.task.certo || lastMe.text, ...(lastMe.task.pt ? { pt: lastMe.task.pt } : {}), s: 'aula' }])
+        } else if (local === 'duvida') patch = { mark: 'sem' }
+        if (patch) setMsgs((m) => m.map((x, i) => (i === m.length - 1 && x.who === 'eu' ? { ...x, ...patch } : x)))
+      }
       if (o.etapa) {
         etapaRef.current = o.etapa
         setEtapa(o.etapa)
       }
-      // A professora julgou a última resposta livre: conta como acerto/erro
-      const lastMe = history.at(-1)
-      if (lastMe?.who === 'eu' && lastMe.task?.local === 'duvida' && o.avaliacao) {
-        verdicts.current.push(o.avaliacao)
-        if (o.avaliacao === 'errou') streak.current = { ok: 0, bad: streak.current.bad + 1 }
-        else streak.current = { ok: streak.current.ok + 1, bad: 0 }
-        setMsgs((m) => m.map((x, i) => (i === m.length - 1 && x.who === 'eu' ? { ...x, mark: o.avaliacao === 'errou' ? 'errou' : 'ok' } : x)))
-        const pt = lastMe.task.ponto
-        if (pt) void markFicha([{ k: lessonKey(pt), l: pt, ok: o.avaliacao !== 'errou' }])
-        if (o.avaliacao === 'ok') void fichaHits([{ en: lastMe.text, s: 'aula' }])
-      }
-      if (o.erro) void noteErrors([{ ...o.erro, tipo: o.erro.tipo }])
+      if (o.erro && lastMe?.task && !isJunk(o.erro.de, o.erro.para)) void noteErrors([{ ...o.erro, tipo: o.erro.tipo, ...(lastMe.task.pt ? { pt: lastMe.task.pt } : {}) }], [], new Date(), { ficha: false })
       const msg: Shown = { who: 'mendi', text: o.fala, tarefa: o.tarefa, etapa: o.etapa ?? etapaRef.current, ...(o.quadro ? { quadro: o.quadro } : {}) }
       setMsgs((m) => [...m, msg])
       retry.current = null
@@ -327,6 +450,7 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
       setError(aiMsg(e))
     } finally {
       setBusy(false)
+      sending.current = false
     }
   }
 
@@ -336,43 +460,75 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
     if (opened.current || note === undefined || ficha === undefined || tema === null) return
     opened.current = true
     lessonNo.current = (note?.lessons ?? 0) + 1
-    void turn([])
+    if (!msgs.length) void turn([])
   }, [note, ficha, tema]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const resume = () => {
+    if (!saved) return
+    active.current = saved.active
+    verdicts.current = saved.verdicts
+    levelV.current = saved.levelV
+    attempts.current = saved.attempts
+    okN.current = saved.okN
+    etapaRef.current = saved.etapa
+    setEtapa(saved.etapa)
+    setGoal(saved.goal)
+    setLimit(saved.limit)
+    setMsgs(saved.msgs)
+    setTema(saved.tema)
+    // parou esperando a Mendi: pede a fala dela de novo
+    if (saved.msgs.at(-1)?.who === 'eu') window.setTimeout(() => void turn(saved.msgs), 50)
+  }
+
   /** Manda uma fala dele (resposta ao desafio ou pergunta). */
-  const send = (text: string, asQuestion = false) => {
-    if (busy || phase !== 'aula' || msgs.at(-1)?.who === 'eu') return
+  const send = (text: string, asQuestion = false, spoken = false) => {
+    if (sending.current || busy || phase !== 'aula' || msgs.at(-1)?.who === 'eu') return
+    sending.current = true
     speakGen.current++
     sp?.stop()
-    const t = !asQuestion ? openTask : null
+    // "como assim?" na caixa do desafio é pergunta, não resposta errada
+    const isQ = asQuestion || (!!openTask && openTask.tipo !== 'escolher' && looksQuestion(text))
+    const t = !isQ ? openTask : null
     let me: Shown = { who: 'eu', text }
     if (t) {
-      const local = checkTask(t, text)
-      me = { ...me, task: { tipo: t.tipo, certo: t.en, local, ...(t.ponto ? { ponto: t.ponto } : {}) }, mark: local }
-      tasksDone.current++
-      if (local !== 'duvida' && t.ponto) void markFicha([{ k: lessonKey(t.ponto), l: t.ponto, ok: local === 'ok', ...(local === 'errou' ? { ex: `${text.slice(0, 70)} → ${t.en.slice(0, 70)}` } : {}) }])
-      if (local === 'ok' && t.tipo !== 'repetir') void fichaHits([{ en: t.tipo === 'completar' && t.lacuna ? t.lacuna.replace(/_{2,}/, text) : text, ...(t.pt ? { pt: t.pt } : {}), s: 'aula' }])
+      let local = checkTask(t, text, !spoken)
+      const junk = !!t.en && isJunk(text, t.tipo === 'completar' && t.lacuna ? t.lacuna.replace(/_{2,}/, t.en) : t.en) && local !== 'ok'
+      if (junk) local = 'errou'
+      const certo = t.tipo === 'completar' && t.lacuna && t.en ? t.lacuna.replace(/_{2,}/, t.en) : t.en
+      me = { ...me, task: { tipo: t.tipo, certo, local, ...(t.ponto ? { ponto: t.ponto } : {}), ...(t.pt ? { pt: t.pt } : {}), ...(hintOn ? { dica: true } : {}) }, mark: local }
+      // resposta sem nada a ver (lixo, só "a") não conta como tentativa
+      if (!junk) attempts.current++
       if (local !== 'duvida') {
-        verdicts.current.push(local === 'ok' ? 'ok' : 'errou')
-        streak.current = local === 'ok' ? { ok: streak.current.ok + 1, bad: 0 } : { ok: 0, bad: streak.current.bad + 1 }
+        const v: Verdict = local === 'ok' ? (hintOn ? 'quase' : 'ok') : 'errou'
+        Object.assign(me, setVerdict(v, t.tipo), { mark: v, ...(v === 'errou' && certo ? { fix: certo } : {}) })
+        if (!junk) markPoint(t, v === 'ok', v === 'errou' ? `${text.slice(0, 70)} → ${certo.slice(0, 70)}` : undefined)
+        if (v === 'ok' && t.tipo !== 'repetir') void fichaHits([{ en: certo || text, ...(t.pt ? { pt: t.pt } : {}), s: 'aula' }])
       }
       playSfx(local === 'ok' ? 'ok' : local === 'errou' ? 'bad' : 'pop')
     } else playSfx('pop')
     const history = [...msgs, me]
     setMsgs(history)
     setAsk(false)
-    const over = (Date.now() - t0.current) / 60000 >= limit
-    void turn(history, over)
+    setHint(-1)
+    void turn(history)
   }
   const quick = (text: string) => {
-    if (busy || phase !== 'aula') return
+    if (sending.current || busy || phase !== 'aula') return
+    sending.current = true
     const history = [...msgs, { who: 'eu' as const, text }]
     setMsgs(history)
     playSfx('pop')
     void turn(history)
   }
   const endNow = () => {
-    if (busy) return
+    if (busy || sending.current) return
+    // 2 toques: o primeiro só pergunta (confirm() do navegador não abre dentro do app)
+    if (!confirmEnd) {
+      setConfirmEnd(true)
+      window.setTimeout(() => setConfirmEnd(false), 4000)
+      return
+    }
+    sending.current = true
     setPhase('fechando')
     void turn([...msgs, { who: 'eu', text: '(O aluno pediu para encerrar a aula agora.)' }], true)
   }
@@ -381,14 +537,27 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
   const lastMendi = msgs.map((m) => m.who).lastIndexOf('mendi')
   const left = Math.max(0, limit - minutes)
   const mmss = (m: number) => `${Math.floor(m)}:${String(Math.floor((m % 1) * 60)).padStart(2, '0')}`
+  const tone = (from: string, to: string) => ({ background: `linear-gradient(145deg, ${from}, ${to})`, boxShadow: `0 10px 18px -10px ${to}` })
+  const qb = 'act-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-2 font-display text-[13px] font-bold text-white disabled:opacity-60'
+
+  const valid = attempts.current >= LESSON_MIN_TASKS && okN.current >= LESSON_MIN_OK && Math.min(3600, active.current) >= LESSON_MIN_ACTIVE
+  const missing = [
+    attempts.current < LESSON_MIN_TASKS && `mais ${LESSON_MIN_TASKS - attempts.current} ${LESSON_MIN_TASKS - attempts.current === 1 ? 'desafio' : 'desafios'}`,
+    okN.current < LESSON_MIN_OK && `acertar ${LESSON_MIN_OK - okN.current} ${LESSON_MIN_OK - okN.current === 1 ? 'desafio' : 'desafios'}`,
+    active.current < LESSON_MIN_ACTIVE && `${Math.ceil((LESSON_MIN_ACTIVE - active.current) / 60)} min de aula`,
+  ]
+    .filter(Boolean)
+    .join(', ')
 
   if (tema === null)
     return (
       <TopicPick
         level={level}
+        saved={saved}
+        onResume={resume}
+        combinado={note?.next}
         onGo={(t) => {
-          t0.current = Date.now()
-          setNow(Date.now())
+          active.current = 0
           setTema(t)
         }}
       />
@@ -396,54 +565,71 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
 
   return (
     <div ref={box}>
-      {phase === 'aula' && <Steps at={etapa} />}
-      {/* Topo: professora, objetivo e tempo */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-[#e6faf6] px-3 py-1 text-[13px] font-bold text-[#0f766e]">
-          <GraduationCap size={14} className="shrink-0" /> {goal || 'Preparando a aula…'}
-        </span>
-        {lessonNo.current > 1 && <span className="rounded-full bg-[#f1f3f8] px-2.5 py-1 text-[11.5px] font-bold text-slate-500">Aula {lessonNo.current}</span>}
-        <span className={`ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-extrabold tabular-nums ${left < 2 ? 'bg-[#fff4e5] text-[#b45309]' : 'bg-[#f1f3f8] text-slate-600'}`} title="Tempo de aula">
-          <Clock size={13} /> {phase === 'aula' ? mmss(left) : 'fim'}
-        </span>
-        {sp && (
-          <button onClick={() => (setVoice((v) => !v), speakGen.current++, sp.stop())} aria-pressed={voice} className={`grid h-8 w-8 place-items-center rounded-full transition hover:scale-110 ${voice ? 'bg-[#e6faf6] text-[#0f766e]' : 'bg-[#f1f2f5] text-slate-400'}`} aria-label={voice ? 'Voz ligada' : 'Voz desligada'} title={voice ? 'Voz ligada' : 'Voz desligada'}>
-            {voice ? <Volume2 size={15} /> : <VolumeX size={15} />}
-          </button>
-        )}
+      {/* Etapas e relógio grudam no topo no celular */}
+      <div className="sticky top-[57px] z-10 -mx-4 bg-white/95 px-4 pt-2 pb-1 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+        {phase === 'aula' && <Steps at={etapa} />}
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-[#e6faf6] px-3 py-1 text-[13px] font-bold text-[#0f766e]">
+            <GraduationCap size={14} className="shrink-0" /> <span className="truncate">{goal || 'Preparando a aula…'}</span>
+          </span>
+          {lessonNo.current > 1 && <span className="rounded-full bg-[#f1f3f8] px-2.5 py-1 text-[11.5px] font-bold text-slate-500">Aula {lessonNo.current}</span>}
+          <span className={`ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-extrabold tabular-nums ${left < 2 ? 'bg-[#fff4e5] text-[#b45309]' : 'bg-[#f1f3f8] text-slate-600'}`} title="Tempo de aula (para quando você sai ou fica parado)">
+            <Clock size={13} /> {phase === 'aula' ? mmss(left) : 'fim'}
+          </span>
+          {sp && (
+            <button onClick={() => (setVoice((v) => !v), speakGen.current++, sp.stop())} aria-pressed={voice} className={`grid h-8 w-8 place-items-center rounded-full transition hover:scale-110 ${voice ? 'bg-[#e6faf6] text-[#0f766e]' : 'bg-[#f1f2f5] text-slate-400'}`} aria-label={voice ? 'Voz ligada' : 'Voz desligada'} title={voice ? 'Voz ligada' : 'Voz desligada'}>
+              {voice ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Conversa */}
-      <div ref={list} className="max-h-[56vh] min-h-[260px] space-y-3 overflow-y-auto rounded-2xl bg-[#f7fbfa] p-3 sm:p-4">
+      {/* Conversa: no celular a página rola; no computador, a caixa */}
+      <div ref={list} className="min-h-[260px] space-y-3 rounded-2xl bg-[#f7fbfa] p-3 sm:max-h-[56vh] sm:overflow-y-auto sm:p-4">
         {shownMsgs.map((m, i) =>
           m.who === 'mendi' ? (
-            <div key={i} className="en-rise flex items-end gap-2">
-              <span className="shrink-0">
-                <Capybara pose="estudando" size={44} />
-              </span>
-              <div className="max-w-[86%] min-w-0">
-                <div className="rounded-2xl rounded-bl-md border border-line bg-white px-3.5 py-2.5 text-[15px] leading-relaxed shadow-[0_6px_14px_-12px_rgba(16,24,40,.5)]">
-                  <LessonText text={m.text} onSay={sayEn} />
+            <div key={i} ref={i === shownMsgs.length - 1 ? lastEl : undefined} className="en-rise scroll-mt-48">
+              <div className="flex items-end gap-2">
+                <span className="shrink-0">
+                  <Capybara pose="estudando" size={44} />
+                </span>
+                <div className="max-w-[86%] min-w-0">
+                  <div className="rounded-2xl rounded-bl-md border border-line bg-white px-3.5 py-2.5 text-[15px] leading-relaxed shadow-[0_6px_14px_-12px_rgba(16,24,40,.5)]">
+                    <LessonText text={m.text} onSay={sayEn} />
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5 px-1">
+                    <button onClick={() => void speakAll(m.text)} className="grid h-7 w-7 place-items-center rounded-full bg-[#e6faf6] text-[#0f766e] transition hover:scale-110" aria-label="Ouvir de novo" title="Ouvir de novo">
+                      <Volume2 size={14} />
+                    </button>
+                  </div>
                 </div>
-                <div className="mt-1 flex items-center gap-1.5 px-1">
-                  <button onClick={() => void speakAll(m.text)} className="grid h-7 w-7 place-items-center rounded-full bg-[#e6faf6] text-[#0f766e] transition hover:scale-110" aria-label="Ouvir de novo" title="Ouvir de novo">
-                    <Volume2 size={14} />
-                  </button>
-                </div>
-                {m.quadro && <QuadroCard q={m.quadro} />}
-                {m.tarefa && <TaskCard t={m.tarefa} locked={busy || msgs.indexOf(m) !== lastMendi || msgs.at(-1)?.who === 'eu'} onPick={(o) => send(o)} />}
               </div>
+              {m.quadro && <QuadroCard q={m.quadro} />}
+              {m.tarefa && (
+                <div className="sm:ml-[52px]">
+                  <TaskCard t={m.tarefa} seed={i + 1} onSay={sayEn} locked={busy || msgs.indexOf(m) !== lastMendi || msgs.at(-1)?.who === 'eu'} onPick={(o) => send(o)} />
+                </div>
+              )}
             </div>
           ) : (
-            <div key={i} className="en-rise flex items-center justify-end gap-2">
-              {m.mark && (
-                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-white ${m.mark === 'ok' ? 'bg-[#16a34a]' : m.mark === 'errou' ? 'bg-[#e11d48]' : 'bg-slate-300'}`} title={m.mark === 'ok' ? 'Certo' : m.mark === 'errou' ? 'Errado' : 'A Mendi confere'}>
-                  {m.mark === 'ok' ? <Check size={14} strokeWidth={3.5} /> : m.mark === 'errou' ? <X size={14} strokeWidth={3.5} /> : <span className="text-[11px] font-extrabold">?</span>}
-                </span>
-              )}
-              <div className="max-w-[82%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-[15px] leading-snug text-white shadow-[0_8px_16px_-12px_#0f766e]" style={{ background: `linear-gradient(145deg, ${TEAL[0]}, ${TEAL[1]})` }}>
-                {m.text}
+            <div key={i} ref={i === shownMsgs.length - 1 ? lastEl : undefined} className="en-rise scroll-mt-48">
+              <div className="flex items-center justify-end gap-2">
+                {m.mark && m.mark !== 'duvida' && (
+                  <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-white ${m.mark === 'ok' ? 'bg-[#16a34a]' : m.mark === 'quase' ? 'bg-[#f59e0b]' : m.mark === 'errou' ? 'bg-[#e11d48]' : 'bg-slate-300'}`} title={m.mark === 'ok' ? 'Certo' : m.mark === 'quase' ? 'Quase' : m.mark === 'errou' ? 'Errado' : 'Sem nota'}>
+                    {m.mark === 'ok' ? <Check size={14} strokeWidth={3.5} /> : m.mark === 'quase' ? <span className="text-[13px] font-extrabold">~</span> : m.mark === 'errou' ? <X size={14} strokeWidth={3.5} /> : <span className="text-[13px] font-extrabold">–</span>}
+                  </span>
+                )}
+                {m.mark === 'duvida' && busy && i === shownMsgs.length - 1 && <span className="text-[11px] font-bold text-slate-400">a Mendi confere…</span>}
+                <div className="max-w-[82%] rounded-2xl rounded-br-md px-3.5 py-2.5 text-[15px] leading-snug text-white shadow-[0_8px_16px_-12px_#0f766e]" style={{ background: `linear-gradient(145deg, ${TEAL[0]}, ${TEAL[1]})` }}>
+                  {m.text}
+                </div>
               </div>
+              {m.fix && (m.mark === 'errou' || m.mark === 'quase') && (
+                <div className={`en-rise mt-1.5 ml-auto flex max-w-[92%] items-center gap-2 rounded-2xl px-3 py-2 ${m.mark === 'errou' ? 'bg-[#fff1f3]' : 'bg-[#fff7e6]'}`}>
+                  <DiffLine from={m.text} to={m.fix} className="min-w-0 flex-1 text-[15px] font-bold" />
+                  <ListenButton text={m.fix} small />
+                </div>
+              )}
             </div>
           ),
         )}
@@ -464,9 +650,23 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
       {error && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <p className="text-sm font-semibold text-rose-700">{error}</p>
-          <Btn variant="muted" onClick={() => retry.current?.()}>
+          <EnBtn tone="cinza" onClick={() => retry.current?.()}>
             <RotateCcw size={15} /> Tentar de novo
-          </Btn>
+          </EnBtn>
+        </div>
+      )}
+
+      {/* Acabou o tempo: ele escolhe (antes a próxima resposta fechava a aula mesmo errada) */}
+      {phase === 'aula' && left <= 0 && !busy && msgs.length > 0 && (
+        <div className="en-rise mt-3 flex flex-wrap items-center gap-2 rounded-2xl border-2 border-[#fde2b5] bg-[#fff7e6] p-3">
+          <Clock size={18} className="shrink-0 text-[#b45309]" />
+          <span className="min-w-0 flex-1 text-[14px] font-bold text-[#8a4b08]">Deu o tempo da aula.</span>
+          <button onClick={() => setLimit((l) => Math.max(l, minutes) + EXTRA_MIN)} className={qb} style={tone(TEAL[0], TEAL[1])}>
+            <Plus size={15} className="act-ic act-plus" /> Mais {EXTRA_MIN} min
+          </button>
+          <button onClick={() => (setConfirmEnd(true), endNow())} className={qb} style={tone('#ffb547', '#e8930b')}>
+            <Check size={15} strokeWidth={3} className="act-ic act-wiggle" /> Fechar a aula
+          </button>
         </div>
       )}
 
@@ -474,43 +674,51 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
       {phase === 'aula' && msgs.length > 0 && (
         <div className="mt-3">
           {openTask && openTask.tipo !== 'escolher' && !ask ? (
-            <SayIt key={`t${msgs.length}`} disabled={busy} onSubmit={(t) => send(t)} submitLabel="Responder" placeholder={openTask.tipo === 'completar' ? 'A palavra que falta…' : 'Fale ou escreva em inglês…'} />
+            <SayIt key={`t${msgs.length}`} disabled={busy} onSubmit={(t, spoken) => send(t, false, spoken)} submitLabel="Responder" placeholder={openTask.tipo === 'completar' ? 'A palavra que falta…' : 'Fale ou escreva em inglês…'} />
           ) : !openTask || ask ? (
             <SayIt key={`q${msgs.length}`} disabled={busy} lang="pt-BR" onSubmit={(t) => send(t, true)} submitLabel="Mandar" placeholder="Pergunte ou responda (pode ser em português)…" />
           ) : null}
+          {hintOn && openTask?.en && (
+            <div className="en-rise mt-2 flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2">
+              <Lightbulb size={16} className="shrink-0 text-amber-600" />
+              <span className="font-display text-[17px] font-bold tracking-wide text-amber-900" lang="en">
+                {taskHint(openTask.tipo === 'completar' ? openTask.en : openTask.en)}
+              </span>
+            </div>
+          )}
           <div className="mt-2 flex flex-wrap gap-2">
             {!openTask && (
-              <button onClick={() => quick('Entendi, pode seguir.')} disabled={busy} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-2 font-display text-[13px] font-bold text-white disabled:opacity-60" style={{ background: 'linear-gradient(145deg, #22c55e, #15803d)', boxShadow: '0 10px 18px -10px #15803d' }}>
+              <button onClick={() => quick('Entendi, pode seguir.')} disabled={busy} className={qb} style={tone('#22c55e', '#15803d')}>
                 <Check size={15} strokeWidth={3} className="act-ic act-wiggle" /> Entendi, pode seguir
               </button>
             )}
-            <button onClick={() => quick('Não entendi. Explica de outro jeito, mais simples?')} disabled={busy} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-2 font-display text-[13px] font-bold text-white disabled:opacity-60" style={{ background: 'linear-gradient(145deg, #ffb547, #e8930b)', boxShadow: '0 10px 18px -10px #e8930b' }}>
+            <button onClick={() => quick('Não entendi. Explica de outro jeito, mais simples?')} disabled={busy} className={qb} style={tone('#ffb547', '#e8930b')}>
               <HelpCircle size={15} className="act-ic act-wiggle" /> Não entendi
             </button>
+            {openTask?.en && (openTask.tipo === 'traduzir' || openTask.tipo === 'completar') && !hintOn && (
+              <button onClick={() => (playSfx('pop'), setHint(msgs.length))} disabled={busy} className={qb} style={tone('#fcd34d', '#d97706')}>
+                <Lightbulb size={15} className="act-ic act-wiggle" /> Dica
+              </button>
+            )}
             {openTask && (
-              <button onClick={() => setAsk((v) => !v)} disabled={busy} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-2 font-display text-[13px] font-bold text-white disabled:opacity-60" style={{ background: 'linear-gradient(145deg, #9b6bff, #6a3fd6)', boxShadow: '0 10px 18px -10px #6a3fd6' }}>
+              <button onClick={() => setAsk((v) => !v)} disabled={busy} className={qb} style={tone('#9b6bff', '#6a3fd6')}>
                 <MessageCircleQuestion size={15} className="act-ic act-wiggle" /> {ask ? 'Voltar ao desafio' : 'Perguntar'}
               </button>
             )}
             {openTask?.tipo === 'repetir' && (
-              <button onClick={() => spRef.current?.speak(openTask.en, { slow: true }).catch(() => undefined)} className="act-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-2 font-display text-[13px] font-bold text-white" style={{ background: `linear-gradient(145deg, ${TEAL[0]}, ${TEAL[1]})`, boxShadow: `0 10px 18px -10px ${TEAL[1]}` }}>
+              <button onClick={() => spRef.current?.speak(openTask.en, { slow: true }).catch(() => undefined)} className={qb} style={tone(TEAL[0], TEAL[1])}>
                 <Snail size={15} className="act-ic act-wiggle" /> Devagar
               </button>
             )}
             {openTask && (
-              <Btn variant="muted" onClick={() => quick('Pula esse, me dá outro desafio.')} disabled={busy}>
-                <SkipForward size={15} /> Pular
-              </Btn>
-            )}
-            {left <= 0 && (
-              <Btn variant="muted" onClick={() => setLimit((l) => l + EXTRA_MIN)} disabled={busy}>
-                <Plus size={15} /> Mais {EXTRA_MIN} min
-              </Btn>
+              <button onClick={() => quick('Pula esse, me dá outro desafio.')} disabled={busy} className={qb} style={tone('#94a3b8', '#5b6478')}>
+                <SkipForward size={15} className="act-ic act-go" /> Pular
+              </button>
             )}
             {msgs.length >= 3 && (
-              <Btn variant="muted" onClick={endNow} disabled={busy}>
-                <Check size={15} strokeWidth={3} /> Encerrar aula
-              </Btn>
+              <button onClick={endNow} disabled={busy} className={qb} style={confirmEnd ? tone('#fb7185', '#e11d48') : tone('#94a3b8', '#5b6478')}>
+                <Check size={15} strokeWidth={3} /> {confirmEnd ? 'Toque de novo para encerrar' : 'Encerrar aula'}
+              </button>
             )}
           </div>
         </div>
@@ -525,12 +733,12 @@ export function EnglishLesson({ level, foco, onClose }: { level: number; foco: F
       {phase === 'fim' && (
         <div className="en-rise mt-5 rounded-[22px] border-2 border-[#99e6d8] bg-white p-4 sm:p-5">
           <div className="flex items-center gap-3">
-            <Capybara pose="comemorando" size={72} />
+            <Capybara pose={valid ? 'comemorando' : 'acenando'} size={72} />
             <div className="min-w-0">
-              <div className="font-display text-xl font-extrabold">Aula concluída!</div>
+              <div className="font-display text-xl font-extrabold">{attempts.current >= 2 ? 'Aula concluída!' : 'Aula encerrada'}</div>
               <p className="text-sm text-muted">
-                {tasksDone.current} {tasksDone.current === 1 ? 'desafio' : 'desafios'} · {Math.max(1, Math.round(minutes))} min
-                {tasksDone.current >= LESSON_MIN_TASKS ? ' · valeu o treino do dia' : ` · faltaram ${LESSON_MIN_TASKS - tasksDone.current} desafios para valer o treino`}
+                {attempts.current} {attempts.current === 1 ? 'desafio' : 'desafios'} · {okN.current} {okN.current === 1 ? 'certo' : 'certos'} · {Math.max(1, Math.round(minutes))} min
+                {valid ? ' · valeu o treino do dia' : ` · para valer o treino: ${missing}`}
               </p>
             </div>
           </div>
@@ -619,6 +827,7 @@ export function FichaCard({ onLesson }: { onLesson?: () => void }) {
   const ficha = useFicha()
   const g = fichaGroups(ficha)
   const cols = (['fraco', 'escorregando', 'fixando', 'firme', 'novo'] as const).filter((k) => g[k].length)
+  const [open, setOpen] = useState<string | null>(null)
   return (
     <div className="rounded-[22px] border border-line bg-white p-5">
       <div className="flex items-center gap-2">
@@ -642,10 +851,12 @@ export function FichaCard({ onLesson }: { onLesson?: () => void }) {
               </div>
               <ul className="mt-1.5 space-y-1">
                 {g[k].slice(0, 5).map((r) => (
-                  <li key={r.k} className="flex items-center gap-2 text-[13.5px]">
-                    <span className="min-w-0 flex-1 truncate font-semibold text-slate-700" title={r.ex?.join('\n')}>
+                  <li key={r.k} className="text-[13.5px]">
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setOpen((o) => (o === r.k ? null : r.k))} disabled={!r.ex?.length} className="min-w-0 flex-1 truncate text-left font-semibold text-slate-700 enabled:hover:underline" aria-expanded={open === r.k}>
                       {r.l}
-                    </span>
+                      {!!r.ex?.length && <span className="ml-1 text-[11px] font-bold text-slate-400">{open === r.k ? '▴' : '▾'}</span>}
+                    </button>
                     <span className="flex shrink-0 gap-0.5" aria-label={`${r.ok} de ${r.n}`}>
                       {r.h
                         .slice(-6)
@@ -655,6 +866,14 @@ export function FichaCard({ onLesson }: { onLesson?: () => void }) {
                         ))}
                     </span>
                     <span className="w-9 shrink-0 text-right text-[12px] font-bold text-slate-500 tabular-nums">{Math.round(r.rate * 100)}%</span>
+                  </div>
+                  {open === r.k && (
+                    <ul className="en-rise mt-1 mb-1.5 space-y-0.5 rounded-xl bg-white/70 px-2.5 py-1.5 text-[12.5px] text-slate-600">
+                      {r.ex!.map((x) => (
+                        <li key={x}>{x}</li>
+                      ))}
+                    </ul>
+                  )}
                   </li>
                 ))}
               </ul>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checkTask, parseTurn, splitSegs, teacherPrompt, updateNote, voiceParts } from './teacher'
+import { checkTask, langOf, looksQuestion, parseTurn, shuffleOpts, splitSegs, taskHint, teacherPrompt, updateNote, voiceParts } from './teacher'
+import { statusOf } from './ficha'
 import { englishDone } from './english'
 
 describe('aula com a Mendi', () => {
@@ -73,5 +74,35 @@ describe('ficha do aluno', async () => {
     const t = parseTurn({ fala: 'x', etapa: 'teoria', quadro: { titulo: 'A ou AN', regra: ['Depende do som'], exemplos: [{ en: 'an hour', pt: 'uma hora' }] } })
     expect(t.quadro?.exemplos[0].en).toBe('an hour')
     expect(t.etapa).toBe('teoria')
+  })
+})
+
+describe('correções dos testadores (v180)', () => {
+  it('voz: português entre « » e inglês solto', () => {
+    expect(langOf('isso é uma frase em português', true)).toBe('pt')
+    expect(langOf('I have a dog', true)).toBe('en')
+    expect(langOf('What do you do on the weekend', false)).toBe('en')
+    expect(langOf('Muito bem, Patrick!', false)).toBe('pt')
+  })
+  it('pergunta em português na caixa do desafio', () => {
+    expect(looksQuestion('como assim?')).toBe(true)
+    expect(looksQuestion('não entendi')).toBe(true)
+    expect(looksQuestion('I am an engineer')).toBe(false)
+    expect(looksQuestion('Do you like coffee?')).toBe(false)
+  })
+  it('dica e opções embaralhadas', () => {
+    expect(taskHint("I've got an idea.")).toBe('I___ g__ a_ i___.')
+    const xs = ['a', 'b', 'c', 'd']
+    const out = shuffleOpts(xs, 7)
+    expect([...out].sort()).toEqual(xs)
+    expect(shuffleOpts(xs, 7)).toEqual(out)
+  })
+  it('conferência local não reprova sinônimo, só manda para a professora', () => {
+    expect(checkTask({ tipo: 'traduzir', pedido: '', pt: 'Claro', en: 'Of course', aceitas: [] }, 'Sure')).toBe('duvida')
+    expect(checkTask({ tipo: 'repetir', pedido: '', en: 'I have three tickets', aceitas: [] }, 'I have tree tickets')).toBe('errou')
+  })
+  it('1 erro só não vira "precisa de aula"', () => {
+    expect(statusOf({ l: 'x', ok: 0, err: 1, h: 'x', d: '2026-12-25' })).toBe('novo')
+    expect(statusOf({ l: 'x', ok: 0, err: 2, h: 'xx', d: '2026-12-25' })).toBe('fraco')
   })
 })

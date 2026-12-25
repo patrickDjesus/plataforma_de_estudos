@@ -8,7 +8,7 @@ import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { SCENE_TURNS, cefrIndex, chapterPrompt, chapterStatus, countWords, parseMisheard, parseSound, pullLevel, retellPrompt, sceneFeedbackPrompt, sceneTurnPrompt, scenesFor, seriesFor, storyPrompt, storyTheme, type Foco, type Misheard, type Scene, type Turn } from '../lib/english'
 import { Capybara } from './Capybara'
 import { Spinner } from './Voice'
-import { Btn, Ring } from './ui'
+import { Ring } from './ui'
 import { EN_COLOR, EnBtn, ListenButton, SayIt, aiMsg, needAI, useSpeaker } from './EnglishKit'
 import { SceneFace } from './EnglishPeople'
 import { MisheardList, SaidLike, rememberSound } from './EnglishSound'
@@ -315,9 +315,9 @@ export function RolePlay({ scene, level, onClose, onOther }: { scene: Scene; lev
       {error && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <p className="text-sm font-semibold text-rose-700">{error}</p>
-          <Btn variant="muted" onClick={() => (pending.current ? void ask(pending.current.history, pending.current.last) : endNow())}>
+          <EnBtn tone="cinza" onClick={() => (pending.current ? void ask(pending.current.history, pending.current.last) : endNow())}>
             <RotateCcw size={15} /> Tentar de novo
-          </Btn>
+          </EnBtn>
         </div>
       )}
 
@@ -333,14 +333,14 @@ export function RolePlay({ scene, level, onClose, onOther }: { scene: Scene; lev
           <SayIt key={mine} disabled={busy} onSubmit={reply} submitLabel="Responder" placeholder="Answer in English…" />
           <div className="mt-2 flex flex-wrap gap-2">
             {hint && !showHint && (
-              <Btn variant="muted" onClick={() => setShowHint(true)} disabled={busy}>
+              <EnBtn tone="cinza" onClick={() => setShowHint(true)} disabled={busy}>
                 <Lightbulb size={15} /> Dica
-              </Btn>
+              </EnBtn>
             )}
             {mine >= 2 && (
-              <Btn variant="muted" onClick={endNow} disabled={busy}>
+              <EnBtn tone="cinza" onClick={endNow} disabled={busy}>
                 <Check size={15} strokeWidth={3} /> Terminar
-              </Btn>
+              </EnBtn>
             )}
           </div>
         </div>
@@ -358,9 +358,9 @@ export function RolePlay({ scene, level, onClose, onOther }: { scene: Scene; lev
             <EnBtn big onClick={onOther}>
               <Shuffle size={18} className="act-ic act-spin" /> Outra cena
             </EnBtn>
-            <Btn variant="muted" onClick={onClose}>
+            <EnBtn tone="cinza" onClick={onClose}>
               Fechar
-            </Btn>
+            </EnBtn>
           </div>
         </div>
       )}
@@ -450,7 +450,7 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
       setStep('nota')
       void logEnglish('reconto', { seconds: readSecs.current + s.seconds, items: 1, words: countWords(s.text), speakSeconds: s.typed ? 0 : s.seconds, stuck: s.stuck })
       void noteErrors(f.erros, f.misheard)
-      void noteWords(s.text)
+      void noteWords(s.text, f.corrigido)
       void markDoor('reconto', (f.nota ?? 5) / 10)
       if (story.cap) void saveChapter(series.id, { n: story.cap, d: today, titulo: story.titulo, resumo: story.resumo || story.titulo, nota: f.nota ?? undefined })
       for (const p of f.frases) {
@@ -477,9 +477,9 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
           <RotateCcw size={16} className="act-ic act-spin" /> Tentar de novo
         </EnBtn>
         {serie && (
-          <Btn variant="muted" className="ml-2" onClick={avulsa}>
+          <EnBtn tone="cinza" className="ml-2" onClick={avulsa}>
             Outra história
-          </Btn>
+          </EnBtn>
         )}
       </div>
     )
@@ -561,9 +561,9 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
                   <RotateCcw size={16} className="act-ic act-spin" /> Tentar de novo
                 </EnBtn>
               )}
-              <Btn variant="muted" onClick={() => setSpoken(null)}>
+              <EnBtn tone="cinza" onClick={() => setSpoken(null)}>
                 Falar de novo
-              </Btn>
+              </EnBtn>
             </div>
           </div>
         ))}
@@ -585,13 +585,13 @@ export function RetellDrill({ level, foco, onClose }: { level: number; foco: Foc
               <Shuffle size={18} className="act-ic act-spin" /> Outra história
             </EnBtn>
             {!peek && (
-              <Btn variant="muted" onClick={() => setPeek(true)}>
+              <EnBtn tone="cinza" onClick={() => setPeek(true)}>
                 <Eye size={16} /> Ver a história
-              </Btn>
+              </EnBtn>
             )}
-            <Btn variant="muted" onClick={onClose}>
+            <EnBtn tone="cinza" onClick={onClose}>
               Fechar
-            </Btn>
+            </EnBtn>
           </div>
         </div>
       )}

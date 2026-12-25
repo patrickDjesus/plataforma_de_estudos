@@ -7,7 +7,6 @@ import { centerOf, confetti, playSfx } from '../lib/sfx'
 import { ECHO_PASS, LISTEN_VOICES, NATIVE_RATE, VOICE_NAME, guessSound, listenPrompt, pickThemes, rankSounds, wordCheck, type Foco, type Misheard, type SoundItem, type SoundStat, type Verdict, type WordMark } from '../lib/english'
 import { Capybara } from './Capybara'
 import { Spinner } from './Voice'
-import { Btn } from './ui'
 import { EN_COLOR, EnBtn, ListenButton, MicBars, aiMsg, needAI, useSpeaker } from './EnglishKit'
 import { HowItSounds } from './EnglishSound'
 import { Dots, SFX, readItems, workFor, type TItem } from './EnglishDrills'
@@ -168,9 +167,9 @@ export function DoneScreen({ ok, total, label, onAgain, onClose, box }: { ok: nu
         <EnBtn big onClick={onAgain}>
           <RotateCcw size={18} className="act-ic act-spin" /> De novo
         </EnBtn>
-        <Btn variant="muted" onClick={onClose}>
+        <EnBtn tone="cinza" onClick={onClose}>
           Fechar
-        </Btn>
+        </EnBtn>
       </div>
     </div>
   )
@@ -299,9 +298,9 @@ export function EchoDrill({ level, foco, onClose }: { level: number; foco: Foco;
             <div className="flex items-center gap-3">
               <MicBars on />
               <span className="min-w-0 flex-1 truncate text-[15px] text-slate-600">{rec.live || '…'}</span>
-              <Btn variant="muted" onClick={rec.stop}>
+              <EnBtn tone="cinza" onClick={rec.stop}>
                 <Square size={13} fill="currentColor" /> Pronto
-              </Btn>
+              </EnBtn>
             </div>
           </div>
         ) : (
@@ -317,14 +316,14 @@ export function EchoDrill({ level, foco, onClose }: { level: number; foco: Foco;
               </EnBtn>
             )}
             {passed && res!.score < 1 && tries < 3 && (
-              <Btn variant="muted" onClick={record}>
+              <EnBtn tone="cinza" onClick={record}>
                 <Mic size={15} /> De novo
-              </Btn>
+              </EnBtn>
             )}
             {!tries && (
-              <Btn variant="muted" onClick={() => next()}>
+              <EnBtn tone="cinza" onClick={() => next()}>
                 Pular
-              </Btn>
+              </EnBtn>
             )}
           </div>
         )}
@@ -390,6 +389,7 @@ export function SoundsDrill({ sound, onClose, onOther }: { sound: SoundItem; onC
   const [ri, setRi] = useState(0)
   const [pick, setPick] = useState<number | null>(null)
   const [heardOk, setHeardOk] = useState(0)
+  const seq = useRef<boolean[]>([])
   const [si, setSi] = useState(0)
   const [sres, setSres] = useState<{ score: number; marks: WordMark[]; heard: string } | null>(null)
   const [stries, setStries] = useState(0)
@@ -414,10 +414,11 @@ export function SoundsDrill({ sound, onClose, onOther }: { sound: SoundItem; onC
     setStep('fim')
     const n = (canHear ? rounds.length : 0) + (mic ? sayList.length : 0)
     const ok = (canHear ? heardOk : 0) + (mic ? saidOk : 0)
-    void saveSoundStat(sound.id, n, ok)
+    void saveSoundStat(sound.id, n, ok, new Date(), seq.current.length ? seq.current : undefined)
     void markDoor('sons', n ? ok / n : 0)
     void logEnglish('sons', { seconds: Math.min(900, (Date.now() - t0.current) / 1000), items: n, correct: ok })
-    if (misses.current.length) void noteErrors([], misses.current.slice(0, 3))
+    // o som já foi contado acima: os erros entram na lista, não de novo na ficha
+    if (misses.current.length) void noteErrors([], misses.current.slice(0, 3), new Date(), { ficha: false })
     playSfx('big')
     window.setTimeout(() => {
       const [x, y] = centerOf(box.current)
@@ -431,6 +432,7 @@ export function SoundsDrill({ sound, onClose, onOther }: { sound: SoundItem; onC
     setRi(0)
     setPick(null)
     setHeardOk(0)
+    seq.current = []
     setSi(0)
     setSres(null)
     setStries(0)
@@ -444,6 +446,7 @@ export function SoundsDrill({ sound, onClose, onOther }: { sound: SoundItem; onC
     setPick(i)
     const right = round.kind === 'par' ? i === round.which : i === round.answer
     if (right) setHeardOk((n) => n + 1)
+    seq.current.push(right)
     playSfx(right ? 'ok' : 'bad')
   }
   const nextRound = () => {
@@ -459,6 +462,7 @@ export function SoundsDrill({ sound, onClose, onOther }: { sound: SoundItem; onC
       const r = wordCheck(target, heard)
       setSres({ ...r, heard })
       const first = stries === 0
+      if (first) seq.current.push(r.pass)
       setStries((t) => t + 1)
       if (r.score >= ECHO_PASS) {
         setSaidOk((n) => n + 1)
@@ -508,9 +512,9 @@ export function SoundsDrill({ sound, onClose, onOther }: { sound: SoundItem; onC
           <EnBtn big onClick={() => (canHear ? setStep('ouvir') : toSpeak())}>
             Começar <ArrowRight size={18} className="act-ic act-go" />
           </EnBtn>
-          <Btn variant="muted" onClick={onOther}>
+          <EnBtn tone="cinza" onClick={onOther}>
             Outro som
-          </Btn>
+          </EnBtn>
         </div>
       </div>
     )
@@ -591,9 +595,9 @@ export function SoundsDrill({ sound, onClose, onOther }: { sound: SoundItem; onC
             <div className="flex w-full items-center gap-3 rounded-2xl border border-line bg-white p-3">
               <MicBars on />
               <span className="min-w-0 flex-1 truncate text-[15px] text-slate-600">{rec.live || '…'}</span>
-              <Btn variant="muted" onClick={rec.stop}>
+              <EnBtn tone="cinza" onClick={rec.stop}>
                 <Square size={13} fill="currentColor" /> Pronto
-              </Btn>
+              </EnBtn>
             </div>
           ) : (
             <>
@@ -654,12 +658,12 @@ export function SoundsDrill({ sound, onClose, onOther }: { sound: SoundItem; onC
           <EnBtn big onClick={restart}>
             <RotateCcw size={18} className="act-ic act-spin" /> De novo
           </EnBtn>
-          <Btn variant="muted" onClick={onOther}>
+          <EnBtn tone="cinza" onClick={onOther}>
             Outro som
-          </Btn>
-          <Btn variant="muted" onClick={onClose}>
+          </EnBtn>
+          <EnBtn tone="cinza" onClick={onClose}>
             Fechar
-          </Btn>
+          </EnBtn>
         </div>
       </div>
     </div>
@@ -745,8 +749,8 @@ export function ListenDrill({ level, foco, onClose }: { level: number; foco: Foc
 
   const check = (gaveUp = false) => {
     if (!it) return
-    const r = gaveUp ? wordCheck(it.en, '') : wordCheck(it.en, text)
-    const v: Verdict = gaveUp ? 'travou' : r.score >= 0.9 ? 'ok' : r.score >= 0.6 ? 'quase' : 'errou'
+    const r = gaveUp ? wordCheck(it.en, '') : wordCheck(it.en, text, true)
+    const v: Verdict = gaveUp ? 'travou' : r.pass ? 'ok' : r.score >= 0.6 ? 'quase' : 'errou'
     setRes({ ...r, v })
     playSfx(SFX[v])
     void logEnglish('escuta', { seconds: Math.min(180, (Date.now() - t0.current) / 1000), items: 1, correct: v === 'ok' ? 1 : 0, stuck: gaveUp ? 1 : 0 })
@@ -759,9 +763,11 @@ export function ListenDrill({ level, foco, onClose }: { level: number; foco: Foc
     setText('')
     t0.current = Date.now()
     if (idx + 1 >= items.length) {
-      void markDoor('escuta', vs.filter((x) => x === 'ok').length / items.length)
-      playSfx('big')
-      window.setTimeout(() => {
+      const share = vs.filter((x) => x === 'ok').length / items.length
+      void markDoor('escuta', share)
+      // festa só quando foi bem (0 de 5 com confete não combina)
+      playSfx(share >= 0.5 ? 'big' : 'pop')
+      if (share >= 0.5) window.setTimeout(() => {
         const [x, y] = centerOf(box.current)
         confetti(x, y, 50, ['#1f7ae0', '#ffd34d', '#ffffff'])
       }, 120)
@@ -830,9 +836,9 @@ export function ListenDrill({ level, foco, onClose }: { level: number; foco: Foc
             <EnBtn onClick={() => check()} disabled={!text.trim()}>
               <Check size={17} strokeWidth={3} className="act-ic act-wiggle" /> Conferir
             </EnBtn>
-            <Btn variant="muted" onClick={() => check(true)}>
+            <EnBtn tone="cinza" onClick={() => check(true)}>
               <Eye size={16} /> Não entendi
-            </Btn>
+            </EnBtn>
           </div>
         </>
       ) : (

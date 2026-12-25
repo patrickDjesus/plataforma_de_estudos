@@ -7,10 +7,10 @@ import { deletePhrase, duePhrases, logEnglish, saveEnglishLevel, saveImersao, us
 import { useActivityClock } from '../db/activity'
 import { addDays, daysUntil, toISODate } from '../lib/dates'
 import { centerOf, confetti, playSfx } from '../lib/sfx'
-import { CEFR, CEFR_NAME, CHUNKS, DOOR_STALE, IMMERSION_LEVEL, MAX_ROUNDS, OUTSIDE, PORTRAIT_DAYS, ROUND_PHRASES, ROUND_TRANSLATIONS, QUICK_TRANSLATIONS, QUICK_WARMUP, roundMinutes, SOUNDS, cefrOf, daySeed, doorAge, englishDone, hoursTo, GRAMMAR, pickWarmup, WARMUP_N, GRAMMAR_ITEMS, monthsAtPace, nextLevel, pickGrammar, portraitIn, pullLevel, rankSounds, scenesFor, speakTheme, starsOf, type DoorMark, type ErrGroup, type Foco, type GrammarPoint, type OutsideKind, type Scene, type SoundItem, type SoundStat, type Verdict } from '../lib/english'
+import { CEFR, CEFR_NAME, CHUNKS, DOOR_STALE, IMMERSION_LEVEL, MAX_ROUNDS, MIN_ROUND_WORDS, OUTSIDE, PORTRAIT_DAYS, ROUND_PHRASES, ROUND_TRANSLATIONS, QUICK_TRANSLATIONS, QUICK_WARMUP, roundMinutes, SOUNDS, cefrOf, daySeed, doorAge, englishDone, hoursTo, GRAMMAR, pickWarmup, WARMUP_N, GRAMMAR_ITEMS, monthsAtPace, nextLevel, pickGrammar, portraitIn, pullLevel, rankSounds, scenesFor, speakTheme, starsOf, type DoorMark, type ErrGroup, type Foco, type GrammarPoint, type OutsideKind, type Scene, type SoundItem, type SoundStat, type Verdict } from '../lib/english'
 import { SceneBanner, englishCity } from '../components/Scenes'
 import { Capybara } from '../components/Capybara'
-import { Btn, Card, Tabs, inputCls } from '../components/ui'
+import { Card, Tabs, inputCls } from '../components/ui'
 import { CEFR_GRAD, EN_COLOR, EnBtn, LevelBadge, LevelBar, ListenButton } from '../components/EnglishKit'
 import { BridgeArt, ChunksArt, CodeTalkArt, DoorStars, EchoArt, ErrorsArt, FlashArt, GrammarArt, ListenArt, OutsideArt, PhrasesArt, PortraitArt, RetellArt, SoundsArt, SpeakArt, TalkArt, TrainArt } from '../components/EnglishArt'
 import { HowItSounds } from '../components/EnglishSound'
@@ -148,7 +148,7 @@ export function EnglishPage() {
         <div className="max-sm:hidden">{banner}</div>
         <Card className="mx-auto max-w-3xl p-4 sm:p-6">
           <FocusHead title="Aula com a Mendi" onClose={close} />
-          <EnglishLesson level={level} foco={foco} onClose={close} />
+          <EnglishLesson level={level} foco={foco} onClose={close} immersion={!!state?.imersao && level >= IMMERSION_LEVEL} />
         </Card>
       </div>
     )
@@ -284,9 +284,9 @@ function PlacementCta({ onStart, onSkip }: { onStart: () => void; onSkip: (level
           <EnBtn big onClick={onStart}>
             Descobrir (8 min) <ArrowRight size={18} className="act-ic act-go" />
           </EnBtn>
-          <Btn variant="muted" onClick={() => onSkip(2)}>
+          <EnBtn tone="cinza" onClick={() => onSkip(2)}>
             Pular
-          </Btn>
+          </EnBtn>
         </div>
       </div>
     </Card>
@@ -307,14 +307,17 @@ function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onS
   const theme = speakTheme(level, daySeed(today) + rounds, foco)
   const sound = rankSounds(soundStats, errors, today)[0]
   const scenes = scenesFor(level, foco)
-  const scene = scenes[daySeed(today) % scenes.length]
+  // cena do dia perto do nível dele (não a do café para quem já é B2)
+  const nearScenes = scenes.filter((x) => x.min >= Math.floor(level) - 1)
+  const scenePool = nearScenes.length ? nearScenes : scenes
+  const scene = scenePool[daySeed(today) % scenePool.length]
   const mins = Math.round(sumBy(todays, PRACTICE, 'seconds') / 60)
   const phrasesToday = sumBy(todays, PHRASE_KINDS, 'items')
   const stuck = sumBy(todays, PRACTICE, 'stuck')
   const gStats = useGrammarStats()
   const point = pickGrammar(level, errors, gStats ?? {}, today, daySeed(today) + (rounds + 1) * 31)
   const fixes = useFixMarks()
-  const warmN = rounds === 0 ? pickWarmup(errors, fixes ?? {}, today, WARMUP_N).length : 0
+  const warmN = pickWarmup(errors, fixes ?? {}, today, WARMUP_N).length
   const est = roundMinutes({ warm: warmN, phrases: Math.min(due, ROUND_PHRASES), grammar: true, translations: ROUND_TRANSLATIONS })
   const quickWarm = pickWarmup(errors, fixes ?? {}, today, QUICK_WARMUP).length
   const rows = [
@@ -584,7 +587,8 @@ function Trainer({ level, foco, round, quick = false, onClose, onMore }: { level
     p.catch(() => undefined)
     return p
   })
-  const sum = useRef({ seconds: 0, ok: 0, total: 0, stuck: 0 })
+  const sum = useRef({ seconds: 0, ok: 0, quase: 0, total: 0, stuck: 0 })
+  const [valid, setValid] = useState(true)
   const box = useRef<HTMLDivElement>(null)
   // consertos que deram certo (conserto falando ou repetiu a certa): aparecem no fim
   const [fixedN, setFixedN] = useState(0)
@@ -594,11 +598,12 @@ function Trainer({ level, foco, round, quick = false, onClose, onMore }: { level
     return () => window.removeEventListener('en:consertou', on)
   }, [])
 
-  // Aquecimento: até 3 erros de outros dias que ele ainda não consertou de primeira (só na 1ª rodada)
+  // Aquecimento: até 3 erros de outros dias que ele ainda não consertou de primeira (e que não voltaram hoje)
   const rawErrors = useEnErrors()
   useEffect(() => {
     if (warm || !rawErrors || !fixes) return
-    setWarm(round === 1 || quick ? pickWarmup(rawErrors, fixes, today, quick ? QUICK_WARMUP : WARMUP_N) : [])
+    // os erros que ainda não voltaram hoje aparecem em qualquer rodada (fazer a Aula antes não some com eles)
+    setWarm(pickWarmup(rawErrors, fixes, today, quick ? QUICK_WARMUP : WARMUP_N))
   }, [rawErrors, fixes]) // eslint-disable-line react-hooks/exhaustive-deps
   const [phrasesReady, setPhrasesReady] = useState(false)
   useEffect(() => {
@@ -616,17 +621,21 @@ function Trainer({ level, foco, round, quick = false, onClose, onMore }: { level
     sum.current.seconds += r.seconds
     sum.current.total += r.verdicts.length
     sum.current.ok += r.verdicts.filter((v) => v === 'ok').length
+    sum.current.quase += r.verdicts.filter((v) => v === 'quase').length
     sum.current.stuck += r.verdicts.filter((v) => v === 'travou').length
   }
-  const finish = async (heard: number | null, seconds: number) => {
+  const finish = async (heard: number | null, seconds: number, words = 0) => {
     sum.current.seconds += seconds
     const nl = pullLevel(lvl, heard)
     setLvl(nl)
     await saveEnglishLevel(nl)
-    await logEnglish('treino', { items: 1, seconds: sum.current.seconds })
+    // vale a rodada (obrigatório, rank, R$) só com esforço de verdade: 1 frase certa/quase ou uma fala de 15+ palavras (v180)
+    const valid = sum.current.ok + sum.current.quase > 0 || words >= MIN_ROUND_WORDS
+    setValid(valid)
+    await logEnglish('treino', { items: valid ? 1 : 0, seconds: sum.current.seconds })
     setStage('fim')
-    playSfx('big')
-    window.setTimeout(() => {
+    playSfx(valid ? 'big' : 'pop')
+    if (valid) window.setTimeout(() => {
       const [x, y] = centerOf(box.current)
       confetti(x, y, 90, ['#6a3fd6', '#ffd34d', '#ffffff', '#e66fb5'])
     }, 150)
@@ -690,14 +699,15 @@ function Trainer({ level, foco, round, quick = false, onClose, onMore }: { level
             }}
           />
         )}
-        {stage === 'fala' && <SpeakDrill key={seed} level={lvl} theme={speakTheme(lvl, seed, foco)} onShuffle={() => setSeed((s) => s + 7)} onDone={(r) => void finish(r.heard, r.seconds)} />}
+        {stage === 'fala' && <SpeakDrill key={seed} level={lvl} theme={speakTheme(lvl, seed, foco)} onShuffle={() => setSeed((s) => s + 7)} onDone={(r) => void finish(r.heard, r.seconds, r.words)} />}
         {stage === 'fim' && (
           <div className="rk-pop-in flex flex-col items-center py-2 text-center">
-            <Capybara pose="comemorando" size={110} />
-            <h2 className="mt-1 font-display text-2xl font-extrabold">Treino feito!</h2>
+            <Capybara pose={valid ? 'comemorando' : 'pensando'} size={110} />
+            <h2 className="mt-1 font-display text-2xl font-extrabold">{valid ? 'Treino feito!' : 'Essa rodada não valeu'}</h2>
+            {!valid && <p className="mt-1 max-w-sm text-sm font-semibold text-muted">Para valer: acerte ao menos uma frase ou fale {MIN_ROUND_WORDS} palavras.</p>}
             <div className={`mt-4 grid w-full max-w-md gap-2 ${fixedN ? 'grid-cols-4' : 'grid-cols-3'}`}>
               {[
-                { v: `${Math.max(1, Math.round(sum.current.seconds / 60))}`, l: Math.max(1, Math.round(sum.current.seconds / 60)) === 1 ? 'minuto' : 'minutos' },
+                sum.current.seconds < 60 ? { v: `${Math.round(sum.current.seconds)}`, l: 'segundos' } : { v: `${Math.round(sum.current.seconds / 60)}`, l: Math.round(sum.current.seconds / 60) === 1 ? 'minuto' : 'minutos' },
                 { v: `${sum.current.ok}/${sum.current.total}`, l: 'certas' },
                 ...(fixedN ? [{ v: `${fixedN}`, l: 'consertou', good: true }] : []),
                 { v: `${sum.current.stuck}`, l: 'travadas' },
@@ -719,9 +729,9 @@ function Trainer({ level, foco, round, quick = false, onClose, onMore }: { level
                 </EnBtn>
               )}
               {round < MAX_ROUNDS ? (
-                <Btn variant="muted" onClick={onClose}>
+                <EnBtn tone="cinza" onClick={onClose}>
                   Fechar
-                </Btn>
+                </EnBtn>
               ) : (
                 <EnBtn big onClick={onClose}>
                   <Check size={18} strokeWidth={3} className="act-ic act-wiggle" /> Fechar
@@ -870,6 +880,17 @@ function CityIcon() {
 
 function PhrasesTab({ phrases, onReview }: { phrases: EnPhrase[]; onReview: (list: EnPhrase[]) => void }) {
   const [q, setQ] = useState('')
+  // apagar pede 2 toques (não tinha volta)
+  const [armed, setArmed] = useState<string | null>(null)
+  const del = (id: string) => {
+    if (armed !== id) {
+      setArmed(id)
+      window.setTimeout(() => setArmed((x) => (x === id ? null : x)), 3000)
+      return
+    }
+    setArmed(null)
+    void deletePhrase(id)
+  }
   const [open, setOpen] = useState<string | null>(null)
   const today = toISODate(new Date())
   const due = phrases.filter((p) => p.due <= today).sort((a, b) => a.due.localeCompare(b.due))
@@ -918,8 +939,8 @@ function PhrasesTab({ phrases, onReview }: { phrases: EnPhrase[]; onReview: (lis
                 <AudioLines size={15} />
               </button>
               <ListenButton text={p.en} small />
-              <button onClick={() => void deletePhrase(p.id)} className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-slate-400 opacity-60 transition hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100" aria-label="Apagar">
-                <Trash2 size={14} />
+              <button onClick={() => del(p.id)} className={`grid h-7 shrink-0 place-items-center rounded-full transition ${armed === p.id ? 'bg-rose-600 px-2.5 text-[11.5px] font-extrabold text-white' : 'w-7 text-slate-400 opacity-60 hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100'}`} aria-label={armed === p.id ? 'Toque de novo para apagar' : 'Apagar'}>
+                {armed === p.id ? 'Apagar?' : <Trash2 size={14} />}
               </button>
             </div>
             {open === p.id && <HowItSounds className="en-rise mt-2.5 !bg-[#f3fbfb]" text={p.en} sound={p.say} phraseId={p.say ? undefined : p.id} />}
@@ -1011,9 +1032,9 @@ function ProgressTab({ level, placed, immersion, logs, errors, soundStats, onPla
             })}
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Btn variant="muted" onClick={onPlace}>
+            <EnBtn tone="cinza" onClick={onPlace}>
               {placed ? 'Refazer nivelamento' : 'Fazer nivelamento'}
-            </Btn>
+            </EnBtn>
             <ImmersionToggle level={level} on={immersion} />
           </div>
         </Card>

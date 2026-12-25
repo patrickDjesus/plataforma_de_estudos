@@ -6,7 +6,7 @@ import type { EnError, EnKind, EnLog, EnPhrase, EnSound, ReviewRating, Subject }
 import { addDays, toISODate } from '../lib/dates'
 import { scheduleNext } from '../lib/review'
 import { FICHA_KEY, addHits, applyMarks, errorMark, seedFicha, type Ficha, type FichaHit, type FichaMark } from '../lib/ficha'
-import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, PORTRAIT_CAP, addErrors, addToDay, addWords, englishDone, errTipo, fixKey, flattenDay, markDoorIn, normalizeEn, SOUNDS, type Chapter, type DoorId, type DoorMark, type EnglishState, type FixMark, type Foco, type GrammarStat, type Misheard, type Portrait, type SoundStat } from '../lib/english'
+import { ENGLISH_KEY, PHRASE_CAP, PHRASE_RETIRE_DAYS, PORTRAIT_CAP, addErrors, addToDay, addWords, wordsOf, englishDone, errTipo, fixKey, flattenDay, markDoorIn, normalizeEn, isJunk, SOUNDS, type Chapter, type DoorId, type DoorMark, type EnglishState, type FixMark, type Foco, type GrammarStat, type Misheard, type Portrait, type SoundStat } from '../lib/english'
 
 /** A matéria de Inglês (pelo nome; se não achar, a primeira de Idiomas). */
 export function englishSubjectId(subjects: Subject[]): string | undefined {
@@ -132,14 +132,15 @@ export interface RawErr {
 }
 
 /** Anota os erros de gramática e de som de uma correção (um documento só na nuvem). */
-export async function noteErrors(errs: RawErr[], misheard: Misheard[] = [], now = new Date()) {
+export async function noteErrors(errs: RawErr[], misheard: Misheard[] = [], now = new Date(), opts: { ficha?: boolean } = {}) {
   const d = toISODate(now)
   const items: EnError[] = [
-    ...errs.filter((e) => e.para && e.de && normalizeEn(e.de) !== normalizeEn(e.para)).map((e) => ({ d, t: errTipo(e.tipo), de: e.de, para: e.para, ...(e.porque ? { p: e.porque } : {}), ...(e.pt ? { pt: e.pt.slice(0, 160) } : {}) })),
+    // resposta sem nada a ver com a certa (lixo, "não sei") não é erro de inglês: não volta para consertar
+    ...errs.filter((e) => e.para && e.de && normalizeEn(e.de) !== normalizeEn(e.para) && !isJunk(e.de, e.para)).map((e) => ({ d, t: errTipo(e.tipo), de: e.de, para: e.para, ...(e.porque ? { p: e.porque } : {}), ...(e.pt ? { pt: e.pt.slice(0, 160) } : {}) })),
     ...misheard.filter((m) => m.sound).map((m) => ({ d, t: `som:${m.sound}`, de: m.heard, para: m.meant, ...(m.tip ? { p: m.tip } : {}) })),
   ]
   if (!items.length) return
-  await markFicha(items.map(errorMark), now)
+  if (opts.ficha !== false) await markFicha(items.map(errorMark), now)
   await setKV(ERR_KEY, addErrors(await getKV<EnError[]>(ERR_KEY, []), items))
 }
 
@@ -194,11 +195,13 @@ export async function saveFix(para: string, ok: boolean, now = new Date()) {
 
 const SOUND_KEY = 'en-sons'
 export const useSoundStats = () => useKV<Record<string, SoundStat>>(SOUND_KEY, {})
-export async function saveSoundStat(id: string, n: number, ok: number, now = new Date()) {
+export async function saveSoundStat(id: string, n: number, ok: number, now = new Date(), seq?: boolean[]) {
   const all = await getKV<Record<string, SoundStat>>(SOUND_KEY, {})
   const cur = all[id] ?? { n: 0, ok: 0, d: '' }
   const label = `Som ${SOUNDS.find((x) => x.id === id)?.short ?? id}`
-  await markFicha([...Array.from({ length: Math.max(0, n - ok) }, () => ({ k: `som:${id}`, l: label, ok: false })), ...Array.from({ length: ok }, () => ({ k: `som:${id}`, l: label, ok: true }))], now)
+  // na ordem em que aconteceu (o "recentes" da professora tem que ser o fim de verdade)
+  const order = seq ?? [...Array.from({ length: ok }, () => true), ...Array.from({ length: Math.max(0, n - ok) }, () => false)]
+  await markFicha(order.map((x) => ({ k: `som:${id}`, l: label, ok: x })), now)
   await setKV(SOUND_KEY, { ...all, [id]: { n: cur.n + n, ok: cur.ok + ok, d: toISODate(now) } })
 }
 
@@ -259,9 +262,12 @@ export async function savePortrait(p: Portrait) {
 const WORDS_KEY = 'en-palavras'
 export const useWords = () => useKV<Record<string, number>>(WORDS_KEY, {})
 /** Soma as palavras de uma fala dele (não da correção). Devolve quantas são novas. */
-export async function noteWords(text: string): Promise<string[]> {
+export async function noteWords(text: string, corrected?: string): Promise<string[]> {
   if (!text.trim()) return []
-  const r = addWords(await getKV<Record<string, number>>(WORDS_KEY, {}), text)
+  // com a versão corrigida, só entram palavras que existem nela (erro de digitação não vira "palavra nova")
+  const keep = corrected?.trim() ? new Set(wordsOf(corrected)) : null
+  const clean = keep ? wordsOf(text).filter((w) => keep.has(w)).join(' ') : text
+  const r = addWords(await getKV<Record<string, number>>(WORDS_KEY, {}), clean)
   await setKV(WORDS_KEY, r.map)
   return r.fresh
 }

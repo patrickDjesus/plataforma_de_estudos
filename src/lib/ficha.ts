@@ -142,7 +142,8 @@ export function statusOf(p: FichaPt): FichaStatus {
   const recent = p.h.slice(-4)
   const before = p.h.slice(0, -4)
   const recentX = (recent.match(/x/g) ?? []).length
-  if (n < 3) return p.err > p.ok ? 'fraco' : 'novo'
+  // 1 erro só ainda não é "precisa de aula"
+  if (n < 3) return p.err >= 2 && p.err > p.ok ? 'fraco' : 'novo'
   // acertava bem e voltou a errar
   if (before.length >= 3 && (before.match(/o/g) ?? []).length / before.length >= 0.7 && recentX >= 1 && recent.endsWith('x')) return 'escorregando'
   if (rate >= 0.8 && recentX === 0 && n >= 4) return 'firme'

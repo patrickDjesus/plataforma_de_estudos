@@ -4,7 +4,6 @@ import { getSpeaker, type Speaker } from '../lib/tts'
 import { CEFR, cefrOf, levelProgress, type Cefr } from '../lib/english'
 import { AIError, getAI, type AIProvider } from '../lib/ai'
 import { KeyboardMicHint, MicButton } from './Voice'
-import { Btn } from './ui'
 
 export const EN_COLOR = '#6a3fd6'
 export const EN_SOFT = '#f3eeff'
@@ -74,6 +73,7 @@ const TONES = {
   violeta: ['#9b6bff', '#6a3fd6'],
   ambar: ['#ffb547', '#e8930b'],
   rosa: ['#f472b6', '#d6337f'],
+  cinza: ['#94a3b8', '#5b6478'],
 } as const
 
 /** Botão de ação do Inglês: degradê, brilho e sobe ao passar o mouse (como "Começar Rush"). */
@@ -240,9 +240,9 @@ export function SayIt({ onSubmit, onSkip, onInput, disabled = false, placeholder
           <Check size={17} strokeWidth={3} className="act-ic act-wiggle" /> {submitLabel}
         </EnBtn>
         {onSkip && (
-          <Btn variant="muted" onClick={onSkip} disabled={disabled}>
+          <EnBtn tone="cinza" onClick={onSkip} disabled={disabled}>
             Não sei
-          </Btn>
+          </EnBtn>
         )}
       </div>
     </div>

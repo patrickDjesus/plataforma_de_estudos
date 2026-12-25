@@ -114,8 +114,8 @@ function capiWelcomeEn(ctx: CapiContext): MascotMessage {
   const pose: CapiPose = late ? 'dormindo' : h < 12 ? 'acenando' : 'estudando'
   const title = `${greeting}, ${ctx.name}!`
   const close = { label: 'Thanks, Mendi!' }
-  if (!ctx.hasSubjects) return { pose: 'acenando', title, text: "I'm Mendi, the owl who's got your back. Let's start by adding your subjects?", actions: [{ label: 'Add subjects', primary: true, to: '/materias' }, close] }
-  if (!ctx.hasWeek) return { pose: 'pensando', title, text: "New week's coming! Tell me what you want to focus on and I'll build the plan.", actions: [{ label: 'Plan the week', primary: true, to: '/checkin' }, close] }
+  if (!ctx.hasSubjects) return { pose: 'acenando', title, text: "I'm Mendi, the owl who's got your back. Let's start by adding your subjects.", actions: [{ label: 'Add subjects', primary: true, to: '/materias' }, close] }
+  if (!ctx.hasWeek) return { pose: 'pensando', title, text: "A new week's coming up! Tell me what you want to focus on and I'll build the plan.", actions: [{ label: 'Plan the week', primary: true, to: '/checkin' }, close] }
   if (late) return { pose, title, text: 'Studying late? Do something light and get some sleep. Sleep is when memory sticks.', actions: [close] }
   const reviewLine = ctx.reviewsDue.length ? ` You also have ${ctx.reviewsDue.length === 1 ? `1 review waiting (${ctx.reviewsDue[0]})` : `${ctx.reviewsDue.length} reviews waiting`}.` : ''
   const next = ctx.nextToday
@@ -125,15 +125,15 @@ function capiWelcomeEn(ctx: CapiContext): MascotMessage {
     const streakLine = ctx.streak > 1 ? ` You're on a ${ctx.streak}-day streak, don't break it!` : ''
     return { pose, title, text: `Your next block is ${next.label}, at ${hhmm(next.start)}.${streakLine}${reviewLine}`, actions: [{ label: 'Start now', primary: true, run: () => ctx.startBlock(next.id) }, close] }
   }
-  if (ctx.reviewsDue.length) return { pose: 'estudando', title, text: `No new blocks right now, but${reviewLine.replace(' You also have', '')} A quick review goes a long way.`, actions: [{ label: 'See reviews', primary: true, to: '/' }, close] }
-  if (ctx.streak > 1) return { pose: 'formado', title, text: `${ctx.streak} days in a row! The plan is free today, but a quick review keeps the streak alive.`, actions: [close] }
+  if (ctx.reviewsDue.length) return { pose: 'estudando', title, text: `No new blocks right now, but${reviewLine.replace(' You also have', ' you have')} A quick review goes a long way.`, actions: [{ label: 'See reviews', primary: true, to: '/' }, close] }
+  if (ctx.streak > 1) return { pose: 'formado', title, text: `${ctx.streak} days in a row! Nothing's planned for today, but a quick review keeps the streak alive.`, actions: [close] }
   return { pose: 'relaxando', title, text: 'Nothing on the plan today. Take a break or review something in your notebook.', actions: [{ label: 'Open notebook', to: '/caderno' }, close] }
 }
 
 const FACTS_EN = [
-  'Did you know burrowing owls live in holes in the ground? I dig deep, just like you when you study a topic all the way.',
+  'Did you know burrowing owls live in holes in the ground? I dig deep, just like you do when you really dig into a topic.',
   'Owls can turn their heads up to 270 degrees. That helps me keep an eye on all your subjects at once.',
-  'Owls fly almost silently. Studying without notifications works way better.',
+  'Owls fly almost silently. Try studying like one: notifications off.',
 ]
 const TIPS_EN = [
   'Tip: start with the hardest block while your mind is fresh.',
@@ -148,7 +148,7 @@ function capiQuestionEn(ctx: CapiContext, n: number, pt: MascotMessage): MascotM
   if (ctx.timerRunning) list.push({ pose: 'focado', title: 'Full focus!', text: "You're in the middle of a block. I'll stay quiet over here.", actions: [{ label: 'Thanks!' }] })
   const next = ctx.nextToday
   if (next && !ctx.timerRunning) list.push({ pose: 'estudando', title: 'Ready to study?', text: next.flexLeft ? `You have ${hmEn(next.flexLeft)} left today. How about ${next.label} now?` : `Your next block is ${next.label}, at ${hhmm(next.start)}. Want to start early?`, actions: [{ label: 'Start', primary: true, run: () => ctx.startBlock(next.id) }, close] })
-  if (ctx.reviewsDue.length) list.push({ pose: 'estudando', title: 'Review time', text: `${ctx.reviewsDue.length === 1 ? `Your ${ctx.reviewsDue[0]} review is due` : `${ctx.reviewsDue.length} reviews are due`}. A quick one and it sticks for good.`, actions: [{ label: 'See reviews', primary: true, to: '/' }, close] })
+  if (ctx.reviewsDue.length) list.push({ pose: 'estudando', title: 'Review time', text: `${ctx.reviewsDue.length === 1 ? `Your ${ctx.reviewsDue[0]} review is due` : `${ctx.reviewsDue.length} reviews are due`}. Do a quick one now and it'll stick for good.`, actions: [{ label: 'See reviews', primary: true, to: '/' }, close] })
   list.push(
     { pose: 'pensando', title: 'Quick question', text: 'Which subject is the toughest this week? You can give it more weight in Subjects.', actions: [{ label: 'Adjust weights', primary: true, to: '/materias' }, close] },
     { pose: 'relaxando', title: 'Owl fact', text: pick(FACTS_EN), actions: [{ label: 'Cool!' }] },

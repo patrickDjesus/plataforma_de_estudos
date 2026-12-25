@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHUNKS, GRAMMAR, pickGrammar, SCENES, SOUNDS, addErrors, guessSound, errTipo, groupErrors, nextChunks, pickThemes, rankSounds, scenesFor, wordCheck, addToDay, flattenDay, cefrOf, cefrIndex, englishDone, englishMaestria, hoursTo, judgePrompt, localCheck, monthsAtPace, nextLevel, normalizeEn, parseMisheard, parseSound, phraseRating, placementLevel, pullLevel, similarity, speakPrompt, speakTheme, stressParts, wpmOf } from './english'
+import { CHUNKS, GRAMMAR, pickGrammar, SCENES, SOUNDS, addErrors, guessSound, errTipo, groupErrors, nextChunks, pickThemes, rankSounds, scenesFor, wordCheck, addToDay, flattenDay, cefrOf, cefrIndex, englishDone, englishMaestria, hoursTo, judgePrompt, localCheck, monthsAtPace, nextLevel, normalizeEn, parseMisheard, parseSound, phraseRating, placementLevel, pullLevel, similarity, isJunk, speakPrompt, speakTheme, stressParts, wpmOf } from './english'
 
 describe('conferência local', () => {
   it('abre contrações e tira pontuação', () => {
@@ -12,7 +12,8 @@ describe('conferência local', () => {
   it('decide sozinho os casos claros e pergunta à IA no meio', () => {
     const acc = ['I should have asked for help before the deadline.']
     expect(localCheck('i should have asked for help before the deadline', acc)).toBe('ok')
-    expect(localCheck('I like pizza', acc)).toBe('errou')
+    // diferente vai para a IA (v180): pode ser outra forma certa
+    expect(localCheck('I like pizza', acc)).toBe('duvida')
     expect(localCheck('I should asked help before deadline', acc)).toBe('duvida')
     expect(localCheck('   ', acc)).toBe('errou')
   })
@@ -299,8 +300,9 @@ describe('conserto relâmpago', () => {
     expect(fixedIt('I go to school yesterday', 'I went to school yesterday', 'i went to the school yesterday')).toBe(true)
     expect(fixedIt('I go to school yesterday', 'I went to school yesterday', 'I go to school yesterday')).toBe(false)
     expect(fixedIt('I go to school yesterday', 'I went to school yesterday', 'went')).toBe(false)
-    // outra ordem vale; faltar palavra não
-    expect(fixedIt('Yesterday I go to the gym', 'Yesterday I went to the gym', 'I went to the gym yesterday')).toBe(true)
+    // outra ordem vai para a IA (v180); faltar palavra não
+    expect(fixedIt('Yesterday I go to the gym', 'Yesterday I went to the gym', 'I went to the gym yesterday')).toBe(false)
+    expect(fixedIt('Where you are going?', 'Where are you going?', 'Where you are going')).toBe(false)
     expect(fixedIt('Yesterday I go to the gym', 'Yesterday I went to the gym', 'Yesterday I went to gym')).toBe(false)
   })
   it('pickWarmup pega erros antigos não consertados', () => {
@@ -322,5 +324,40 @@ describe('tempo da rodada (v164)', () => {
     const { roundMinutes, QUICK_TRANSLATIONS, QUICK_WARMUP } = await import('./english')
     expect(roundMinutes({ warm: 3, phrases: 5, grammar: true, translations: 5 })).toBe(12)
     expect(roundMinutes({ warm: QUICK_WARMUP, phrases: 0, grammar: false, translations: QUICK_TRANSLATIONS })).toBeLessThanOrEqual(5)
+  })
+})
+
+describe('conferência dos testadores (v180)', () => {
+  it('1 palavra errada em frase longa não passa sozinha', () => {
+    expect(localCheck("I didn't went to the meeting because I was sick yesterday", ["I didn't go to the meeting because I was sick yesterday"])).toBe('duvida')
+    expect(localCheck('I waited a hour at the bus stop with a friend from college', ['I waited an hour at the bus stop with a friend from college'])).toBe('duvida')
+  })
+  it('sem apóstrofo, número e erro de digitação', () => {
+    expect(localCheck('im proud of you', ["I'm proud of you"])).toBe('ok')
+    expect(localCheck('wheres the bathroom', ["Where's the bathroom?"])).toBe('ok')
+    expect(localCheck('see you at 3', ['See you at three'])).toBe('ok')
+    expect(localCheck('she is my grandmoter', ['She is my grandmother'], true)).toBe('ok')
+    expect(localCheck('she is my grandmoter', ['She is my grandmother'])).toBe('duvida')
+    expect(wordCheck('It costs fifteen dollars', 'it costs 15 dollars').pass).toBe(true)
+    expect(wordCheck('we kind of need it', 'we kinda need it').pass).toBe(true)
+  })
+  it('repetir reprova palavra-chave, número e terminação', () => {
+    expect(wordCheck('I have three tickets left for this sprint', 'I have tree tickets left for this sprint').pass).toBe(false)
+    expect(wordCheck('Why did you decide to leave the company last year', 'why does you decide to leave the company last year').pass).toBe(false)
+    expect(wordCheck('She worked late last night at the office again', 'she work late last night at the office again').pass).toBe(false)
+    expect(wordCheck('I have three tickets left for this sprint', 'I have three tickets left for this sprint').pass).toBe(true)
+  })
+  it('lixo não é tentativa', () => {
+    expect(isJunk('lol gg ez', 'I woke up late today')).toBe(true)
+    expect(isJunk('I wake up late', 'I woke up late today')).toBe(false)
+  })
+  it('erro guarda o português e não repete', () => {
+    const e = { d: '2026-12-25', t: 'artigo', de: 'a apple', para: 'an apple', pt: 'uma maçã' }
+    const l = addErrors(addErrors([], [e]), [e])
+    expect(l).toHaveLength(1)
+    expect(l[0].pt).toBe('uma maçã')
+  })
+  it('diferença intercala riscado e certo', () => {
+    expect(wordDiff('yesterday I work in the login', 'yesterday I worked on the login').map((t) => t.k + ':' + t.w).join(' ')).toBe('same:yesterday same:I del:work add:worked del:in add:on same:the same:login')
   })
 })
