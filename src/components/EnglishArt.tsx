@@ -584,3 +584,31 @@ export function OutsideArt({ kind, size = 34 }: { kind: OutsideKind; size?: numb
     </Small>
   )
 }
+
+/** Jogos: controle de videogame com as teclas in / on / at caindo. */
+export function GamesArt({ size = 72, live }: { size?: number; live?: boolean }) {
+  return (
+    <Base from="#7dd3fc" to="#2563eb" shade="#1e3a8a" size={size} live={live}>
+      {() => (
+        <>
+          <path d="M18 44c0-7 5-12 12-12h20c7 0 12 5 12 12l2 9c1 5-5 8-8 4l-5-6H31l-5 6c-3 4-9 1-8-4z" fill="#1e3a8a" opacity=".3" transform="translate(1.5 2.5)" />
+          <path d="M18 44c0-7 5-12 12-12h20c7 0 12 5 12 12l2 9c1 5-5 8-8 4l-5-6H31l-5 6c-3 4-9 1-8-4z" fill="#fff" />
+          <rect x="26" y="40" width="10" height="3.4" rx="1.7" fill="#2563eb" />
+          <rect x="29.3" y="36.7" width="3.4" height="10" rx="1.7" fill="#2563eb" />
+          <circle cx="50" cy="39" r="2.8" fill="#f43f5e" />
+          <circle cx="55" cy="44" r="2.8" fill="#facc15" />
+          <circle cx="45" cy="44" r="2.8" fill="#22c55e" />
+          <g className="cl-float">
+            <rect x="13" y="13" width="17" height="11" rx="5" fill="#ffd34d" />
+            {label(21.5, 21, 'in', '#7a4a00', 7.5)}
+          </g>
+          <g className="cl-zap">
+            <rect x="49" y="10" width="19" height="11" rx="5" fill="#a78bfa" />
+            {label(58.5, 18, 'at', '#fff', 7.5)}
+          </g>
+          {star(38, 15, 3, 'cl-zap', '#fff')}
+        </>
+      )}
+    </Base>
+  )
+}

@@ -74,6 +74,8 @@ const TONES = {
   ambar: ['#ffb547', '#e8930b'],
   rosa: ['#f472b6', '#d6337f'],
   cinza: ['#94a3b8', '#5b6478'],
+  verde: ['#4ade80', '#16a34a'],
+  vermelho: ['#fb7185', '#e11d48'],
 } as const
 
 /** Botão de ação do Inglês: degradê, brilho e sobe ao passar o mouse (como "Começar Rush"). */

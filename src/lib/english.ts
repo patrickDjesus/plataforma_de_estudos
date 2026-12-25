@@ -1160,7 +1160,7 @@ const dayDiff = (from: string, to: string) => Math.round((fromISODate(to).getTim
 
 /* ---------------- Portas dos treinos (memória) ---------------- */
 
-export type DoorId = 'base' | 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte' | 'retrato' | 'codigo' | 'aula'
+export type DoorId = 'jogos' | 'base' | 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte' | 'retrato' | 'codigo' | 'aula'
 /** Última vez numa porta: dia, nota de 0 a 1 e quantas vezes já fez. */
 export interface DoorMark {
   d: string

@@ -12,7 +12,7 @@ import { SceneBanner, englishCity } from '../components/Scenes'
 import { Capybara } from '../components/Capybara'
 import { Card, Tabs, inputCls } from '../components/ui'
 import { CEFR_GRAD, EN_COLOR, EnBtn, LevelBadge, LevelBar, ListenButton } from '../components/EnglishKit'
-import { BridgeArt, ChunksArt, CodeTalkArt, DoorStars, EchoArt, ErrorsArt, FlashArt, GrammarArt, ListenArt, OutsideArt, PhrasesArt, PortraitArt, RetellArt, SoundsArt, SpeakArt, TalkArt, TrainArt } from '../components/EnglishArt'
+import { BridgeArt, ChunksArt, CodeTalkArt, DoorStars, EchoArt, ErrorsArt, FlashArt, GamesArt, GrammarArt, ListenArt, OutsideArt, PhrasesArt, PortraitArt, RetellArt, SoundsArt, SpeakArt, TalkArt, TrainArt } from '../components/EnglishArt'
 import { HowItSounds } from '../components/EnglishSound'
 import { BridgeCard, PhraseDrill, SpeakDrill, TranslateDrill, fetchTranslations } from '../components/EnglishDrills'
 import { EchoDrill, ListenDrill, SoundsDrill, SoundsHome } from '../components/EnglishPractice'
@@ -21,6 +21,7 @@ import { ChunksDrill, ErrorDrill, ErrorsCard, FocoToggle } from '../components/E
 import { EnglishPlacement } from '../components/EnglishPlacement'
 import { GrammarDrill, GrammarHome } from '../components/EnglishGrammar'
 import { CodeExplainDrill, PortraitDrill, WordsCard } from '../components/EnglishMore'
+import { GamesHome } from '../components/EnglishGames'
 import { EnglishLesson, FichaCard, TeacherNotebook } from '../components/EnglishLesson'
 import { useKV } from '../db/kv'
 import { TEACHER_KEY, LESSON_MIN, type TeacherNote } from '../lib/teacher'
@@ -28,8 +29,8 @@ import { TEACHER_KEY, LESSON_MIN, type TeacherNote } from '../lib/teacher'
 type EnTab = 'hoje' | 'treinos' | 'frases' | 'progresso'
 const TABS: EnTab[] = ['hoje', 'treinos', 'frases', 'progresso']
 /** Treinos que abrem em tela cheia (também pela busca: ?treino=). */
-type Drill = 'base' | 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte' | 'retrato' | 'codigo'
-const DRILLS: Drill[] = ['base', 'fala', 'conversa', 'reconto', 'eco', 'sons', 'escuta', 'pedacos', 'ponte', 'retrato', 'codigo']
+type Drill = 'jogos' | 'base' | 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte' | 'retrato' | 'codigo'
+const DRILLS: Drill[] = ['jogos', 'base', 'fala', 'conversa', 'reconto', 'eco', 'sons', 'escuta', 'pedacos', 'ponte', 'retrato', 'codigo']
 type Mode =
   | null
   | { kind: 'treino'; round: number; quick?: boolean }
@@ -40,6 +41,7 @@ type Mode =
   | { kind: 'erros'; group: ErrGroup }
 
 const DOOR: Record<Drill, { title: string; Art: (p: { size?: number; live?: boolean }) => React.ReactElement; ring: string }> = {
+  jogos: { title: 'Jogos da regra', Art: GamesArt, ring: '#2563eb' },
   base: { title: 'Base da gramática', Art: GrammarArt, ring: '#e0631d' },
   fala: { title: 'Fala de 1 minuto', Art: SpeakArt, ring: '#d6337f' },
   conversa: { title: 'Conversa', Art: TalkArt, ring: '#b5179e' },
@@ -170,6 +172,8 @@ export function EnglishPage() {
     const d = DOOR[mode.id]
     const body = (() => {
       switch (mode.id) {
+        case 'jogos':
+          return <GamesHome level={level} onClose={close} />
         case 'base':
           return <GrammarHome level={level} foco={foco} onClose={close} />
         case 'fala':
@@ -296,7 +300,7 @@ function PlacementCta({ onStart, onSkip }: { onStart: () => void; onSkip: (level
 /* ---------------- Hoje ---------------- */
 
 const sumBy = (ls: EnLog[], kinds: string[], k: keyof EnLog) => ls.filter((l) => kinds.includes(l.kind)).reduce((s, l) => s + (Number(l[k]) || 0), 0)
-const PRACTICE = ['aula', 'gramatica', 'traducao', 'frases', 'fala', 'ponte', 'nivel', 'eco', 'sons', 'escuta', 'conversa', 'reconto', 'pedacos', 'erros', 'retrato', 'codigo']
+const PRACTICE = ['jogos', 'aula', 'gramatica', 'traducao', 'frases', 'fala', 'ponte', 'nivel', 'eco', 'sons', 'escuta', 'conversa', 'reconto', 'pedacos', 'erros', 'retrato', 'codigo']
 const PHRASE_KINDS = ['gramatica', 'traducao', 'frases', 'pedacos', 'erros']
 
 function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onStart, onLesson, onPhrases, onOpen, onTrain }: { level: number; foco: Foco; logs: EnLog[]; due: number; errors: EnError[]; soundStats: Record<string, SoundStat>; portraitDue: boolean; onStart: (round: number, quick?: boolean) => void; onLesson: () => void; onPhrases: () => void; onOpen: (id: Drill, extra?: { scene?: Scene; sound?: SoundItem }) => void; onTrain: (g: ErrGroup) => void }) {
@@ -779,6 +783,7 @@ function TrainingsTab({ foco, seen, soundStats, errors, today, portraitWait, onO
   const doors = useDoors() ?? {}
   const sound = rankSounds(soundStats, errors, today)[0]
   const chip: Record<Drill, string> = {
+    jogos: '6 jogos',
     base: `${GRAMMAR.length} pontos`,
     fala: '1 min',
     conversa: '6 falas',
@@ -837,7 +842,7 @@ function TrainingsTab({ foco, seen, soundStats, errors, today, portraitWait, onO
 }
 
 /** Quanto cada treino leva, mais ou menos (v164: ele não sabia qual escolher com 20 min). */
-const DOOR_MIN: Record<Drill, number> = { base: 4, fala: 2, conversa: 6, reconto: 5, eco: 3, sons: 3, escuta: 3, pedacos: 4, ponte: 1, retrato: 2, codigo: 4 }
+const DOOR_MIN: Record<Drill, number> = { jogos: 3, base: 4, fala: 2, conversa: 6, reconto: 5, eco: 3, sons: 3, escuta: 3, pedacos: 4, ponte: 1, retrato: 2, codigo: 4 }
 
 /** Canto da porta: feito hoje, estrelas da última vez, "há N dias" ou "Novo". */
 function DoorMemory({ mark, today, ring, due }: { mark?: DoorMark; today: string; ring: string; due?: boolean }) {

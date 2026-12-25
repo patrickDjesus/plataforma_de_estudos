@@ -1212,3 +1212,9 @@ mjx-container[jax="SVG"][display="true"] > svg { display: inline-block; }
 .fx-shake { animation: fx-shake .42s ease-in-out; }
 @keyframes fx-combo { 0% { transform: scale(.7) } 60% { transform: scale(1.18) } 100% { transform: none } }
 .fx-combo { animation: fx-combo .4s cubic-bezier(.3, 1.6, .5, 1) both; }
+
+/* Minijogos do Inglês (v183) */
+@keyframes mg-shake { 0%, 100% { transform: none } 20% { transform: translateX(-7px) } 40% { transform: translateX(6px) } 60% { transform: translateX(-4px) } 80% { transform: translateX(3px) } }
+.mg-shake { animation: mg-shake .4s ease both; }
+@keyframes en-fall { from { transform: translate(-50%, -48px) } to { transform: translate(-50%, var(--fall)) } }
+.en-fall { animation-name: en-fall; animation-timing-function: linear; animation-fill-mode: both; }
