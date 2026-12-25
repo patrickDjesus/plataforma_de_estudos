@@ -179,7 +179,8 @@ export const SPEAK_SECONDS = 60
 
 /** O treino de inglês do dia está feito: uma rodada completa ou 10 min praticando no app. */
 export function englishDone(logs: Pick<EnLog, 'kind' | 'items' | 'seconds'>[]): boolean {
-  const rounds = logs.filter((l) => l.kind === 'treino').reduce((s, l) => s + (l.items ?? 0), 0)
+  // Aula com a Mendi (v178) vale como rodada do treino
+  const rounds = logs.filter((l) => l.kind === 'treino' || l.kind === 'aula').reduce((s, l) => s + (l.items ?? 0), 0)
   const practice = logs.filter((l) => l.kind !== 'fora' && l.kind !== 'treino').reduce((s, l) => s + l.seconds, 0)
   return rounds >= 1 || practice >= 600
 }
@@ -188,7 +189,7 @@ export function englishDone(logs: Pick<EnLog, 'kind' | 'items' | 'seconds'>[]): 
 export function englishMaestria(logs: Pick<EnLog, 'kind' | 'items' | 'correct'>[]): number {
   let p = 0
   for (const l of logs) {
-    if (l.kind === 'treino') p += 5 * (l.items ?? 0)
+    if (l.kind === 'treino' || l.kind === 'aula') p += 5 * (l.items ?? 0)
     if (l.kind === 'traducao' || l.kind === 'frases') p += l.correct ?? 0
     if (l.kind === 'fala' || l.kind === 'conversa' || l.kind === 'reconto' || l.kind === 'retrato' || l.kind === 'codigo') p += 2 * (l.items ?? 0)
     if (l.kind === 'eco' || l.kind === 'sons' || l.kind === 'escuta' || l.kind === 'pedacos' || l.kind === 'erros') p += Math.ceil((l.correct ?? 0) / 2)
@@ -1080,7 +1081,7 @@ const dayDiff = (from: string, to: string) => Math.round((fromISODate(to).getTim
 
 /* ---------------- Portas dos treinos (memória) ---------------- */
 
-export type DoorId = 'base' | 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte' | 'retrato' | 'codigo'
+export type DoorId = 'base' | 'fala' | 'conversa' | 'reconto' | 'eco' | 'sons' | 'escuta' | 'pedacos' | 'ponte' | 'retrato' | 'codigo' | 'aula'
 /** Última vez numa porta: dia, nota de 0 a 1 e quantas vezes já fez. */
 export interface DoorMark {
   d: string

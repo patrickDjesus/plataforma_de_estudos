@@ -653,7 +653,7 @@ export interface EnPhrase {
   alts?: string[]
   /** Pedaço útil ou dica curta. */
   tip?: string
-  source: 'traducao' | 'fala' | 'ponte' | 'nivel' | 'manual' | 'pedaco' | 'conversa' | 'reconto' | 'erros' | 'retrato' | 'codigo'
+  source: 'traducao' | 'fala' | 'ponte' | 'nivel' | 'manual' | 'pedaco' | 'conversa' | 'reconto' | 'erros' | 'retrato' | 'codigo' | 'aula'
   /** Como se fala de verdade (vem da IA junto com a correção). */
   say?: EnSound
   createdAt: number
@@ -668,7 +668,7 @@ export interface EnPhrase {
  * conversa = conversa encenada; reconto = Conte de novo; pedacos = pedaços prontos; erros = treino dos erros da semana;
  * retrato = fala do mês (comparada com a de 30 dias atrás); codigo = explicar o próprio código em inglês.
  */
-export type EnKind = 'treino' | 'gramatica' | 'traducao' | 'fala' | 'frases' | 'ponte' | 'nivel' | 'fora' | 'eco' | 'sons' | 'escuta' | 'conversa' | 'reconto' | 'pedacos' | 'erros' | 'retrato' | 'codigo'
+export type EnKind = 'treino' | 'gramatica' | 'traducao' | 'fala' | 'frases' | 'ponte' | 'nivel' | 'fora' | 'eco' | 'sons' | 'escuta' | 'conversa' | 'reconto' | 'pedacos' | 'erros' | 'retrato' | 'codigo' | 'aula'
 
 /** Um erro anotado (kv en-erros): tipo de erro de gramática ou som (som:th) para o resumo da semana. */
 export interface EnError {

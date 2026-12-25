@@ -97,7 +97,7 @@ export async function loadRankEvents(now = new Date()): Promise<RankEvent[]> {
   for (const d of rushBosses) rushBossDay.set(d, (rushBossDay.get(d) ?? 0) + 1)
   for (const [d, n] of rushBossDay) events.push({ at: at(d, 23 * 60 + 40), delta: 3 * Math.min(3, n), label: n > 1 ? `Chefões do Rush (${Math.min(3, n)})` : 'Chefão do Rush' })
   for (const d of enRounds) {
-    const n = Math.min(3, d.k?.treino?.items ?? 0)
+    const n = Math.min(3, (d.k?.treino?.items ?? 0) + (d.k?.aula?.items ?? 0))
     if (n > 0) events.push({ at: at(d.id, 21 * 60), delta: POINTS.english * n, label: n > 1 ? `Treino de inglês (${n} rodadas)` : 'Treino de inglês' })
   }
   return events

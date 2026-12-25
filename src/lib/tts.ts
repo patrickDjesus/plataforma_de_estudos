@@ -6,7 +6,7 @@ import { markActive } from './presence'
  */
 export interface Speaker {
   /** voice: voz do Claude (buttery, airy, glassy, rounded); a do navegador ignora. rate: 0,7 a 1,5 (vence o slow). */
-  speak(text: string, opts?: { slow?: boolean; voice?: string; rate?: number }): Promise<void>
+  speak(text: string, opts?: { slow?: boolean; voice?: string; rate?: number; lang?: 'en' | 'pt' }): Promise<void>
   stop(): void
   /** Avisa quando começa e termina de falar. */
   onState(h: (speaking: boolean) => void): () => void
@@ -20,7 +20,7 @@ type ClaudeTTS = {
 
 function claudeSpeaker(t: ClaudeTTS): Speaker {
   return {
-    speak: (text, o) => t.speak(text.slice(0, 2000), { language: 'en', rate: o?.rate ?? (o?.slow ? 0.72 : 1), ...(o?.voice ? { voice: o.voice } : {}) }),
+    speak: (text, o) => t.speak(text.slice(0, 2000), { language: o?.lang === 'pt' ? 'pt-BR' : 'en', rate: o?.rate ?? (o?.slow ? 0.72 : 1), ...(o?.voice ? { voice: o.voice } : {}) }),
     stop: () => t.stop(),
     onState: (h) => t.onState(({ state }) => h(state === 'speaking')),
   }
@@ -31,8 +31,9 @@ function browserSpeaker(): Speaker | null {
   if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return null
   const subs = new Set<(s: boolean) => void>()
   const emit = (s: boolean) => subs.forEach((h) => h(s))
-  const voice = () => {
+  const voice = (pt?: boolean) => {
     const vs = synth.getVoices()
+    if (pt) return vs.find((v) => v.lang === 'pt-BR') ?? vs.find((v) => v.lang.startsWith('pt'))
     return vs.find((v) => v.lang === 'en-US' && /google|natural|samantha/i.test(v.name)) ?? vs.find((v) => v.lang === 'en-US') ?? vs.find((v) => v.lang.startsWith('en'))
   }
   return {
@@ -40,8 +41,8 @@ function browserSpeaker(): Speaker | null {
       new Promise<void>((resolve) => {
         synth.cancel()
         const u = new SpeechSynthesisUtterance(text)
-        u.lang = 'en-US'
-        const v = voice()
+        u.lang = o?.lang === 'pt' ? 'pt-BR' : 'en-US'
+        const v = voice(o?.lang === 'pt')
         if (v) u.voice = v
         u.rate = o?.rate ?? (o?.slow ? 0.72 : 1)
         u.onstart = () => emit(true)

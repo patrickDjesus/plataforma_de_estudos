@@ -26,7 +26,7 @@ import { Coin } from './ShopArt'
 async function loadPrizes(): Promise<Prize[]> {
   const [events, duel, bosses, turnos, casos, audits, duty, enDays] = await Promise.all([loadRankEvents(), loadDuelInput(), loadBosses(), getKV<TurnoRun[]>(TURNO_KEY, []), getKV<CasoRun[]>(CASO_KEY, []), getKV<AuditRun[]>(AUDIT_KEY, []), loadDutyDays(), db.enDays.toArray()])
   return [
-    ...studyPrizes(duty, enDays.map((d) => ({ id: d.id, rounds: d.k?.treino?.items ?? 0 }))),
+    ...studyPrizes(duty, enDays.map((d) => ({ id: d.id, rounds: (d.k?.treino?.items ?? 0) + (d.k?.aula?.items ?? 0) }))),
     ...seasons(events)
       .filter((x) => x.done && x.prize > 0)
       .map((x) => ({ at: nextMonthStart(x.month), amount: x.prize, kind: 'temporada' as const })),

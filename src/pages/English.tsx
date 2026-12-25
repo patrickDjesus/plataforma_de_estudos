@@ -21,6 +21,9 @@ import { ChunksDrill, ErrorDrill, ErrorsCard, FocoToggle } from '../components/E
 import { EnglishPlacement } from '../components/EnglishPlacement'
 import { GrammarDrill, GrammarHome } from '../components/EnglishGrammar'
 import { CodeExplainDrill, PortraitDrill, WordsCard } from '../components/EnglishMore'
+import { EnglishLesson, TeacherNotebook } from '../components/EnglishLesson'
+import { useKV } from '../db/kv'
+import { TEACHER_KEY, LESSON_MIN, type TeacherNote } from '../lib/teacher'
 
 type EnTab = 'hoje' | 'treinos' | 'frases' | 'progresso'
 const TABS: EnTab[] = ['hoje', 'treinos', 'frases', 'progresso']
@@ -30,6 +33,7 @@ const DRILLS: Drill[] = ['base', 'fala', 'conversa', 'reconto', 'eco', 'sons', '
 type Mode =
   | null
   | { kind: 'treino'; round: number; quick?: boolean }
+  | { kind: 'aula' }
   | { kind: 'nivel' }
   | { kind: 'frases'; list: EnPhrase[] }
   | { kind: 'drill'; id: Drill; scene?: Scene; sound?: SoundItem; n?: number; code?: string }
@@ -138,6 +142,16 @@ export function EnglishPage() {
       </div>
     )
   const close = () => setMode(null)
+  if (mode?.kind === 'aula')
+    return (
+      <div>
+        <div className="max-sm:hidden">{banner}</div>
+        <Card className="mx-auto max-w-3xl p-4 sm:p-6">
+          <FocusHead title="Aula com a Mendi" onClose={close} />
+          <EnglishLesson level={level} foco={foco} onClose={close} />
+        </Card>
+      </div>
+    )
   if (mode?.kind === 'erros')
     return (
       <div>
@@ -227,7 +241,7 @@ export function EnglishPage() {
       </div>
       {tab === 'hoje' &&
         (state ? (
-          <TodayTab level={level} foco={foco} logs={logs} due={due} errors={errors} soundStats={soundStats} portraitDue={portraitDue} onStart={(round, quick) => setMode({ kind: 'treino', round, quick })} onPhrases={() => go('frases')} onOpen={open} onTrain={train} />
+          <TodayTab level={level} foco={foco} logs={logs} due={due} errors={errors} soundStats={soundStats} portraitDue={portraitDue} onStart={(round, quick) => setMode({ kind: 'treino', round, quick })} onLesson={() => (playSfx('whoosh'), setMode({ kind: 'aula' }), window.scrollTo({ top: 0, behavior: 'smooth' }))} onPhrases={() => go('frases')} onOpen={open} onTrain={train} />
         ) : (
           <PlacementCta onStart={() => setMode({ kind: 'nivel' })} onSkip={(n) => void saveEnglishLevel(n)} />
         ))}
@@ -282,13 +296,13 @@ function PlacementCta({ onStart, onSkip }: { onStart: () => void; onSkip: (level
 /* ---------------- Hoje ---------------- */
 
 const sumBy = (ls: EnLog[], kinds: string[], k: keyof EnLog) => ls.filter((l) => kinds.includes(l.kind)).reduce((s, l) => s + (Number(l[k]) || 0), 0)
-const PRACTICE = ['gramatica', 'traducao', 'frases', 'fala', 'ponte', 'nivel', 'eco', 'sons', 'escuta', 'conversa', 'reconto', 'pedacos', 'erros', 'retrato', 'codigo']
+const PRACTICE = ['aula', 'gramatica', 'traducao', 'frases', 'fala', 'ponte', 'nivel', 'eco', 'sons', 'escuta', 'conversa', 'reconto', 'pedacos', 'erros', 'retrato', 'codigo']
 const PHRASE_KINDS = ['gramatica', 'traducao', 'frases', 'pedacos', 'erros']
 
-function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onStart, onPhrases, onOpen, onTrain }: { level: number; foco: Foco; logs: EnLog[]; due: number; errors: EnError[]; soundStats: Record<string, SoundStat>; portraitDue: boolean; onStart: (round: number, quick?: boolean) => void; onPhrases: () => void; onOpen: (id: Drill, extra?: { scene?: Scene; sound?: SoundItem }) => void; onTrain: (g: ErrGroup) => void }) {
+function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onStart, onLesson, onPhrases, onOpen, onTrain }: { level: number; foco: Foco; logs: EnLog[]; due: number; errors: EnError[]; soundStats: Record<string, SoundStat>; portraitDue: boolean; onStart: (round: number, quick?: boolean) => void; onLesson: () => void; onPhrases: () => void; onOpen: (id: Drill, extra?: { scene?: Scene; sound?: SoundItem }) => void; onTrain: (g: ErrGroup) => void }) {
   const today = toISODate(new Date())
   const todays = logs.filter((l) => l.date === today)
-  const rounds = sumBy(todays, ['treino'], 'items')
+  const rounds = sumBy(todays, ['treino', 'aula'], 'items')
   const done = englishDone(todays)
   const theme = speakTheme(level, daySeed(today) + rounds, foco)
   const sound = rankSounds(soundStats, errors, today)[0]
@@ -314,6 +328,7 @@ function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onS
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.35fr_1fr]">
       <div className="space-y-5">
+        <LessonHero onStart={onLesson} done={todays.some((l) => l.kind === 'aula' && (l.items ?? 0) > 0)} />
         <TrainHero rounds={rounds} rows={rows} done={done} est={est} onStart={() => onStart(rounds + 1)} />
         {rounds < MAX_ROUNDS && (
           <button
@@ -375,6 +390,68 @@ function TodayTab({ level, foco, logs, due, errors, soundStats, portraitDue, onS
 }
 
 /** Cartão do treino de hoje: ilustrado com a Mendi, igual às portas das Questões. */
+/** Porta da Aula com a Mendi: lousa, a Mendi de óculos e o que ela anotou de você. */
+function LessonHero({ onStart, done }: { onStart: () => void; done: boolean }) {
+  const note = useKV<TeacherNote | null>(TEACHER_KEY, null)
+  return (
+    <button
+      onClick={onStart}
+      onMouseEnter={() => playSfx('blip')}
+      className="en-hero group relative block w-full overflow-hidden rounded-[26px] p-5 text-left text-white shadow-[0_18px_34px_-20px_rgba(10,90,80,0.75)] ring-1 ring-black/5 outline-none focus-visible:ring-4 focus-visible:ring-[#14b8a6]/40 sm:p-6"
+      style={{ background: 'linear-gradient(135deg, #0f766e 0%, #14b8a6 55%, #2dd4bf 100%)' }}
+    >
+      <svg viewBox="0 0 260 220" preserveAspectRatio="xMaxYMax meet" className="pointer-events-none absolute right-0 bottom-0 hidden h-full w-[46%] sm:block" aria-hidden>
+        <circle cx="190" cy="150" r="80" fill="#fff" opacity=".08" />
+        {/* lousa */}
+        <g transform="translate(40 18)">
+          <rect x="0" y="0" width="170" height="104" rx="10" fill="#8a5a2b" />
+          <rect x="7" y="7" width="156" height="90" rx="6" fill="#123d36" />
+          <rect x="7" y="7" width="156" height="90" rx="6" fill="url(#lsGlow)" opacity=".5" />
+          <text x="20" y="36" fontFamily="Sora, sans-serif" fontSize="17" fontWeight="800" fill="#e8fff9" className="en-float">I&apos;d like…</text>
+          <path d="M20 48 h92" stroke="#ffd34d" strokeWidth="3" strokeLinecap="round" strokeDasharray="4 6" />
+          <text x="20" y="74" fontFamily="Sora, sans-serif" fontSize="13" fontWeight="700" fill="#9ff3df" opacity=".9">✓ How was your day?</text>
+          <rect x="120" y="97" width="22" height="5" rx="2" fill="#f5f0e6" />
+        </g>
+        <defs>
+          <radialGradient id="lsGlow" cx=".3" cy=".2" r=".9">
+            <stop offset="0" stopColor="#3fbfa5" />
+            <stop offset="1" stopColor="#123d36" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="192" cy="214" rx="48" ry="6" fill="#000" opacity=".15" />
+        <g transform="translate(140 112)">
+          <g className="en-capi">
+            <Capybara pose="estudando" size={104} />
+          </g>
+        </g>
+      </svg>
+      <span className="qm-shine pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent" />
+      <div className="relative z-10 sm:max-w-[56%]">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="font-display text-[23px] leading-none font-extrabold drop-shadow-[0_2px_4px_rgba(0,0,0,.18)] sm:text-[26px]">Aula com a Mendi</div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">~{LESSON_MIN} min</span>
+              <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">{done ? 'feita hoje' : 'vale o treino do dia'}</span>
+              {!!note?.lessons && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">aula {note.lessons + 1}</span>}
+            </div>
+          </div>
+          <span className="sm:hidden">
+            <Capybara pose="estudando" size={62} />
+          </span>
+        </div>
+        <p className="mt-3 text-[13.5px] leading-snug font-semibold text-white/90">Ela explica, você repete e responde. Errou, ela volta e explica de outro jeito.</p>
+        <div className="mt-3">
+          <TeacherNotebook />
+        </div>
+        <span className="mt-4 inline-flex items-center gap-1.5 rounded-2xl bg-white px-6 py-2.5 text-[13px] font-extrabold tracking-wide text-[#0f766e] uppercase shadow-[0_8px_16px_-8px_rgba(0,0,0,.4)] transition group-hover:-translate-y-0.5">
+          {done ? 'Outra aula' : 'Começar aula'} ▸
+        </span>
+      </div>
+    </button>
+  )
+}
+
 function TrainHero({ rounds, rows, done, est, onStart }: { rounds: number; rows: { k: keyof typeof STAGE; right: string; sub?: string }[]; done: boolean; est: number; onStart: () => void }) {
   const full = rounds >= MAX_ROUNDS
   const cta = full ? `${MAX_ROUNDS} rodadas feitas` : rounds ? 'Mais uma' : 'Começar'
