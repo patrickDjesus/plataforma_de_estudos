@@ -15,17 +15,58 @@ export interface Speaker {
 }
 
 type ClaudeTTS = {
-  speak(text: string | { text: string; language?: string; voice?: string; rate?: number }[], o?: { language?: string; voice?: string; rate?: number }): Promise<unknown>
+  speak(text: string | TLine[], o?: { language?: string; voice?: string; rate?: number }): Promise<unknown>
   stop(): void
   onState(h: (e: { state: string; reason?: string }) => void): () => void
+  onLine?(h: (e: { line: number }) => void): () => void
 }
 
-function claudeSpeaker(t: ClaudeTTS): Speaker {
+type TLine = { text: string; language?: string; voice?: string; rate?: number }
+
+/**
+ * A plataforma corta a voz quando a aba/janela fica escondida (motivo "hidden") e não dá para impedir.
+ * Então guardamos a leitura e, ao voltar para a aba, ela continua do trecho em que parou (v182).
+ */
+export function claudeSpeaker(t: ClaudeTTS): Speaker {
+  let cur: { lines: TLine[]; at: number } | null = null
+  let pending: TLine[] | null = null
+  t.onLine?.(({ line }) => {
+    if (cur) cur.at = line
+  })
+  t.onState(({ state, reason }) => {
+    if (state !== 'idle' || reason === 'replaced') return
+    if (reason === 'hidden' && cur) pending = cur.lines.slice(cur.at)
+    cur = null
+  })
+  if (typeof document !== 'undefined')
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || !pending?.length) return
+      const lines = pending
+      pending = null
+      window.setTimeout(() => {
+        if (document.visibilityState !== 'visible') return
+        cur = { lines, at: 0 }
+        t.speak(lines).catch(() => undefined)
+      }, 350)
+    })
+  const read = (lines: TLine[], o?: { rate?: number }) => {
+    pending = null
+    cur = { lines, at: 0 }
+    return t.speak(lines, o).then(() => undefined)
+  }
   return {
-    speak: (text, o) => t.speak(text.slice(0, 2000), { language: o?.lang === 'pt' ? 'pt-BR' : 'en', rate: o?.rate ?? (o?.slow ? 0.72 : 1), ...(o?.voice ? { voice: o.voice } : {}) }).then(() => undefined),
+    speak: (text, o) => read([{ text: text.slice(0, 2000), language: o?.lang === 'pt' ? 'pt-BR' : 'en', rate: o?.rate ?? (o?.slow ? 0.72 : 1), ...(o?.voice ? { voice: o.voice } : {}) }]),
     // uma leitura só: a plataforma prepara o próximo trecho enquanto fala o atual
-    speakLines: (lines, o) => t.speak(lines.map((l) => ({ text: l.text.slice(0, 2000), language: l.lang === 'pt' ? 'pt-BR' : 'en' })), { rate: o?.rate ?? 1 }).then(() => undefined),
-    stop: () => t.stop(),
+    speakLines: (lines, o) => read(lines.map((l) => ({ text: l.text.slice(0, 2000), language: l.lang === 'pt' ? 'pt-BR' : 'en', rate: o?.rate ?? 1 }))),
+    stop: () => {
+      cur = null
+      pending = null
+      try {
+        void Promise.resolve(t.stop() as unknown).catch(() => undefined)
+      } catch {
+        /* nada falando */
+      }
+    },
     onState: (h) => t.onState(({ state }) => h(state === 'speaking')),
   }
 }
