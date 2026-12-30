@@ -978,7 +978,122 @@ func open_social(pid: String) -> void:
 		first = "Agora não dá, tô no meio de um JOIN... mas fala rapidinho."
 	else:
 		first = Talk.line(str(pd.get("trait", "piadista")), minute, colega)
+		# às vezes o colega puxa o assunto: pergunta algo para você
+		if not _used("ask:" + pid) and randf() < 0.35:
+			used["ask:" + pid] = true
+			_their_question(pid, first)
+			return
+		if randf() < 0.3:
+			first += "  " + str(pd.get("phrase", ""))
 	_social_show(first)
+
+
+# ---------------------------------------------------------------- conversa por assuntos
+
+func _know(pid: String) -> Array:
+	var car: Dictionary = G.career(G.company)
+	if not car["know"].has(pid):
+		car["know"][pid] = []
+	return car["know"][pid]
+
+
+func _their_question(pid: String, hello: String) -> void:
+	var q: Array = Persona.ASKS[randi() % Persona.ASKS.size()]
+	var tr: String = str(G.person(pid).get("trait", ""))
+	var opts: Array = []
+	for a in q[1]:
+		opts.append({"t": str(a[0]), "id": "resp", "match": str(a[1]) == tr})
+	_social_show(hello + "  " + str(q[0]), opts)
+
+
+func _topics_menu(pid: String) -> void:
+	var lv: int = Talk.level(G.aff(pid))
+	var known: Array = _know(pid)
+	var opts: Array = []
+	for tp in Persona.TOPICS:
+		var left: int = 0
+		for f in tp[2]:
+			if not known.has(f):
+				left += 1
+		if lv < int(tp[3]):
+			opts.append({"t": "%s  (precisa %s)" % [tp[1], Talk.LEVELS[int(tp[3])]], "id": "x", "off": true})
+		else:
+			opts.append({"t": tp[1] + ("  · novo" if left > 0 else "  · já sabe"), "id": "topico", "tp": tp})
+	opts.append({"t": "Voltar", "id": "voltar"})
+	_social_show("Sobre o que você quer conversar?", opts)
+
+
+func _talk_topic(pid: String, tp: Array) -> void:
+	var pd: Dictionary = G.person(pid)
+	var known: Array = _know(pid)
+	var fx: Dictionary = Persona.facts(pd)
+	_spend_time(6.0)
+	G.career(G.company)["talk"][pid] = int(G.career(G.company)["days"])
+	for f in tp[2]:
+		if not known.has(f):
+			known.append(f)
+			var pts: float = 3.0 + float(Talk.react(str(pd.get("trait", "")), "papo")) * 0.5
+			if _used("topico:" + pid):
+				pts *= 0.6
+			used["topico:" + pid] = true
+			_gain(pid, pts)
+			_toast("Ficha de %s: %s" % [pd["name"], fx[f][0]], Color("a78bfa"))
+			_social_show(str(fx[f][1]))
+			return
+	# já sabe tudo desse assunto: conversa rende pouco
+	_gain(pid, 0.5)
+	_social_show(["Já te contei isso, lembra? Mas tudo bem, adoro falar disso.", "Você já sabe, né. Repete que eu gosto.", "Hmm, a gente já falou disso. Me pergunta outra coisa!"][randi() % 3])
+
+
+## lembrar algo que a pessoa contou (vale muito)
+func _recall_opts(pid: String) -> Array:
+	var pd: Dictionary = G.person(pid)
+	var known: Array = _know(pid)
+	var out: Array = []
+	if _used("lembra:" + pid):
+		return out
+	if known.has("hobby"):
+		out.append({"t": str(pd["hobby"][2]), "id": "lembra", "reply": "Você lembrou! " + ["Tá indo bem, obrigado(a) por perguntar.", "Melhorando a cada semana. Que bom que você lembrou.", "Ninguém aqui pergunta isso. Gostei."][randi() % 3]})
+	if known.has("familia"):
+		out.append({"t": str(pd["family"][2]), "id": "lembra", "reply": "Tão bem! Você é atencioso(a), hein."})
+	if known.has("pet") and not (pd["pet"] as Array).is_empty():
+		out.append({"t": "E o %s, como tá?" % pd["pet"][1], "id": "lembra", "reply": "O %s tá ótimo! Ontem ele destruiu uma almofada, mas tá ótimo." % pd["pet"][1]})
+	if known.has("sonho"):
+		out.append({"t": "E o plano de %s?" % pd["dream"], "id": "lembra", "reply": "Você lembrou do meu sonho! Tá andando, devagar e sempre."})
+	if known.has("time") and not str(pd["team"]).begins_with("nenhum"):
+		out.append({"t": "Viu o jogo do %s?" % pd["team"], "id": "lembra", "reply": ["Nem me fala, perdemos no fim.", "Vi! Ganhamos! Tô rouco(a) até agora.", "Empate sofrido. Meu coração não aguenta."][randi() % 3]})
+	if out.size() > 1:
+		out.shuffle()
+	return out.slice(0, 1)
+
+
+func _debate(pid: String) -> void:
+	var i: int = abs(hash(G.today_iso() + pid)) % Persona.DEBATES.size()
+	var d: Array = Persona.DEBATES[i]
+	_social_show("Pergunta séria: " + str(d[0]), [
+		{"t": str(d[1]), "id": "debate_r", "i": i, "side": 0},
+		{"t": str(d[2]), "id": "debate_r", "i": i, "side": 1},
+		{"t": "Sei lá, tanto faz", "id": "debate_r", "i": i, "side": -1}])
+
+
+func _ficha_text(pid: String) -> String:
+	var pd: Dictionary = G.person(pid)
+	var known: Array = _know(pid)
+	var fx: Dictionary = Persona.facts(pd)
+	var lines: Array = []
+	for f in known:
+		if fx.has(f):
+			lines.append(str(fx[f][0]))
+		elif str(f).begins_with("deb:"):
+			var parts: PackedStringArray = str(f).split(":")
+			var d: Array = Persona.DEBATES[int(parts[1])]
+			lines.append("%s %s" % [d[0], d[1 + int(parts[2])]])
+	if lines.is_empty():
+		return "Você ainda não sabe nada de %s. Puxe assunto!" % pd["name"]
+	var total: int = 0
+	for tp in Persona.TOPICS:
+		total += (tp[2] as Array).size()
+	return "O que você sabe de %s %s (%d de %d):  " % [pd["name"], pd.get("surname", ""), min(known.size(), total), total] + "  ·  ".join(lines)
 
 
 func _other_name(pid: String) -> String:
@@ -988,7 +1103,7 @@ func _other_name(pid: String) -> String:
 	return str(G.person(team[randi() % team.size()])["name"])
 
 
-func _social_show(text: String) -> void:
+func _social_show(text: String, custom: Variant = null) -> void:
 	var pid: String = chat_id
 	var pd: Dictionary = G.person(pid)
 	for c in dialog_av.get_children():
@@ -996,7 +1111,9 @@ func _social_show(text: String) -> void:
 	dialog_av.add_child(UI.avatar(pid, 64))
 	var lv: int = Talk.level(G.aff(pid))
 	var tr: String = Talk.TRAITS.get(str(pd.get("trait", "")), "") if lv >= 1 else "???"
-	dialog_name.text = "%s · %s    %s %s · %s" % [pd["name"], pd.get("role", ""), Talk.hearts(G.aff(pid)), Talk.LEVELS[lv], tr]
+	var known: Array = _know(pid)
+	var extra: String = (" · %d anos" % int(pd["age"])) if known.has("idade") else ""
+	dialog_name.text = "%s%s · %s    %s %s · %s" % [pd["name"], extra, pd.get("role", ""), Talk.hearts(G.aff(pid)), Talk.LEVELS[lv], tr]
 	_typing_full = text
 	_typing_t = 0.0
 	dialog_text.text = ""
@@ -1004,7 +1121,7 @@ func _social_show(text: String) -> void:
 		c.queue_free()
 	for c in dialog_opts.get_children():
 		c.queue_free()
-	var opts: Array = _social_options(pid)
+	var opts: Array = custom if custom != null else _social_options(pid)
 	for i in opts.size():
 		var o: Dictionary = opts[i]
 		var b: Button = UI.ghost("%d   %s" % [i + 1, o["t"]], func() -> void: _social_pick(o), 16)
@@ -1068,7 +1185,11 @@ func _social_options(pid: String) -> Array:
 	var sl: String = Talk.slot(minute)
 	var opts: Array = []
 	var cur_t: Dictionary = pc.cur if not pc.cur.is_empty() and pc.cur["status"] == "aberto" else ({} if open_tasks().is_empty() else open_tasks()[0])
-	opts.append({"t": "Puxar assunto  (10 min)", "id": "papo"})
+	opts.append({"t": "Conversar sobre...", "id": "topicos"})
+	opts.append({"t": "O que eu sei dele(a)", "id": "ficha"})
+	opts += _recall_opts(pid)
+	if not _used("debate:" + pid):
+		opts.append({"t": "Pergunta do dia", "id": "debate"})
 	if sl == "manha" and not _used("cafe:" + pid):
 		opts.append({"t": "Bora tomar um café?  (15 min)", "id": "cafe"})
 	if sl == "almoco" and not _used("almoco:" + pid):
@@ -1102,7 +1223,12 @@ func _social_options(pid: String) -> Array:
 			opts.append({"t": "Reunião de equipe  (30 min, todo o time)", "id": "reuniao"})
 		opts.append({"t": "Como tá minha avaliação?", "id": "avaliacao"})
 	opts.append({"t": "Tchau!  (Esc)", "id": "tchau"})
-	return opts.slice(max(0, opts.size() - 9))
+	if opts.size() > 9:
+		# mantém conversar, lembrar e tchau; corta o do meio
+		var keep: Array = opts.slice(0, 8)
+		keep.append(opts[opts.size() - 1])
+		return keep
+	return opts
 
 
 func _social_pick(o: Dictionary) -> void:
@@ -1113,6 +1239,47 @@ func _social_pick(o: Dictionary) -> void:
 	match str(o["id"]):
 		"tchau":
 			close_social()
+		"topicos":
+			_topics_menu(pid)
+		"voltar":
+			_social_show(str(pd.get("phrase", "Então tá.")))
+		"topico":
+			_talk_topic(pid, o["tp"])
+		"lembra":
+			used["lembra:" + pid] = true
+			_spend_time(3.0)
+			_gain(pid, 7.0)
+			_social_show(str(o["reply"]))
+		"debate":
+			used["debate:" + pid] = true
+			_debate(pid)
+		"debate_r":
+			_spend_time(3.0)
+			var i: int = int(o["i"])
+			var mine: int = int(pd["stances"].get(i, 0))
+			var key: String = "deb:%d:%d" % [i, mine]
+			if not _know(pid).has(key):
+				_know(pid).append(key)
+			var d: Array = Persona.DEBATES[i]
+			if int(o["side"]) == mine:
+				_gain(pid, 5.0)
+				_social_show("Isso! %s, sempre. Finalmente alguém com bom senso." % d[1 + mine])
+			elif int(o["side"]) == -1:
+				_gain(pid, 0.0)
+				_social_show("Em cima do muro, hein? Eu sou %s e pronto." % str(d[1 + mine]).to_lower())
+			else:
+				_gain(pid, -2.0 if tr in ["perfeccionista", "ansioso"] else 1.0)
+				_social_show(["Discordo totalmente! Mas respeito... mais ou menos.", "Como assim?! Vamos ter que conversar sobre isso no almoço.", "Hmm. Vou fingir que não ouvi."][randi() % 3])
+		"resp":
+			_spend_time(2.0)
+			if bool(o.get("match", false)):
+				_gain(pid, 5.0)
+				_social_show("Sabia que a gente ia se dar bem! " + str(pd.get("phrase", "")))
+			else:
+				_gain(pid, 1.0)
+				_social_show(["Hm, interessante. Cada um com seu jeito.", "Justo! Eu sou bem diferente, mas justo.", "Ha! Não esperava essa resposta."][randi() % 3])
+		"ficha":
+			_social_show(_ficha_text(pid))
 		"papo":
 			_spend_time(10.0)
 			if _used("talk:" + pid):

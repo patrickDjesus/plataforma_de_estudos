@@ -136,9 +136,18 @@ func _render_person(id: String, model: String) -> void:
 		p.t = i * 0.1
 		p._pose(0.0)
 		await _shot("%s__walk_%d" % [id, i])
+	# correr (de lado, para a direita): pose feita em código
+	p.anim.stop()
+	p.running = true
+	for i in 8:
+		p.t = TAU * i / 8.0
+		p._pose(0.0)
+		await _shot("%s__run_%d" % [id, i])
+	p.running = false
 	# parado, falando, acenando (de frente, virado um pouco para a direita)
 	p.rotation.y = deg_to_rad(FRONT_YAW)
 	p.anim.play("Idle")
+	p._reset_rest()
 	var il: float = _anim_len(p, "Idle")
 	for i in 8:
 		p.anim.seek(il * i / 8.0, true)

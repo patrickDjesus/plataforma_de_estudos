@@ -5,7 +5,7 @@ extends Node2D
 signal arrived
 
 const SEAT_DX: float = 17.0
-const FPS: Dictionary = {"walk": 12.0, "idle": 5.0, "talk": 9.0, "wave": 11.0, "type": 10.0, "sit": 1.0}
+const FPS: Dictionary = {"run": 15.0, "walk": 12.0, "idle": 5.0, "talk": 9.0, "wave": 11.0, "type": 10.0, "sit": 1.0}
 static var _meta: Dictionary = {}
 static var _tex: Dictionary = {}
 
@@ -59,11 +59,18 @@ func setup(pid: String, look: String = "") -> Pawn:
 
 
 func play(a: String) -> void:
+	if a == "walk" and running and _has("run"):
+		a = "run"
 	if a == anim and spr.region_rect.size.x > 0:
 		return
 	anim = a
 	frame = 0
 	_apply()
+
+
+func _has(a: String) -> bool:
+	var m: Dictionary = meta().get(id, {})
+	return not m.is_empty() and (m["anims"] as Dictionary).has(a)
 
 
 func face(dir: int) -> void:
@@ -110,9 +117,11 @@ func _process(delta: float) -> void:
 			play("idle")
 	elif talk_on:
 		play("talk")
-	elif anim != "walk":
+	elif anim != "walk" and anim != "run":
 		play("idle")
-	var fps: float = FPS.get(anim, 8.0) * (1.9 if running and anim == "walk" else 1.0)
+	if anim == "run" and not running:
+		play("walk")
+	var fps: float = FPS.get(anim, 8.0) * (1.6 if running and anim == "walk" else 1.0)
 	frame_t += delta * fps
 	var nf: int = int(frame_t)
 	if nf != frame:

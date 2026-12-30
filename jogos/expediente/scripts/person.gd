@@ -16,6 +16,7 @@ var speed: float = 1.15
 var state: String = "idle"  # idle | walk | sit | talk
 var talking: bool = false
 var waving: float = 0.0
+var running: bool = false  # pose de corrida (só para renderizar os sprites)
 var look_target: Vector3 = Vector3.INF
 var t: float = 0.0
 var seat_typing: bool = true
@@ -186,7 +187,42 @@ func _reset_rest() -> void:
 			skel.set_bone_pose_position(i, skel.get_bone_rest(i).origin)
 
 
+func _run_pose() -> void:
+	## corrida: tronco inclinado, joelho alto, braço dobrado balançando ao contrário da perna
+	_reset_rest()
+	var ph: float = t
+	var hp: int = _bones["Hips"]
+	var par: int = skel.get_bone_parent(hp)
+	var pb: Basis = skel.get_bone_global_pose(par).basis if par >= 0 else Basis()
+	var bob: float = abs(cos(ph)) * 0.09 - 0.07
+	skel.set_bone_pose_position(hp, skel.get_bone_rest(hp).origin + pb.inverse() * Vector3(0, bob, 0))
+	_turn("Spine", Vector3.RIGHT, 0.22)
+	_turn("Chest", Vector3.RIGHT, 0.08)
+	_turn("Head", Vector3.RIGHT, -0.18)
+	for side in [1.0, -1.0]:
+		var s: float = sin(ph) * side
+		var c: float = cos(ph) * side
+		var L: String = "Left" if side > 0 else "Right"
+		# coxa: à frente até 0,95 rad, atrás até -0,55
+		var a: float = 0.2 + 0.75 * s
+		_aim(L + "UpLeg", L + "Leg", Vector3(0.0, -cos(a), sin(a)))
+		# joelho: dobra muito quando a perna volta (recuperação) e pouco no apoio
+		var k: float = 0.35 + 1.25 * clamp(0.5 - 0.5 * c + 0.3 * s, 0.0, 1.0)
+		var b: float = a - k
+		_aim(L + "Leg", L + "Foot", Vector3(0.0, -cos(b), sin(b)))
+		_aim(L + "Foot", L + "Toes", Vector3(0, -0.25, 1))
+		# braço contrário: ombro balança, cotovelo dobrado ~90°
+		var ar: float = -0.85 * s
+		var ox: float = 0.18 * side
+		_aim(L + "Arm", L + "ForeArm", Vector3(ox, -cos(ar), sin(ar)))
+		var fa: float = ar + 1.55
+		_aim(L + "ForeArm", L + "Hand", Vector3(ox * 0.5, -cos(fa), sin(fa)))
+
+
 func _pose(delta: float) -> void:
+	if running:
+		_run_pose()
+		return
 	if state == "sit":
 		_reset_rest()
 		var hp: int = _bones["Hips"]

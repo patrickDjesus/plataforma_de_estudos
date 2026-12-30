@@ -123,7 +123,7 @@ func _wait(n: int) -> void:
 func _run_test() -> void:
 	var co: String = test_mode
 	if co.begins_with("falar_"):
-		await _talk_key_test(co.substr(6))
+		await _talk_key_test(co.substr(6).replace("_mais", ""))
 		return
 	if co.begins_with("elevador_"):
 		await _lift_test(co.substr(9))
@@ -275,4 +275,28 @@ func _talk_key_test(co: String) -> void:
 	await _wait(30)
 	print("conversando=", day.chatting)
 	await _shot("t2_apertou_E")
+	if day.chatting and test_mode.ends_with("_mais"):
+		var pid: String = day.chat_id
+		day._topics_menu(pid)
+		await _wait(30)
+		await _shot("t3_assuntos")
+		day._talk_topic(pid, Persona.TOPICS[1])
+		await _wait(40)
+		await _shot("t4_hobby")
+		day._talk_topic(pid, Persona.TOPICS[0])
+		day._social_pick({"id": "ficha"})
+		await _wait(40)
+		await _shot("t5_ficha")
+		day._social_show("teste", null)
+		await _wait(30)
+		await _shot("t6_lembrar")
+	# corrida
+	day.close_social()
+	await _wait(5)
+	_key(KEY_SHIFT, true)
+	_key(KEY_A, true)
+	await _wait(14)
+	await _shot("t7_correndo")
+	_key(KEY_A, false)
+	_key(KEY_SHIFT, false)
 	get_tree().quit()

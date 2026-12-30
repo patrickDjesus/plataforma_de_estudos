@@ -181,6 +181,8 @@ func load_save() -> void:
 			car["aff"] = {}
 			car["talk"] = {}
 			car["gift"] = {}
+		if not car.has("know"):
+			car["know"] = {}
 		car["cargo"] = max(int(car.get("cargo", 0)), _cargo_by(int(car["rep"]), int(car["days"])))
 	if not save.has("concepts"):
 		save["concepts"] = {}
@@ -299,21 +301,32 @@ func add_aff(pid: String, v: float) -> int:
 
 
 func person(pid: String) -> Dictionary:
+	var pd: Dictionary
 	if PEOPLE.has(pid):
-		return PEOPLE[pid]
-	var ck: String = company + ":" + pid
-	if PEOPLE.has(ck):
-		return PEOPLE[ck]
-	# colega sem nome (mesa extra): nome e jeito fixos
-	var h: int = abs(hash(company + pid))
-	var fem: bool = pid.right(2).is_valid_int() and int(pid.right(2)) % 2 == 1
-	var names: Array = Talk.EXTRA_NAMES_F if fem else Talk.EXTRA_NAMES_M
-	var traits: Array = Talk.TRAITS.keys()
-	var likes: Array = ["cafe", "doce", "salgado", "cha", "livro", "planta"]
-	var pd: Dictionary = {"name": names[h % names.size()], "role": Talk.EXTRA_ROLES[(h / 7) % Talk.EXTRA_ROLES.size()],
-		"look": pid, "trait": traits[(h / 13) % traits.size()], "likes": likes[(h / 17) % likes.size()],
-		"color": Color.from_hsv(float(h % 360) / 360.0, 0.5, 0.9), "extra": true}
-	PEOPLE[ck] = pd
+		pd = PEOPLE[pid]
+	else:
+		var ck: String = company + ":" + pid
+		if PEOPLE.has(ck):
+			return PEOPLE[ck]
+		# colega sem nome (mesa extra): o gerador monta nome e jeito fixos
+		var h: int = abs(hash(company + pid))
+		var fem: bool = pid.right(2).is_valid_int() and int(pid.right(2)) % 2 == 1
+		var traits: Array = Talk.TRAITS.keys()
+		pd = {"role": Talk.EXTRA_ROLES[(h / 7) % Talk.EXTRA_ROLES.size()], "look": pid, "fem": fem,
+			"trait": traits[(h / 13) % traits.size()], "color": Color.from_hsv(float(h % 360) / 360.0, 0.5, 0.9), "extra": true}
+		PEOPLE[ck] = pd
+		pid = company + ":" + pid
+	if not pd.has("hobby"):
+		var lk: String = str(pd.get("look", pid))
+		if not pd.has("fem"):
+			pd["fem"] = lk.right(2).is_valid_int() and int(lk.right(2)) % 2 == 1
+		var gen: Dictionary = Persona.make(pid, pd)
+		for k in gen:
+			if k == "likes" and pd.has("likes") and not pd.get("extra", false):
+				continue
+			pd[k] = gen[k]
+		if not pd.has("likes"):
+			pd["likes"] = "cafe"
 	return pd
 
 

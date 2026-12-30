@@ -6,7 +6,7 @@ from collections import defaultdict
 from PIL import Image
 
 SS = 4
-ANIMS = ['walk', 'idle', 'talk', 'wave', 'type', 'sit']
+ANIMS = ['walk', 'idle', 'talk', 'wave', 'type', 'sit', 'run']
 
 
 def reduce(im):
