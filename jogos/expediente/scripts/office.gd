@@ -18,6 +18,7 @@ var clock_node: Node3D
 var screen_vp: SubViewport
 var screen_ui: Control
 var phone_glow: MeshInstance3D
+var amb_mul: float = 1.0
 var sticky_root: Node3D
 var people: Dictionary = {}  # key -> Person
 var seats: Dictionary = {}  # key -> {pos, rot, exit:Array}
@@ -79,17 +80,13 @@ func _environment() -> void:
 	env.glow_intensity = 0.35
 	env.glow_bloom = 0.04
 	env.glow_hdr_threshold = 1.1
-	env.ssao_enabled = true
 	env.ssao_radius = 0.9
 	env.ssao_intensity = 1.6
-	env.ssil_enabled = true
 	env.ssil_intensity = 0.6
-	env.sdfgi_enabled = true
 	env.sdfgi_use_occlusion = true
 	env.sdfgi_energy = 0.9
 	env.sdfgi_cascades = 3
 	env.sdfgi_min_cell_size = 0.1
-	env.volumetric_fog_enabled = true
 	env.volumetric_fog_density = 0.006
 	env.volumetric_fog_albedo = Color("fff2de")
 	env.volumetric_fog_length = 24.0
@@ -106,6 +103,24 @@ func _environment() -> void:
 	sun.light_volumetric_fog_energy = 2.5
 	sun.shadow_blur = 1.5
 	add_child(sun)
+	apply_quality()
+
+
+## 0 = Leve, 1 = Médio (padrão), 2 = Alto. SDFGI/SSIL/neblina só no Alto: em algumas placas
+## esses efeitos deixam a tela preta.
+func apply_quality() -> void:
+	var q: int = G.quality()
+	env.ssao_enabled = q >= 1
+	env.ssil_enabled = q >= 2
+	env.sdfgi_enabled = q >= 2
+	env.volumetric_fog_enabled = q >= 2
+	amb_mul = 1.0 if q >= 2 else 1.7
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		amb_mul = 0.9
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if q == 0 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if q == 0 else Viewport.MSAA_2X
+	set_time(minute)
 
 
 func set_time(m: float) -> void:
@@ -120,7 +135,7 @@ func set_time(m: float) -> void:
 	sky_mat.sky_top_color = Color("4f86c6").lerp(Color("5b5f9e"), warm)
 	sky_mat.sky_horizon_color = Color("c9dcef").lerp(Color("ffb27a"), warm)
 	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
-	env.ambient_light_energy = lerp(0.55, 0.38, warm)
+	env.ambient_light_energy = lerp(0.55, 0.38, warm) * amb_mul
 	env.volumetric_fog_albedo = Color("fff2de").lerp(Color("ffc08a"), warm)
 	for cm in city_mats:
 		(cm as ShaderMaterial).set_shader_parameter("lit", lerp(0.08, 0.55, warm))

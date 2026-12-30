@@ -54,7 +54,12 @@ func _show(c: Control) -> void:
 func show_title() -> void:
 	if office:
 		office.set_cam_mode("menu")
-	_show(Screens.title(show_pick, func() -> void: get_tree().quit()))
+	_show(Screens.title(show_pick, func() -> void: get_tree().quit(), _apply_quality))
+
+
+func _apply_quality() -> void:
+	if office:
+		office.apply_quality()
 
 
 func show_pick() -> void:

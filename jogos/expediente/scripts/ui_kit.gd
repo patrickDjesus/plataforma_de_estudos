@@ -232,6 +232,8 @@ static func avatar(key: String, size: int = 44) -> Control:
 	var info: Dictionary = G.PEOPLE.get(key, {"name": "?", "color": Color.GRAY})
 	var p: Panel = Panel.new()
 	p.custom_minimum_size = Vector2(size, size)
+	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var s: StyleBoxFlat = _flat(info.get("color", Color.GRAY), size / 2)
 	s.border_color = Color(1, 1, 1, 0.25)
 	s.set_border_width_all(2)

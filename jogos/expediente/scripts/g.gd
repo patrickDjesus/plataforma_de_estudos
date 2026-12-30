@@ -75,7 +75,7 @@ func _ready() -> void:
 
 
 func load_save() -> void:
-	save = {"money": 0, "days": 0, "minutes": 0, "companies": {}, "history": [], "settings": {"speed": 1, "volume": 0.8}}
+	save = {"money": 0, "days": 0, "minutes": 0, "companies": {}, "history": [], "settings": {"speed": 1, "volume": 0.8, "quality": 1}}
 	if FileAccess.file_exists(SAVE_PATH):
 		var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
 		var data: Variant = JSON.parse_string(f.get_as_text())
@@ -190,3 +190,15 @@ func money_str(v: float) -> String:
 		out = "." + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
 	return ("-" if n < 0 else "") + "R$ " + s + out
+
+
+const QUALITY_NAMES: Array = ["Leve", "Médio", "Alto"]
+
+
+func quality() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--qualidade="):
+			return clamp(int(a.substr(12)), 0, 2)
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		return 0
+	return clamp(int(save["settings"].get("quality", 1)), 0, 2)

@@ -24,7 +24,7 @@ static func _base() -> Control:
 	return root
 
 
-static func title(on_play: Callable, on_quit: Callable) -> Control:
+static func title(on_play: Callable, on_quit: Callable, on_quality: Callable) -> Control:
 	var root: Control = _base()
 	var v: VBoxContainer = UI.vbox(14)
 	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
@@ -44,6 +44,14 @@ static func title(on_play: Callable, on_quit: Callable) -> Control:
 	var play: Button = UI.action("Procurar emprego", Color("10b981"), on_play, false, 24)
 	play.custom_minimum_size = Vector2(300, 66)
 	row.add_child(play)
+	var gq: Button = UI.ghost("Gráficos: " + G.QUALITY_NAMES[G.quality()], Callable(), 18)
+	gq.pressed.connect(func() -> void:
+		Sfx.play("click")
+		G.save["settings"]["quality"] = (G.quality() + 1) % 3
+		G.write_save()
+		gq.text = "Gráficos: " + G.QUALITY_NAMES[G.quality()]
+		on_quality.call())
+	row.add_child(gq)
 	row.add_child(UI.ghost("Sair", on_quit, 18))
 	v.add_child(row)
 	var s: Dictionary = G.save

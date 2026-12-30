@@ -227,6 +227,20 @@ func _pause_menu() -> Control:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sp.add_child(b)
 	v.add_child(sp)
+	v.add_child(UI.label("Gráficos", 14, UI.MUTED, G.font_bold))
+	var qrow: HBoxContainer = UI.hbox(8)
+	var qgroup: ButtonGroup = ButtonGroup.new()
+	for i in 3:
+		var qb: Button = UI.ghost(G.QUALITY_NAMES[i], func() -> void:
+			G.save["settings"]["quality"] = i
+			G.write_save()
+			office.apply_quality(), 14)
+		qb.toggle_mode = true
+		qb.button_group = qgroup
+		qb.button_pressed = G.quality() == i
+		qb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		qrow.add_child(qb)
+	v.add_child(qrow)
 	v.add_child(UI.label("Volume", 14, UI.MUTED, G.font_bold))
 	var vol: HSlider = HSlider.new()
 	vol.min_value = 0
