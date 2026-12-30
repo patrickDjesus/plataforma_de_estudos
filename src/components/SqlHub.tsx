@@ -5,6 +5,7 @@ import { useKV } from '../db/kv'
 import { AUDIT_KEY, CASO_KEY, TURNO_KEY, turnoRecord, type AuditRun, type CasoRun, type TurnoRun } from '../lib/sqlArcade'
 import { auditStatus } from './SqlAudit'
 import { brl } from '../lib/wallet'
+import { ExpedienteCard } from './ExpedienteCard'
 
 export type HubDoor = 'treino' | 'turno' | 'caso' | 'auditoria'
 
@@ -373,6 +374,8 @@ export function SqlHub({ onPick }: { onPick: (d: HubDoor) => void }) {
           </div>
         </div>
       </button>
+
+      <ExpedienteCard />
     </div>
   )
 }
