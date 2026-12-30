@@ -1,0 +1,119 @@
+{
+ "player": {
+  "model": "large"
+ },
+ "lucia": {
+  "model": "feminine"
+ },
+ "jorge": {
+  "model": "large"
+ },
+ "carla": {
+  "model": "feminine"
+ },
+ "bia": {
+  "model": "feminine"
+ },
+ "caio": {
+  "model": "large"
+ },
+ "duda": {
+  "model": "feminine"
+ },
+ "rafa": {
+  "model": "large"
+ },
+ "leo": {
+  "model": "large"
+ },
+ "helena": {
+  "model": "feminine"
+ },
+ "marcos": {
+  "model": "large"
+ },
+ "julia": {
+  "model": "feminine"
+ },
+ "pedro": {
+  "model": "large"
+ },
+ "kenji": {
+  "model": "large"
+ },
+ "priya": {
+  "model": "feminine"
+ },
+ "x00": {
+  "model": "large"
+ },
+ "x01": {
+  "model": "feminine"
+ },
+ "x02": {
+  "model": "large"
+ },
+ "x03": {
+  "model": "feminine"
+ },
+ "x04": {
+  "model": "large"
+ },
+ "x05": {
+  "model": "feminine"
+ },
+ "x06": {
+  "model": "large"
+ },
+ "x07": {
+  "model": "feminine"
+ },
+ "x08": {
+  "model": "large"
+ },
+ "x09": {
+  "model": "feminine"
+ },
+ "x10": {
+  "model": "large"
+ },
+ "x11": {
+  "model": "feminine"
+ },
+ "x12": {
+  "model": "large"
+ },
+ "x13": {
+  "model": "feminine"
+ },
+ "x14": {
+  "model": "large"
+ },
+ "x15": {
+  "model": "feminine"
+ },
+ "x16": {
+  "model": "large"
+ },
+ "x17": {
+  "model": "feminine"
+ },
+ "x18": {
+  "model": "large"
+ },
+ "x19": {
+  "model": "feminine"
+ },
+ "x20": {
+  "model": "large"
+ },
+ "x21": {
+  "model": "feminine"
+ },
+ "x22": {
+  "model": "large"
+ },
+ "x23": {
+  "model": "feminine"
+ }
+}

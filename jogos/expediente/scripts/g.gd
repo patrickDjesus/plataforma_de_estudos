@@ -59,7 +59,7 @@ var last_day: Dictionary = {}  # resultado do último dia (para a tela final)
 
 var font_ui: FontFile
 var font_bold: FontFile
-var font_title: FontFile
+var font_title: Font
 var font_mono: FontFile
 var font_mono_bold: FontFile
 
@@ -67,7 +67,10 @@ var font_mono_bold: FontFile
 func _ready() -> void:
 	font_ui = load("res://fonts/Inter-Regular.ttf")
 	font_bold = load("res://fonts/Inter-ExtraBold.ttf")
-	font_title = load("res://fonts/Bricolage-ExtraBold.ttf")
+	var px: FontVariation = FontVariation.new()
+	px.base_font = load("res://fonts/PixelifySans.ttf")
+	px.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}
+	font_title = px
 	font_mono = load("res://fonts/JetBrainsMono-Regular.ttf")
 	font_mono_bold = load("res://fonts/JetBrainsMono-Bold.ttf")
 	load_save()
@@ -199,6 +202,4 @@ func quality() -> int:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--qualidade="):
 			return clamp(int(a.substr(12)), 0, 2)
-	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
-		return 0
 	return clamp(int(save["settings"].get("quality", 1)), 0, 2)

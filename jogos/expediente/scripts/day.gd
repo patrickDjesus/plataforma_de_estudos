@@ -87,7 +87,7 @@ func start(o: Office) -> void:
 			enter_pc())
 	last_input_ms = Time.get_ticks_msec()
 	Sfx.ambience(true)
-	_toast("Bom dia! Seu expediente começou. Clique no monitor para usar o computador.", G.comp()["color"])
+	_toast("Bom dia! Ande com A/D, elevador com W/S. Na sua mesa, E ou Espaço abre o computador.", G.comp()["color"])
 
 
 func secs_per_min() -> float:
@@ -272,6 +272,7 @@ func toggle_pause() -> void:
 	if over:
 		return
 	paused = not paused
+	office.frozen = paused
 	pause_cover.visible = paused
 	if paused:
 		UI.pop(pause_cover.get_child(0).get_child(0))
@@ -282,6 +283,11 @@ func toggle_pause() -> void:
 
 func enter_pc() -> void:
 	if in_pc or over or talking:
+		return
+	if not office.player_seated():
+		office.sit_player(func() -> void:
+			if not in_pc and not talking and not paused and not over:
+				enter_pc())
 		return
 	in_pc = true
 	Sfx.play("whoosh")
@@ -353,6 +359,8 @@ func _process(delta: float) -> void:
 			_delegate_done(t)
 	if visiting.is_empty() and not visit_queue.is_empty():
 		_start_visit(visit_queue.pop_front())
+	if not visiting.is_empty() and visiting.get("arrived", false) and not talking and not in_pc and office.player_near_desk():
+		_start_talk()
 	if not visiting.is_empty() and visiting.get("arrived", false) and not talking:
 		visit_wait += delta / secs_per_min()
 		if visit_wait > 12.0:
@@ -439,6 +447,9 @@ func _input(event: InputEvent) -> void:
 		if in_pc and pc.handle_key(k):
 			get_viewport().set_input_as_handled()
 			return
+		if not in_pc and not paused and not talking and office.handle_key(k):
+			get_viewport().set_input_as_handled()
+			return
 		if k.keycode == KEY_ESCAPE:
 			if in_pc:
 				leave_pc()
@@ -473,12 +484,14 @@ func _start_visit(t: Dictionary) -> void:
 		Sfx.play("notify", 0.8)
 		if in_pc:
 			_toast("%s chegou na sua mesa. Volte (Esc) para atender." % G.PEOPLE[t["from"]]["name"], G.PEOPLE[t["from"]]["color"])
+		elif office.player_near_desk():
+			_start_talk()
 		else:
-			_start_talk())
+			_toast("%s está te esperando na sua mesa." % G.PEOPLE[t["from"]]["name"], G.PEOPLE[t["from"]]["color"]))
 
 
 func _start_talk() -> void:
-	if visiting.is_empty() or talking or in_pc:
+	if visiting.is_empty() or talking or in_pc or not office.player_near_desk():
 		return
 	talking = true
 	var t: Dictionary = visiting

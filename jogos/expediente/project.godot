@@ -6,7 +6,7 @@ config_version=5
 config/name="Expediente"
 config/description="Simulador de dev de dados com SQL de verdade"
 run/main_scene="res://main.tscn"
-config/features=PackedStringArray("4.4", "Forward Plus")
+config/features=PackedStringArray("4.4", "GL Compatibility")
 config/icon="res://icon.svg"
 boot_splash/bg_color=Color(0.07, 0.08, 0.1, 1)
 boot_splash/show_image=false
@@ -28,6 +28,9 @@ window/stretch/aspect="expand"
 theme/default_font_antialiasing=1
 
 [rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
 
 anti_aliasing/quality/msaa_3d=2
 anti_aliasing/quality/screen_space_aa=1

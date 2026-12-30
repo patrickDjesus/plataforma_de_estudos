@@ -198,7 +198,7 @@ static func briefing(key: String, on_start: Callable, on_back: Callable) -> Cont
 	q.add_child(qh)
 	v.add_child(q)
 	var tips: VBoxContainer = UI.vbox(6)
-	for tip in ["Clique no monitor (ou Espaço) para usar o computador. Esc volta para a mesa.",
+	for tip in ["A/D anda, W/S no elevador. Na sua mesa, E ou Espaço abre o computador. Esc volta.",
 			"Shift+Enter roda a consulta. Ctrl+Enter entrega para quem pediu.",
 			"Entregar de primeira paga +20%. Atrasar paga metade. O dia acaba às 18:00."]:
 		tips.add_child(UI.wrap_label("•  " + tip, 16, Color("cbd5e1")))

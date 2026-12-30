@@ -120,6 +120,9 @@ func _wait(n: int) -> void:
 
 func _run_test() -> void:
 	var co: String = test_mode
+	if co.begins_with("elevador_"):
+		await _lift_test(co.substr(9))
+		return
 	await _wait(30)
 	await _shot("01_titulo")
 	show_pick()
@@ -131,13 +134,18 @@ func _run_test() -> void:
 	start_day()
 	await _wait(40)
 	await _shot("04_mesa")
+	var m0: float = day.minute
+	day.minute = 1060.0
+	await _wait(12)
+	await _shot("04b_fim_da_tarde")
+	day.minute = m0
 	# acelera até a primeira chegada
 	G.save["settings"]["speed"] = 2
 	for t in day.tasks:
 		t["via"] = "pessoa"
 	day.minute = day.tasks[0]["arrive_at"]
 	var guard: int = 0
-	while not day.talking and guard < 900:
+	while not day.talking and guard < 2400:
 		await get_tree().process_frame
 		guard += 1
 	print("talking=", day.talking, " frames=", guard)
@@ -173,4 +181,36 @@ func _run_test() -> void:
 	await _wait(90)
 	await _shot("09_relatorio")
 	print("code=", G.last_day.get("code", ""))
+	get_tree().quit()
+
+
+func _lift_test(co: String) -> void:
+	G.company = co
+	start_day()
+	await _wait(20)
+	var boss: String = G.COMPANIES[co]["boss"]
+	var arrived: Array = [false]
+	office.visit(boss, func() -> void: arrived[0] = true)
+	var f: int = 0
+	var shot: int = 0
+	while not arrived[0] and f < 3000:
+		await get_tree().process_frame
+		f += 1
+		if f % 240 == 0 and shot < 4:
+			shot += 1
+			await _shot("lift_%d" % shot)
+	print("visita chegou=", arrived[0], " frames=", f)
+	await _wait(30)
+	await _shot("lift_fim")
+	office.leave()
+	# o jogador anda até o elevador e sobe um andar
+	office.player.stand_up()
+	office._go(office.player, office.player_floor + 1, 120.0)
+	f = 0
+	while office.player.floor_i == office.player_floor and f < 2000:
+		await get_tree().process_frame
+		f += 1
+	await _wait(120)
+	print("jogador andar=", office.player.floor_i, " frames=", f)
+	await _shot("lift_jogador")
 	get_tree().quit()
