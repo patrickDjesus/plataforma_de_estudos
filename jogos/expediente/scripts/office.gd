@@ -806,6 +806,8 @@ func visit(key: String, on_arrive: Callable) -> void:
 	var tx: float = float(player_desk["x"]) + 46.0
 	var my: int = _go(p, int(player_desk["floor"]), tx)
 	_after_trip(p, my, func() -> void:
+		if not is_instance_valid(p) or visitor != p:
+			return
 		p.face(-1)
 		p.waving = 1.2
 		on_arrive.call())
