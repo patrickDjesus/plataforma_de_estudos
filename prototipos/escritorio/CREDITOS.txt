@@ -1,0 +1,2 @@
+Personagens e animações: Kenney "Animated Characters Protagonists" (CC0 1.0), kenney.nl.
+three.js (MIT), sql.js (MIT).
