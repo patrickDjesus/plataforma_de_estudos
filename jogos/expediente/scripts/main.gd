@@ -122,6 +122,9 @@ func _wait(n: int) -> void:
 
 func _run_test() -> void:
 	var co: String = test_mode
+	if co.begins_with("falar_"):
+		await _talk_key_test(co.substr(6))
+		return
 	if co.begins_with("elevador_"):
 		await _lift_test(co.substr(9))
 		return
@@ -240,4 +243,36 @@ func _lift_test(co: String) -> void:
 	await _wait(120)
 	print("jogador andar=", office.player.floor_i, " frames=", f)
 	await _shot("lift_jogador")
+	get_tree().quit()
+
+
+func _key(code: Key, down: bool) -> void:
+	var e: InputEventKey = InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
+func _talk_key_test(co: String) -> void:
+	G.company = co
+	start_day()
+	await _wait(60)
+	print("sentado=", office.player.sitting, " andar=", office.player.floor_i)
+	# anda para a direita segurando D até alguém ficar perto
+	_key(KEY_D, true)
+	var f: int = 0
+	while office.nearest_npc() == "" and f < 600:
+		await get_tree().process_frame
+		f += 1
+	_key(KEY_D, false)
+	print("perto=", office.nearest_npc(), " frames=", f, " x=", office.player.position.x)
+	await _wait(5)
+	await _shot("t1_perto")
+	_key(KEY_E, true)
+	await _wait(2)
+	_key(KEY_E, false)
+	await _wait(30)
+	print("conversando=", day.chatting)
+	await _shot("t2_apertou_E")
 	get_tree().quit()
