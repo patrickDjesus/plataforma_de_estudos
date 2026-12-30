@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Expediente</title>
+<meta name="claude:search" content="Protótipo de jogo de escritório em estilo cartoon: você fica numa mesa, colegas chegam ou mandam mensagem no celular com pedidos, e você vai até o computador do jogo escrever SQL de verdade para entregar no prazo. Simulador de trabalho, jogo de mesa de escritório, treino de banco de dados.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#1c2340;--wall:#5aa9d6;--wood:#c07a3e;--acc:#ffb020}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#1c2340;color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer;border:0}
+.stage{position:relative;width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;margin:auto;top:50%;translate:0 -50%;overflow:hidden;border-radius:6px}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;left:1.2%;right:1.2%;top:1.6%;display:flex;gap:.6em;align-items:center;font-size:clamp(11px,1.25vw,17px);z-index:5;pointer-events:none}
+.pill{pointer-events:auto;background:rgba(255,255,255,.92);border-radius:999px;padding:.35em .9em;font-weight:800;box-shadow:0 6px 14px -8px #0006;display:flex;gap:.4em;align-items:center;white-space:nowrap}
+.pill b{font-family:Fredoka;font-size:1.25em}
+.mood{width:6em;height:.6em;border-radius:9px;background:#e5e7eb;overflow:hidden}.mood i{display:block;height:100%;background:linear-gradient(90deg,#f43f5e,#facc15,#22c55e);transition:width .4s}
+.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:.45em;border-radius:14px;padding:.6em 1.1em;font-family:Fredoka;font-weight:600;color:#fff;background:linear-gradient(145deg,var(--a,#60a5fa),var(--b,#2563eb));box-shadow:0 12px 20px -12px var(--b,#2563eb);transition:translate .15s}
+.btn:hover{translate:0 -2px}.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.btn.amb{--a:#fde047;--b:#f59e0b;color:#3b2a00}.btn.ver{--a:#4ade80;--b:#16a34a}.btn.rox{--a:#c084fc;--b:#7c3aed}.btn.cin{--a:#94a3b8;--b:#475569}.btn.red{--a:#fb7185;--b:#e11d48}
+.btn.sm{padding:.4em .8em;border-radius:11px;font-size:.9em}
+/* clicáveis do cenário */
+.hot{cursor:pointer;transition:filter .2s}.hot:hover{filter:brightness(1.12) drop-shadow(0 0 10px #fff8)}
+/* animações */
+@keyframes bob{50%{transform:translateY(-6px)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes talk{50%{transform:scaleY(.25)}}
+@keyframes buzz{0%,100%{transform:rotate(0)}20%{transform:rotate(-7deg)}40%{transform:rotate(7deg)}60%{transform:rotate(-5deg)}80%{transform:rotate(5deg)}}
+@keyframes steam{0%{opacity:0;transform:translateY(10px)}40%{opacity:.7}100%{opacity:0;transform:translateY(-40px)}}
+@keyframes cloud{from{transform:translateX(-200px)}to{transform:translateX(560px)}}
+@keyframes glow{50%{opacity:.55}}
+.eye{transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}
+.mouth{transform-box:fill-box;transform-origin:center}
+.talking .mouth{animation:talk .18s infinite}
+.walker{transition:transform 1.1s cubic-bezier(.3,.8,.3,1)}
+.walker .body{animation:bob 1.8s ease-in-out infinite}
+.buzz{transform-box:fill-box;transform-origin:center;animation:buzz .5s 3}
+.steam path{animation:steam 3s infinite}.steam path:nth-child(2){animation-delay:1s}.steam path:nth-child(3){animation-delay:2s}
+.cloud{animation:cloud linear infinite}
+.glow{animation:glow 2.4s infinite}
+/* fala */
+.talk{position:absolute;left:31%;top:14%;width:40%;z-index:6;background:#fff;border-radius:22px;padding:1.1em 1.3em;box-shadow:0 22px 40px -18px #0008;font-size:clamp(12px,1.35vw,18px);display:none}
+.talk:before{content:"";position:absolute;left:-14px;top:38%;border:14px solid transparent;border-right-color:#fff;border-left:0}
+.talk .who{font-family:Fredoka;font-weight:700;font-size:1.1em;display:flex;gap:.5em;align-items:center}
+.tag{font-family:Nunito;font-size:.7em;font-weight:800;border-radius:99px;padding:.1em .6em;color:#fff}
+.talk p{margin:.4em 0 .9em;min-height:2.8em}
+.talk .row{display:flex;gap:.5em;flex-wrap:wrap}
+/* avisos */
+.toasts{position:absolute;right:1.2%;top:12%;z-index:30;display:flex;flex-direction:column;gap:.5em;align-items:flex-end;font-size:clamp(11px,1.2vw,15px)}
+.toast{background:#fff;border-radius:16px;padding:.7em 1em;box-shadow:0 14px 30px -14px #000a;max-width:24em;display:flex;gap:.7em;align-items:center;animation:tin .35s}
+@keyframes tin{from{opacity:0;translate:30px 0}}
+/* celular */
+.phone{position:absolute;right:4%;bottom:4%;width:27%;height:84%;z-index:20;background:#111827;border-radius:36px;padding:14px;box-shadow:0 30px 60px -20px #000;display:none;flex-direction:column;font-size:clamp(11px,1.15vw,15px);animation:pin .3s}
+@keyframes pin{from{translate:0 40px;opacity:0}}
+.phone .scr{flex:1;background:#e9f2ef;border-radius:24px;overflow:hidden;display:flex;flex-direction:column}
+.phone .top{background:#0f766e;color:#fff;padding:.8em 1em;font-weight:800;display:flex;align-items:center;gap:.5em}
+.chat{flex:1;overflow:auto;padding:.8em;display:flex;flex-direction:column;gap:.5em}
+.msg{background:#fff;border-radius:14px 14px 14px 4px;padding:.55em .8em;box-shadow:0 2px 4px #0001;max-width:92%}
+.msg .n{font-weight:800;font-size:.85em}.msg .h{font-size:.75em;color:#64748b;text-align:right}
+.msg.me{align-self:flex-end;background:#d9fdd3;border-radius:14px 14px 4px 14px}
+/* computador */
+.pc{position:absolute;inset:0;z-index:15;display:none;background:linear-gradient(135deg,#1e3a8a,#0f766e);padding:1.6% 1.6% 0;flex-direction:column;font-size:clamp(11px,1.12vw,15px);animation:zoom .35s}
+@keyframes zoom{from{transform:scale(.45);opacity:0}}
+.win{flex:1;display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:1%;min-height:0;margin-top:3.2em}
+.panel{background:#f8fafc;border-radius:14px;overflow:auto;padding:.9em;box-shadow:0 20px 40px -20px #000}
+.panel h3{margin:.1em 0 .6em;font-family:Fredoka;font-size:1.1em}
+.task{border:2px solid #e2e8f0;border-radius:12px;padding:.6em .7em;margin-bottom:.5em;cursor:pointer;background:#fff}
+.task.on{border-color:#2563eb;background:#eff6ff}.task .d{font-size:.8em;font-weight:800}.task.late .d{color:#e11d48}
+.task.ok{opacity:.55}
+.work{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:.6em;min-height:0;background:#0f172a;border-radius:14px;padding:.9em;color:#e2e8f0;box-shadow:0 20px 40px -20px #000}
+.goal{background:#1e293b;border-radius:10px;padding:.6em .8em}.goal b{color:#fde047}
+.schema{display:flex;gap:.4em;flex-wrap:wrap;font-size:.85em}
+.schema button{background:#1e293b;color:#cbd5e1;border-radius:8px;padding:.25em .6em;font-family:"JetBrains Mono"}
+.schema button:hover{background:#334155}
+.edit{display:grid;grid-template-rows:minmax(5em,1fr) auto minmax(0,1.3fr);gap:.5em;min-height:0}
+textarea{width:100%;height:100%;resize:none;background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:.7em;font:15px/1.5 "JetBrains Mono",monospace}
+textarea:focus{outline:2px solid #3b82f6}
+.out{overflow:auto;background:#020617;border-radius:10px;padding:.6em;font-size:.9em}
+.out table{border-collapse:collapse;font-family:"JetBrains Mono";font-size:.92em}.out td,.out th{border:1px solid #334155;padding:.2em .6em;text-align:left}.out th{color:#93c5fd}
+.verd{padding:.5em .7em;border-radius:9px;margin-bottom:.5em;font-weight:800}
+.verd.ok{background:#14532d;color:#bbf7d0}.verd.bad{background:#7f1d1d;color:#fecaca}
+.bar{position:absolute;left:1.6%;right:1.6%;top:1.4%;display:flex;gap:.6em;align-items:center;color:#fff}
+.bar .os{font-family:Fredoka;font-weight:700;font-size:1.2em}
+/* telas cheias */
+.cover{position:absolute;inset:0;z-index:40;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;font-size:clamp(12px,1.3vw,18px)}
+.card{background:#fff;border-radius:26px;padding:1.6em 2em;max-width:34em;text-align:center;box-shadow:0 30px 60px -20px #000}
+.card h1{font-family:Fredoka;font-size:2.4em;line-height:1.05;margin:.1em 0 .3em}
+.card p{margin:.3em 0}
+.lv{display:flex;gap:.5em;justify-content:center;margin:1em 0}
+.lv button{border-radius:12px;padding:.5em 1em;font-weight:800;background:#f1f5f9;border:2px solid #e2e8f0}
+.lv button.on{border-color:#2563eb;background:#eff6ff;color:#1d4ed8}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6em;margin:1em 0}
+.stats div{background:#f1f5f9;border-radius:14px;padding:.6em}.stats b{display:block;font-family:Fredoka;font-size:1.8em}
+.small{font-size:.8em;color:#64748b}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <svg id="scene" viewBox="0 0 1600 900" aria-label="Mesa do escritório"></svg>
+  <div class="hud">
+    <div class="pill"><svg width="1.1em" height="1.1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b id="hora">09:00</b></div>
+    <div class="pill">R$ <b id="grana">0</b></div>
+    <div class="pill">Chefe <span class="mood"><i id="humor" style="width:70%"></i></span></div>
+    <div class="pill" id="abertos">0 pedidos</div>
+    <div class="sp"></div>
+    <button class="pill" id="pausa">Pausar</button>
+  </div>
+  <div class="talk" id="talk"><div class="who" id="talkWho"></div><p id="talkTxt"></p><div class="row" id="talkBtns"></div></div>
+  <div class="toasts" id="toasts"></div>
+  <div class="phone" id="phone"><div class="scr"><div class="top"><span style="flex:1">Equipe · Loja Ponto Azul</span><button class="btn sm cin" id="phoneClose">Fechar</button></div><div class="chat" id="chat"></div></div></div>
+  <div class="pc" id="pc">
+    <div class="bar"><span class="os">PontoOS</span><span class="sp"></span><span id="pcHora" style="font-weight:800"></span><button class="btn sm amb" id="pcBack">Voltar pra mesa</button></div>
+    <div class="win">
+      <div class="panel"><h3>Pedidos</h3><div id="tasks"></div></div>
+      <div class="work">
+        <div class="goal" id="goal">Escolha um pedido à esquerda.</div>
+        <div class="schema" id="schema"></div>
+        <div class="edit">
+          <textarea id="sql" spellcheck="false" placeholder="SELECT ...&#10;&#10;Shift+Enter roda · Ctrl+Enter entrega"></textarea>
+          <div style="display:flex;gap:.5em;flex-wrap:wrap"><button class="btn sm" id="run">Rodar</button><button class="btn sm ver" id="send">Entregar</button><span class="sp"></span><span class="small" style="color:#94a3b8;align-self:center">Clique numa tabela para ver os dados</span></div>
+          <div class="out" id="out"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="cover" id="cover"><div class="card" id="coverCard">Carregando o escritório…</div></div>
+</div>
+
+<script src="sql-wasm.js"></script>
+<script>
+{
+/* ================= dados da empresa ================= */
+const rnd = (() => { let x = 20261230; return () => (x = (x * 1103515245 + 12345) % 2147483648) / 2147483648 })();
+const CLI = [['Ana Souza','São Paulo','SP'],['Bruno Lima','Campinas','SP'],['Carla Dias','Rio de Janeiro','RJ'],['Diego Alves','Niterói','RJ'],['Elisa Rocha','Belo Horizonte','MG'],['Fábio Nunes','Curitiba','PR'],['Gabi Torres','Porto Alegre','RS'],['Heitor Melo','Recife','PE'],['Iara Costa','Salvador','BA'],['João Pires','São Paulo','SP'],['Karen Luz','Belo Horizonte','MG'],['Léo Martins','Rio de Janeiro','RJ']];
+const PROD = [['Caneca Azul','Casa',39.9],['Camiseta Básica','Roupas',59.9],['Moletom','Roupas',149.9],['Fone Bluetooth','Eletrônicos',199.9],['Carregador USB-C','Eletrônicos',79.9],['Mochila','Acessórios',189.9],['Garrafa Térmica','Casa',89.9],['Boné','Acessórios',49.9],['Teclado Mecânico','Eletrônicos',349.9],['Luminária','Casa',129.9]];
+const STATUS = ['entregue','entregue','entregue','enviado','cancelado','pendente'];
+const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+let SETUP = `CREATE TABLE clientes(id INTEGER PRIMARY KEY, nome TEXT, cidade TEXT, uf TEXT);
+CREATE TABLE produtos(id INTEGER PRIMARY KEY, nome TEXT, categoria TEXT, preco REAL);
+CREATE TABLE pedidos(id INTEGER PRIMARY KEY, cliente_id INTEGER, data TEXT, status TEXT);
+CREATE TABLE itens(pedido_id INTEGER, produto_id INTEGER, qtd INTEGER);\n`;
+CLI.forEach((c, i) => SETUP += `INSERT INTO clientes VALUES(${i + 1},${q(c[0])},${q(c[1])},${q(c[2])});\n`);
+PROD.forEach((p, i) => SETUP += `INSERT INTO produtos VALUES(${i + 1},${q(p[0])},${q(p[1])},${p[2]});\n`);
+for (let i = 1; i <= 32; i++) {
+  const m = i % 3 === 0 ? 12 : 11, d = 1 + Math.floor(rnd() * 27);
+  const st = i % 7 === 0 ? 'pendente' : STATUS[Math.floor(rnd() * STATUS.length)];
+  SETUP += `INSERT INTO pedidos VALUES(${i},${1 + Math.floor(rnd() * CLI.length)},'2026-${m}-${String(d).padStart(2, '0')}',${q(st)});\n`;
+  const n = 1 + Math.floor(rnd() * 3), used = new Set();
+  for (let k = 0; k < n; k++) { const p = 1 + Math.floor(rnd() * PROD.length); if (used.has(p)) continue; used.add(p); SETUP += `INSERT INTO itens VALUES(${i},${p},${1 + Math.floor(rnd() * 3)});\n` }
+}
+const SCHEMA = { clientes: ['id', 'nome', 'cidade', 'uf'], produtos: ['id', 'nome', 'categoria', 'preco'], pedidos: ['id', 'cliente_id', 'data', 'status'], itens: ['pedido_id', 'produto_id', 'qtd'] };
+
+/* ================= pessoas ================= */
+const PEOPLE = {
+  Bia: { cargo: 'Gerente', shirt: '#7c3aed', skin: '#f1c7a1', hair: '#3b2416', style: 'coque' },
+  Caio: { cargo: 'Vendas', shirt: '#f97316', skin: '#8d5a3b', hair: '#1a1110', style: 'curto' },
+  Duda: { cargo: 'Financeiro', shirt: '#16a34a', skin: '#e8b98f', hair: '#a0522d', style: 'longo' },
+  Rafa: { cargo: 'Suporte', shirt: '#0ea5e9', skin: '#c68a5e', hair: '#222', style: 'bone' },
+};
+
+/* ================= pedidos prontos (reserva da IA) ================= */
+const BANK = [
+  { lv: 1, de: 'Bia', canal: 'celular', fala: 'Bom dia! Me passa a lista dos clientes de SP? Só nome e cidade.', sql: "SELECT nome, cidade FROM clientes WHERE uf = 'SP'", mud: { fala: 'Ah, coloca em ordem alfabética pelo nome, por favor.', sql: "SELECT nome, cidade FROM clientes WHERE uf = 'SP' ORDER BY nome" } },
+  { lv: 1, de: 'Caio', canal: 'pessoa', fala: 'E aí! Quantos pedidos foram cancelados até agora? Só o número mesmo.', sql: "SELECT COUNT(*) FROM pedidos WHERE status = 'cancelado'", mud: { fala: 'Opa, mudança: quero cancelados e pendentes juntos, num número só.', sql: "SELECT COUNT(*) FROM pedidos WHERE status IN ('cancelado','pendente')" } },
+  { lv: 1, de: 'Duda', canal: 'pessoa', fala: 'Preciso dos produtos que custam mais de 100 reais, do mais caro pro mais barato. Nome e preço.', sql: 'SELECT nome, preco FROM produtos WHERE preco > 100 ORDER BY preco DESC' },
+  { lv: 1, de: 'Rafa', canal: 'celular', fala: 'Cliente ligou perguntando: quais produtos são da categoria Casa? Só o nome.', sql: "SELECT nome FROM produtos WHERE categoria = 'Casa'", mud: { fala: 'Ela quer saber o preço também. Nome e preço.', sql: "SELECT nome, preco FROM produtos WHERE categoria = 'Casa'" } },
+  { lv: 1, de: 'Bia', canal: 'pessoa', fala: 'Qual é o produto mais barato da loja? Nome e preço, uma linha só.', sql: 'SELECT nome, preco FROM produtos ORDER BY preco LIMIT 1' },
+  { lv: 1, de: 'Caio', canal: 'celular', fala: 'Lista os pedidos de dezembro que ainda estão pendentes? Id e data.', sql: "SELECT id, data FROM pedidos WHERE data >= '2026-12-01' AND status = 'pendente'" },
+  { lv: 1, de: 'Duda', canal: 'celular', fala: 'Quantos clientes a gente tem em Minas (MG)?', sql: "SELECT COUNT(*) FROM clientes WHERE uf = 'MG'" },
+  { lv: 2, de: 'Duda', canal: 'pessoa', fala: 'Quantos produtos tem em cada categoria? Categoria e quantidade.', sql: 'SELECT categoria, COUNT(*) FROM produtos GROUP BY categoria' },
+  { lv: 2, de: 'Bia', canal: 'celular', fala: 'Me manda o nome dos clientes que têm algum pedido cancelado, sem repetir nome.', sql: "SELECT DISTINCT c.nome FROM clientes c JOIN pedidos p ON p.cliente_id = c.id WHERE p.status = 'cancelado'" },
+  { lv: 2, de: 'Caio', canal: 'pessoa', fala: 'Quanto cada produto vendeu em reais (qtd × preço), só pedidos entregues? Nome e total, do maior pro menor.', sql: "SELECT pr.nome, ROUND(SUM(i.qtd * pr.preco), 2) AS total FROM itens i JOIN produtos pr ON pr.id = i.produto_id JOIN pedidos p ON p.id = i.pedido_id WHERE p.status = 'entregue' GROUP BY pr.nome ORDER BY total DESC", mud: { fala: 'Mudou: só os 3 primeiros dessa lista.', sql: "SELECT pr.nome, ROUND(SUM(i.qtd * pr.preco), 2) AS total FROM itens i JOIN produtos pr ON pr.id = i.produto_id JOIN pedidos p ON p.id = i.pedido_id WHERE p.status = 'entregue' GROUP BY pr.nome ORDER BY total DESC LIMIT 3" } },
+  { lv: 2, de: 'Rafa', canal: 'celular', fala: 'Quantos pedidos cada cidade fez? Cidade e quantidade, do maior pro menor.', sql: 'SELECT c.cidade, COUNT(*) AS n FROM pedidos p JOIN clientes c ON c.id = p.cliente_id GROUP BY c.cidade ORDER BY n DESC', mud: { fala: 'Na real só preciso das cidades com 3 pedidos ou mais.', sql: 'SELECT c.cidade, COUNT(*) AS n FROM pedidos p JOIN clientes c ON c.id = p.cliente_id GROUP BY c.cidade HAVING COUNT(*) >= 3 ORDER BY n DESC' } },
+  { lv: 2, de: 'Bia', canal: 'pessoa', fala: 'Quero ver cada pedido com o nome do cliente: id do pedido, nome e status. Só os de novembro.', sql: "SELECT p.id, c.nome, p.status FROM pedidos p JOIN clientes c ON c.id = p.cliente_id WHERE p.data < '2026-12-01'" },
+];
+
+/* ================= motor SQL ================= */
+let SQL = null;
+function runQ(sql) {
+  const db = new SQL.Database();
+  try { db.run(SETUP); const r = db.exec(sql); const last = r[r.length - 1]; return { cols: last ? last.columns : [], rows: last ? last.values : [] } }
+  finally { db.close() }
+}
+const cell = (v) => typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v ?? '').trim().toLowerCase();
+function compare(user, sol) {
+  let a, b;
+  try { a = runQ(user) } catch (e) { return { ok: false, msg: 'Erro no SQL: ' + e.message } }
+  b = runQ(sol);
+  if (a.cols.length !== b.cols.length) return { ok: false, msg: `Esperava ${b.cols.length} coluna(s), veio ${a.cols.length}.`, a };
+  if (a.rows.length !== b.rows.length) return { ok: false, msg: a.rows.length > b.rows.length ? `Veio linha a mais (${a.rows.length}, esperava ${b.rows.length}).` : `Faltou linha (${a.rows.length}, esperava ${b.rows.length}).`, a };
+  const key = (r) => r.map(cell).join('|');
+  let x = a.rows.map(key), y = b.rows.map(key);
+  if (!/order\s+by/i.test(sol)) { x = x.sort(); y = y.sort() }
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return { ok: false, msg: /order\s+by/i.test(sol) && [...x].sort().join() === [...y].sort().join() ? 'Os dados estão certos, mas a ordem não.' : 'Os valores não batem com o que foi pedido.', a };
+  return { ok: true, a };
+}
+const goodRows = (sql) => { try { const r = runQ(sql); return r.rows.length > 0 && r.rows.length <= 40 } catch { return false } };
+
+/* ================= estado ================= */
+const DAY_END = 18 * 60, MIN_MS = window.EXP_FAST ? 60 : 2000; // 1 minuto do jogo = 2 s
+let S = { t: 540, paused: true, started: false, over: false, money: 0, mood: 70, tasks: [], chat: [], next: 544, lv: 1, used: [], deliv: 0, onTime: 0, returns: 0, sel: null };
+let ai = null, aiQueue = [], aiBusy = false, visitor = null, unread = 0;
+const $ = (i) => document.getElementById(i);
+const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(Math.floor(m % 60)).padStart(2, '0');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ================= som ================= */
+let AC = null;
+function beep(f, d = .12, type = 'sine', v = .08, when = 0) {
+  try { AC ??= new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f; g.gain.value = v; o.connect(g); g.connect(AC.destination); const t = AC.currentTime + when; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.start(t); o.stop(t + d) } catch {}
+}
+const SFX = { buzz: () => { for (let i = 0; i < 3; i++) beep(180, .12, 'square', .04, i * .18) }, knock: () => { beep(140, .08, 'triangle', .2); beep(140, .08, 'triangle', .2, .16) }, ok: () => { beep(660, .1); beep(880, .16, 'sine', .08, .1) }, bad: () => beep(170, .25, 'sawtooth', .05), cash: () => { beep(1200, .06, 'square', .04); beep(1600, .12, 'square', .04, .07) } };
+
+/* ================= cenário ================= */
+function person(p, id) {
+  const hair = { coque: `<circle cx="0" cy="-212" r="26" fill="${p.hair}"/><path d="M-62 -150 Q-64 -210 0 -214 Q64 -210 62 -150 Q50 -186 0 -190 Q-50 -186 -62 -150Z" fill="${p.hair}"/>`,
+    curto: `<path d="M-60 -150 Q-66 -214 0 -216 Q66 -214 60 -150 Q54 -192 0 -194 Q-54 -192 -60 -150Z" fill="${p.hair}"/>`,
+    longo: `<path d="M-66 -60 Q-74 -216 0 -218 Q74 -216 66 -60 L48 -70 Q56 -180 0 -190 Q-56 -180 -48 -70Z" fill="${p.hair}"/>`,
+    bone: `<path d="M-62 -158 Q-60 -222 0 -222 Q60 -222 62 -158Z" fill="${p.shirt}"/><path d="M40 -166 Q96 -168 104 -156 L40 -150Z" fill="${p.shirt}" filter="brightness(.8)"/>` }[p.style];
+  return `<g id="${id}" class="walker" style="transform:translateX(-460px)"><g class="body">
+    <ellipse cx="0" cy="8" rx="110" ry="16" fill="#0003"/>
+    <path d="M-100 10 Q-104 -80 -40 -92 L40 -92 Q104 -80 100 10Z" fill="${p.shirt}"/>
+    <path d="M-30 -92 L0 -58 L30 -92Z" fill="#fff8"/>
+    <path d="M-86 -60 Q-124 -20 -96 6" stroke="${p.shirt}" stroke-width="30" fill="none" stroke-linecap="round" filter="brightness(.9)"/><circle cx="-94" cy="8" r="16" fill="${p.skin}"/>
+    <path d="M86 -60 Q124 -20 96 6" stroke="${p.shirt}" stroke-width="30" fill="none" stroke-linecap="round" filter="brightness(.9)"/><circle cx="94" cy="8" r="16" fill="${p.skin}"/>
+    <rect x="-16" y="-110" width="32" height="24" fill="${p.skin}"/>
+    <ellipse cx="0" cy="-150" rx="60" ry="64" fill="${p.skin}"/>
+    ${hair}
+    <g class="eye"><ellipse cx="-22" cy="-150" rx="7" ry="10" fill="#1c2340"/><circle cx="-19" cy="-154" r="2.5" fill="#fff"/></g>
+    <g class="eye"><ellipse cx="22" cy="-150" rx="7" ry="10" fill="#1c2340"/><circle cx="25" cy="-154" r="2.5" fill="#fff"/></g>
+    <ellipse cx="-36" cy="-128" rx="9" ry="5" fill="#f87171" opacity=".35"/><ellipse cx="36" cy="-128" rx="9" ry="5" fill="#f87171" opacity=".35"/>
+    <ellipse class="mouth" cx="0" cy="-118" rx="13" ry="7" fill="#7f1d1d"/>
+  </g></g>`;
+}
+function drawScene() {
+  const books = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'].map((c, i) => `<rect x="${152 + i * 34}" y="${236 - (i % 3) * 10}" width="28" height="${64 + (i % 3) * 10}" rx="4" fill="${c}"/>`).join('');
+  const city = [[1000, 250, 70], [1080, 210, 60], [1150, 280, 80], [1240, 190, 70], [1320, 260, 60], [1390, 230, 60]].map(([x, h, w]) => `<rect x="${x}" y="${400 - h + 140}" width="${w}" height="${h}" fill="#33538a"/>` + Array.from({ length: 6 }, (_, k) => `<rect x="${x + 10 + (k % 2) * 26}" y="${400 - h + 160 + Math.floor(k / 2) * 34}" width="14" height="18" fill="#fde68a" opacity="${.4 + (k * 37 % 5) / 10}"/>`).join('')).join('');
+  $('scene').innerHTML = `
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#e0f2fe"/></linearGradient>
+    <linearGradient id="desk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d88a4a"/><stop offset="1" stop-color="#b06a30"/></linearGradient>
+    <linearGradient id="scr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1d4ed8"/><stop offset="1" stop-color="#0f766e"/></linearGradient>
+    <clipPath id="win"><rect x="980" y="90" width="480" height="330" rx="10"/></clipPath>
+  </defs>
+  <rect width="1600" height="900" fill="#5aa9d6"/>
+  ${Array.from({ length: 16 }, (_, i) => `<rect x="${i * 100}" y="0" width="50" height="640" fill="#fff" opacity=".05"/>`).join('')}
+  <rect y="600" width="1600" height="300" fill="#3b5b86"/>
+  <g clip-path="url(#win)"><rect x="980" y="90" width="480" height="330" fill="url(#sky)"/>
+    <g class="cloud" style="animation-duration:60s"><ellipse cx="1000" cy="150" rx="60" ry="22" fill="#fff"/><ellipse cx="1040" cy="138" rx="40" ry="22" fill="#fff"/></g>
+    <g class="cloud" style="animation-duration:85s;animation-delay:-40s"><ellipse cx="1000" cy="210" rx="50" ry="18" fill="#fff"/></g>
+    ${city}</g>
+  <rect x="980" y="90" width="480" height="330" rx="10" fill="none" stroke="#f8fafc" stroke-width="16"/>
+  <rect x="1212" y="90" width="16" height="330" fill="#f8fafc"/>
+  <rect x="966" y="420" width="508" height="18" rx="6" fill="#e2e8f0"/>
+  <g transform="translate(330 140)"><circle r="68" fill="#fff" stroke="#1c2340" stroke-width="10"/>
+    ${Array.from({ length: 12 }, (_, i) => `<rect x="-3" y="-58" width="6" height="12" rx="3" fill="#1c2340" transform="rotate(${i * 30})"/>`).join('')}
+    <rect id="hH" x="-5" y="-36" width="10" height="40" rx="5" fill="#1c2340"/><rect id="hM" x="-3" y="-52" width="6" height="56" rx="3" fill="#ef4444"/><circle r="7" fill="#1c2340"/></g>
+  <rect x="130" y="300" width="260" height="16" rx="6" fill="#8b5a2b"/>${books}
+  <g transform="translate(1530 600)"><path d="M-40 0 L40 0 L30 -70 L-30 -70Z" fill="#e2724e"/><path d="M0 -70 Q-60 -150 -30 -210 M0 -70 Q10 -170 40 -220 M0 -70 Q50 -130 70 -170" stroke="#16a34a" stroke-width="14" fill="none" stroke-linecap="round"/></g>
+  <g id="passer" style="transform:translateX(-300px)" opacity=".45"><g transform="translate(0 600) scale(.6)">${person({ shirt: '#64748b', skin: '#d4a27a', hair: '#333', style: 'curto' }, 'pp').replace('transform:translateX(-460px)', 'transform:none')}</g></g>
+  <path d="M0 640 L1600 640 L1600 690 L0 690Z" fill="url(#desk)"/>
+  <rect y="690" width="1600" height="210" fill="#9a5b28"/>
+  <rect y="686" width="1600" height="8" fill="#7a4520"/>
+  <g id="pcHit" class="hot" role="button" aria-label="Abrir o computador">
+    <rect x="770" y="560" width="60" height="70" fill="#334155"/><rect x="700" y="620" width="200" height="22" rx="10" fill="#1e293b"/>
+    <rect x="520" y="220" width="560" height="360" rx="24" fill="#1e293b"/>
+    <rect x="544" y="244" width="512" height="300" rx="10" fill="url(#scr)"/>
+    <rect class="glow" x="544" y="244" width="512" height="300" rx="10" fill="#fff" opacity=".12"/>
+    <rect x="574" y="274" width="220" height="140" rx="8" fill="#f8fafc" opacity=".9"/><rect x="590" y="292" width="150" height="10" rx="5" fill="#94a3b8"/><rect x="590" y="314" width="180" height="10" rx="5" fill="#cbd5e1"/><rect x="590" y="336" width="120" height="10" rx="5" fill="#cbd5e1"/>
+    <rect x="814" y="274" width="212" height="230" rx="8" fill="#0f172a" opacity=".85"/><rect x="830" y="294" width="120" height="8" rx="4" fill="#93c5fd"/><rect x="830" y="314" width="160" height="8" rx="4" fill="#fde047"/><rect x="830" y="334" width="90" height="8" rx="4" fill="#86efac"/>
+    <text x="800" y="530" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="22" fill="#fff" opacity=".85">clique para trabalhar</text>
+    <g id="notes"></g>
+  </g>
+  <rect x="610" y="700" width="380" height="60" rx="14" fill="#e2e8f0"/>${Array.from({ length: 24 }, (_, i) => `<rect x="${624 + (i % 12) * 30}" y="${710 + Math.floor(i / 12) * 24}" width="24" height="18" rx="4" fill="#cbd5e1"/>`).join('')}
+  <ellipse cx="1060" cy="740" rx="30" ry="40" fill="#e2e8f0"/>
+  <g id="phoneHit" class="hot" role="button" aria-label="Abrir o celular" transform="translate(1250 735) rotate(-12)">
+    <g id="phoneBody"><rect x="-60" y="-34" width="120" height="68" rx="16" fill="#111827"/><rect id="phoneScr" x="-50" y="-26" width="100" height="52" rx="10" fill="#1f2937"/>
+    <g id="badge" style="display:none"><circle cx="54" cy="-30" r="20" fill="#ef4444"/><text id="badgeN" x="54" y="-23" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="22" fill="#fff">1</text></g></g>
+  </g>
+  <g transform="translate(1430 700)"><path d="M-40 -60 L40 -60 L34 20 Q0 34 -34 20Z" fill="#f8fafc"/><path d="M40 -40 Q76 -36 70 -6 Q64 14 36 8" stroke="#f8fafc" stroke-width="12" fill="none"/><ellipse cx="0" cy="-60" rx="40" ry="10" fill="#7c4a24"/>
+    <g class="steam" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" opacity=".7"><path d="M-14 -80 q-10 -16 0 -32"/><path d="M4 -84 q10 -16 0 -32"/><path d="M20 -80 q-10 -16 0 -32"/></g></g>
+  <g transform="translate(330 650) scale(1.2)">${Object.entries(PEOPLE).map(([n, p]) => person(p, 'p-' + n)).join('')}</g>`;
+  $('pcHit').onclick = openPC; $('phoneHit').onclick = openPhone;
+}
+
+/* ================= interface ================= */
+function hud() {
+  $('hora').textContent = hhmm(S.t); $('pcHora').textContent = hhmm(S.t);
+  $('grana').textContent = S.money.toLocaleString('pt-BR');
+  $('humor').style.width = S.mood + '%';
+  const open = S.tasks.filter((t) => t.st !== 'ok').length;
+  $('abertos').textContent = open === 1 ? '1 pedido' : open + ' pedidos';
+  const m = S.t % 60, h = (S.t / 60) % 12;
+  $('hM')?.setAttribute('transform', `rotate(${m * 6})`); $('hH')?.setAttribute('transform', `rotate(${h * 30})`);
+  $('notes').innerHTML = S.tasks.filter((t) => t.st !== 'ok').slice(0, 4).map((t, i) => `<g transform="translate(${1040 + (i % 2) * 6} ${230 + i * 70}) rotate(${i % 2 ? 6 : -5})"><rect width="76" height="62" rx="4" fill="${t.late ? '#fda4af' : '#fde047'}"/><text x="38" y="40" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="24" fill="#3b2a00">${esc(t.de)}</text></g>`).join('');
+  $('badge').style.display = unread ? '' : 'none'; $('badgeN').textContent = unread;
+  $('pausa').textContent = S.paused ? 'Continuar' : 'Pausar';
+}
+function toast(html, btn, ms = 6000) {
+  const d = document.createElement('div'); d.className = 'toast'; d.innerHTML = `<div style="flex:1">${html}</div>`;
+  if (btn) { const b = document.createElement('button'); b.className = 'btn sm amb'; b.textContent = btn[0]; b.onclick = () => { d.remove(); btn[1]() }; d.append(b) }
+  $('toasts').append(d); setTimeout(() => d.remove(), ms);
+}
+function say(name, text, buttons) {
+  const p = PEOPLE[name];
+  $('talk').style.display = 'block';
+  $('talkWho').innerHTML = `${esc(name)} <span class="tag" style="background:${p.shirt}">${esc(p.cargo)}</span>`;
+  $('talkTxt').textContent = '';
+  $('talkBtns').innerHTML = '';
+  const g = $('p-' + name); g.classList.add('talking');
+  let i = 0; const iv = setInterval(() => { $('talkTxt').textContent = text.slice(0, ++i); if (i % 3 === 0) beep(320 + Math.random() * 120, .03, 'triangle', .02); if (i >= text.length) { clearInterval(iv); g.classList.remove('talking'); buttons.forEach(([l, cls, fn]) => { const b = document.createElement('button'); b.className = 'btn sm ' + cls; b.textContent = l; b.onclick = fn; $('talkBtns').append(b) }) } }, 22);
+}
+function walkIn(name) { SFX.knock(); $('p-' + name).style.transform = 'translateX(0px)' }
+function walkOut(name) { $('p-' + name).style.transform = 'translateX(-460px)'; $('talk').style.display = 'none'; visitor = null }
+function pushChat(de, text, me = false) { S.chat.push({ de, text, h: hhmm(S.t), me }); renderChat(); if (!me && $('phone').style.display !== 'flex') { unread++; SFX.buzz(); const pb = $('phoneBody'); pb.classList.remove('buzz'); void pb.getBBox(); pb.classList.add('buzz'); if ($('pc').style.display === 'flex') toast(`<b>${esc(de)}</b> mandou mensagem`, ['Ver', openPhone]) } hud() }
+function renderChat() { $('chat').innerHTML = S.chat.map((m) => `<div class="msg ${m.me ? 'me' : ''}">${m.me ? '' : `<div class="n" style="color:${PEOPLE[m.de]?.shirt ?? '#0f766e'}">${esc(m.de)}</div>`}${esc(m.text)}<div class="h">${m.h}</div></div>`).join(''); $('chat').scrollTop = 1e6 }
+function openPhone() { $('phone').style.display = 'flex'; unread = 0; renderChat(); hud() }
+$('phoneClose').onclick = () => { $('phone').style.display = 'none' };
+
+/* ================= pedidos ================= */
+function addTask(raw) {
+  const t = { id: Date.now() + Math.random(), de: raw.de, fala: raw.fala, sql: raw.sql, mud: raw.mud || null, st: 'novo', got: S.t, due: S.t + (S.lv === 1 ? 75 : 95), late: false, notes: [] };
+  if (t.mud) t.mudAt = S.t + 12 + Math.floor(Math.random() * 18);
+  S.tasks.push(t); if (S.sel == null) S.sel = t.id; renderTasks(); hud(); return t;
+}
+function nextRaw() {
+  if (aiQueue.length) return aiQueue.shift();
+  let pool = BANK.filter((b) => b.lv === S.lv && !S.used.includes(b.fala) && goodRows(b.sql));
+  if (!pool.length) { S.used = []; pool = BANK.filter((b) => b.lv === S.lv) }
+  const b = pool[Math.floor(Math.random() * pool.length)]; S.used.push(b.fala); return b;
+}
+function arrive() {
+  const raw = nextRaw(); askAI();
+  if (raw.canal === 'pessoa' && !visitor) {
+    visitor = raw.de; walkIn(raw.de);
+    const atDesk = () => setTimeout(() => say(raw.de, raw.fala, [['Pode deixar!', 'ver', () => { addTask(raw); walkOut(raw.de) }]]), 900);
+    if ($('pc').style.display === 'flex') { toast(`<b>${esc(raw.de)}</b> está na sua mesa`, ['Ir pra mesa', () => { closePC(); atDesk() }], 9000); visitor = raw.de; raw._wait = S.t;
+      const chk = setInterval(() => { if (visitor !== raw.de || $('talk').style.display === 'block') return clearInterval(chk); if (S.t - raw._wait >= 10) { clearInterval(chk); walkOut(raw.de); S.mood = Math.max(0, S.mood - 3); addTask(raw); pushChat(raw.de, 'Passei aí e você não estava. ' + raw.fala) } }, 500);
+    } else atDesk();
+  } else { addTask(raw); pushChat(raw.de, raw.fala) }
+}
+function tickTasks() {
+  for (const t of S.tasks) {
+    if (t.st === 'ok') continue;
+    if (t.mud && t.mudAt && S.t >= t.mudAt) {
+      const m = t.mud; t.mudAt = null; t.sql = m.sql; t.notes.push(m.fala); t.due += 15; t.mud = null;
+      pushChat(t.de, 'Mudança no pedido: ' + m.fala); renderTasks(); renderGoal();
+    }
+    if (!t.late && S.t > t.due) { t.late = true; S.mood = Math.max(0, S.mood - 8); pushChat(t.de, 'Cadê aquele pedido? Já passou do horário...'); renderTasks() }
+  }
+}
+function renderTasks() {
+  $('tasks').innerHTML = S.tasks.length ? S.tasks.map((t) => `<div class="task ${t.id === S.sel ? 'on' : ''} ${t.late ? 'late' : ''} ${t.st === 'ok' ? 'ok' : ''}" data-id="${t.id}"><div style="font-weight:800;color:${PEOPLE[t.de].shirt}">${esc(t.de)}</div><div style="font-size:.88em">${esc(t.fala.slice(0, 70))}${t.fala.length > 70 ? '…' : ''}</div><div class="d">${t.st === 'ok' ? 'Entregue' : t.late ? 'Atrasado' : 'Até ' + hhmm(t.due)}</div></div>`).join('') : '<p class="small">Nenhum pedido ainda. Volte pra mesa e espere alguém aparecer.</p>';
+  for (const el of $('tasks').querySelectorAll('.task')) el.onclick = () => { S.sel = Number(el.dataset.id); renderTasks(); renderGoal() };
+}
+function renderGoal() {
+  const t = S.tasks.find((x) => x.id === S.sel);
+  $('goal').innerHTML = t ? `<b>${esc(t.de)}:</b> ${esc(t.fala)}${t.notes.map((n) => `<div style="margin-top:.35em;color:#fca5a5"><b style="color:#fca5a5">Mudança:</b> ${esc(n)}</div>`).join('')}` : 'Escolha um pedido à esquerda.';
+}
+function table(r) {
+  if (!r.cols.length) return '<span class="small">Sem resultado.</span>';
+  const rows = r.rows.slice(0, 60);
+  return `<table><tr>${r.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>${rows.map((x) => `<tr>${x.map((v) => `<td>${esc(v ?? 'NULL')}</td>`).join('')}</tr>`).join('')}</table>${r.rows.length > 60 ? `<div class="small">… mais ${r.rows.length - 60} linhas</div>` : ''}<div class="small">${r.rows.length} linha(s)</div>`;
+}
+function run() {
+  try { $('out').innerHTML = table(runQ($('sql').value)) } catch (e) { $('out').innerHTML = `<div class="verd bad">${esc(e.message)}</div>` }
+}
+function deliver() {
+  const t = S.tasks.find((x) => x.id === S.sel);
+  if (!t || t.st === 'ok') return toast('Escolha um pedido aberto.');
+  const v = compare($('sql').value, t.sql);
+  if (!v.ok) { S.returns++; S.mood = Math.max(0, S.mood - 2); SFX.bad(); $('out').innerHTML = `<div class="verd bad">${esc(t.de)} devolveu: ${esc(v.msg)}</div>${v.a ? table(v.a) : ''}`; hud(); return }
+  t.st = 'ok'; S.deliv++; const pay = Math.round((S.lv === 1 ? 120 : 200) * (t.late ? .5 : 1)); if (!t.late) S.onTime++;
+  S.money += pay; S.mood = Math.min(100, S.mood + (t.late ? 2 : 6)); SFX.ok(); setTimeout(SFX.cash, 200);
+  $('out').innerHTML = `<div class="verd ok">Aprovado! +R$ ${pay}${t.late ? ' (atrasado: metade)' : ''}</div>${table(v.a)}`;
+  pushChat(t.de, t.late ? 'Recebi. Da próxima vez mais cedo, beleza?' : ['Perfeito, valeu!', 'Show, era isso mesmo.', 'Salvou meu dia!'][Math.floor(Math.random() * 3)]);
+  const nx = S.tasks.find((x) => x.st !== 'ok'); S.sel = nx ? nx.id : t.id; renderTasks(); renderGoal(); hud();
+}
+function openPC() { if (!S.started) return; $('pc').style.display = 'flex'; renderTasks(); renderGoal(); setTimeout(() => $('sql').focus(), 50) }
+function closePC() { $('pc').style.display = 'none' }
+$('pcBack').onclick = closePC; $('run').onclick = run; $('send').onclick = deliver;
+$('sql').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); run() }
+  else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); deliver() }
+  else if (e.key === 'Tab') { e.preventDefault(); const a = e.target, s = a.selectionStart; a.value = a.value.slice(0, s) + '  ' + a.value.slice(a.selectionEnd); a.selectionStart = a.selectionEnd = s + 2 }
+});
+$('schema').innerHTML = Object.entries(SCHEMA).map(([n, c]) => `<button data-t="${n}" title="${c.join(', ')}"><b>${n}</b>(${c.join(', ')})</button>`).join('');
+for (const b of $('schema').querySelectorAll('button')) b.onclick = () => { $('out').innerHTML = table(runQ(`SELECT * FROM ${b.dataset.t} LIMIT 60`)) };
+$('pausa').onclick = () => { if (S.started && !S.over) { S.paused = !S.paused; hud() } };
+
+/* ================= IA: pedidos novos ================= */
+async function askAI() {
+  if (!ai || aiBusy || aiQueue.length >= 2) return;
+  aiBusy = true;
+  try {
+    const recent = S.used.slice(-6).join(' | ');
+    const prompt = `Você cria pedidos de trabalho para um jogo de escritório em que o jogador escreve SQL (SQLite).
+Empresa: Loja Ponto Azul (loja online). Banco:
+clientes(id, nome, cidade, uf)  -- 12 clientes; uf: SP, RJ, MG, PR, RS, PE, BA
+produtos(id, nome, categoria, preco) -- categorias: Casa, Roupas, Eletrônicos, Acessórios
+pedidos(id, cliente_id, data TEXT 'AAAA-MM-DD' entre 2026-11-01 e 2026-12-28, status: entregue, enviado, cancelado, pendente)
+itens(pedido_id, produto_id, qtd)
+Nível: ${S.lv === 1 ? 'iniciante: SELECT, WHERE, ORDER BY, LIMIT, COUNT simples. Uma tabela só.' : 'intermediário: JOIN, GROUP BY, HAVING, SUM/COUNT/AVG, DISTINCT.'}
+Quem pede: um de Bia (gerente), Caio (vendas), Duda (financeiro), Rafa (suporte).
+Regras: a fala é informal, em português do Brasil, 1 ou 2 frases, sem nomes de tabela ou coluna, e diz exatamente quais informações quer e se a ordem importa. Valores numéricos com ROUND(...,2). Nada de emoji.
+Mudança (em metade das vezes): algo que a pessoa manda depois mudando o pedido (filtro, ordem, coluna a mais), com o SQL novo.
+Não repita estes: ${recent || 'nenhum'}
+Responda só JSON: {"de":"Bia","canal":"pessoa" ou "celular","fala":"...","sql":"SELECT ...","mud":null ou {"fala":"...","sql":"SELECT ..."}}`;
+    const r = await ai.json(prompt, { modelTier: 'default' });
+    const ok = r && PEOPLE[r.de] && /^\s*(select|with)\b/i.test(r.sql || '') && goodRows(r.sql) && typeof r.fala === 'string';
+    if (ok) {
+      if (r.mud && !(/^\s*(select|with)\b/i.test(r.mud.sql || '') && goodRows(r.mud.sql) && JSON.stringify(runQ(r.mud.sql).rows) !== JSON.stringify(runQ(r.sql).rows))) r.mud = null;
+      r.canal = r.canal === 'pessoa' ? 'pessoa' : 'celular'; aiQueue.push(r); S.used.push(r.fala);
+    }
+  } catch (e) { if (e?.code === 'not_granted') ai = null }
+  aiBusy = false;
+}
+
+/* ================= relógio ================= */
+let last = performance.now(), acc = 0;
+function loop(now) {
+  const dt = now - last; last = now;
+  if (S.started && !S.paused && !S.over && !document.hidden) {
+    acc += dt;
+    while (acc >= MIN_MS) {
+      acc -= MIN_MS; S.t++;
+      if (S.t >= S.next && S.tasks.filter((t) => t.st !== 'ok').length < 3 && !visitor) { arrive(); S.next = S.t + 22 + Math.floor(Math.random() * 20) }
+      if (S.t % 47 === 0 && !visitor) { const g = $('passer'); g.style.transition = 'none'; g.style.transform = 'translateX(-300px)'; requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transition = 'transform 9s linear'; g.style.transform = 'translateX(1800px)' })) }
+      tickTasks();
+      if (S.t >= DAY_END) endDay();
+      hud();
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ================= início e fim ================= */
+function startScreen() {
+  $('cover').style.display = 'flex';
+  $('coverCard').innerHTML = `<h1>Expediente</h1><p>Você é dev de dados da <b>Loja Ponto Azul</b>. Fique na mesa: o pessoal vai chegar ou mandar mensagem com pedidos.</p><p class="small">Clique no computador para escrever o SQL e no celular para ler as mensagens. 1 minuto do jogo = 2 segundos.</p>
+  <div class="lv"><button data-l="1" class="${S.lv === 1 ? 'on' : ''}">Iniciante</button><button data-l="2" class="${S.lv === 2 ? 'on' : ''}">Intermediário</button></div>
+  <p class="small" id="aiInfo">${ai ? 'Pedidos novos criados pela IA a cada partida.' : 'Pedidos do banco pronto (IA indisponível aqui).'}</p>
+  <button class="btn amb" id="go">Começar o expediente</button>`;
+  for (const b of $('coverCard').querySelectorAll('[data-l]')) b.onclick = () => { S.lv = Number(b.dataset.l); startScreen() };
+  $('go').onclick = () => { $('cover').style.display = 'none'; S.started = true; S.paused = false; beep(523, .1); askAI(); hud() };
+}
+function endDay() {
+  S.over = true; closePC(); $('phone').style.display = 'none'; if (visitor) walkOut(visitor);
+  const open = S.tasks.filter((t) => t.st !== 'ok').length;
+  const nota = S.mood >= 80 ? 'O chefe adorou seu dia.' : S.mood >= 50 ? 'Dia ok. Dá pra melhorar.' : 'O chefe ficou de cara feia.';
+  $('cover').style.display = 'flex';
+  $('coverCard').innerHTML = `<h1>Fim do expediente</h1><p>${nota}</p><div class="stats"><div><b>${S.deliv}</b>entregues</div><div><b>${S.onTime}</b>no prazo</div><div><b>${S.returns}</b>devoluções</div></div><p>Ganhou <b>R$ ${S.money}</b>${open ? ` · ${open} pedido(s) ficaram para amanhã` : ''}.</p><button class="btn amb" id="again">Novo dia</button>`;
+  $('again').onclick = () => { const lv = S.lv; S = { t: 540, paused: true, started: false, over: false, money: 0, mood: 70, tasks: [], chat: [], next: 544, lv, used: [], deliv: 0, onTime: 0, returns: 0, sel: null }; unread = 0; renderChat(); hud(); startScreen() };
+}
+
+/* ================= boot ================= */
+drawScene(); hud(); requestAnimationFrame(loop);
+(async () => {
+  try {
+    const buf = await (await fetch('sql-wasm.wasm')).arrayBuffer();
+    SQL = await initSqlJs({ wasmBinary: buf });
+  } catch (e) { $('coverCard').textContent = 'Não consegui abrir o banco de dados: ' + e.message; return }
+  startScreen();
+  try { ai = (await window.claude?.use?.('sample')) || null } catch { ai = null }
+  if ($('aiInfo')) $('aiInfo').textContent = ai ? 'Pedidos novos criados pela IA a cada partida.' : 'Pedidos do banco pronto (IA indisponível aqui).';
+})();
+}
+</script>
+</body>
+</html>
