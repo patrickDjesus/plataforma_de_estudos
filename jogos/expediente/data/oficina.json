@@ -1,0 +1,263 @@
+[
+ {
+  "id": "of01",
+  "lvl": 1,
+  "title": "Carro velho",
+  "msg": "Rapaz, quero fazer uma promoção de revisão pra carro antigo. Me passa placa, modelo e ano dos carros fabricados antes de 2010.",
+  "sol": "SELECT placa, modelo, ano FROM veiculos WHERE ano < 2010",
+  "hint": "Filtro com número não leva aspas: WHERE ano < 2010.",
+  "concept": "WHERE",
+  "from": "valdir",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "of02",
+  "lvl": 1,
+  "title": "Tabela de preços",
+  "msg": "Oi! Vou imprimir a tabela de serviços pra pôr no balcão. Nome e preço base, do mais caro pro mais barato; se der empate no preço, por nome.",
+  "sol": "SELECT nome, preco_base FROM servicos ORDER BY preco_base DESC, nome",
+  "hint": "ORDER BY aceita mais de uma coluna: ORDER BY preco_base DESC, nome.",
+  "concept": "ORDER BY",
+  "from": "katia",
+  "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "of03",
+  "lvl": 1,
+  "title": "Pátio cheio",
+  "msg": "Quantas ordens de serviço estão com status \"aberta\" agora? Só o número, que o pátio tá entupido.",
+  "sol": "SELECT COUNT(*) FROM ordens WHERE status = 'aberta'",
+  "hint": "COUNT(*) conta as linhas que sobram depois do WHERE status = 'aberta'.",
+  "concept": "COUNT",
+  "from": "valdir",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "of04",
+  "lvl": 1,
+  "title": "Que carros a gente vê",
+  "msg": "Fala, chefia! Quais modelos de carro já passaram aqui? Cada modelo uma vez só, que eu quero comprar ferramenta certa.",
+  "sol": "SELECT DISTINCT modelo FROM veiculos",
+  "hint": "DISTINCT tira as repetições: SELECT DISTINCT modelo FROM ...",
+  "concept": "DISTINCT",
+  "from": "juninho",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "of05",
+  "lvl": 1,
+  "title": "Clientes do bairro",
+  "msg": "Vou mandar mensagem pros clientes do bairro {bairro}. Nome e telefone de cada um.",
+  "sol": "SELECT nome, telefone FROM clientes WHERE bairro = '{bairro}'",
+  "hint": "Texto vai entre aspas simples, escrito igual ao banco: WHERE bairro = '...'.",
+  "concept": "WHERE",
+  "params": {
+   "bairro": [
+    "Eldorado",
+    "Industrial",
+    "Riacho",
+    "Água Branca"
+   ]
+  },
+  "from": "katia",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "of06",
+  "lvl": 1,
+  "title": "Os que mais demoram",
+  "msg": "Quais são os 3 serviços que mais tomam tempo (coluna horas)? Nome e horas, do mais demorado pro menos.",
+  "sol": "SELECT nome, horas FROM servicos ORDER BY horas DESC LIMIT 3",
+  "hint": "ORDER BY horas DESC e corte com LIMIT 3.",
+  "concept": "LIMIT",
+  "from": "gil",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "of07",
+  "lvl": 1,
+  "title": "Família Fiat",
+  "msg": "Chegou um kit de peças da Fiat. Quais carros são Fiat (o modelo começa com \"Fiat\")? Placa e modelo.",
+  "sol": "SELECT placa, modelo FROM veiculos WHERE modelo LIKE 'Fiat%'",
+  "hint": "LIKE 'Fiat%': o % no fim quer dizer \"qualquer coisa depois\".",
+  "concept": "LIKE",
+  "from": "juninho",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "of08",
+  "lvl": 1,
+  "title": "Não acha ninguém",
+  "msg": "Menino, fiz isso aqui pra achar cliente SEM telefone e veio vazio, mas eu sei que tem! Me passa o nome deles.",
+  "sol": "SELECT nome FROM clientes WHERE telefone IS NULL",
+  "hint": "Campo vazio é NULL, e NULL nunca é igual a nada, nem a NULL. Teste com IS NULL.",
+  "concept": "IS NULL",
+  "kind": "fix",
+  "given": "SELECT nome FROM clientes WHERE telefone = NULL",
+  "from": "neide",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "of09",
+  "lvl": 1,
+  "title": "Serviço do dia a dia",
+  "msg": "Quais serviços custam entre 100 e 300 reais (preço base, contando as pontas)? Nome e preço.",
+  "sol": "SELECT nome, preco_base FROM servicos WHERE preco_base BETWEEN 100 AND 300",
+  "hint": "BETWEEN 100 AND 300 já inclui o 100 e o 300.",
+  "concept": "BETWEEN",
+  "from": "valdir",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "of10",
+  "lvl": 2,
+  "title": "Quanto cada um trouxe",
+  "msg": "Quanto cada mecânico faturou com ordens fechadas? Mecânico e total (2 casas), do que mais trouxe pro que menos.",
+  "sol": "SELECT mecanico, ROUND(SUM(valor), 2) AS total FROM ordens WHERE status = 'fechada' GROUP BY mecanico ORDER BY total DESC",
+  "hint": "WHERE status = 'fechada', GROUP BY mecanico e SUM(valor).",
+  "concept": "GROUP BY",
+  "from": "neide",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "of11",
+  "lvl": 2,
+  "title": "Quem está no pátio",
+  "msg": "Cliente ligando sem parar! Me passa as ordens abertas com placa e modelo do carro: número da ordem, placa e modelo, pelo número da ordem.",
+  "sol": "SELECT o.id, v.placa, v.modelo FROM ordens o JOIN veiculos v ON v.id = o.veiculo_id WHERE o.status = 'aberta' ORDER BY o.id",
+  "hint": "A placa está em veiculos: JOIN veiculos v ON v.id = o.veiculo_id.",
+  "concept": "JOIN",
+  "from": "katia",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "of12",
+  "lvl": 2,
+  "title": "Cliente frotista",
+  "msg": "Quem tem 2 carros ou mais cadastrados aqui? Nome do cliente e quantos carros.",
+  "sol": "SELECT c.nome, COUNT(*) FROM clientes c JOIN veiculos v ON v.cliente_id = c.id GROUP BY c.id, c.nome HAVING COUNT(*) >= 2",
+  "hint": "Conte por cliente (GROUP BY) e filtre o grupo com HAVING COUNT(*) >= 2.",
+  "concept": "HAVING",
+  "from": "valdir",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "of13",
+  "lvl": 2,
+  "title": "Carro esquecido",
+  "msg": "Tem carro parado aqui há mais de 7 dias com a ordem aberta? Hoje é 2026-12-30. Número da ordem e data de abertura, da mais antiga pra mais nova.",
+  "sol": "SELECT id, aberta_em FROM ordens WHERE status = 'aberta' AND aberta_em < date('2026-12-30', '-7 days') ORDER BY aberta_em",
+  "hint": "date('2026-12-30', '-7 days') dá a data de 7 dias atrás.",
+  "concept": "datas",
+  "from": "valdir",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "of14",
+  "lvl": 2,
+  "title": "Serviço campeão",
+  "msg": "Qual serviço a gente mais fez (contando todas as ordens)? Nome do serviço e quantas vezes, só o primeiro.",
+  "sol": "SELECT s.nome, COUNT(*) AS n FROM ordens o JOIN servicos s ON s.id = o.servico_id GROUP BY s.id, s.nome ORDER BY n DESC LIMIT 1",
+  "hint": "JOIN servicos, GROUP BY serviço, ORDER BY a contagem DESC e LIMIT 1.",
+  "concept": "JOIN",
+  "from": "gil",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "of15",
+  "lvl": 2,
+  "title": "Meu JOIN tá doido",
+  "msg": "Tentei listar o nome do dono de cada carro com ordem aberta e veio gente nada a ver. Ordem, nome do cliente e placa. Conserta aí?",
+  "sol": "SELECT o.id, c.nome, v.placa FROM ordens o JOIN veiculos v ON v.id = o.veiculo_id JOIN clientes c ON c.id = v.cliente_id WHERE o.status = 'aberta'",
+  "hint": "O carro da ordem é o veiculo_id, e o dono do carro é o cliente_id do veículo. Confira as duas ligações do ON.",
+  "concept": "JOIN",
+  "kind": "fix",
+  "given": "SELECT o.id, c.nome, v.placa FROM ordens o JOIN veiculos v ON v.id = o.veiculo_id JOIN clientes c ON c.id = v.id WHERE o.status = 'aberta'",
+  "from": "juninho",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "of16",
+  "lvl": 2,
+  "title": "Fechou quando?",
+  "msg": "Lista das ordens de dezembro de 2026: número e data de fechamento. Quando ainda não fechou, escreve \"em aberto\".",
+  "sol": "SELECT id, COALESCE(fechada_em, 'em aberto') FROM ordens WHERE aberta_em BETWEEN '2026-12-01' AND '2026-12-31'",
+  "hint": "COALESCE(fechada_em, 'em aberto') troca o NULL pelo texto.",
+  "concept": "COALESCE",
+  "from": "neide",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "of17",
+  "lvl": 2,
+  "title": "Valor médio",
+  "msg": "Em média, quanto sai cada serviço de verdade (valor das ordens fechadas)? Nome do serviço e média com 2 casas, da maior pra menor.",
+  "sol": "SELECT s.nome, ROUND(AVG(o.valor), 2) AS media FROM ordens o JOIN servicos s ON s.id = o.servico_id WHERE o.status = 'fechada' GROUP BY s.id, s.nome ORDER BY media DESC",
+  "hint": "JOIN servicos, só fechadas, GROUP BY serviço e AVG(o.valor).",
+  "concept": "AVG",
+  "from": "valdir",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "of18",
+  "lvl": 2,
+  "title": "Ordens por bairro",
+  "msg": "Quantas ordens vieram de cada bairro? Bairro e quantidade, do maior pro menor.",
+  "sol": "SELECT c.bairro, COUNT(*) AS n FROM ordens o JOIN veiculos v ON v.id = o.veiculo_id JOIN clientes c ON c.id = v.cliente_id GROUP BY c.bairro ORDER BY n DESC",
+  "hint": "O bairro está no cliente: ordens → veiculos → clientes, depois GROUP BY bairro.",
+  "concept": "JOIN",
+  "from": "katia",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ }
+]

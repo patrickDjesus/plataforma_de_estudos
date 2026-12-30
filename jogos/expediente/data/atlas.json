@@ -9,6 +9,9 @@
   "concept": "JOIN",
   "from": "helena",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
@@ -30,6 +33,9 @@
   },
   "from": "marcos",
   "ordered": true,
+  "order_keys": [
+   0
+  ],
   "kind": "write"
  },
  {
@@ -42,6 +48,9 @@
   "concept": "RANK",
   "from": "kenji",
   "ordered": true,
+  "order_keys": [
+   2
+  ],
   "kind": "write"
  },
  {
@@ -49,11 +58,15 @@
   "lvl": 3,
   "title": "Top 3 clients per country",
   "msg": "Hi! Para o board de Londres: os 3 clientes com maior valor enviado em cada país do cliente. País, empresa e total (2 casas), por país e depois do maior pro menor.",
-  "sol": "WITH t AS (SELECT pa.nome AS pais, c.empresa, SUM(e.valor) AS total, ROW_NUMBER() OVER (PARTITION BY pa.nome ORDER BY SUM(e.valor) DESC) AS rn FROM envios e JOIN clientes c ON c.id = e.cliente_id JOIN paises pa ON pa.id = c.pais_id GROUP BY pa.nome, c.empresa) SELECT pais, empresa, ROUND(total, 2) FROM t WHERE rn <= 3 ORDER BY pais, total DESC",
+  "sol": "WITH t AS (SELECT pa.nome AS pais, c.empresa, SUM(e.valor) AS total, ROW_NUMBER() OVER (PARTITION BY pa.nome ORDER BY SUM(e.valor) DESC) AS rn FROM envios e JOIN clientes c ON c.id = e.cliente_id JOIN paises pa ON pa.id = c.pais_id GROUP BY pa.nome, c.empresa) SELECT pais, empresa, ROUND(total, 2) AS total FROM t WHERE rn <= 3 ORDER BY pais, total DESC",
   "hint": "Numere dentro de cada país com ROW_NUMBER() OVER (PARTITION BY país ORDER BY total DESC) numa CTE e filtre rn <= 3.",
   "concept": "ROW_NUMBER",
   "from": "priya",
   "ordered": true,
+  "order_keys": [
+   0,
+   2
+  ],
   "kind": "write"
  },
  {
@@ -66,6 +79,9 @@
   "concept": "datas",
   "from": "helena",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
@@ -73,35 +89,44 @@
   "lvl": 2,
   "title": "Parados na estrada",
   "msg": "Envios em trânsito despachados há mais de 10 dias (hoje é 2026-12-30). Id, cidade da filial e data de despacho, do mais antigo pro mais novo.",
-  "sol": "SELECT e.id, fi.cidade, e.despachado_em FROM envios e JOIN filiais fi ON fi.id = e.filial_id WHERE e.status = 'em trânsito' AND e.despachado_em < date('2026-12-30', '-10 days') ORDER BY e.despachado_em, e.id",
+  "sol": "SELECT e.id, fi.cidade, e.despachado_em FROM envios e JOIN filiais fi ON fi.id = e.filial_id WHERE e.status = 'em trânsito' AND e.despachado_em < date('2026-12-30', '-10 days') ORDER BY e.despachado_em",
   "hint": "date('2026-12-30', '-10 days') dá a data de 10 dias antes.",
   "concept": "datas",
   "from": "julia",
   "ordered": true,
+  "order_keys": [
+   2
+  ],
   "kind": "write"
  },
  {
   "id": "at07",
   "lvl": 3,
   "title": "Receita acumulada",
-  "msg": "Receita por mês de despacho em 2026 e o acumulado do ano. Mês (AAAA-MM), receita e acumulado, ambos com 2 casas, em ordem de mês.",
+  "msg": "Receita por mês de despacho em 2026 (todo valor despachado, extraviado também) e o acumulado do ano. Mês (AAAA-MM), receita e acumulado, ambos com 2 casas, em ordem de mês.",
   "sol": "WITH m AS (SELECT strftime('%Y-%m', despachado_em) AS mes, SUM(valor) AS receita FROM envios GROUP BY mes) SELECT mes, ROUND(receita, 2), ROUND(SUM(receita) OVER (ORDER BY mes), 2) FROM m ORDER BY mes",
   "hint": "CTE com a receita por mês; o acumulado é SUM(receita) OVER (ORDER BY mes).",
   "concept": "janela",
   "from": "kenji",
   "ordered": true,
+  "order_keys": [
+   0
+  ],
   "kind": "write"
  },
  {
   "id": "at08",
   "lvl": 4,
   "title": "Crescimento mês a mês",
-  "msg": "E quanto a receita cresceu (ou caiu) em relação ao mês anterior? Mês, receita e diferença pro mês anterior (2 casas). No primeiro mês a diferença fica vazia.",
+  "msg": "E quanto a receita (todo valor despachado) cresceu ou caiu em relação ao mês anterior? Mês, receita e diferença pro mês anterior (2 casas). No primeiro mês a diferença fica vazia.",
   "sol": "WITH m AS (SELECT strftime('%Y-%m', despachado_em) AS mes, SUM(valor) AS receita FROM envios GROUP BY mes) SELECT mes, ROUND(receita, 2), ROUND(receita - LAG(receita) OVER (ORDER BY mes), 2) FROM m ORDER BY mes",
   "hint": "LAG(receita) OVER (ORDER BY mes) traz o valor da linha anterior.",
   "concept": "LAG",
   "from": "kenji",
   "ordered": true,
+  "order_keys": [
+   0
+  ],
   "kind": "write"
  },
  {
@@ -114,6 +139,9 @@
   "concept": "NOT EXISTS",
   "from": "helena",
   "ordered": true,
+  "order_keys": [
+   0
+  ],
   "kind": "write"
  },
  {
@@ -126,6 +154,7 @@
   "concept": "self join",
   "from": "marcos",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -138,20 +167,24 @@
   "concept": "LEFT JOIN",
   "from": "helena",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
   "id": "at12",
   "lvl": 2,
   "title": "Termina pra mim?",
-  "msg": "Comecei a CTE com o total por cliente, mas tive que ir pra uma call. Termina? Quero empresa e total (2 casas) só de quem passou de 28 mil, do maior pro menor.",
-  "sol": "WITH tot AS (SELECT c.empresa, SUM(e.valor) AS total FROM envios e JOIN clientes c ON c.id = e.cliente_id GROUP BY c.empresa) SELECT empresa, ROUND(total, 2) FROM tot WHERE total > 28000 ORDER BY total DESC",
-  "hint": "A CTE já está pronta: falta o SELECT final usando \"tot\", com WHERE total > 28000 e ORDER BY.",
+  "msg": "Comecei a CTE com o total por cliente, mas tive que ir pra uma call. Termina? Quero empresa e total (2 casas) só de quem passou de 280 mil, do maior pro menor.",
+  "sol": "WITH tot AS (SELECT c.empresa, SUM(e.valor) AS total FROM envios e JOIN clientes c ON c.id = e.cliente_id GROUP BY c.empresa) SELECT empresa, ROUND(total, 2) FROM tot WHERE total > 280000 ORDER BY total DESC",
+  "hint": "A CTE já está pronta: falta o SELECT final usando \"tot\", com WHERE total > 280000 e ORDER BY.",
   "concept": "CTE",
   "kind": "finish",
   "given": "WITH tot AS (\n  SELECT c.empresa, SUM(e.valor) AS total\n  FROM envios e JOIN clientes c ON c.id = e.cliente_id\n  GROUP BY c.empresa\n)\n-- falta o SELECT final aqui\n",
   "from": "julia",
-  "ordered": true
+  "ordered": true,
+  "order_keys": null
  },
  {
   "id": "at13",
@@ -164,7 +197,8 @@
   "kind": "fix",
   "given": "SELECT fi.cidade, COUNT(e.id) FROM filiais fi LEFT JOIN envios e ON e.filial_id = fi.id WHERE e.status = 'extraviado' GROUP BY fi.cidade",
   "from": "pedro",
-  "ordered": false
+  "ordered": false,
+  "order_keys": null
  },
  {
   "id": "at14",
@@ -177,21 +211,22 @@
   "kind": "fix",
   "given": "SELECT e.id, COUNT(*) FROM envios e LEFT JOIN ocorrencias o ON o.envio_id = e.id WHERE e.status = 'em trânsito' GROUP BY e.id",
   "from": "pedro",
-  "ordered": false
+  "ordered": false,
+  "order_keys": null
  },
  {
   "id": "at15",
   "lvl": 2,
   "title": "Média sem vírgula",
   "msg": "Calculei o peso médio por filial assim e veio tudo número redondo, sem casa decimal. Cidade e média com 2 casas, por favor.",
-  "sol": "SELECT fi.cidade, ROUND(SUM(e.peso_kg * 10) * 1.0 / COUNT(*) / 10, 2) FROM envios e JOIN filiais fi ON fi.id = e.filial_id GROUP BY fi.cidade",
-  "hint": "Inteiro dividido por inteiro dá inteiro no SQLite. Multiplique por 1.0 (ou use AVG).",
+  "sol": "SELECT fi.cidade, ROUND(AVG(e.peso_kg), 2) FROM envios e JOIN filiais fi ON fi.id = e.filial_id GROUP BY fi.cidade",
+  "hint": "O CAST para INTEGER joga fora a parte decimal e inteiro dividido por inteiro dá inteiro no SQLite. Tire o CAST e use AVG (ou SUM(...) * 1.0 / COUNT(*)).",
   "concept": "tipos",
   "kind": "fix",
-  "given": "SELECT fi.cidade, ROUND(SUM(CAST(e.peso_kg * 10 AS INTEGER)) / COUNT(*) / 10, 2) FROM envios e JOIN filiais fi ON fi.id = e.filial_id GROUP BY fi.cidade",
-  "tol": 0.5,
+  "given": "SELECT fi.cidade, ROUND(CAST(SUM(e.peso_kg) AS INTEGER) / COUNT(*), 2) FROM envios e JOIN filiais fi ON fi.id = e.filial_id GROUP BY fi.cidade",
   "from": "pedro",
-  "ordered": false
+  "ordered": false,
+  "order_keys": null
  },
  {
   "id": "at16",
@@ -203,42 +238,56 @@
   "concept": "DENSE_RANK",
   "from": "priya",
   "ordered": true,
+  "order_keys": [
+   2
+  ],
   "kind": "write"
  },
  {
   "id": "at17",
   "lvl": 2,
   "title": "Tamanho das equipes",
-  "msg": "Quantas pessoas respondem diretamente a cada gerente? Nome do gerente e tamanho da equipe, da maior pra menor e depois por nome.",
+  "msg": "Quantas pessoas respondem diretamente a cada chefe? \"Chefe\" é qualquer pessoa que tem alguém com gerente_id apontando pra ela (diretores, gerentes, supervisores, analistas sêniores). Nome do chefe e tamanho da equipe, da maior pra menor e, no empate, por nome.",
   "sol": "SELECT g.nome, COUNT(*) AS n FROM funcionarios f JOIN funcionarios g ON g.id = f.gerente_id GROUP BY g.id, g.nome ORDER BY n DESC, g.nome",
   "hint": "Self join e GROUP BY no gerente.",
   "concept": "self join",
   "from": "marcos",
   "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
   "kind": "write"
  },
  {
   "id": "at18",
   "lvl": 3,
   "title": "Peso por status",
-  "msg": "Tabela de peso por continente de destino, com uma coluna de kg entregue e outra de kg em trânsito (2 casas). Continente, entregue, em trânsito, em ordem de continente.",
+  "msg": "Tabela de peso por continente de destino, com uma coluna de kg entregue e outra de kg em trânsito (2 casas). Continente, entregue, em trânsito, em ordem de continente. Quando não tiver nada, é 0.",
   "sol": "SELECT pa.continente, ROUND(SUM(CASE WHEN e.status = 'entregue' THEN e.peso_kg ELSE 0 END), 2), ROUND(SUM(CASE WHEN e.status = 'em trânsito' THEN e.peso_kg ELSE 0 END), 2) FROM envios e JOIN paises pa ON pa.id = e.destino_pais_id GROUP BY pa.continente ORDER BY pa.continente",
   "hint": "Pivô com SUM(CASE WHEN status = 'entregue' THEN peso_kg ELSE 0 END).",
   "concept": "CASE",
   "from": "helena",
   "ordered": true,
+  "order_keys": [
+   0
+  ],
   "kind": "write"
  },
  {
   "id": "at19",
   "lvl": 3,
   "title": "Global clients",
-  "msg": "Quais clientes mandaram para mais de 8 países diferentes? Empresa e número de países, do maior pro menor e depois por empresa.",
-  "sol": "SELECT c.empresa, COUNT(DISTINCT e.destino_pais_id) AS n FROM envios e JOIN clientes c ON c.id = e.cliente_id GROUP BY c.id, c.empresa HAVING n > 8 ORDER BY n DESC, c.empresa",
+  "msg": "Quais clientes mandaram para pelo menos 13 países diferentes? Empresa e número de países, do maior pro menor e, no empate, por empresa.",
+  "sol": "SELECT c.empresa, COUNT(DISTINCT e.destino_pais_id) AS n FROM envios e JOIN clientes c ON c.id = e.cliente_id GROUP BY c.id, c.empresa HAVING n >= 13 ORDER BY n DESC, c.empresa",
   "hint": "COUNT(DISTINCT destino_pais_id) e HAVING.",
   "concept": "HAVING",
   "from": "priya",
   "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
   "kind": "write"
  },
  {
@@ -251,6 +300,7 @@
   "concept": "CTE",
   "from": "helena",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -263,18 +313,24 @@
   "concept": "GROUP BY",
   "from": "julia",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
   "id": "at22",
   "lvl": 2,
-  "title": "Folha por filial",
+  "title": "Folha por país",
   "msg": "Folha salarial por país da filial. País e soma dos salários (2 casas), da maior pra menor.",
   "sol": "SELECT pa.nome, ROUND(SUM(f.salario), 2) AS folha FROM funcionarios f JOIN filiais fi ON fi.id = f.filial_id JOIN paises pa ON pa.id = fi.pais_id GROUP BY pa.nome ORDER BY folha DESC",
   "hint": "funcionarios → filiais → paises, GROUP BY país.",
   "concept": "JOIN",
   "from": "marcos",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
@@ -287,6 +343,148 @@
   "concept": "ROW_NUMBER",
   "from": "kenji",
   "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "at29",
+  "lvl": 4,
+  "title": "Valor que cresce",
+  "msg": "Somei o valor enviado por filial em dezembro, mas juntei com ocorrencias pra ver os problemas e a soma ficou maior que o faturamento! Cidade e valor total (2 casas). Só o valor, sem ocorrência.",
+  "sol": "SELECT fi.cidade, ROUND(SUM(e.valor), 2) FROM envios e JOIN filiais fi ON fi.id = e.filial_id WHERE e.despachado_em >= '2026-12-01' GROUP BY fi.cidade",
+  "hint": "O LEFT JOIN com ocorrencias repete o envio uma vez por ocorrência e o SUM conta o valor de novo. Tire a tabela que não precisa.",
+  "concept": "JOIN",
+  "kind": "fix",
+  "given": "SELECT fi.cidade, ROUND(SUM(e.valor), 2) FROM envios e JOIN filiais fi ON fi.id = e.filial_id LEFT JOIN ocorrencias o ON o.envio_id = e.id WHERE e.despachado_em >= '2026-12-01' GROUP BY fi.cidade",
+  "from": "pedro",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "at30",
+  "lvl": 4,
+  "title": "Next shipment",
+  "msg": "Para o cliente {empresa}: cada envio (id e data de despacho) e quantos dias até o próximo envio dele (vazio no último), em ordem de data.",
+  "sol": "SELECT e.id, e.despachado_em, julianday(LEAD(e.despachado_em) OVER (ORDER BY e.despachado_em)) - julianday(e.despachado_em) FROM envios e JOIN clientes c ON c.id = e.cliente_id WHERE c.empresa = '{empresa}' ORDER BY e.despachado_em",
+  "hint": "LEAD(despachado_em) OVER (ORDER BY despachado_em) olha o próximo envio; julianday faz a diferença em dias.",
+  "concept": "LEAD",
+  "params": {
+   "empresa": [
+    "Global Pampa",
+    "Indústria Horizonte",
+    "Nova Lumen",
+    "Tech Norte"
+   ]
+  },
+  "from": "priya",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "at24",
+  "lvl": 5,
+  "title": "Tamanho do império",
+  "msg": "Quantas pessoas estão abaixo de {vp} na hierarquia, por nível? Nível 1 = responde direto a ela/ele, 2 = responde a alguém do nível 1, e assim por diante. Nível e quantidade, em ordem de nível.",
+  "sol": "WITH RECURSIVE t(id, nivel) AS (SELECT id, 0 FROM funcionarios WHERE nome = '{vp}' UNION ALL SELECT f.id, t.nivel + 1 FROM funcionarios f JOIN t ON f.gerente_id = t.id) SELECT nivel, COUNT(*) FROM t WHERE nivel > 0 GROUP BY nivel ORDER BY nivel",
+  "hint": "CTE recursiva: comece com a pessoa (nível 0) e, no UNION ALL, junte funcionarios f JOIN t ON f.gerente_id = t.id somando 1 no nível.",
+  "concept": "CTE recursiva",
+  "params": {
+   "vp": [
+    "Ricardo Ribeiro",
+    "Helena Mendes",
+    "Ana Gomes",
+    "Mariana Nunes",
+    "Thiago Nunes",
+    "Helena Campos"
+   ]
+  },
+  "from": "kenji",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "at25",
+  "lvl": 5,
+  "title": "Até o topo",
+  "msg": "Preciso mandar um email com cópia pra toda a cadeia de chefes de {nome}, até o Kenji. Nome e cargo de cada chefe, do mais próximo dela/dele até o topo.",
+  "sol": "WITH RECURSIVE c(id, gerente_id, passo) AS (SELECT id, gerente_id, 0 FROM funcionarios WHERE nome = '{nome}' UNION ALL SELECT f.id, f.gerente_id, c.passo + 1 FROM funcionarios f JOIN c ON f.id = c.gerente_id) SELECT f.nome, f.cargo FROM c JOIN funcionarios f ON f.id = c.id WHERE c.passo > 0 ORDER BY c.passo",
+  "hint": "Recursiva subindo: a cada passo, junte funcionarios f ON f.id = c.gerente_id (o chefe do anterior). Guarde o número do passo para ordenar.",
+  "concept": "CTE recursiva",
+  "params": {
+   "nome": [
+    "Tatiane Rocha",
+    "Larissa Santos",
+    "Arthur Barbosa",
+    "Vinícius Santos",
+    "Diego Carvalho"
+   ]
+  },
+  "from": "marcos",
+  "ordered": true,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "at26",
+  "lvl": 5,
+  "title": "Sequência de despachos",
+  "msg": "A filial de {cidade} diz que trabalha todo dia. Qual foi a maior sequência de dias seguidos com pelo menos um envio despachado por ela? Primeiro dia, último dia e quantos dias.",
+  "sol": "WITH d AS (SELECT DISTINCT e.despachado_em AS dia FROM envios e JOIN filiais fi ON fi.id = e.filial_id WHERE fi.cidade = '{cidade}'), g AS (SELECT dia, julianday(dia) - ROW_NUMBER() OVER (ORDER BY dia) AS grp FROM d) SELECT MIN(dia), MAX(dia), COUNT(*) AS n FROM g GROUP BY grp ORDER BY n DESC LIMIT 1",
+  "hint": "Ilhas: em dias seguidos, julianday(dia) - ROW_NUMBER() OVER (ORDER BY dia) dá o mesmo número. Agrupe por essa diferença e pegue o grupo maior.",
+  "concept": "gaps and islands",
+  "params": {
+   "cidade": [
+    "Sydney",
+    "Joanesburgo",
+    "Tóquio",
+    "Toronto",
+    "Lisboa",
+    "Recife"
+   ]
+  },
+  "from": "helena",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "at27",
+  "lvl": 5,
+  "title": "Média móvel",
+  "msg": "Envios despachados por dia em novembro de 2026 e a média móvel de 7 dias (o dia e os 6 anteriores, 1 casa). Só a partir do 7º dia do mês, quando a janela está cheia. Dia, envios e média, em ordem de dia.",
+  "sol": "WITH d AS (SELECT despachado_em AS dia, COUNT(*) AS n FROM envios WHERE despachado_em BETWEEN '2026-11-01' AND '2026-11-30' GROUP BY dia), m AS (SELECT dia, n, AVG(n) OVER (ORDER BY dia ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS mm, COUNT(*) OVER (ORDER BY dia ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS k FROM d) SELECT dia, n, ROUND(mm, 1) FROM m WHERE k = 7 ORDER BY dia",
+  "hint": "AVG(n) OVER (ORDER BY dia ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) faz a média móvel; um COUNT(*) com a mesma janela diz se ela já tem 7 dias.",
+  "concept": "média móvel",
+  "from": "kenji",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "at28",
+  "lvl": 5,
+  "title": "Ocorrências repetidas",
+  "msg": "O sistema registrou ocorrência em dobro: mesmo envio, mesmo tipo e mesma data. Me lista as cópias pra eu apagar (a original é a de menor id e fica): id da cópia, envio e tipo, em ordem de id. Só listar, sem DELETE.",
+  "sol": "WITH x AS (SELECT id, envio_id, tipo, ROW_NUMBER() OVER (PARTITION BY envio_id, tipo, registrada_em ORDER BY id) AS rn FROM ocorrencias) SELECT id, envio_id, tipo FROM x WHERE rn > 1 ORDER BY id",
+  "hint": "ROW_NUMBER() OVER (PARTITION BY envio_id, tipo, registrada_em ORDER BY id) numera as iguais; quem tem rn > 1 é cópia.",
+  "concept": "deduplicação",
+  "from": "julia",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
   "kind": "write"
  }
 ]

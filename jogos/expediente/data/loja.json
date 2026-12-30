@@ -19,6 +19,9 @@
   },
   "from": "caio",
   "ordered": true,
+  "order_keys": [
+   0
+  ],
   "kind": "write"
  },
  {
@@ -31,6 +34,7 @@
   "concept": "COUNT",
   "from": "duda",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -43,6 +47,9 @@
   "concept": "JOIN",
   "from": "rafa",
   "ordered": true,
+  "order_keys": [
+   0
+  ],
   "kind": "write"
  },
  {
@@ -55,6 +62,7 @@
   "concept": "GROUP BY",
   "from": "bia",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -67,6 +75,9 @@
   "concept": "strftime",
   "from": "duda",
   "ordered": true,
+  "order_keys": [
+   0
+  ],
   "kind": "write"
  },
  {
@@ -79,6 +90,9 @@
   "concept": "JOIN",
   "from": "bia",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
@@ -91,6 +105,7 @@
   "concept": "LEFT JOIN",
   "from": "caio",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -103,6 +118,7 @@
   "concept": "LEFT JOIN",
   "from": "caio",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -115,11 +131,14 @@
   "concept": "subconsulta",
   "from": "duda",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
   "id": "lj10",
-  "lvl": 2,
+  "lvl": 3,
   "title": "Categorias que giram",
   "msg": "Quais categorias venderam mais de 150 unidades (todos os pedidos, menos cancelados)? Categoria e unidades.",
   "sol": "SELECT pr.categoria, SUM(i.qtd) FROM itens i JOIN produtos pr ON pr.id = i.produto_id JOIN pedidos p ON p.id = i.pedido_id WHERE p.status <> 'cancelado' GROUP BY pr.categoria HAVING SUM(i.qtd) > 150",
@@ -127,6 +146,7 @@
   "concept": "HAVING",
   "from": "caio",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -139,6 +159,9 @@
   "concept": "JOIN",
   "from": "rafa",
   "ordered": true,
+  "order_keys": [
+   0
+  ],
   "kind": "write"
  },
  {
@@ -151,11 +174,12 @@
   "concept": "GROUP BY",
   "from": "caio",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
   "id": "lj13",
-  "lvl": 2,
+  "lvl": 1,
   "title": "Margem dos produtos",
   "msg": "Quais os 10 produtos com maior margem em reais (preço − custo)? Nome e margem com 2 casas, da maior pra menor.",
   "sol": "SELECT nome, ROUND(preco - custo, 2) AS margem FROM produtos ORDER BY margem DESC LIMIT 10",
@@ -163,6 +187,9 @@
   "concept": "cálculo",
   "from": "duda",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
@@ -175,6 +202,7 @@
   "concept": "JOIN",
   "from": "rafa",
   "ordered": true,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -187,18 +215,22 @@
   "concept": "HAVING",
   "from": "rafa",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
   "id": "lj16",
   "lvl": 3,
   "title": "Faixas de frete",
-  "msg": "Separa os pedidos em faixas de frete: \"grátis\" (0), \"até 20\" e \"acima de 20\". Faixa e quantidade de pedidos.",
+  "msg": "Separa TODOS os pedidos (cancelados também) em faixas de frete. Escreve a faixa exatamente assim: \"grátis\" (frete 0), \"até 20\" (até R$ 20) e \"acima de 20\". Faixa e quantidade de pedidos.",
   "sol": "SELECT CASE WHEN frete = 0 THEN 'grátis' WHEN frete <= 20 THEN 'até 20' ELSE 'acima de 20' END AS faixa, COUNT(*) FROM pedidos GROUP BY faixa",
   "hint": "CASE WHEN ... THEN ... ELSE ... END cria a faixa; depois GROUP BY faixa.",
   "concept": "CASE",
   "from": "duda",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -212,7 +244,8 @@
   "kind": "fix",
   "given": "SELECT p.id, c.nome FROM pedidos p JOIN clientes c WHERE p.status = 'pendente'",
   "from": "leo",
-  "ordered": false
+  "ordered": false,
+  "order_keys": null
  },
  {
   "id": "lj18",
@@ -225,18 +258,20 @@
   "kind": "fix",
   "given": "SELECT cliente_id, COUNT(*) FROM pedidos WHERE COUNT(*) > 6 GROUP BY cliente_id",
   "from": "leo",
-  "ordered": false
+  "ordered": false,
+  "order_keys": null
  },
  {
   "id": "lj19",
   "lvl": 3,
   "title": "Frete acima da média",
-  "msg": "Quais pedidos de clientes do Rio de Janeiro (cidade) pagaram frete acima da média geral de frete? Id do pedido e frete.",
+  "msg": "Quais pedidos de clientes da cidade do Rio de Janeiro pagaram frete acima da média geral? Média geral = média do frete de TODOS os pedidos, com os de frete 0 e os cancelados. Id do pedido e frete.",
   "sol": "SELECT p.id, p.frete FROM pedidos p JOIN clientes c ON c.id = p.cliente_id WHERE c.cidade = 'Rio de Janeiro' AND p.frete > (SELECT AVG(frete) FROM pedidos)",
   "hint": "A média geral vem de uma subconsulta: p.frete > (SELECT AVG(frete) FROM pedidos).",
   "concept": "subconsulta",
   "from": "bia",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -249,6 +284,7 @@
   "concept": "DISTINCT",
   "from": "caio",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -261,11 +297,14 @@
   "concept": "ORDER BY",
   "from": "bia",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
   "id": "lj22",
-  "lvl": 3,
+  "lvl": 2,
   "title": "Notas baixas",
   "msg": "Quais clientes deram nota 1 ou 2? Nome do cliente, id do pedido e a nota, da menor nota pra maior e depois pelo id do pedido.",
   "sol": "SELECT c.nome, p.id, a.nota FROM avaliacoes a JOIN pedidos p ON p.id = a.pedido_id JOIN clientes c ON c.id = p.cliente_id WHERE a.nota <= 2 ORDER BY a.nota, p.id",
@@ -273,6 +312,10 @@
   "concept": "JOIN",
   "from": "bia",
   "ordered": true,
+  "order_keys": [
+   2,
+   1
+  ],
   "kind": "write"
  },
  {
@@ -280,24 +323,145 @@
   "lvl": 2,
   "title": "Soma estranha",
   "msg": "Quero o total de itens vendidos por produto (nome e unidades), mas meu SQL só traz uma linha. Pode ver?",
-  "sol": "SELECT pr.nome, SUM(i.qtd) FROM itens i JOIN produtos pr ON pr.id = i.produto_id GROUP BY pr.nome",
+  "sol": "SELECT pr.nome, SUM(i.qtd) FROM itens i JOIN produtos pr ON pr.id = i.produto_id GROUP BY pr.id, pr.nome",
   "hint": "Coluna sem função de agregação junto com SUM precisa de GROUP BY.",
   "concept": "GROUP BY",
   "kind": "fix",
   "given": "SELECT pr.nome, SUM(i.qtd) FROM itens i JOIN produtos pr ON pr.id = i.produto_id",
   "from": "leo",
-  "ordered": false
+  "ordered": false,
+  "order_keys": null
  },
  {
   "id": "lj24",
   "lvl": 3,
   "title": "Cupom vale a pena?",
-  "msg": "Compara o ticket médio dos pedidos entregues com cupom e sem cupom. Uma coluna \"com cupom\"/\"sem cupom\" e a média por pedido (2 casas).",
+  "msg": "Compara o ticket médio (soma dos itens, sem frete) dos pedidos entregues com cupom e sem cupom. Primeira coluna com o texto exato \"com cupom\" ou \"sem cupom\", segunda com a média por pedido (2 casas).",
   "sol": "SELECT CASE WHEN cupom IS NULL THEN 'sem cupom' ELSE 'com cupom' END AS tipo, ROUND(AVG(total), 2) FROM (SELECT p.id, p.cupom, SUM(i.qtd * i.preco_unit) AS total FROM pedidos p JOIN itens i ON i.pedido_id = p.id WHERE p.status = 'entregue' GROUP BY p.id) GROUP BY tipo",
   "hint": "Subconsulta somando cada pedido; fora dela, CASE para o tipo e AVG.",
   "concept": "CASE",
   "from": "duda",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
+ },
+ {
+  "id": "lj25",
+  "lvl": 1,
+  "title": "Sudeste",
+  "msg": "Campanha do Sudeste! Nome e UF dos clientes de SP, RJ, MG ou ES, em ordem alfabética de nome.",
+  "sol": "SELECT nome, uf FROM clientes WHERE uf IN ('SP', 'RJ', 'MG', 'ES') ORDER BY nome",
+  "hint": "Lista de valores com IN: WHERE uf IN ('SP', 'RJ', 'MG', 'ES'). Não tem cliente do ES? Tudo bem, o IN só não acha nada.",
+  "concept": "IN",
+  "from": "caio",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "lj26",
+  "lvl": 1,
+  "title": "Pedidos com cupom",
+  "msg": "Quantos pedidos temos no total e quantos usaram cupom? Duas colunas: total e com cupom.",
+  "sol": "SELECT COUNT(*), COUNT(cupom) FROM pedidos",
+  "hint": "COUNT(*) conta todas as linhas; COUNT(cupom) pula as linhas em que cupom é NULL.",
+  "concept": "COUNT",
+  "from": "duda",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "lj27",
+  "lvl": 2,
+  "title": "Cupom ou nada",
+  "msg": "Quero o uso de cupom em dezembro de 2026 numa tabela só: cupom e quantidade de pedidos. Pedido sem cupom aparece como \"nenhum\".",
+  "sol": "SELECT COALESCE(cupom, 'nenhum') AS c, COUNT(*) FROM pedidos WHERE data BETWEEN '2026-12-01' AND '2026-12-31' GROUP BY c",
+  "hint": "COALESCE(cupom, 'nenhum') troca o NULL por texto; agrupe por essa expressão.",
+  "concept": "COALESCE",
+  "from": "bia",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "lj28",
+  "lvl": 2,
+  "title": "Chamados por cliente",
+  "msg": "Todos os clientes de {uf} com quantos chamados cada um abriu, inclusive quem abriu 0. Nome e quantidade.",
+  "sol": "SELECT c.nome, COUNT(ch.id) FROM clientes c LEFT JOIN chamados ch ON ch.cliente_id = c.id WHERE c.uf = '{uf}' GROUP BY c.id, c.nome",
+  "hint": "LEFT JOIN mantém quem não tem chamado; COUNT(ch.id) conta 0 para eles (COUNT(*) contaria 1).",
+  "concept": "LEFT JOIN",
+  "params": {
+   "uf": [
+    "SP",
+    "RJ",
+    "MG"
+   ]
+  },
+  "from": "rafa",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "lj29",
+  "lvl": 2,
+  "title": "De onde é o email",
+  "msg": "Qual provedor de email nossos clientes mais usam? O domínio (o que vem depois do @) e quantos clientes, do maior pro menor.",
+  "sol": "SELECT SUBSTR(email, INSTR(email, '@') + 1) AS dominio, COUNT(*) AS n FROM clientes GROUP BY dominio ORDER BY n DESC",
+  "hint": "INSTR(email, '@') diz a posição do @; SUBSTR(email, posição + 1) pega o resto. Depois GROUP BY.",
+  "concept": "SUBSTR",
+  "from": "caio",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "lj30",
+  "lvl": 2,
+  "title": "Chamado esquecido",
+  "msg": "Quais chamados não resolvidos foram abertos há mais de 60 dias (hoje é 2026-12-30)? Id, assunto e a data de abertura, do mais antigo pro mais novo.",
+  "sol": "SELECT id, assunto, aberto_em FROM chamados WHERE resolvido = 0 AND aberto_em < date('2026-12-30', '-60 days') ORDER BY aberto_em",
+  "hint": "date('2026-12-30', '-60 days') dá a data de 60 dias atrás; compare aberto_em com ela.",
+  "concept": "datas",
+  "from": "rafa",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "lj31",
+  "lvl": 3,
+  "title": "Frete em dobro",
+  "msg": "Somei o frete dos pedidos entregues por UF e o financeiro disse que está inflado. Eu juntei com itens porque copiei de outro SQL... UF e frete total (2 casas).",
+  "sol": "SELECT c.uf, ROUND(SUM(p.frete), 2) FROM pedidos p JOIN clientes c ON c.id = p.cliente_id WHERE p.status = 'entregue' GROUP BY c.uf",
+  "hint": "O JOIN com itens repete o pedido uma vez por item, e o frete é somado várias vezes. Tire itens da consulta.",
+  "concept": "JOIN",
+  "kind": "fix",
+  "given": "SELECT c.uf, ROUND(SUM(p.frete), 2) FROM pedidos p JOIN clientes c ON c.id = p.cliente_id JOIN itens i ON i.pedido_id = p.id WHERE p.status = 'entregue' GROUP BY c.uf",
+  "from": "leo",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "lj32",
+  "lvl": 3,
+  "title": "Sumiu o fim do mês",
+  "msg": "Quero quantos chamados foram abertos em outubro de 2026, mas acho que o meu SQL perde os do dia 31. Só o número.",
+  "sol": "SELECT COUNT(*) FROM chamados WHERE aberto_em >= '2026-10-01' AND aberto_em < '2026-11-01'",
+  "hint": "aberto_em tem hora: '2026-10-31 14:20' é maior que '2026-10-31', então o BETWEEN para na meia-noite. Use aberto_em < '2026-11-01'.",
+  "concept": "datas",
+  "kind": "fix",
+  "given": "SELECT COUNT(*) FROM chamados WHERE aberto_em BETWEEN '2026-10-01' AND '2026-10-31'",
+  "from": "rafa",
+  "ordered": false,
+  "order_keys": null
  }
 ]

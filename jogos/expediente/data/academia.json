@@ -1,0 +1,337 @@
+[
+ {
+  "id": "ac01",
+  "lvl": 1,
+  "title": "Tabela de planos",
+  "msg": "Gente, vou atualizar o cartaz da recepção. Nome e mensalidade de cada plano, do mais caro pro mais barato.",
+  "sol": "SELECT nome, mensalidade FROM planos ORDER BY mensalidade DESC",
+  "hint": "ORDER BY mensalidade DESC.",
+  "concept": "ORDER BY",
+  "from": "paty",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ac02",
+  "lvl": 1,
+  "title": "Quantos estão ativos",
+  "msg": "Quantos alunos estão ativos hoje? Ativo é quem não tem data de saída (saiu_em vazio).",
+  "sol": "SELECT COUNT(*) FROM alunos WHERE saiu_em IS NULL",
+  "hint": "Vazio é NULL: WHERE saiu_em IS NULL.",
+  "concept": "IS NULL",
+  "from": "marcela",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ac03",
+  "lvl": 1,
+  "title": "Quem saiu em dezembro",
+  "msg": "Preciso cancelar a cobrança de quem saiu em dezembro de 2026. Nome e data de saída.",
+  "sol": "SELECT nome, saiu_em FROM alunos WHERE saiu_em BETWEEN '2026-12-01' AND '2026-12-31'",
+  "hint": "BETWEEN '2026-12-01' AND '2026-12-31' na coluna saiu_em.",
+  "concept": "BETWEEN",
+  "from": "osvaldo",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ac04",
+  "lvl": 1,
+  "title": "Catraca girando",
+  "msg": "Quantos check-ins a catraca registrou no dia {dia} (todas as unidades)? A coluna em tem data e hora.",
+  "sol": "SELECT COUNT(*) FROM checkins WHERE date(em) = '{dia}'",
+  "hint": "date(em) tira só a data de '2026-12-01 18:30'. (LIKE '2026-12-01%' também funciona.)",
+  "concept": "datas",
+  "params": {
+   "dia": [
+    "2026-12-01",
+    "2026-12-08",
+    "2026-12-15",
+    "2026-11-23"
+   ]
+  },
+  "from": "paty",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ac05",
+  "lvl": 1,
+  "title": "Time de personal",
+  "msg": "Fala, monstro! Quais personais já deram aula aqui? Cada nome uma vez. Quero montar o grupo do churrasco.",
+  "sol": "SELECT DISTINCT personal FROM aulas",
+  "hint": "SELECT DISTINCT personal FROM aulas.",
+  "concept": "DISTINCT",
+  "from": "dudu",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ac06",
+  "lvl": 1,
+  "title": "Os veteranos",
+  "msg": "Quero homenagear os 10 alunos ativos mais antigos. Nome e data de entrada, do mais antigo pro mais novo; empate na data, por nome.",
+  "sol": "SELECT nome, entrou_em FROM alunos WHERE saiu_em IS NULL ORDER BY entrou_em, nome LIMIT 10",
+  "hint": "WHERE saiu_em IS NULL, ORDER BY entrou_em, nome e LIMIT 10.",
+  "concept": "LIMIT",
+  "from": "marcela",
+  "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ac07",
+  "lvl": 1,
+  "title": "Veio todo mundo",
+  "msg": "Tentei pegar quem entrou em 2026 e veio aluno de 2025 junto! Nome e data de entrada. O que tem de errado?",
+  "sol": "SELECT nome, entrou_em FROM alunos WHERE entrou_em >= '2026-01-01'",
+  "hint": "Data é texto e texto compara letra por letra: '2025-03-05' > '2025' é verdade. Compare com a data inteira: entrou_em >= '2026-01-01'.",
+  "concept": "datas",
+  "kind": "fix",
+  "given": "SELECT nome, entrou_em FROM alunos WHERE entrou_em > '2025'",
+  "from": "iago",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "ac08",
+  "lvl": 1,
+  "title": "Entrou e saiu",
+  "msg": "Quantos alunos já passaram pela rede e quantos já cancelaram (têm saiu_em)? Duas colunas: total e cancelados.",
+  "sol": "SELECT COUNT(*), COUNT(saiu_em) FROM alunos",
+  "hint": "COUNT(*) conta todo mundo; COUNT(saiu_em) só conta quem tem data de saída.",
+  "concept": "COUNT",
+  "from": "osvaldo",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ac09",
+  "lvl": 2,
+  "title": "Alunos por unidade",
+  "msg": "Quantos alunos ativos tem em cada unidade? Nome da unidade e quantidade.",
+  "sol": "SELECT u.nome, COUNT(*) FROM alunos a JOIN unidades u ON u.id = a.unidade_id WHERE a.saiu_em IS NULL GROUP BY u.id, u.nome",
+  "hint": "JOIN unidades para ter o nome, WHERE saiu_em IS NULL e GROUP BY unidade.",
+  "concept": "JOIN",
+  "from": "marcela",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ac10",
+  "lvl": 2,
+  "title": "Receita recorrente",
+  "msg": "Quanto entra por mês em cada unidade se todos os ativos pagarem? Unidade e soma das mensalidades (2 casas), da maior pra menor.",
+  "sol": "SELECT u.nome, ROUND(SUM(p.mensalidade), 2) AS total FROM alunos a JOIN planos p ON p.id = a.plano_id JOIN unidades u ON u.id = a.unidade_id WHERE a.saiu_em IS NULL GROUP BY u.id, u.nome ORDER BY total DESC",
+  "hint": "Dois JOINs (planos para a mensalidade, unidades para o nome), só ativos, SUM por unidade.",
+  "concept": "JOIN",
+  "from": "osvaldo",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ac11",
+  "lvl": 2,
+  "title": "Hora do pico",
+  "msg": "Quais são as 3 horas do dia com mais check-in? Hora (como o strftime devolve, ex. \"18\") e quantidade, da mais cheia pra menos.",
+  "sol": "SELECT strftime('%H', em) AS hora, COUNT(*) AS n FROM checkins GROUP BY hora ORDER BY n DESC LIMIT 3",
+  "hint": "strftime('%H', em) tira a hora. GROUP BY, ORDER BY a contagem DESC e LIMIT 3.",
+  "concept": "strftime",
+  "from": "dudu",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ac12",
+  "lvl": 2,
+  "title": "Personal que mais fatura",
+  "msg": "Quanto cada personal faturou em aulas no 4º trimestre (2026-10-01 a 2026-12-31)? Personal e total (2 casas), do maior pro menor.",
+  "sol": "SELECT personal, ROUND(SUM(valor), 2) AS total FROM aulas WHERE data BETWEEN '2026-10-01' AND '2026-12-31' GROUP BY personal ORDER BY total DESC",
+  "hint": "WHERE na data, GROUP BY personal, SUM(valor).",
+  "concept": "GROUP BY",
+  "from": "osvaldo",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ac13",
+  "lvl": 2,
+  "title": "Os viciados em treino",
+  "msg": "Quem fez 3 ou mais aulas de personal em dezembro de 2026? Nome do aluno e quantas aulas, de quem fez mais pra quem fez menos.",
+  "sol": "SELECT a.nome, COUNT(*) AS n FROM aulas au JOIN alunos a ON a.id = au.aluno_id WHERE au.data BETWEEN '2026-12-01' AND '2026-12-31' GROUP BY a.id, a.nome HAVING COUNT(*) >= 3 ORDER BY n DESC",
+  "hint": "JOIN alunos, filtre dezembro, GROUP BY aluno e HAVING COUNT(*) >= 3.",
+  "concept": "HAVING",
+  "from": "dudu",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ac14",
+  "lvl": 2,
+  "title": "Dia mais cheio",
+  "msg": "Qual dia da semana lota mais? Dia da semana como o strftime('%w') devolve (0 = domingo ... 6 = sábado) e quantidade de check-ins, em ordem de dia (0 a 6).",
+  "sol": "SELECT strftime('%w', em) AS dia, COUNT(*) FROM checkins GROUP BY dia ORDER BY dia",
+  "hint": "strftime('%w', em) dá o dia da semana de 0 a 6.",
+  "concept": "strftime",
+  "from": "paty",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ac15",
+  "lvl": 2,
+  "title": "Unidade com 1 fantasma",
+  "msg": "Quero TODAS as unidades com quantos alunos saíram em dezembro de 2026. Unidade que não perdeu ninguém aparece com 1! Unidade e quantidade.",
+  "sol": "SELECT u.nome, COUNT(a.id) FROM unidades u LEFT JOIN alunos a ON a.unidade_id = u.id AND a.saiu_em BETWEEN '2026-12-01' AND '2026-12-31' GROUP BY u.id, u.nome",
+  "hint": "Com LEFT JOIN, a unidade sem aluno vem numa linha com NULL. COUNT(*) conta essa linha; COUNT(a.id) não.",
+  "concept": "LEFT JOIN",
+  "kind": "fix",
+  "given": "SELECT u.nome, COUNT(*) FROM unidades u LEFT JOIN alunos a ON a.unidade_id = u.id AND a.saiu_em BETWEEN '2026-12-01' AND '2026-12-31' GROUP BY u.id, u.nome",
+  "from": "iago",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "ac16",
+  "lvl": 2,
+  "title": "Ticket da unidade",
+  "msg": "Qual a mensalidade média dos alunos ativos em cada unidade? Unidade e média com 2 casas.",
+  "sol": "SELECT u.nome, ROUND(AVG(p.mensalidade), 2) FROM alunos a JOIN planos p ON p.id = a.plano_id JOIN unidades u ON u.id = a.unidade_id WHERE a.saiu_em IS NULL GROUP BY u.id, u.nome",
+  "hint": "Igual à receita, só que com AVG no lugar de SUM.",
+  "concept": "AVG",
+  "from": "osvaldo",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ac17",
+  "lvl": 3,
+  "title": "Plano que espanta",
+  "msg": "Qual plano perde mais gente? Para cada plano, nome e % dos alunos que já cancelaram (1 casa), da maior % pra menor.",
+  "sol": "SELECT p.nome, ROUND(100.0 * SUM(CASE WHEN a.saiu_em IS NOT NULL THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct FROM alunos a JOIN planos p ON p.id = a.plano_id GROUP BY p.id, p.nome ORDER BY pct DESC",
+  "hint": "SUM(CASE WHEN saiu_em IS NOT NULL THEN 1 ELSE 0 END) conta os cancelados; divida por COUNT(*) e use 100.0 para não virar divisão inteira.",
+  "concept": "CASE",
+  "from": "marcela",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ac18",
+  "lvl": 3,
+  "title": "Rato de academia",
+  "msg": "Tem aluno que bate ponto em mais de uma unidade! Nome e em quantas unidades diferentes ele fez check-in, só quem foi em mais de uma; do maior pro menor e, no empate, por nome.",
+  "sol": "SELECT a.nome, COUNT(DISTINCT c.unidade_id) AS n FROM checkins c JOIN alunos a ON a.id = c.aluno_id GROUP BY a.id, a.nome HAVING COUNT(DISTINCT c.unidade_id) > 1 ORDER BY n DESC, a.nome",
+  "hint": "COUNT(DISTINCT c.unidade_id) por aluno e HAVING > 1.",
+  "concept": "COUNT DISTINCT",
+  "from": "paty",
+  "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ac19",
+  "lvl": 3,
+  "title": "Pódio dos personais",
+  "msg": "Ranking dos personais pelo faturamento desde 2026-10-01: personal, total (2 casas) e posição com RANK, do 1º ao último.",
+  "sol": "SELECT personal, ROUND(SUM(valor), 2) AS total, RANK() OVER (ORDER BY SUM(valor) DESC) AS pos FROM aulas WHERE data >= '2026-10-01' GROUP BY personal ORDER BY pos",
+  "hint": "Depois do GROUP BY: RANK() OVER (ORDER BY SUM(valor) DESC).",
+  "concept": "RANK",
+  "from": "marcela",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ac20",
+  "lvl": 3,
+  "title": "Risco de cancelar",
+  "msg": "Quais alunos ativos não fazem check-in há 30 dias ou mais, ou seja, nenhum check-in desde 2026-11-30? Nome do aluno e nome da unidade. Vou mandar a Paty ligar.",
+  "sol": "SELECT a.nome, u.nome FROM alunos a JOIN unidades u ON u.id = a.unidade_id WHERE a.saiu_em IS NULL AND NOT EXISTS (SELECT 1 FROM checkins c WHERE c.aluno_id = a.id AND c.em >= '2026-11-30')",
+  "hint": "NOT EXISTS (SELECT 1 FROM checkins c WHERE c.aluno_id = a.id AND c.em >= '2026-11-30'). Quem nunca foi também entra.",
+  "concept": "NOT EXISTS",
+  "from": "marcela",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ac21",
+  "lvl": 3,
+  "title": "Turma de cada mês",
+  "msg": "Para quem entrou em 2026: mês de entrada (AAAA-MM), quantos entraram e a % que ainda está ativa (1 casa), em ordem de mês.",
+  "sol": "SELECT strftime('%Y-%m', entrou_em) AS mes, COUNT(*), ROUND(100.0 * SUM(CASE WHEN saiu_em IS NULL THEN 1 ELSE 0 END) / COUNT(*), 1) FROM alunos WHERE entrou_em >= '2026-01-01' GROUP BY mes ORDER BY mes",
+  "hint": "Agrupe por strftime('%Y-%m', entrou_em); a % é 100.0 * SUM(CASE ...) / COUNT(*).",
+  "concept": "CASE",
+  "from": "osvaldo",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ac22",
+  "lvl": 3,
+  "title": "Acima da média",
+  "msg": "Quais alunos fizeram em dezembro (até hoje) pelo menos o dobro da média de check-ins de dezembro? A média é entre os alunos que foram pelo menos 1 vez no mês. Nome e check-ins, do maior pro menor.",
+  "sol": "WITH c AS (SELECT aluno_id, COUNT(*) AS n FROM checkins WHERE em >= '2026-12-01' GROUP BY aluno_id) SELECT a.nome, c.n FROM c JOIN alunos a ON a.id = c.aluno_id WHERE c.n >= 2 * (SELECT AVG(n) FROM c) ORDER BY c.n DESC",
+  "hint": "Faça uma CTE com os check-ins por aluno em dezembro; compare cada n com 2 * (SELECT AVG(n) FROM cte).",
+  "concept": "subconsulta",
+  "from": "iago",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ac23",
+  "lvl": 3,
+  "title": "Planos premium",
+  "msg": "Quais planos têm mensalidade acima da média dos planos? Nome e mensalidade.",
+  "sol": "SELECT nome, mensalidade FROM planos WHERE mensalidade > (SELECT AVG(mensalidade) FROM planos)",
+  "hint": "A média vem de uma subconsulta: WHERE mensalidade > (SELECT AVG(mensalidade) FROM planos).",
+  "concept": "subconsulta",
+  "from": "osvaldo",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ }
+]

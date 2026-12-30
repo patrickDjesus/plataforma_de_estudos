@@ -1,0 +1,438 @@
+[
+ {
+  "id": "mr01",
+  "lvl": 2,
+  "title": "Contas novas",
+  "msg": "Quantas contas foram abertas em 2026, por tipo? Tipo e quantidade. É pro slide de crescimento!",
+  "sol": "SELECT tipo, COUNT(*) FROM contas WHERE aberta_em >= '2026-01-01' GROUP BY tipo",
+  "hint": "WHERE aberta_em >= '2026-01-01' e GROUP BY tipo.",
+  "concept": "GROUP BY",
+  "from": "teo",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "mr02",
+  "lvl": 2,
+  "title": "Pagou atrasado",
+  "msg": "Faturas que venceram em {venc} e foram pagas depois do vencimento: id da fatura, data do pagamento e dias de atraso, do maior atraso pro menor.",
+  "sol": "SELECT id, paga_em, CAST(julianday(paga_em) - julianday(vence_em) AS INTEGER) AS atraso FROM faturas WHERE vence_em = '{venc}' AND paga_em > vence_em ORDER BY atraso DESC",
+  "hint": "julianday(paga_em) - julianday(vence_em) dá os dias de diferença.",
+  "concept": "julianday",
+  "params": {
+   "venc": [
+    "2026-09-10",
+    "2026-10-10",
+    "2026-11-10"
+   ]
+  },
+  "from": "bruna",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr03",
+  "lvl": 2,
+  "title": "Score baixo",
+  "msg": "Clientes de {uf} com score abaixo de 400: nome e score, do menor score pro maior; empate, por nome.",
+  "sol": "SELECT nome, score FROM clientes WHERE uf = '{uf}' AND score < 450 ORDER BY score, nome",
+  "hint": "WHERE com AND e ORDER BY score, nome.",
+  "concept": "ORDER BY",
+  "params": {
+   "uf": [
+    "SP",
+    "RJ",
+    "MG"
+   ]
+  },
+  "from": "bruna",
+  "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr04",
+  "lvl": 2,
+  "title": "Cartões bloqueados",
+  "msg": "Preciso da lista dos cartões bloqueados com o nome do titular: id do cartão, nome do cliente e limite.",
+  "sol": "SELECT ca.id, cl.nome, ca.limite FROM cartoes ca JOIN contas co ON co.id = ca.conta_id JOIN clientes cl ON cl.id = co.cliente_id WHERE ca.bloqueado = 1",
+  "hint": "cartoes → contas (conta_id) → clientes (cliente_id).",
+  "concept": "JOIN",
+  "from": "albuquerque",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "mr05",
+  "lvl": 2,
+  "title": "PIX alto",
+  "msg": "Quantos PIX enviados acima de 2 mil reais tivemos em dezembro de 2026, e quanto somaram (2 casas)? A coluna em tem data e hora.",
+  "sol": "SELECT COUNT(*), ROUND(SUM(valor), 2) FROM transacoes WHERE tipo = 'pix_enviado' AND valor > 2000 AND em >= '2026-12-01'",
+  "hint": "tipo = 'pix_enviado' AND valor > 2000 AND em >= '2026-12-01'.",
+  "concept": "SUM",
+  "from": "albuquerque",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "mr06",
+  "lvl": 2,
+  "title": "Calote",
+  "msg": "Faturas não pagas e já vencidas (vence_em antes de hoje, 2026-12-30), por data de vencimento: vencimento, quantidade e total (2 casas), em ordem de vencimento.",
+  "sol": "SELECT vence_em, COUNT(*), ROUND(SUM(valor), 2) FROM faturas WHERE paga_em IS NULL AND vence_em < '2026-12-30' GROUP BY vence_em ORDER BY vence_em",
+  "hint": "paga_em IS NULL AND vence_em < '2026-12-30', GROUP BY vence_em.",
+  "concept": "IS NULL",
+  "from": "bruna",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr07",
+  "lvl": 2,
+  "title": "Alarmes",
+  "msg": "Quantos alertas de fraude por regra? Regra e quantidade, da que mais dispara pra que menos.",
+  "sol": "SELECT regra, COUNT(*) AS n FROM alertas GROUP BY regra ORDER BY n DESC",
+  "hint": "GROUP BY regra e ORDER BY a contagem DESC.",
+  "concept": "GROUP BY",
+  "from": "albuquerque",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr08",
+  "lvl": 2,
+  "title": "Sumiu a véspera",
+  "msg": "Quero quantos PIX enviados e o total (2 casas) de 2026-12-01 até 2026-12-24, contando o dia 24 inteiro. Meu SQL parece perder coisa do dia 24!",
+  "sol": "SELECT COUNT(*), ROUND(SUM(valor), 2) FROM transacoes WHERE tipo = 'pix_enviado' AND em >= '2026-12-01' AND em < '2026-12-25'",
+  "hint": "em tem hora: '2026-12-24 15:00' é MAIOR que '2026-12-24', então o BETWEEN para na meia-noite. Use em < '2026-12-25'.",
+  "concept": "datas",
+  "kind": "fix",
+  "given": "SELECT COUNT(*), ROUND(SUM(valor), 2) FROM transacoes WHERE tipo = 'pix_enviado' AND em BETWEEN '2026-12-01' AND '2026-12-24'",
+  "from": "teo",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "mr09",
+  "lvl": 2,
+  "title": "Quem não tem cartão",
+  "msg": "Todos os clientes de {uf} com quantos cartões têm, inclusive 0 (tem gente só com poupança). Nome e quantidade de cartões.",
+  "sol": "SELECT cl.nome, COUNT(ca.id) FROM clientes cl LEFT JOIN contas co ON co.cliente_id = cl.id LEFT JOIN cartoes ca ON ca.conta_id = co.id WHERE cl.uf = '{uf}' GROUP BY cl.id, cl.nome",
+  "hint": "Dois LEFT JOIN (contas e cartoes) e COUNT(ca.id), que dá 0 quando não tem cartão.",
+  "concept": "LEFT JOIN",
+  "params": {
+   "uf": [
+    "PE",
+    "BA",
+    "RS",
+    "DF"
+   ]
+  },
+  "from": "teo",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "mr10",
+  "lvl": 3,
+  "title": "Top 10 de dezembro",
+  "msg": "Os 10 clientes que mais movimentaram dinheiro em dezembro (soma de todas as transações das contas dele, entrada e saída): id do cliente, nome e volume (2 casas), do maior pro menor; empate, pelo id.",
+  "sol": "WITH v AS (SELECT co.cliente_id, SUM(t.valor) AS vol FROM transacoes t JOIN contas co ON co.id = t.conta_id WHERE t.em >= '2026-12-01' GROUP BY co.cliente_id) SELECT cl.id, cl.nome, ROUND(v.vol, 2) AS volume FROM v JOIN clientes cl ON cl.id = v.cliente_id ORDER BY volume DESC, cl.id LIMIT 10",
+  "hint": "Some por cliente numa CTE (transacoes → contas), depois JOIN clientes, ORDER BY volume DESC, id e LIMIT 10.",
+  "concept": "CTE",
+  "from": "vania",
+  "ordered": true,
+  "order_keys": [
+   2,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr11",
+  "lvl": 3,
+  "title": "No vermelho",
+  "msg": "Saldo do período de cada conta = entradas (pix_recebido, deposito, salario) − saídas (o resto). Quais as 10 contas com o saldo mais negativo? Id da conta e saldo (2 casas), do mais negativo pro menos.",
+  "sol": "SELECT conta_id, ROUND(SUM(CASE WHEN tipo IN ('pix_recebido', 'deposito', 'salario') THEN valor ELSE -valor END), 2) AS saldo FROM transacoes GROUP BY conta_id ORDER BY saldo LIMIT 10",
+  "hint": "SUM(CASE WHEN tipo IN (...) THEN valor ELSE -valor END) soma com sinal.",
+  "concept": "CASE",
+  "from": "bruna",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr12",
+  "lvl": 3,
+  "title": "PIX pra si mesmo",
+  "msg": "Quero os PIX enviados entre duas contas do MESMO cliente: id da transação, id do cliente, conta de origem, conta de destino e valor.",
+  "sol": "SELECT t.id, c1.cliente_id, t.conta_id, t.contraparte_id, t.valor FROM transacoes t JOIN contas c1 ON c1.id = t.conta_id JOIN contas c2 ON c2.id = t.contraparte_id WHERE t.tipo = 'pix_enviado' AND c1.cliente_id = c2.cliente_id",
+  "hint": "Junte contas duas vezes: uma pela conta de origem (c1) e outra pela contraparte (c2); compare c1.cliente_id = c2.cliente_id.",
+  "concept": "self join",
+  "from": "albuquerque",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "mr13",
+  "lvl": 3,
+  "title": "Inadimplência por score",
+  "msg": "Das faturas já vencidas (vence_em antes de 2026-12-30), qual % ficou sem pagar em cada faixa de score do cliente? Faixas, escritas assim: \"baixo\" (abaixo de 500), \"médio\" (500 a 699) e \"alto\" (700 ou mais). Faixa e % (1 casa).",
+  "sol": "SELECT CASE WHEN cl.score < 500 THEN 'baixo' WHEN cl.score < 700 THEN 'médio' ELSE 'alto' END AS faixa, ROUND(100.0 * SUM(CASE WHEN f.paga_em IS NULL THEN 1 ELSE 0 END) / COUNT(*), 1) FROM faturas f JOIN cartoes ca ON ca.id = f.cartao_id JOIN contas co ON co.id = ca.conta_id JOIN clientes cl ON cl.id = co.cliente_id WHERE f.vence_em < '2026-12-30' GROUP BY faixa",
+  "hint": "faturas → cartoes → contas → clientes. CASE para a faixa e 100.0 * SUM(CASE WHEN paga_em IS NULL ...) / COUNT(*).",
+  "concept": "CASE",
+  "from": "bruna",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "mr14",
+  "lvl": 3,
+  "title": "Ranking de estados",
+  "msg": "Ranking das UFs pelo volume de transações em dezembro: UF, volume (2 casas) e posição com RANK, do 1º ao último.",
+  "sol": "SELECT cl.uf, ROUND(SUM(t.valor), 2) AS vol, RANK() OVER (ORDER BY SUM(t.valor) DESC) AS pos FROM transacoes t JOIN contas co ON co.id = t.conta_id JOIN clientes cl ON cl.id = co.cliente_id WHERE t.em >= '2026-12-01' GROUP BY cl.uf ORDER BY pos",
+  "hint": "GROUP BY uf e RANK() OVER (ORDER BY SUM(t.valor) DESC).",
+  "concept": "RANK",
+  "from": "vania",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr15",
+  "lvl": 3,
+  "title": "Bom pagador da região",
+  "msg": "Quais clientes têm score pelo menos 200 pontos acima da média de score da própria UF? Nome, UF e score.",
+  "sol": "SELECT c.nome, c.uf, c.score FROM clientes c WHERE c.score >= (SELECT AVG(x.score) FROM clientes x WHERE x.uf = c.uf) + 200",
+  "hint": "Subconsulta correlacionada: (SELECT AVG(x.score) FROM clientes x WHERE x.uf = c.uf).",
+  "concept": "subconsulta",
+  "from": "teo",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "mr16",
+  "lvl": 3,
+  "title": "Limite bilionário",
+  "msg": "Somei o limite dos cartões por UF e deu número absurdo. Copiei de um SQL que olhava fatura. Quero UF e limite total (2 casas).",
+  "sol": "SELECT cl.uf, ROUND(SUM(ca.limite), 2) FROM cartoes ca JOIN contas co ON co.id = ca.conta_id JOIN clientes cl ON cl.id = co.cliente_id GROUP BY cl.uf",
+  "hint": "JOIN com faturas repete cada cartão uma vez por fatura, e o SUM soma o limite várias vezes. Tire a tabela que não precisa.",
+  "concept": "JOIN",
+  "kind": "fix",
+  "given": "SELECT cl.uf, ROUND(SUM(ca.limite), 2) FROM cartoes ca JOIN contas co ON co.id = ca.conta_id JOIN clientes cl ON cl.id = co.cliente_id JOIN faturas f ON f.cartao_id = ca.id GROUP BY cl.uf",
+  "from": "teo",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "mr17",
+  "lvl": 4,
+  "title": "Saldo dia a dia",
+  "msg": "Extrato da conta {conta} em dezembro, começando do zero no dia 1: dia (AAAA-MM-DD), movimento do dia (entradas − saídas) e saldo acumulado, ambos com 2 casas, em ordem de dia. Só dias com transação.",
+  "sol": "WITH d AS (SELECT date(em) AS dia, SUM(CASE WHEN tipo IN ('pix_recebido', 'deposito', 'salario') THEN valor ELSE -valor END) AS mov FROM transacoes WHERE conta_id = {conta} AND em >= '2026-12-01' GROUP BY dia) SELECT dia, ROUND(mov, 2), ROUND(SUM(mov) OVER (ORDER BY dia), 2) FROM d ORDER BY dia",
+  "hint": "CTE com o movimento por dia; o acumulado é SUM(mov) OVER (ORDER BY dia).",
+  "concept": "janela",
+  "params": {
+   "conta": [
+    2,
+    7,
+    11,
+    14,
+    28
+   ]
+  },
+  "from": "bruna",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr18",
+  "lvl": 4,
+  "title": "Fatura subindo",
+  "msg": "Para o cartão {cartao}: mês, valor da fatura e a diferença para a fatura do mês anterior (2 casas; no primeiro mês fica vazio), em ordem de mês.",
+  "sol": "SELECT mes, valor, ROUND(valor - LAG(valor) OVER (ORDER BY mes), 2) FROM faturas WHERE cartao_id = {cartao} ORDER BY mes",
+  "hint": "LAG(valor) OVER (ORDER BY mes) traz a fatura anterior.",
+  "concept": "LAG",
+  "params": {
+   "cartao": [
+    1,
+    13,
+    25,
+    37,
+    49
+   ]
+  },
+  "from": "leticia",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr19",
+  "lvl": 4,
+  "title": "Rajada suspeita",
+  "msg": "Regra nova de fraude: 3 ou mais transações da mesma conta em 10 minutos (da 1ª à 3ª). Quais contas fizeram isso? Só o id da conta, em ordem.",
+  "sol": "SELECT DISTINCT conta_id FROM (SELECT conta_id, em, LEAD(em, 2) OVER (PARTITION BY conta_id ORDER BY em) AS em3 FROM transacoes) WHERE em3 <= datetime(em, '+10 minutes') ORDER BY conta_id",
+  "hint": "LEAD(em, 2) OVER (PARTITION BY conta_id ORDER BY em) é a 3ª transação a partir desta; compare com datetime(em, '+10 minutes').",
+  "concept": "LEAD",
+  "from": "bruna",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr20",
+  "lvl": 4,
+  "title": "Quartis de score",
+  "msg": "Divida os clientes de {uf} em 4 grupos de score com NTILE(4), do menor score pro maior (empate no score: pelo id). Id, nome, score e quartil, nessa ordem de score e id.",
+  "sol": "SELECT id, nome, score, NTILE(4) OVER (ORDER BY score, id) AS quartil FROM clientes WHERE uf = '{uf}' ORDER BY score, id",
+  "hint": "NTILE(4) OVER (ORDER BY score, id) reparte as linhas em 4 grupos do mesmo tamanho.",
+  "concept": "NTILE",
+  "params": {
+   "uf": [
+    "PR",
+    "BA",
+    "DF",
+    "GO"
+   ]
+  },
+  "from": "leticia",
+  "ordered": true,
+  "order_keys": [
+   2,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr21",
+  "lvl": 4,
+  "title": "Mix do mês",
+  "msg": "Em cada mês, quanto cada tipo de transação representa do volume total do mês, em % (1 casa)? Mês (AAAA-MM), tipo e %, por mês e tipo.",
+  "sol": "WITH m AS (SELECT strftime('%Y-%m', em) AS mes, tipo, SUM(valor) AS v FROM transacoes GROUP BY mes, tipo) SELECT mes, tipo, ROUND(100.0 * v / SUM(v) OVER (PARTITION BY mes), 1) FROM m ORDER BY mes, tipo",
+  "hint": "Agrupe por mês e tipo numa CTE; o total do mês é SUM(v) OVER (PARTITION BY mes).",
+  "concept": "janela",
+  "from": "teo",
+  "ordered": true,
+  "order_keys": [
+   0,
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr22",
+  "lvl": 5,
+  "title": "Meu time inteiro",
+  "msg": "Preciso da árvore inteira abaixo de mim (Letícia Moraes): nome, cargo e nível (1 = responde direto a mim), por nível e, no mesmo nível, por nome.",
+  "sol": "WITH RECURSIVE t(id, nivel) AS (SELECT id, 0 FROM funcionarios WHERE nome = 'Letícia Moraes' UNION ALL SELECT f.id, t.nivel + 1 FROM funcionarios f JOIN t ON f.gerente_id = t.id) SELECT f.nome, f.cargo, t.nivel FROM t JOIN funcionarios f ON f.id = t.id WHERE t.nivel > 0 ORDER BY t.nivel, f.nome",
+  "hint": "WITH RECURSIVE: comece pela Letícia (nível 0) e desça com JOIN funcionarios f ON f.gerente_id = t.id, somando 1.",
+  "concept": "CTE recursiva",
+  "from": "leticia",
+  "ordered": true,
+  "order_keys": [
+   2,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr23",
+  "lvl": 5,
+  "title": "Siga o dinheiro",
+  "msg": "A conta {conta} é suspeita. Quais contas recebem dinheiro dela por PIX enviado (contraparte_id), direto ou passando por outras, em até 4 saltos, sem passar duas vezes pela mesma conta? Conta e o menor número de saltos, por saltos e depois pela conta.",
+  "sol": "WITH RECURSIVE c(conta, saltos, caminho) AS (SELECT {conta}, 0, ',{conta},' UNION ALL SELECT t.contraparte_id, c.saltos + 1, c.caminho || t.contraparte_id || ',' FROM c JOIN transacoes t ON t.conta_id = c.conta AND t.tipo = 'pix_enviado' AND t.contraparte_id IS NOT NULL WHERE c.saltos < 4 AND instr(c.caminho, ',' || t.contraparte_id || ',') = 0) SELECT conta, MIN(saltos) AS s FROM c WHERE saltos > 0 GROUP BY conta ORDER BY s, conta",
+  "hint": "Recursiva guardando o caminho como texto (',12,40,'): só avance se instr(caminho, ',' || destino || ',') = 0 e saltos < 4.",
+  "concept": "CTE recursiva",
+  "params": {
+   "conta": [
+    291,
+    395,
+    277
+   ]
+  },
+  "from": "albuquerque",
+  "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr24",
+  "lvl": 5,
+  "title": "Viciados no débito",
+  "msg": "Para cada conta, a maior sequência de dias seguidos com pelo menos uma compra_debito. Me dá as 5 contas com a maior sequência: id da conta e dias seguidos, do maior pro menor; empate, pelo id.",
+  "sol": "WITH d AS (SELECT DISTINCT conta_id, date(em) AS dia FROM transacoes WHERE tipo = 'compra_debito'), g AS (SELECT conta_id, julianday(dia) - ROW_NUMBER() OVER (PARTITION BY conta_id ORDER BY dia) AS grp FROM d), s AS (SELECT conta_id, COUNT(*) AS n FROM g GROUP BY conta_id, grp) SELECT conta_id, MAX(n) AS maior FROM s GROUP BY conta_id ORDER BY maior DESC, conta_id LIMIT 5",
+  "hint": "Ilhas: em dias seguidos, julianday(dia) - ROW_NUMBER() é constante. Conte cada ilha e pegue o MAX por conta.",
+  "concept": "gaps and islands",
+  "from": "bruna",
+  "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr25",
+  "lvl": 5,
+  "title": "Tendência do PIX",
+  "msg": "Volume de PIX enviado por dia em dezembro (até 2026-12-29) e a média móvel de 7 dias (o dia e os 6 anteriores). Só a partir do 7º dia, com a janela cheia. Dia, volume e média, 2 casas, em ordem de dia.",
+  "sol": "WITH d AS (SELECT date(em) AS dia, SUM(valor) AS v FROM transacoes WHERE tipo = 'pix_enviado' AND em >= '2026-12-01' AND em < '2026-12-30' GROUP BY dia), m AS (SELECT dia, v, AVG(v) OVER (ORDER BY dia ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS mm, COUNT(*) OVER (ORDER BY dia ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS k FROM d) SELECT dia, ROUND(v, 2), ROUND(mm, 2) FROM m WHERE k = 7 ORDER BY dia",
+  "hint": "AVG(v) OVER (ORDER BY dia ROWS BETWEEN 6 PRECEDING AND CURRENT ROW); um COUNT(*) com a mesma janela diz quando ela tem 7 dias.",
+  "concept": "média móvel",
+  "from": "vania",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "mr26",
+  "lvl": 5,
+  "title": "App gago",
+  "msg": "O app duplicou transações: mesma conta, mesmo tipo e mesmo valor, menos de 60 segundos depois da anterior igual. Quantas cópias cada conta tem? Id da conta e cópias, por conta. Sem DELETE, só contar.",
+  "sol": "WITH x AS (SELECT conta_id, em, LAG(em) OVER (PARTITION BY conta_id, tipo, valor ORDER BY em, id) AS ant FROM transacoes) SELECT conta_id, COUNT(*) FROM x WHERE ant IS NOT NULL AND (julianday(em) - julianday(ant)) * 86400 < 60 GROUP BY conta_id ORDER BY conta_id",
+  "hint": "LAG(em) OVER (PARTITION BY conta_id, tipo, valor ORDER BY em) traz a anterior igual; diferença em segundos = (julianday(em) - julianday(ant)) * 86400.",
+  "concept": "deduplicação",
+  "from": "hiro",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ }
+]

@@ -38,8 +38,14 @@ static func has_sprite(pid: String) -> bool:
 	return meta().has(pid)
 
 
-func setup(pid: String) -> Pawn:
-	id = pid if has_sprite(pid) else "x00"
+var who: String = ""  # id da pessoa (o sprite pode ser outro: "look")
+var running: bool = false
+
+
+func setup(pid: String, look: String = "") -> Pawn:
+	who = pid
+	var sp: String = look if look != "" else pid
+	id = sp if has_sprite(sp) else "x00"
 	if not _tex.has(id):
 		_tex[id] = load("res://sprites/%s.png" % id)
 	spr = Sprite2D.new()
@@ -85,14 +91,15 @@ func _apply() -> void:
 func _process(delta: float) -> void:
 	if target_x != INF:
 		var d: float = target_x - position.x
-		if abs(d) <= speed * delta:
+		var sp: float = speed * (2.3 if running else 1.0)
+		if abs(d) <= sp * delta:
 			position.x = target_x
 			target_x = INF
 			play("idle")
 			arrived.emit()
 		else:
 			face(1 if d > 0 else -1)
-			position.x += sign(d) * speed * delta
+			position.x += sign(d) * sp * delta
 			play("walk")
 	elif sitting:
 		play("type" if typing else "sit")
@@ -105,7 +112,7 @@ func _process(delta: float) -> void:
 		play("talk")
 	elif anim != "walk":
 		play("idle")
-	var fps: float = FPS.get(anim, 8.0)
+	var fps: float = FPS.get(anim, 8.0) * (1.9 if running and anim == "walk" else 1.0)
 	frame_t += delta * fps
 	var nf: int = int(frame_t)
 	if nf != frame:

@@ -1,0 +1,347 @@
+[
+ {
+  "id": "ff01",
+  "lvl": 1,
+  "title": "Inglês no dia",
+  "msg": "Uma mãe quer pôr o filho no inglês na {dia}. Quais turmas de Inglês tem nesse dia? Id da turma, nível e hora, da mais cedo pra mais tarde.",
+  "sol": "SELECT id, nivel, hora FROM turmas WHERE idioma = 'Inglês' AND dia_semana = '{dia}' ORDER BY hora",
+  "hint": "Duas condições com AND: idioma = 'Inglês' AND dia_semana = '...'. Os dias estão em minúsculas no banco.",
+  "concept": "WHERE",
+  "params": {
+   "dia": [
+    "segunda",
+    "terça",
+    "quarta",
+    "quinta"
+   ]
+  },
+  "from": "sueli",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ff02",
+  "lvl": 1,
+  "title": "Nosso time",
+  "msg": "Hello! Para o site novo: nome e idioma de cada professor, em ordem de idioma e, dentro do idioma, por nome.",
+  "sol": "SELECT nome, idioma FROM professores ORDER BY idioma, nome",
+  "hint": "ORDER BY idioma, nome: a segunda coluna desempata a primeira.",
+  "concept": "ORDER BY",
+  "from": "jenny",
+  "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ff03",
+  "lvl": 1,
+  "title": "Matrículas ativas",
+  "msg": "Quantas matrículas estão com status \"ativa\"? Só o número. O banco vai me perguntar.",
+  "sol": "SELECT COUNT(*) FROM matriculas WHERE status = 'ativa'",
+  "hint": "COUNT(*) com WHERE status = 'ativa'.",
+  "concept": "COUNT",
+  "from": "otavio",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ff04",
+  "lvl": 1,
+  "title": "Vizinhos",
+  "msg": "Vou mandar o folheto do ônibus fretado pra quem mora em Valinhos, Vinhedo ou Sumaré. Nome e cidade desses alunos.",
+  "sol": "SELECT nome, cidade FROM alunos WHERE cidade IN ('Valinhos', 'Vinhedo', 'Sumaré')",
+  "hint": "WHERE cidade IN ('Valinhos', 'Vinhedo', 'Sumaré').",
+  "concept": "IN",
+  "from": "sueli",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ff05",
+  "lvl": 1,
+  "title": "Que línguas",
+  "msg": "Quais idiomas a escola tem em turma hoje? Cada um uma vez.",
+  "sol": "SELECT DISTINCT idioma FROM turmas",
+  "hint": "SELECT DISTINCT idioma FROM turmas.",
+  "concept": "DISTINCT",
+  "from": "otavio",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ff06",
+  "lvl": 1,
+  "title": "Turmas da noite",
+  "msg": "Muita gente quer estudar depois do trabalho. Quais turmas começam às 18:00 ou mais tarde? Id, idioma e hora, da mais cedo pra mais tarde.",
+  "sol": "SELECT id, idioma, hora FROM turmas WHERE hora >= '18:00' ORDER BY hora",
+  "hint": "Hora com 2 dígitos ('18:30') pode ser comparada como texto: hora >= '18:00'.",
+  "concept": "WHERE",
+  "from": "sueli",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ff07",
+  "lvl": 1,
+  "title": "Cadê as Anas",
+  "msg": "Quero achar as alunas cujo nome começa com \"Ana\" (Ana Silva, Ana Souza...). Fiz assim e veio vazio! Só o nome.",
+  "sol": "SELECT nome FROM alunos WHERE nome LIKE 'Ana%'",
+  "hint": "LIKE sem % é igual a =. Para \"começa com\", ponha o % no fim: 'Ana%'.",
+  "concept": "LIKE",
+  "kind": "fix",
+  "given": "SELECT nome FROM alunos WHERE nome LIKE 'Ana'",
+  "from": "lia",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "ff08",
+  "lvl": 1,
+  "title": "Prova 2",
+  "msg": "Quantas matrículas existem e quantas já têm nota da prova 2? Duas colunas: total e com nota2.",
+  "sol": "SELECT COUNT(*), COUNT(nota2) FROM matriculas",
+  "hint": "COUNT(nota2) pula as linhas em que nota2 é NULL.",
+  "concept": "COUNT",
+  "from": "jenny",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ff09",
+  "lvl": 2,
+  "title": "Frequência por turma",
+  "msg": "Qual a frequência de cada turma? Id da turma e % de presença (1 casa), da menor pra maior. presente é 1 ou 0.",
+  "sol": "SELECT turma_id, ROUND(100.0 * AVG(presente), 1) AS pct FROM presencas GROUP BY turma_id ORDER BY pct",
+  "hint": "A média de uma coluna 0/1 já é a proporção: 100.0 * AVG(presente).",
+  "concept": "AVG",
+  "from": "jenny",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ff10",
+  "lvl": 2,
+  "title": "Precisa de reforço",
+  "msg": "Quais alunos têm média da prova 1 abaixo de 6 (considerando todas as matrículas dele)? Nome e média com 1 casa.",
+  "sol": "SELECT a.nome, ROUND(AVG(m.nota1), 1) FROM matriculas m JOIN alunos a ON a.id = m.aluno_id GROUP BY a.id, a.nome HAVING AVG(m.nota1) < 6",
+  "hint": "GROUP BY aluno e HAVING AVG(m.nota1) < 6 (filtro do grupo vai no HAVING).",
+  "concept": "HAVING",
+  "from": "jenny",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ff11",
+  "lvl": 2,
+  "title": "Turma lotada",
+  "msg": "Quais turmas têm mais de 12 matrículas ativas? Id da turma e quantidade, da mais cheia pra menos. Talvez eu abra outra.",
+  "sol": "SELECT turma_id, COUNT(*) AS n FROM matriculas WHERE status = 'ativa' GROUP BY turma_id HAVING COUNT(*) > 12 ORDER BY n DESC",
+  "hint": "WHERE status = 'ativa', GROUP BY turma_id, HAVING COUNT(*) > 12.",
+  "concept": "HAVING",
+  "from": "otavio",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ff12",
+  "lvl": 2,
+  "title": "Mis clases",
+  "msg": "¡Hola! Quais são as turmas de {idioma}? Id, nível, dia da semana e o nome do professor.",
+  "sol": "SELECT t.id, t.nivel, t.dia_semana, p.nome FROM turmas t JOIN professores p ON p.id = t.professor_id WHERE t.idioma = '{idioma}'",
+  "hint": "JOIN professores p ON p.id = t.professor_id para trazer o nome.",
+  "concept": "JOIN",
+  "params": {
+   "idioma": [
+    "Espanhol",
+    "Francês",
+    "Italiano",
+    "Alemão"
+   ]
+  },
+  "from": "ramon",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ff13",
+  "lvl": 2,
+  "title": "Cadastrou e não veio",
+  "msg": "Tem aluno cadastrado sem nenhuma matrícula. Nome e cidade deles, que eu vou ligar oferecendo aula grátis.",
+  "sol": "SELECT a.nome, a.cidade FROM alunos a LEFT JOIN matriculas m ON m.aluno_id = a.id WHERE m.id IS NULL",
+  "hint": "LEFT JOIN matriculas e WHERE m.id IS NULL.",
+  "concept": "LEFT JOIN",
+  "from": "sueli",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ff14",
+  "lvl": 2,
+  "title": "Bolo do mês",
+  "msg": "Quem faz aniversário em janeiro? Nome e data de nascimento. Bolo na copa!",
+  "sol": "SELECT nome, nascimento FROM alunos WHERE strftime('%m', nascimento) = '01'",
+  "hint": "strftime('%m', nascimento) = '01'.",
+  "concept": "strftime",
+  "from": "sueli",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ff15",
+  "lvl": 2,
+  "title": "Frequência sem vírgula",
+  "msg": "Calculei a % de presença por turma e veio tudo número inteiro, meio errado. Quero id da turma e a % com 1 casa.",
+  "sol": "SELECT turma_id, ROUND(SUM(presente) * 100.0 / COUNT(*), 1) FROM presencas GROUP BY turma_id",
+  "hint": "Inteiro dividido por inteiro dá inteiro no SQLite (corta a parte decimal). Use 100.0 no lugar de 100.",
+  "concept": "tipos",
+  "kind": "fix",
+  "given": "SELECT turma_id, SUM(presente) * 100 / COUNT(*) FROM presencas GROUP BY turma_id",
+  "from": "lia",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "ff16",
+  "lvl": 2,
+  "title": "Dia mais cheio",
+  "msg": "Quantas turmas temos em cada dia da semana? Dia e quantidade, do dia com mais turmas pro com menos.",
+  "sol": "SELECT dia_semana, COUNT(*) AS n FROM turmas GROUP BY dia_semana ORDER BY n DESC",
+  "hint": "GROUP BY dia_semana, ORDER BY a contagem DESC.",
+  "concept": "GROUP BY",
+  "from": "otavio",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ff17",
+  "lvl": 3,
+  "title": "Quem mais evoluiu",
+  "msg": "Os 5 que mais subiram da prova 1 pra prova 2 (nota2 − nota1, só quem tem nota2): nome do aluno, id da turma e a diferença (1 casa), da maior pra menor; empate, por nome.",
+  "sol": "SELECT a.nome, m.turma_id, ROUND(m.nota2 - m.nota1, 1) AS evol FROM matriculas m JOIN alunos a ON a.id = m.aluno_id WHERE m.nota2 IS NOT NULL ORDER BY evol DESC, a.nome LIMIT 5",
+  "hint": "Conta no SELECT (m.nota2 - m.nota1), ORDER BY ela DESC e o nome, LIMIT 5.",
+  "concept": "ORDER BY",
+  "from": "jenny",
+  "ordered": true,
+  "order_keys": [
+   2,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ff18",
+  "lvl": 3,
+  "title": "Três faltas seguidas",
+  "msg": "Regra da escola: 3 faltas seguidas na mesma turma, a coordenação liga. Quem já fez isso? Nome do aluno e id da turma (cada par uma vez).",
+  "sol": "WITH x AS (SELECT aluno_id, turma_id, presente, LAG(presente, 1) OVER (PARTITION BY aluno_id, turma_id ORDER BY data) AS p1, LAG(presente, 2) OVER (PARTITION BY aluno_id, turma_id ORDER BY data) AS p2 FROM presencas) SELECT DISTINCT a.nome, x.turma_id FROM x JOIN alunos a ON a.id = x.aluno_id WHERE x.presente = 0 AND x.p1 = 0 AND x.p2 = 0",
+  "hint": "LAG(presente, 1) e LAG(presente, 2) OVER (PARTITION BY aluno_id, turma_id ORDER BY data) trazem as 2 aulas anteriores. Três zeros = 3 faltas seguidas.",
+  "concept": "LAG",
+  "from": "jenny",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ff19",
+  "lvl": 3,
+  "title": "Comparado com a turma",
+  "msg": "Para a turma {turma}: nome de cada aluno, nota da prova 1 e a média da prova 1 da turma toda (2 casas) na mesma linha.",
+  "sol": "SELECT a.nome, m.nota1, ROUND(AVG(m.nota1) OVER (PARTITION BY m.turma_id), 2) FROM matriculas m JOIN alunos a ON a.id = m.aluno_id WHERE m.turma_id = {turma}",
+  "hint": "AVG(m.nota1) OVER (PARTITION BY m.turma_id) calcula a média do grupo sem juntar as linhas.",
+  "concept": "AVG OVER",
+  "params": {
+   "turma": [
+    1,
+    3,
+    9,
+    14
+   ]
+  },
+  "from": "ramon",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ff20",
+  "lvl": 3,
+  "title": "Professor trocado",
+  "msg": "Acho que tem turma cadastrada com professor de outro idioma. Id da turma, idioma da turma, nome do professor e o idioma dele.",
+  "sol": "SELECT t.id, t.idioma, p.nome, p.idioma FROM turmas t JOIN professores p ON p.id = t.professor_id WHERE t.idioma <> p.idioma",
+  "hint": "JOIN professores e compare t.idioma <> p.idioma.",
+  "concept": "JOIN",
+  "from": "otavio",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ff21",
+  "lvl": 3,
+  "title": "Ranking de professores",
+  "msg": "Ranking dos professores pela média da prova 2 dos alunos deles: nome, média (2 casas) e posição com RANK, do 1º ao último.",
+  "sol": "SELECT p.nome, ROUND(AVG(m.nota2), 2) AS media, RANK() OVER (ORDER BY AVG(m.nota2) DESC) AS pos FROM matriculas m JOIN turmas t ON t.id = m.turma_id JOIN professores p ON p.id = t.professor_id WHERE m.nota2 IS NOT NULL GROUP BY p.id, p.nome ORDER BY pos",
+  "hint": "matriculas → turmas → professores, GROUP BY professor, RANK() OVER (ORDER BY AVG(m.nota2) DESC).",
+  "concept": "RANK",
+  "from": "jenny",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ff22",
+  "lvl": 3,
+  "title": "Os craques",
+  "msg": "Quais matrículas têm nota da prova 1 pelo menos 2 pontos acima da média geral da prova 1? Nome do aluno, id da turma e nota1.",
+  "sol": "SELECT a.nome, m.turma_id, m.nota1 FROM matriculas m JOIN alunos a ON a.id = m.aluno_id WHERE m.nota1 >= (SELECT AVG(nota1) FROM matriculas) + 2",
+  "hint": "Média geral numa subconsulta: m.nota1 >= (SELECT AVG(nota1) FROM matriculas) + 2.",
+  "concept": "subconsulta",
+  "from": "lia",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ff23",
+  "lvl": 3,
+  "title": "Idioma que perde aluno",
+  "msg": "Para cada idioma: % das matrículas que foram canceladas (status \"cancelada\", 1 casa), da maior pra menor.",
+  "sol": "SELECT t.idioma, ROUND(100.0 * SUM(CASE WHEN m.status = 'cancelada' THEN 1 ELSE 0 END) / COUNT(*), 1) AS pct FROM matriculas m JOIN turmas t ON t.id = m.turma_id GROUP BY t.idioma ORDER BY pct DESC",
+  "hint": "SUM(CASE WHEN status = 'cancelada' THEN 1 ELSE 0 END) * 100.0 / COUNT(*).",
+  "concept": "CASE",
+  "from": "otavio",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ }
+]

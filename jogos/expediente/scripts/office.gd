@@ -4,6 +4,7 @@ extends Node
 ## céu que muda com a hora e a rua lá embaixo. Mantém a interface que o Day usa.
 
 signal monitor_clicked
+signal talk_requested(id: String)
 
 const FH: float = 104.0  # altura de um andar (px)
 const LIFT_W: float = 40.0
@@ -49,6 +50,7 @@ var visitor: Pawn
 var visitor_id: String = ""
 var _sit_cb: Callable
 var cam_target: Vector2 = Vector2.ZERO
+var talking_to: Pawn = null
 
 # elevador
 var lift_y: float = 0.0
@@ -165,6 +167,9 @@ func _f(name: String, wall: Color, wall2: Color, flo: Color, items: Array, style
 
 
 func _layout(c: String) -> Array:
+	var cd: Dictionary = G.COMPANIES.get(c, {})
+	if not (cd.get("floors", []) as Array).is_empty():
+		return _generic(cd)
 	match c:
 		"padaria":
 			W = 400.0
@@ -268,6 +273,105 @@ func _layout(c: String) -> Array:
 			return fl
 
 
+# ---------------------------------------------------------------- planta montada pelos dados (empresas novas)
+
+const KIND_COLORS: Dictionary = {
+	"frente": ["f1e6d2", "dcc9a8", "8a6446", "tile"], "escritorio": ["e3ecf1", "c8d6e0", "5b6472", "carpet"],
+	"dados": ["dbe9e3", "bdd6cb", "7c5a3e", "wood"], "copa": ["f7e6cf", "ecd0aa", "8a6446", "wood"],
+	"reuniao": ["e5e8ef", "cdd3df", "4b5563", "carpet"], "servidores": ["2c3340", "232934", "3d4552", "tile"],
+	"diretoria": ["e8dcc8", "cdb48f", "6b4a32", "wood"], "deposito": ["d9d4c7", "bfb8a6", "6b6256", "tile"],
+	"cozinha": ["f3e3c3", "e2cfa4", "b07a4f", "tile"], "oficina": ["d6dbe0", "b9c0c8", "55595f", "tile"],
+}
+
+
+func _generic(cd: Dictionary) -> Array:
+	var size: String = str(cd.get("size_id", "pequena"))
+	W = {"pequena": 420.0, "media": 500.0, "grande": 540.0}.get(size, 460.0)
+	var fl: Array = cd["floors"]
+	player_floor = clampi(int(cd.get("player_floor", 1)), 0, fl.size() - 1)
+	var by_floor: Dictionary = {}
+	for pid in cd["team"]:
+		var pf: int = int(G.person(pid).get("floor", -1))
+		if pf < 0 or pf >= fl.size():
+			pf = player_floor
+		if not by_floor.has(pf):
+			by_floor[pf] = []
+		by_floor[pf].append(pid)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash(str(cd["id"]))
+	var out: Array = []
+	var usable: float = W - LIFT_W - 30.0
+	for i in fl.size():
+		var kind: String = str(fl[i].get("kind", "escritorio"))
+		var col: Array = KIND_COLORS.get(kind, KIND_COLORS["escritorio"])
+		var items: Array = []
+		var who: Array = (by_floor.get(i, []) as Array).duplicate()
+		if i == player_floor:
+			who.push_front("player")
+		var v: int = rng.randi() % 3
+		match kind:
+			"frente", "cozinha", "oficina", "deposito":
+				if i == 0:
+					items.append({"t": "door"})
+				var front: Array = {"frente": ["counter", "shelf", "plant_mid", "boxes"], "cozinha": ["counter", "oven", "bread", "shelf"],
+					"oficina": ["boxes", "cabinet", "shelf", "boxes"], "deposito": ["shelf", "boxes", "cabinet", "boxes"]}[kind]
+				var x0: float = 110.0 if i == 0 else 40.0
+				var step: float = (usable - x0) / 5.0
+				for k in front.size():
+					items.append({"t": "prop", "s": front[k], "x": x0 + step * (k + 0.5)})
+				var sx: float = x0 + step * 0.5 + 18.0
+				for pid in who:
+					if pid == "player":
+						items.append({"t": "desk", "who": "player", "x": W - LIFT_W - 70.0, "dir": -1, "v": v})
+					else:
+						items.append({"t": "stand", "who": pid, "x": sx, "dir": 1})
+						sx += step * 1.6
+				if i == 0:
+					items.append({"t": "logo", "x": x0 + step * 2.0})
+				items.append({"t": "win", "x": 60.0 if i == 0 else x0 + step * 3.5, "w": 44})
+			"copa":
+				items += [{"t": "prop", "s": "coffee", "x": 50}, {"t": "prop", "s": "cooler", "x": 92}, {"t": "prop", "s": "vending", "x": 135},
+					{"t": "prop", "s": "meeting", "x": usable * 0.55}, {"t": "prop", "s": "sofa", "x": usable * 0.86},
+					{"t": "win", "x": usable * 0.55, "w": 64}, {"t": "poster", "x": usable * 0.86, "c": cd["color"]}]
+				for pid in who:
+					items.append({"t": "stand", "who": pid, "x": usable * 0.7, "dir": -1})
+			"reuniao":
+				items += [{"t": "prop", "s": "meeting", "x": usable * 0.28}, {"t": "prop", "s": "meeting", "x": usable * 0.72},
+					{"t": "prop", "s": "plant_big", "x": usable * 0.5}, {"t": "board", "x": usable * 0.28}, {"t": "board", "x": usable * 0.72}]
+				for pid in who:
+					items.append({"t": "stand", "who": pid, "x": usable * 0.5 + 24.0, "dir": -1})
+			"servidores":
+				for k in 5:
+					items.append({"t": "prop", "s": "server", "x": 50.0 + 45.0 * k})
+				items.append({"t": "prop", "s": "cabinet", "x": usable - 30.0})
+				var sxx: float = 300.0
+				for pid in who:
+					items.append({"t": "desk", "who": pid, "x": sxx, "dir": 1, "v": 0})
+					sxx += 70.0
+			_:
+				# escritório, dados, diretoria: mesas em fila
+				var n_desk: int = 4 if kind != "diretoria" else 2
+				n_desk = max(n_desk, who.size())
+				var gap: float = (usable - 40.0) / float(n_desk)
+				for k in n_desk:
+					var x: float = 40.0 + gap * (k + 0.35)
+					var w2: String = str(who[k]) if k < who.size() else "x"
+					items.append({"t": "desk", "who": w2, "x": x, "dir": 1, "v": 2 if kind == "diretoria" else v})
+				items.append({"t": "prop", "s": ["plant_big", "printer", "cabinet", "plant_mid"][rng.randi() % 4], "x": usable + 8.0})
+				items.append({"t": "win", "x": 40.0 + gap * 0.85, "w": 40})
+				if n_desk > 2:
+					items.append({"t": "board", "x": 40.0 + gap * 1.85})
+				if kind == "diretoria":
+					items.append({"t": "prop", "s": "sofa", "x": usable - 40.0})
+				else:
+					items.append({"t": "clock", "x": 40.0 + gap * 2.85})
+		for lx in [usable * 0.2, usable * 0.55, usable * 0.85]:
+			items.append({"t": "lamp", "x": lx, "c": Color("38bdf8")} if kind == "servidores" else {"t": "lamp", "x": lx})
+		var wall: Color = Color(col[0])
+		out.append(_f(str(fl[i].get("name", kind.capitalize())), wall, Color(col[1]), Color(col[2]), items, col[3]))
+	return out
+
+
 func _place_things() -> void:
 	var x_i: int = 0
 	for i in n_floors:
@@ -322,7 +426,7 @@ func _sprite(name: String, x: float, y: float, z: int, flip: bool = false) -> Sp
 
 func _pawn(id: String, floor_i: int, x: float) -> Pawn:
 	var p: Pawn = Pawn.new()
-	p.setup(id)
+	p.setup(id, "player" if id == "player" else str(G.person(id).get("look", id)))
 	p.position = Vector2(round(x), fy(floor_i))
 	p.floor_i = floor_i
 	p.z_index = 6
@@ -397,6 +501,8 @@ func _process(delta: float) -> void:
 	hint.queue_redraw()
 	if frozen:
 		return
+	if player:
+		player.running = Input.is_key_pressed(KEY_SHIFT) or (player.target_x != INF and not _riding(player))
 	_player_input(delta)
 	_lift_step(delta)
 	_life(delta)
@@ -435,7 +541,8 @@ func _player_input(delta: float) -> void:
 			player.stand_up()
 			player.position.x = float(player_desk["x"]) + 6.0 * dir
 		player.face(dir)
-		player.position.x = clamp(player.position.x + dir * player.speed * 1.2 * delta, 10.0, W - LIFT_W - 6.0)
+		var run: float = 2.3 if Input.is_key_pressed(KEY_SHIFT) else 1.2
+		player.position.x = clamp(player.position.x + dir * player.speed * run * delta, 10.0, W - LIFT_W - 6.0)
 		player.play("walk")
 		player.set_meta("manual", true)
 	elif player.get_meta("manual", false):
@@ -456,12 +563,90 @@ func handle_key(k: InputEventKey) -> bool:
 		_go(player, to, W - LIFT_W - 16.0)
 		return true
 	if k.keycode == KEY_E:
+		var npc: String = nearest_npc()
+		if npc != "" and (not player_near_desk() or _npc_dist(npc) < abs(player.position.x - float(player_desk["x"]))):
+			talk_requested.emit(npc)
+			return true
 		if player_near_desk():
 			sit_player(func() -> void: monitor_clicked.emit())
 		else:
 			_go(player, int(player_desk["floor"]), float(player_desk["x"]) - 4.0)
 		return true
 	return false
+
+
+func _npc_dist(id: String) -> float:
+	return abs((people[id] as Pawn).position.x - player.position.x)
+
+
+## colega mais perto do jogador (mesmo andar, até 26 px)
+func nearest_npc() -> String:
+	if player == null or player.sitting or _riding(player):
+		return ""
+	var best: String = ""
+	var bd: float = 26.0
+	for id in people:
+		if id == "player":
+			continue
+		var q: Pawn = people[id]
+		if q.floor_i != player.floor_i or _riding(q) or q.busy:
+			continue
+		if abs(q.position.y - player.position.y) > 2.0:
+			continue
+		var d: float = abs(q.position.x - player.position.x)
+		if d < bd:
+			bd = d
+			best = id
+	return best
+
+
+## para o colega e vira para o jogador
+func talk_with(id: String) -> void:
+	var q: Pawn = people.get(id)
+	if q == null:
+		return
+	if not q.sitting:
+		_cancel(q)
+		q.stop()
+	q.face(1 if player.position.x > q.position.x else -1)
+	player.face(1 if q.position.x > player.position.x else -1)
+	q.talk_on = true
+	talking_to = q
+
+
+func end_talk(send_home: bool = false) -> void:
+	if talking_to == null:
+		return
+	var q: Pawn = talking_to
+	talking_to = null
+	q.talk_on = false
+	if send_home and not q.sitting and q != visitor:
+		_send_home(q, q.who)
+
+
+## colega vai junto até um lugar (café, almoço)
+func walk_together(id: String, floor_i: int, x: float) -> void:
+	var q: Pawn = people.get(id)
+	if q == null:
+		return
+	q.talk_on = false
+	_go(q, floor_i, x + 14.0)
+	_go(player, floor_i, x - 4.0)
+
+
+func floor_of_kind(names: Array) -> int:
+	for i in n_floors:
+		for it in floors[i]["items"]:
+			if str(it["t"]) == "prop" and names.has(str(it.get("s", ""))):
+				return i
+	return player_floor
+
+
+func prop_x(floor_i: int, names: Array) -> float:
+	for it in floors[floor_i]["items"]:
+		if str(it["t"]) == "prop" and names.has(str(it.get("s", ""))):
+			return float(it["x"])
+	return W / 2.0
 
 
 func sit_player(cb: Callable) -> void:
@@ -518,7 +703,7 @@ func _go(p: Pawn, floor_i: int, x: float) -> int:
 	var my: int = int(p.get_meta("trip"))
 	if p.sitting:
 		p.stand_up()
-		var key: String = "player" if p == player else p.id
+		var key: String = "player" if p == player else p.who
 		var h: Dictionary = homes.get(key, {})
 		if not h.is_empty():
 			p.position.x = float(h["x"]) + 6.0 * int(h["dir"])
@@ -568,7 +753,7 @@ func _after_trip(p: Pawn, my: int, cb: Callable) -> void:
 
 
 func _lift_step(delta: float) -> void:
-	var speed: float = 150.0
+	var speed: float = 230.0
 	if lift_target < 0:
 		# quem está dentro vai primeiro
 		for r in lift_reqs:
@@ -1264,7 +1449,19 @@ class HintDraw:
 		if not o.control or o.player == null or o.player.busy:
 			return
 		var p: Pawn = o.player
-		if not p.sitting and o.player_near_desk():
+		# seta sobre o jogador
+		if not p.sitting:
+			var b2: float = round(sin(Time.get_ticks_msec() / 180.0) * 1.5)
+			var hy: float = p.position.y - 70.0 + b2
+			draw_colored_polygon(PackedVector2Array([Vector2(p.position.x - 5, hy - 1), Vector2(p.position.x + 5, hy - 1), Vector2(p.position.x, hy + 5)]), Color("0b0f17"))
+			draw_colored_polygon(PackedVector2Array([Vector2(p.position.x - 3, hy), Vector2(p.position.x + 3, hy), Vector2(p.position.x, hy + 3)]), Color("fde047"))
+		var npc: String = o.nearest_npc()
+		if npc != "" and o.talking_to == null and (not o.player_near_desk() or o._npc_dist(npc) < abs(p.position.x - float(o.player_desk["x"]))):
+			var q: Pawn = o.people[npc]
+			var pd: Dictionary = G.person(npc)
+			_key(Vector2(q.position.x, q.position.y - 84), "E", "FALAR COM " + str(pd["name"]).to_upper())
+			_hearts(Vector2(q.position.x, q.position.y - 74), G.aff(npc))
+		elif not p.sitting and o.player_near_desk():
 			_key(Vector2(float(o.player_desk["x"]) + 12, o.fy(int(o.player_desk["floor"])) - 76), "E", "COMPUTADOR")
 		elif o.near_lift():
 			var t: String = ""
@@ -1273,6 +1470,19 @@ class HintDraw:
 			if p.floor_i > 0:
 				t += ("  " if t != "" else "") + "S DESCE"
 			_key(Vector2(p.position.x, p.position.y - 76), "", t)
+
+	func _hearts(c: Vector2, a: float) -> void:
+		var n: int = clampi(int(a / 20.0), 0, 5)
+		var x0: float = round(c.x - 5 * 7 / 2.0)
+		for i in 5:
+			var hx: float = x0 + i * 7
+			var col: Color = Color("f43f5e") if i < n else Color(0.1, 0.1, 0.14, 0.7)
+			draw_rect(Rect2(hx, c.y, 2, 2), col)
+			draw_rect(Rect2(hx + 3, c.y, 2, 2), col)
+			draw_rect(Rect2(hx - 1, c.y + 1, 7, 2), col)
+			draw_rect(Rect2(hx, c.y + 3, 5, 1), col)
+			draw_rect(Rect2(hx + 1, c.y + 4, 3, 1), col)
+			draw_rect(Rect2(hx + 2, c.y + 5, 1, 1), col)
 
 	func _key(c: Vector2, k: String, label: String) -> void:
 		var bob: float = round(sin(Time.get_ticks_msec() / 220.0))

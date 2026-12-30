@@ -1,0 +1,1004 @@
+[
+ {
+  "id": "padaria",
+  "name": "Padaria Pão de Ouro",
+  "size": "pequena",
+  "ramo": "Padaria de bairro",
+  "pitch": "A padaria do bairro quer sair do caderninho. Você é a única pessoa que mexe com dados.",
+  "learn": "SELECT, WHERE, ORDER BY, COUNT, SUM, GROUP BY",
+  "pay": 90,
+  "per_day": 5,
+  "base_lvl": 1,
+  "max_lvl": 3,
+  "today": "2026-12-30",
+  "color": "#f59e0b",
+  "color2": "#b45309",
+  "boss": "lucia",
+  "help": "",
+  "people": [
+   {
+    "id": "lucia",
+    "name": "Dona Lúcia",
+    "role": "Dona da padaria",
+    "look": "lucia",
+    "trait": "perfeccionista",
+    "likes": "cha",
+    "floor": 1
+   },
+   {
+    "id": "jorge",
+    "name": "Seu Jorge",
+    "role": "Padeiro",
+    "look": "jorge",
+    "trait": "piadista",
+    "likes": "salgado",
+    "floor": 0
+   },
+   {
+    "id": "carla",
+    "name": "Carla",
+    "role": "Caixa",
+    "look": "carla",
+    "trait": "fofoqueiro",
+    "likes": "doce",
+    "floor": 0
+   }
+  ],
+  "floors": [],
+  "player_floor": 1
+ },
+ {
+  "id": "loja",
+  "name": "Ponto Azul",
+  "size": "media",
+  "ramo": "Loja online",
+  "pitch": "Loja online que cresce todo mês. Vendas, financeiro e suporte vivem te pedindo números.",
+  "learn": "JOIN, LEFT JOIN, GROUP BY, HAVING, datas, CASE, subconsulta",
+  "pay": 160,
+  "per_day": 6,
+  "base_lvl": 1,
+  "max_lvl": 3,
+  "today": "2026-12-30",
+  "color": "#3b82f6",
+  "color2": "#1d4ed8",
+  "boss": "bia",
+  "help": "",
+  "people": [
+   {
+    "id": "bia",
+    "name": "Bia",
+    "role": "Gerente",
+    "look": "bia",
+    "trait": "perfeccionista",
+    "likes": "cafe",
+    "floor": 3
+   },
+   {
+    "id": "caio",
+    "name": "Caio",
+    "role": "Vendas",
+    "look": "caio",
+    "trait": "festeiro",
+    "likes": "salgado",
+    "floor": 1
+   },
+   {
+    "id": "duda",
+    "name": "Duda",
+    "role": "Financeiro",
+    "look": "duda",
+    "trait": "focado",
+    "likes": "cha",
+    "floor": 2
+   },
+   {
+    "id": "rafa",
+    "name": "Rafa",
+    "role": "Suporte",
+    "look": "rafa",
+    "trait": "ansioso",
+    "likes": "doce",
+    "floor": 1
+   },
+   {
+    "id": "leo",
+    "name": "Léo",
+    "role": "Dev júnior",
+    "look": "leo",
+    "trait": "cafeinado",
+    "likes": "cafe",
+    "floor": 2
+   }
+  ],
+  "floors": [],
+  "player_floor": 2
+ },
+ {
+  "id": "atlas",
+  "name": "Grupo Atlas",
+  "size": "grande",
+  "ramo": "Logística internacional",
+  "pitch": "Logística no mundo todo. Você entra num time de dados: tem gente para ajudar, revisar e para quem passar trabalho.",
+  "learn": "Funções de janela, CTE, self join, NOT EXISTS, datas, CTE recursiva",
+  "pay": 280,
+  "per_day": 7,
+  "base_lvl": 2,
+  "max_lvl": 5,
+  "today": "2026-12-30",
+  "color": "#10b981",
+  "color2": "#047857",
+  "boss": "helena",
+  "help": "marcos",
+  "people": [
+   {
+    "id": "helena",
+    "name": "Helena",
+    "role": "Tech lead",
+    "look": "helena",
+    "trait": "perfeccionista",
+    "likes": "cha",
+    "floor": 9
+   },
+   {
+    "id": "marcos",
+    "name": "Marcos",
+    "role": "Dev sênior",
+    "look": "marcos",
+    "trait": "mentor",
+    "likes": "cafe",
+    "floor": 5
+   },
+   {
+    "id": "julia",
+    "name": "Júlia",
+    "role": "Analista",
+    "look": "julia",
+    "trait": "fofoqueiro",
+    "likes": "doce",
+    "floor": 5
+   },
+   {
+    "id": "pedro",
+    "name": "Pedro",
+    "role": "Estagiário",
+    "look": "pedro",
+    "trait": "ansioso",
+    "likes": "salgado",
+    "floor": 5
+   },
+   {
+    "id": "kenji",
+    "name": "Sr. Kenji",
+    "role": "Diretor geral",
+    "look": "kenji",
+    "trait": "focado",
+    "likes": "cha",
+    "floor": 9
+   },
+   {
+    "id": "priya",
+    "name": "Priya",
+    "role": "Escritório de Londres",
+    "look": "priya",
+    "trait": "cafeinado",
+    "likes": "livro",
+    "floor": 8,
+    "remote": true
+   }
+  ],
+  "floors": [],
+  "player_floor": 5
+ },
+ {
+  "id": "oficina",
+  "name": "Oficina Chave de Roda",
+  "size": "pequena",
+  "ramo": "Mecânica de bairro",
+  "pitch": "Oficina de bairro em Contagem que ainda anota tudo num caderno sujo de graxa. O Seu Valdir quer saber onde está o dinheiro.",
+  "learn": "SELECT, WHERE, ORDER BY, LIKE, IS NULL, GROUP BY, JOIN, HAVING, datas",
+  "pay": 85,
+  "per_day": 5,
+  "base_lvl": 1,
+  "max_lvl": 2,
+  "today": "2026-12-30",
+  "color": "#ef4444",
+  "color2": "#991b1b",
+  "boss": "valdir",
+  "help": "",
+  "people": [
+   {
+    "id": "valdir",
+    "name": "Seu Valdir",
+    "role": "Dono da oficina",
+    "look": "x00",
+    "trait": "perfeccionista",
+    "likes": "cafe",
+    "floor": 2
+   },
+   {
+    "id": "katia",
+    "name": "Kátia",
+    "role": "Recepção",
+    "look": "x01",
+    "trait": "fofoqueiro",
+    "likes": "doce",
+    "floor": 0
+   },
+   {
+    "id": "neide",
+    "name": "Dona Neide",
+    "role": "Caixa",
+    "look": "x03",
+    "trait": "ansioso",
+    "likes": "cha",
+    "floor": 0
+   },
+   {
+    "id": "juninho",
+    "name": "Juninho",
+    "role": "Mecânico",
+    "look": "x02",
+    "trait": "piadista",
+    "likes": "salgado",
+    "floor": 1
+   },
+   {
+    "id": "gil",
+    "name": "Gil",
+    "role": "Eletricista de autos",
+    "look": "x04",
+    "trait": "focado",
+    "likes": "cafe",
+    "floor": 1
+   }
+  ],
+  "floors": [
+   {
+    "name": "Balcão",
+    "kind": "frente"
+   },
+   {
+    "name": "Box de serviço",
+    "kind": "oficina"
+   },
+   {
+    "name": "Escritório",
+    "kind": "dados"
+   }
+  ],
+  "player_floor": 2
+ },
+ {
+  "id": "petshop",
+  "name": "Pet Shop Au Au Miau",
+  "size": "pequena",
+  "ramo": "Pet shop com banho e tosa",
+  "pitch": "Banho, tosa e lojinha de ração em Recife. Muito latido, muita agenda furada e ninguém sabe quem faltou.",
+  "learn": "WHERE, LIKE, IN, ORDER BY, GROUP BY, HAVING, LEFT JOIN, datas, COUNT(coluna)",
+  "pay": 80,
+  "per_day": 5,
+  "base_lvl": 1,
+  "max_lvl": 2,
+  "today": "2026-12-30",
+  "color": "#ec4899",
+  "color2": "#9d174d",
+  "boss": "gisele",
+  "help": "",
+  "people": [
+   {
+    "id": "gisele",
+    "name": "Gisele",
+    "role": "Dona do pet shop",
+    "look": "x01",
+    "trait": "festeiro",
+    "likes": "doce",
+    "floor": 2
+   },
+   {
+    "id": "lu",
+    "name": "Lu",
+    "role": "Atendente",
+    "look": "x03",
+    "trait": "fofoqueiro",
+    "likes": "doce",
+    "floor": 0
+   },
+   {
+    "id": "caue",
+    "name": "Cauê",
+    "role": "Tosador",
+    "look": "x00",
+    "trait": "piadista",
+    "likes": "salgado",
+    "floor": 1
+   },
+   {
+    "id": "drfernando",
+    "name": "Dr. Fernando",
+    "role": "Veterinário (quintas)",
+    "look": "x02",
+    "trait": "mentor",
+    "likes": "cha",
+    "floor": 1
+   }
+  ],
+  "floors": [
+   {
+    "name": "Lojinha",
+    "kind": "frente"
+   },
+   {
+    "name": "Banho e tosa",
+    "kind": "oficina"
+   },
+   {
+    "name": "Escritório",
+    "kind": "dados"
+   }
+  ],
+  "player_floor": 2
+ },
+ {
+  "id": "burger",
+  "name": "Smash Burger do Tonhão",
+  "size": "pequena",
+  "ramo": "Hamburgueria com delivery",
+  "pitch": "Hamburgueria barulhenta em Curitiba: chapa estalando, motoboy chegando e o Tonhão gritando em CAIXA ALTA por números.",
+  "learn": "WHERE, IN, LIKE, BETWEEN, ORDER BY, GROUP BY, HAVING, JOIN, NOT EXISTS, CASE, datas",
+  "pay": 95,
+  "per_day": 5,
+  "base_lvl": 1,
+  "max_lvl": 2,
+  "today": "2026-12-30",
+  "color": "#f97316",
+  "color2": "#9a3412",
+  "boss": "tonhao",
+  "help": "",
+  "people": [
+   {
+    "id": "tonhao",
+    "name": "Tonhão",
+    "role": "Dono e chapeiro-mor",
+    "look": "x10",
+    "trait": "festeiro",
+    "likes": "salgado",
+    "floor": 2
+   },
+   {
+    "id": "jessica",
+    "name": "Jéssica",
+    "role": "Gerente",
+    "look": "x11",
+    "trait": "perfeccionista",
+    "likes": "cafe",
+    "floor": 2
+   },
+   {
+    "id": "sandra",
+    "name": "Sandra",
+    "role": "Chapeira",
+    "look": "x13",
+    "trait": "focado",
+    "likes": "salgado",
+    "floor": 1
+   },
+   {
+    "id": "biel",
+    "name": "Biel",
+    "role": "Motoboy",
+    "look": "x12",
+    "trait": "cafeinado",
+    "likes": "doce",
+    "floor": 0
+   }
+  ],
+  "floors": [
+   {
+    "name": "Balcão",
+    "kind": "frente"
+   },
+   {
+    "name": "Cozinha",
+    "kind": "cozinha"
+   },
+   {
+    "name": "Escritório",
+    "kind": "dados"
+   }
+  ],
+  "player_floor": 2
+ },
+ {
+  "id": "academia",
+  "name": "Academia Shape Total",
+  "size": "media",
+  "ramo": "Rede de academias",
+  "pitch": "Rede de academias em Goiânia com 4 unidades. Matrícula, check-in na catraca e personal: tem número pra todo lado e muita gente sumindo depois de janeiro.",
+  "learn": "GROUP BY, JOIN, LEFT JOIN, HAVING, datas, CASE, subconsulta, RANK",
+  "pay": 150,
+  "per_day": 6,
+  "base_lvl": 1,
+  "max_lvl": 3,
+  "today": "2026-12-30",
+  "color": "#22c55e",
+  "color2": "#15803d",
+  "boss": "marcela",
+  "help": "",
+  "people": [
+   {
+    "id": "marcela",
+    "name": "Marcela",
+    "role": "Gerente regional",
+    "look": "x15",
+    "trait": "perfeccionista",
+    "likes": "cha",
+    "floor": 4
+   },
+   {
+    "id": "paty",
+    "name": "Paty",
+    "role": "Recepção",
+    "look": "x17",
+    "trait": "fofoqueiro",
+    "likes": "doce",
+    "floor": 0
+   },
+   {
+    "id": "dudu",
+    "name": "Dudu",
+    "role": "Personal trainer",
+    "look": "x14",
+    "trait": "festeiro",
+    "likes": "salgado",
+    "floor": 1
+   },
+   {
+    "id": "osvaldo",
+    "name": "Sr. Osvaldo",
+    "role": "Financeiro",
+    "look": "x16",
+    "trait": "ansioso",
+    "likes": "cafe",
+    "floor": 2
+   },
+   {
+    "id": "iago",
+    "name": "Iago",
+    "role": "Analista júnior",
+    "look": "x18",
+    "trait": "cafeinado",
+    "likes": "cafe",
+    "floor": 3
+   }
+  ],
+  "floors": [
+   {
+    "name": "Recepção",
+    "kind": "frente"
+   },
+   {
+    "name": "Musculação",
+    "kind": "oficina"
+   },
+   {
+    "name": "Financeiro",
+    "kind": "escritorio"
+   },
+   {
+    "name": "Dados",
+    "kind": "dados"
+   },
+   {
+    "name": "Diretoria",
+    "kind": "diretoria"
+   }
+  ],
+  "player_floor": 3
+ },
+ {
+  "id": "idiomas",
+  "name": "Fala Fácil Idiomas",
+  "size": "media",
+  "ramo": "Escola de idiomas",
+  "pitch": "Escola de idiomas em Campinas com 5 línguas e muita turma. A coordenação quer saber quem está faltando, quem está indo mal e qual turma lotou.",
+  "learn": "GROUP BY, HAVING, JOIN, LEFT JOIN, datas, CASE, LAG, AVG OVER, RANK, subconsulta",
+  "pay": 165,
+  "per_day": 6,
+  "base_lvl": 1,
+  "max_lvl": 3,
+  "today": "2026-12-30",
+  "color": "#6366f1",
+  "color2": "#3730a3",
+  "boss": "otavio",
+  "help": "",
+  "people": [
+   {
+    "id": "otavio",
+    "name": "Otávio",
+    "role": "Dono da escola",
+    "look": "x22",
+    "trait": "ansioso",
+    "likes": "cafe",
+    "floor": 4
+   },
+   {
+    "id": "jenny",
+    "name": "Teacher Jenny",
+    "role": "Coordenadora pedagógica",
+    "look": "x19",
+    "trait": "mentor",
+    "likes": "cha",
+    "floor": 1
+   },
+   {
+    "id": "ramon",
+    "name": "Prof. Ramón",
+    "role": "Professor de espanhol",
+    "look": "x20",
+    "trait": "piadista",
+    "likes": "cafe",
+    "floor": 1
+   },
+   {
+    "id": "sueli",
+    "name": "Sueli",
+    "role": "Secretária",
+    "look": "x21",
+    "trait": "fofoqueiro",
+    "likes": "doce",
+    "floor": 0
+   },
+   {
+    "id": "lia",
+    "name": "Lia",
+    "role": "Estagiária de dados",
+    "look": "x23",
+    "trait": "cafeinado",
+    "likes": "livro",
+    "floor": 2
+   }
+  ],
+  "floors": [
+   {
+    "name": "Recepção",
+    "kind": "frente"
+   },
+   {
+    "name": "Salas de aula",
+    "kind": "reuniao"
+   },
+   {
+    "name": "Dados",
+    "kind": "dados"
+   },
+   {
+    "name": "Copa",
+    "kind": "copa"
+   },
+   {
+    "name": "Diretoria",
+    "kind": "diretoria"
+   }
+  ],
+  "player_floor": 2
+ },
+ {
+  "id": "moda",
+  "name": "Veste Bem Moda Online",
+  "size": "media",
+  "ramo": "E-commerce de moda",
+  "pitch": "Loja de roupa online em São Paulo. Marketing ama cupom, a logística odeia devolução e o financeiro quer saber se no fim sobra alguma coisa.",
+  "learn": "JOIN, GROUP BY, HAVING, LEFT JOIN, datas, CASE, COALESCE, ROW_NUMBER, subconsulta",
+  "pay": 175,
+  "per_day": 6,
+  "base_lvl": 1,
+  "max_lvl": 3,
+  "today": "2026-12-30",
+  "color": "#d946ef",
+  "color2": "#86198f",
+  "boss": "nanda",
+  "help": "",
+  "people": [
+   {
+    "id": "nanda",
+    "name": "Nanda",
+    "role": "Head de e-commerce",
+    "look": "x01",
+    "trait": "perfeccionista",
+    "likes": "cha",
+    "floor": 4
+   },
+   {
+    "id": "henrique",
+    "name": "Henrique",
+    "role": "CFO",
+    "look": "x02",
+    "trait": "ansioso",
+    "likes": "cafe",
+    "floor": 4
+   },
+   {
+    "id": "gui",
+    "name": "Gui",
+    "role": "Marketing",
+    "look": "x00",
+    "trait": "festeiro",
+    "likes": "doce",
+    "floor": 2
+   },
+   {
+    "id": "rose",
+    "name": "Rose",
+    "role": "Logística",
+    "look": "x03",
+    "trait": "focado",
+    "likes": "cafe",
+    "floor": 1
+   },
+   {
+    "id": "mel",
+    "name": "Mel",
+    "role": "Atendimento",
+    "look": "x05",
+    "trait": "fofoqueiro",
+    "likes": "doce",
+    "floor": 0
+   }
+  ],
+  "floors": [
+   {
+    "name": "Atendimento",
+    "kind": "frente"
+   },
+   {
+    "name": "Estoque",
+    "kind": "deposito"
+   },
+   {
+    "name": "Marketing",
+    "kind": "escritorio"
+   },
+   {
+    "name": "Dados",
+    "kind": "dados"
+   },
+   {
+    "name": "Diretoria",
+    "kind": "diretoria"
+   }
+  ],
+  "player_floor": 3
+ },
+ {
+  "id": "banco",
+  "name": "Banco Moeda Roxa",
+  "size": "grande",
+  "ramo": "Banco digital",
+  "pitch": "Banco digital com milhões de PIX por dia. Risco quer pegar fraude, compliance quer rastrear dinheiro e a diretoria quer tudo para ontem.",
+  "learn": "CTE, funções de janela, LAG, NTILE, média móvel, CTE recursiva, gaps and islands, deduplicação",
+  "pay": 300,
+  "per_day": 7,
+  "base_lvl": 2,
+  "max_lvl": 5,
+  "today": "2026-12-30",
+  "color": "#8b5cf6",
+  "color2": "#5b21b6",
+  "boss": "vania",
+  "help": "hiro",
+  "people": [
+   {
+    "id": "vania",
+    "name": "Vânia",
+    "role": "Diretora executiva",
+    "look": "x07",
+    "trait": "perfeccionista",
+    "likes": "livro",
+    "floor": 8
+   },
+   {
+    "id": "leticia",
+    "name": "Letícia",
+    "role": "Head de dados",
+    "look": "x01",
+    "trait": "focado",
+    "likes": "cha",
+    "floor": 4
+   },
+   {
+    "id": "hiro",
+    "name": "Hiro",
+    "role": "Engenheiro de dados sênior",
+    "look": "x02",
+    "trait": "mentor",
+    "likes": "cafe",
+    "floor": 4
+   },
+   {
+    "id": "bruna",
+    "name": "Bruna",
+    "role": "Analista de risco",
+    "look": "x03",
+    "trait": "cafeinado",
+    "likes": "cafe",
+    "floor": 3
+   },
+   {
+    "id": "albuquerque",
+    "name": "Dr. Albuquerque",
+    "role": "Compliance",
+    "look": "x00",
+    "trait": "ansioso",
+    "likes": "cha",
+    "floor": 3
+   },
+   {
+    "id": "teo",
+    "name": "Téo",
+    "role": "Product manager",
+    "look": "x04",
+    "trait": "festeiro",
+    "likes": "doce",
+    "floor": 6
+   }
+  ],
+  "floors": [
+   {
+    "name": "Saguão",
+    "kind": "frente"
+   },
+   {
+    "name": "Atendimento",
+    "kind": "escritorio"
+   },
+   {
+    "name": "Servidores",
+    "kind": "servidores"
+   },
+   {
+    "name": "Risco e compliance",
+    "kind": "escritorio"
+   },
+   {
+    "name": "Dados",
+    "kind": "dados"
+   },
+   {
+    "name": "Copa",
+    "kind": "copa"
+   },
+   {
+    "name": "Produto",
+    "kind": "escritorio"
+   },
+   {
+    "name": "Reuniões",
+    "kind": "reuniao"
+   },
+   {
+    "name": "Diretoria",
+    "kind": "diretoria"
+   }
+  ],
+  "player_floor": 4
+ },
+ {
+  "id": "hotel",
+  "name": "Rede Hotéis Maré Alta",
+  "size": "grande",
+  "ramo": "Rede de hotéis",
+  "pitch": "Doze hotéis pé na areia, do Sul ao Nordeste. Réveillon lotado, overbooking escondido e uma CEO que quer ver a ocupação de cada noite.",
+  "learn": "JOIN, self join, CTE, RANK, ROW_NUMBER, LAG/LEAD, calendário recursivo, média móvel, mediana",
+  "pay": 290,
+  "per_day": 7,
+  "base_lvl": 2,
+  "max_lvl": 5,
+  "today": "2026-12-30",
+  "color": "#0ea5e9",
+  "color2": "#075985",
+  "boss": "iolanda",
+  "help": "nina",
+  "people": [
+   {
+    "id": "iolanda",
+    "name": "Sra. Iolanda",
+    "role": "CEO",
+    "look": "x01",
+    "trait": "perfeccionista",
+    "likes": "cha",
+    "floor": 8
+   },
+   {
+    "id": "mateus",
+    "name": "Mateus",
+    "role": "Revenue manager",
+    "look": "x00",
+    "trait": "cafeinado",
+    "likes": "cafe",
+    "floor": 5
+   },
+   {
+    "id": "gabi",
+    "name": "Gabi",
+    "role": "Governança",
+    "look": "x03",
+    "trait": "fofoqueiro",
+    "likes": "doce",
+    "floor": 2
+   },
+   {
+    "id": "pierre",
+    "name": "Pierre",
+    "role": "Chef executivo",
+    "look": "x02",
+    "trait": "piadista",
+    "likes": "salgado",
+    "floor": 1
+   },
+   {
+    "id": "nina",
+    "name": "Nina",
+    "role": "Analista de dados sênior",
+    "look": "x05",
+    "trait": "mentor",
+    "likes": "livro",
+    "floor": 4
+   },
+   {
+    "id": "rui",
+    "name": "Rui",
+    "role": "TI",
+    "look": "x04",
+    "trait": "focado",
+    "likes": "cafe",
+    "floor": 3
+   }
+  ],
+  "floors": [
+   {
+    "name": "Recepção",
+    "kind": "frente"
+   },
+   {
+    "name": "Restaurante",
+    "kind": "cozinha"
+   },
+   {
+    "name": "Governança",
+    "kind": "escritorio"
+   },
+   {
+    "name": "Servidores",
+    "kind": "servidores"
+   },
+   {
+    "name": "Dados",
+    "kind": "dados"
+   },
+   {
+    "name": "Revenue",
+    "kind": "escritorio"
+   },
+   {
+    "name": "Copa",
+    "kind": "copa"
+   },
+   {
+    "name": "Reuniões",
+    "kind": "reuniao"
+   },
+   {
+    "name": "Diretoria",
+    "kind": "diretoria"
+   }
+  ],
+  "player_floor": 4
+ },
+ {
+  "id": "stream",
+  "name": "StreamPipoca",
+  "size": "grande",
+  "ramo": "Streaming de séries e filmes",
+  "pitch": "Streaming brasileiro com séries de sucesso e muita gente maratonando de madrugada. Conteúdo, growth e financeiro brigam pelos mesmos números.",
+  "learn": "CTE, ROW_NUMBER, DENSE_RANK, LAG, retenção, coorte, gaps and islands, deduplicação, CTE recursiva",
+  "pay": 270,
+  "per_day": 7,
+  "base_lvl": 2,
+  "max_lvl": 5,
+  "today": "2026-12-30",
+  "color": "#e11d48",
+  "color2": "#9f1239",
+  "boss": "amanda",
+  "help": "tati",
+  "people": [
+   {
+    "id": "amanda",
+    "name": "Amanda",
+    "role": "VP de conteúdo",
+    "look": "x01",
+    "trait": "festeiro",
+    "likes": "doce",
+    "floor": 7
+   },
+   {
+    "id": "olga",
+    "name": "Olga",
+    "role": "Diretora financeira",
+    "look": "x07",
+    "trait": "perfeccionista",
+    "likes": "livro",
+    "floor": 7
+   },
+   {
+    "id": "zebigode",
+    "name": "Zé Bigode",
+    "role": "Curador de filmes",
+    "look": "x00",
+    "trait": "piadista",
+    "likes": "salgado",
+    "floor": 1
+   },
+   {
+    "id": "tati",
+    "name": "Tati",
+    "role": "Cientista de dados sênior",
+    "look": "x03",
+    "trait": "mentor",
+    "likes": "cha",
+    "floor": 4
+   },
+   {
+    "id": "lucas",
+    "name": "Lucas",
+    "role": "Growth",
+    "look": "x02",
+    "trait": "cafeinado",
+    "likes": "cafe",
+    "floor": 3
+   },
+   {
+    "id": "cris",
+    "name": "Cris",
+    "role": "SRE",
+    "look": "x05",
+    "trait": "ansioso",
+    "likes": "cafe",
+    "floor": 2
+   }
+  ],
+  "floors": [
+   {
+    "name": "Recepção",
+    "kind": "frente"
+   },
+   {
+    "name": "Sala de exibição",
+    "kind": "reuniao"
+   },
+   {
+    "name": "Servidores",
+    "kind": "servidores"
+   },
+   {
+    "name": "Growth",
+    "kind": "escritorio"
+   },
+   {
+    "name": "Dados",
+    "kind": "dados"
+   },
+   {
+    "name": "Copa",
+    "kind": "copa"
+   },
+   {
+    "name": "Salas de reunião",
+    "kind": "reuniao"
+   },
+   {
+    "name": "Diretoria",
+    "kind": "diretoria"
+   }
+  ],
+  "player_floor": 4
+ }
+]

@@ -1,0 +1,247 @@
+[
+ {
+  "id": "sb01",
+  "lvl": 1,
+  "title": "Só as bebidas",
+  "msg": "Vou refazer o cardápio das bebidas. Nome e preço de tudo que é da categoria \"Bebida\".",
+  "sol": "SELECT nome, preco FROM cardapio WHERE categoria = 'Bebida'",
+  "hint": "WHERE categoria = 'Bebida', com a primeira letra maiúscula igual ao banco.",
+  "concept": "WHERE",
+  "from": "jessica",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "sb02",
+  "lvl": 1,
+  "title": "OS MAIS CAROS",
+  "msg": "QUERO OS 5 ITENS MAIS CAROS DO CARDÁPIO, NOME E PREÇO, DO MAIS CARO PRO MAIS BARATO. EMPATE NO PREÇO? POR NOME!",
+  "sol": "SELECT nome, preco FROM cardapio ORDER BY preco DESC, nome LIMIT 5",
+  "hint": "ORDER BY preco DESC, nome e LIMIT 5.",
+  "concept": "LIMIT",
+  "from": "tonhao",
+  "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sb03",
+  "lvl": 1,
+  "title": "Pedidos por canal",
+  "msg": "Quantos pedidos vieram pelo canal {canal} em dezembro? Só o número.",
+  "sol": "SELECT COUNT(*) FROM pedidos WHERE canal = '{canal}'",
+  "hint": "COUNT(*) com WHERE canal = '...'. (Todos os pedidos do banco são de dezembro.)",
+  "concept": "COUNT",
+  "params": {
+   "canal": [
+    "iFood",
+    "WhatsApp",
+    "Balcão",
+    "Site"
+   ]
+  },
+  "from": "jessica",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "sb04",
+  "lvl": 1,
+  "title": "Tudo que leva bacon",
+  "msg": "Acabou o bacon!!! Quais itens do cardápio têm \"bacon\" no nome? Só o nome, que eu vou avisar o salão.",
+  "sol": "SELECT nome FROM cardapio WHERE nome LIKE '%bacon%'",
+  "hint": "LIKE '%bacon%' acha \"bacon\" em qualquer lugar do nome.",
+  "concept": "LIKE",
+  "from": "sandra",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "sb05",
+  "lvl": 1,
+  "title": "Categorias",
+  "msg": "Quais categorias o cardápio tem hoje? Cada uma uma vez só.",
+  "sol": "SELECT DISTINCT categoria FROM cardapio",
+  "hint": "SELECT DISTINCT categoria FROM cardapio.",
+  "concept": "DISTINCT",
+  "from": "jessica",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "sb06",
+  "lvl": 1,
+  "title": "Corrida boa",
+  "msg": "E aí! Quais entregas pagaram taxa acima de 8 reais? Número do pedido e taxa, da maior taxa pra menor.",
+  "sol": "SELECT id, taxa FROM pedidos WHERE taxa > 8 ORDER BY taxa DESC",
+  "hint": "WHERE taxa > 8 ORDER BY taxa DESC.",
+  "concept": "ORDER BY",
+  "from": "biel",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sb07",
+  "lvl": 1,
+  "title": "Lanches e combos",
+  "msg": "Fiz esse SQL pra listar lanches e combos (nome e preço) e veio vazio. Onde eu errei?",
+  "sol": "SELECT nome, preco FROM cardapio WHERE categoria IN ('Lanche', 'Combo')",
+  "hint": "\"categoria = 'Lanche' AND 'Combo'\" não compara o 'Combo' com nada. Para uma lista de valores use IN ('Lanche', 'Combo') (ou OR repetindo a coluna).",
+  "concept": "IN",
+  "kind": "fix",
+  "given": "SELECT nome, preco FROM cardapio WHERE categoria = 'Lanche' AND 'Combo'",
+  "from": "jessica",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "sb08",
+  "lvl": 1,
+  "title": "FAIXA DE PREÇO",
+  "msg": "QUAIS ITENS CUSTAM ENTRE 20 E 35 REAIS? NOME E PREÇO. AS PONTAS CONTAM!",
+  "sol": "SELECT nome, preco FROM cardapio WHERE preco BETWEEN 20 AND 35",
+  "hint": "BETWEEN 20 AND 35 inclui as pontas.",
+  "concept": "BETWEEN",
+  "from": "tonhao",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "sb09",
+  "lvl": 2,
+  "title": "Taxa média",
+  "msg": "Qual a taxa de entrega média em cada canal de delivery (sem o Balcão)? Canal e média com 2 casas.",
+  "sol": "SELECT canal, ROUND(AVG(taxa), 2) FROM pedidos WHERE canal <> 'Balcão' GROUP BY canal",
+  "hint": "WHERE canal <> 'Balcão', GROUP BY canal e AVG(taxa).",
+  "concept": "AVG",
+  "from": "jessica",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "sb10",
+  "lvl": 2,
+  "title": "QUEM É O FLASH",
+  "msg": "QUAL MOTOBOY ENTREGA MAIS RÁPIDO? NOME E TEMPO MÉDIO EM MINUTOS (1 CASA), DO MAIS RÁPIDO PRO MAIS LENTO.",
+  "sol": "SELECT motoboy, ROUND(AVG((julianday(entregue_em) - julianday(feito_em)) * 24 * 60), 1) AS minutos FROM pedidos WHERE entregue_em IS NOT NULL GROUP BY motoboy ORDER BY minutos",
+  "hint": "julianday(fim) - julianday(início) dá dias; × 24 × 60 vira minutos. AVG disso por motoboy.",
+  "concept": "julianday",
+  "from": "tonhao",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sb11",
+  "lvl": 2,
+  "title": "Bairro bom de entrega",
+  "msg": "Quais bairros fizeram 25 pedidos ou mais? Bairro e quantidade, do maior pro menor.",
+  "sol": "SELECT c.bairro, COUNT(*) AS n FROM pedidos p JOIN clientes c ON c.id = p.cliente_id GROUP BY c.bairro HAVING COUNT(*) >= 25 ORDER BY n DESC",
+  "hint": "O bairro está em clientes. JOIN, GROUP BY bairro e HAVING COUNT(*) >= 25.",
+  "concept": "HAVING",
+  "from": "biel",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sb12",
+  "lvl": 2,
+  "title": "Rei da chapa",
+  "msg": "Qual item mais saiu em unidades (soma de qtd)? Nome e unidades, só o primeiro. Quero saber o que deixar pré-montado.",
+  "sol": "SELECT c.nome, SUM(i.qtd) AS u FROM itens i JOIN cardapio c ON c.id = i.item_id GROUP BY c.id, c.nome ORDER BY u DESC LIMIT 1",
+  "hint": "JOIN cardapio, GROUP BY item, SUM(qtd), ORDER BY DESC e LIMIT 1.",
+  "concept": "JOIN",
+  "from": "sandra",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sb13",
+  "lvl": 2,
+  "title": "Pedido fantasma",
+  "msg": "O app bugou: tem pedido registrado sem nenhum item! Me passa o número e o canal desses pedidos.",
+  "sol": "SELECT p.id, p.canal FROM pedidos p WHERE NOT EXISTS (SELECT 1 FROM itens i WHERE i.pedido_id = p.id)",
+  "hint": "NOT EXISTS (SELECT 1 FROM itens i WHERE i.pedido_id = p.id) é verdade quando não tem item. (LEFT JOIN + IS NULL também serve.)",
+  "concept": "NOT EXISTS",
+  "from": "jessica",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "sb14",
+  "lvl": 2,
+  "title": "RÁPIDO OU ATRASADO",
+  "msg": "SEPARA AS ENTREGAS (SÓ AS QUE TÊM entregue_em) EM \"rápido\" (ATÉ 30 MIN), \"normal\" (MAIS DE 30 ATÉ 45) E \"atrasado\" (MAIS DE 45). ESCREVE EXATAMENTE ESSAS PALAVRAS. FAIXA E QUANTIDADE.",
+  "sol": "SELECT CASE WHEN (julianday(entregue_em) - julianday(feito_em)) * 1440 <= 30 THEN 'rápido' WHEN (julianday(entregue_em) - julianday(feito_em)) * 1440 <= 45 THEN 'normal' ELSE 'atrasado' END AS faixa, COUNT(*) FROM pedidos WHERE entregue_em IS NOT NULL GROUP BY faixa",
+  "hint": "CASE WHEN minutos <= 30 THEN 'rápido' WHEN minutos <= 45 THEN 'normal' ELSE 'atrasado' END; minutos = (julianday(entregue_em) - julianday(feito_em)) * 1440.",
+  "concept": "CASE",
+  "from": "tonhao",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "sb15",
+  "lvl": 2,
+  "title": "Semana do Natal",
+  "msg": "Quanto vendemos em itens (qtd × preço do cardápio, sem taxa) em cada dia de 2026-12-20 a 2026-12-26? Dia (AAAA-MM-DD) e total com 2 casas, em ordem de dia.",
+  "sol": "SELECT date(p.feito_em) AS dia, ROUND(SUM(i.qtd * c.preco), 2) FROM pedidos p JOIN itens i ON i.pedido_id = p.id JOIN cardapio c ON c.id = i.item_id WHERE date(p.feito_em) BETWEEN '2026-12-20' AND '2026-12-26' GROUP BY dia ORDER BY dia",
+  "hint": "date(feito_em) tira só o dia da data com hora. Depois JOIN itens e cardapio e SUM(i.qtd * c.preco).",
+  "concept": "datas",
+  "from": "jessica",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sb16",
+  "lvl": 2,
+  "title": "Quem levou mais",
+  "msg": "Quantos pedidos cada motoboy levou? Pedido de balcão não tem motoboy (está NULL): nesse caso aparece \"balcão\". Motoboy e quantidade.",
+  "sol": "SELECT COALESCE(motoboy, 'balcão') AS m, COUNT(*) FROM pedidos GROUP BY m",
+  "hint": "COALESCE(motoboy, 'balcão') troca o NULL; agrupe por essa expressão.",
+  "concept": "COALESCE",
+  "from": "biel",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "sb17",
+  "lvl": 2,
+  "title": "Hora do rush",
+  "msg": "Quantos pedidos entram em cada hora do dia? Hora (00 a 23, do jeito que o strftime devolve) e quantidade, em ordem de hora.",
+  "sol": "SELECT strftime('%H', feito_em) AS hora, COUNT(*) FROM pedidos GROUP BY hora ORDER BY hora",
+  "hint": "strftime('%H', feito_em) tira a hora; GROUP BY e ORDER BY por ela.",
+  "concept": "strftime",
+  "from": "jessica",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ }
+]

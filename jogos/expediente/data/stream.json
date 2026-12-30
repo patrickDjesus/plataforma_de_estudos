@@ -1,0 +1,383 @@
+[
+ {
+  "id": "sp01",
+  "lvl": 2,
+  "title": "Horas por gênero",
+  "msg": "Quantas horas foram assistidas de cada gênero em dezembro de 2026? Gênero e horas (minutos ÷ 60, 1 casa), do mais visto pro menos.",
+  "sol": "SELECT t.genero, ROUND(SUM(s.minutos_vistos) / 60.0, 1) AS horas FROM sessoes s JOIN episodios e ON e.id = s.episodio_id JOIN titulos t ON t.id = e.titulo_id WHERE s.inicio >= '2026-12-01' GROUP BY t.genero ORDER BY horas DESC",
+  "hint": "sessoes → episodios → titulos. SUM(minutos_vistos) / 60.0 (o .0 evita a divisão inteira).",
+  "concept": "JOIN",
+  "from": "amanda",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp02",
+  "lvl": 2,
+  "title": "Onde assistem",
+  "msg": "Em {pais}, quantas sessões vieram de cada dispositivo? Dispositivo e quantidade, do maior pro menor. Preciso dimensionar o servidor.",
+  "sol": "SELECT s.dispositivo, COUNT(*) AS n FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id WHERE u.pais = '{pais}' GROUP BY s.dispositivo ORDER BY n DESC",
+  "hint": "O país está em usuarios: JOIN e GROUP BY dispositivo.",
+  "concept": "GROUP BY",
+  "params": {
+   "pais": [
+    "Brasil",
+    "Portugal",
+    "Argentina",
+    "México"
+   ]
+  },
+  "from": "cris",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp03",
+  "lvl": 2,
+  "title": "Quem foi embora",
+  "msg": "Quantas pessoas cancelaram em dezembro de 2026, por plano? Plano e quantidade.",
+  "sol": "SELECT plano, COUNT(*) FROM usuarios WHERE cancelou_em BETWEEN '2026-12-01' AND '2026-12-31' GROUP BY plano",
+  "hint": "WHERE cancelou_em BETWEEN '2026-12-01' AND '2026-12-31' e GROUP BY plano.",
+  "concept": "GROUP BY",
+  "from": "olga",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "sp04",
+  "lvl": 2,
+  "title": "Lançamentos",
+  "msg": "Quais títulos foram lançados a partir de 2025? Nome, tipo e data de lançamento, do mais novo pro mais antigo.",
+  "sol": "SELECT nome, tipo, lancado_em FROM titulos WHERE lancado_em >= '2025-01-01' ORDER BY lancado_em DESC",
+  "hint": "WHERE lancado_em >= '2025-01-01' ORDER BY lancado_em DESC.",
+  "concept": "ORDER BY",
+  "from": "zebigode",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp05",
+  "lvl": 2,
+  "title": "Os queridinhos",
+  "msg": "Os 5 títulos com melhor média de estrelas, entre os que têm 15 avaliações ou mais: nome e média (2 casas), da maior pra menor; empate, por nome.",
+  "sol": "SELECT t.nome, ROUND(AVG(a.estrelas), 2) AS media FROM avaliacoes a JOIN titulos t ON t.id = a.titulo_id GROUP BY t.id, t.nome HAVING COUNT(*) >= 15 ORDER BY media DESC, t.nome LIMIT 5",
+  "hint": "GROUP BY título, HAVING COUNT(*) >= 15, ORDER BY a média DESC e o nome, LIMIT 5.",
+  "concept": "HAVING",
+  "from": "zebigode",
+  "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp06",
+  "lvl": 2,
+  "title": "Pagam e não assistem",
+  "msg": "Quantos usuários sem cancelamento (cancelou_em vazio) nunca tiveram nenhuma sessão? Só o número. Esses vão cancelar logo.",
+  "sol": "SELECT COUNT(*) FROM usuarios u LEFT JOIN sessoes s ON s.usuario_id = u.id WHERE u.cancelou_em IS NULL AND s.id IS NULL",
+  "hint": "LEFT JOIN sessoes e WHERE s.id IS NULL (quem não tem par). Junte com cancelou_em IS NULL.",
+  "concept": "LEFT JOIN",
+  "from": "lucas",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "sp07",
+  "lvl": 2,
+  "title": "Zero vira um",
+  "msg": "Quero cada usuário de Angola com quantas sessões teve (0 se nenhuma), mas quem não assistiu nada aparece com 1. Nome e sessões.",
+  "sol": "SELECT u.nome, COUNT(s.id) FROM usuarios u LEFT JOIN sessoes s ON s.usuario_id = u.id WHERE u.pais = 'Angola' GROUP BY u.id, u.nome",
+  "hint": "COUNT(*) conta a linha que o LEFT JOIN cria mesmo sem sessão. Conte a coluna da sessão: COUNT(s.id).",
+  "concept": "LEFT JOIN",
+  "kind": "fix",
+  "given": "SELECT u.nome, COUNT(*) FROM usuarios u LEFT JOIN sessoes s ON s.usuario_id = u.id WHERE u.pais = 'Angola' GROUP BY u.id, u.nome",
+  "from": "tati",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "sp08",
+  "lvl": 2,
+  "title": "Situação de Portugal",
+  "msg": "Usuários de Portugal do plano {plano}: nome e a data de cancelamento; quem não cancelou aparece como \"ativo\".",
+  "sol": "SELECT nome, COALESCE(cancelou_em, 'ativo') FROM usuarios WHERE pais = 'Portugal' AND plano = '{plano}'",
+  "hint": "COALESCE(cancelou_em, 'ativo').",
+  "concept": "COALESCE",
+  "params": {
+   "plano": [
+    "Básico",
+    "Padrão",
+    "Premium"
+   ]
+  },
+  "from": "olga",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "sp09",
+  "lvl": 2,
+  "title": "Corujas",
+  "msg": "Quantas sessões começam de madrugada (hora de 00 a 04) em cada país? País e quantidade, do maior pro menor.",
+  "sol": "SELECT u.pais, COUNT(*) AS n FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id WHERE strftime('%H', s.inicio) < '05' GROUP BY u.pais ORDER BY n DESC",
+  "hint": "strftime('%H', inicio) < '05' (texto com 2 dígitos compara certo).",
+  "concept": "strftime",
+  "from": "cris",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp10",
+  "lvl": 3,
+  "title": "Maratonistas",
+  "msg": "Quem assistiu uma temporada INTEIRA de série no mesmo dia (todos os episódios dela, pelo dia do início)? Nome do usuário, nome da série, temporada e o dia, por usuário e dia.",
+  "sol": "WITH v AS (SELECT s.usuario_id, e.titulo_id, e.temporada, date(s.inicio) AS dia, COUNT(DISTINCT e.id) AS n FROM sessoes s JOIN episodios e ON e.id = s.episodio_id GROUP BY s.usuario_id, e.titulo_id, e.temporada, dia), tot AS (SELECT titulo_id, temporada, COUNT(*) AS n FROM episodios GROUP BY titulo_id, temporada) SELECT u.nome, t.nome, v.temporada, v.dia FROM v JOIN tot ON tot.titulo_id = v.titulo_id AND tot.temporada = v.temporada AND tot.n = v.n JOIN titulos t ON t.id = v.titulo_id JOIN usuarios u ON u.id = v.usuario_id WHERE t.tipo = 'série' ORDER BY u.nome, v.dia",
+  "hint": "Conte episódios distintos por usuário, série, temporada e dia; compare com o total de episódios da temporada (outra CTE).",
+  "concept": "CTE",
+  "from": "amanda",
+  "ordered": true,
+  "order_keys": [
+   0,
+   3
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp11",
+  "lvl": 3,
+  "title": "Churn por plano",
+  "msg": "Qual % dos assinantes de cada plano já cancelou? Plano e % (1 casa), da maior pra menor.",
+  "sol": "SELECT plano, ROUND(100.0 * COUNT(cancelou_em) / COUNT(*), 1) AS pct FROM usuarios GROUP BY plano ORDER BY pct DESC",
+  "hint": "COUNT(cancelou_em) conta só quem cancelou; divida por COUNT(*) com 100.0.",
+  "concept": "COUNT",
+  "from": "lucas",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp12",
+  "lvl": 3,
+  "title": "Ranking de gêneros",
+  "msg": "Ranking dos gêneros pelos minutos vistos em dezembro: gênero, minutos e posição com RANK, do 1º ao último.",
+  "sol": "SELECT t.genero, SUM(s.minutos_vistos) AS m, RANK() OVER (ORDER BY SUM(s.minutos_vistos) DESC) AS pos FROM sessoes s JOIN episodios e ON e.id = s.episodio_id JOIN titulos t ON t.id = e.titulo_id WHERE s.inicio >= '2026-12-01' GROUP BY t.genero ORDER BY pos",
+  "hint": "GROUP BY genero e RANK() OVER (ORDER BY SUM(minutos_vistos) DESC).",
+  "concept": "RANK",
+  "from": "amanda",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp13",
+  "lvl": 3,
+  "title": "Os viciados",
+  "msg": "Quais usuários assistiram mais que o triplo da média de minutos por usuário (média entre quem assistiu algo)? Nome e minutos, do maior pro menor.",
+  "sol": "WITH m AS (SELECT usuario_id, SUM(minutos_vistos) AS total FROM sessoes GROUP BY usuario_id) SELECT u.nome, m.total FROM m JOIN usuarios u ON u.id = m.usuario_id WHERE m.total > 3 * (SELECT AVG(total) FROM m) ORDER BY m.total DESC",
+  "hint": "CTE com os minutos por usuário; compare com 3 * (SELECT AVG(total) FROM cte).",
+  "concept": "CTE",
+  "from": "tati",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp14",
+  "lvl": 3,
+  "title": "Quanto tempo ficam",
+  "msg": "Para quem já cancelou: quantos dias, em média, entre assinar e cancelar, por plano? Plano e média (1 casa), da menor pra maior.",
+  "sol": "SELECT plano, ROUND(AVG(julianday(cancelou_em) - julianday(assinou_em)), 1) AS dias FROM usuarios WHERE cancelou_em IS NOT NULL GROUP BY plano ORDER BY dias",
+  "hint": "julianday(cancelou_em) - julianday(assinou_em) e AVG por plano.",
+  "concept": "julianday",
+  "from": "olga",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp15",
+  "lvl": 3,
+  "title": "Média puxada",
+  "msg": "Fiz a média de estrelas e o número de avaliações por gênero, só de séries, e veio contagem enorme e média estranha. Conserta? Gênero, média (2 casas) e avaliações.",
+  "sol": "SELECT t.genero, ROUND(AVG(a.estrelas), 2), COUNT(*) FROM avaliacoes a JOIN titulos t ON t.id = a.titulo_id WHERE t.tipo = 'série' GROUP BY t.genero",
+  "hint": "O JOIN com episodios repete cada avaliação uma vez por episódio da série. Para filtrar só séries basta titulos.tipo.",
+  "concept": "JOIN",
+  "kind": "fix",
+  "given": "SELECT t.genero, ROUND(AVG(a.estrelas), 2), COUNT(*) FROM avaliacoes a JOIN titulos t ON t.id = a.titulo_id JOIN episodios e ON e.titulo_id = t.id WHERE t.tipo = 'série' GROUP BY t.genero",
+  "from": "tati",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "sp16",
+  "lvl": 4,
+  "title": "Top 3 por país",
+  "msg": "Os 3 títulos mais vistos (minutos) em cada país do usuário: país, título e minutos, por país e do mais visto pro menos; empate nos minutos, pelo id do título.",
+  "sol": "WITH m AS (SELECT u.pais, t.id, t.nome, SUM(s.minutos_vistos) AS minutos FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id JOIN episodios e ON e.id = s.episodio_id JOIN titulos t ON t.id = e.titulo_id GROUP BY u.pais, t.id, t.nome), x AS (SELECT pais, nome, minutos, ROW_NUMBER() OVER (PARTITION BY pais ORDER BY minutos DESC, id) AS rn FROM m) SELECT pais, nome, minutos FROM x WHERE rn <= 3 ORDER BY pais, minutos DESC",
+  "hint": "Some por país e título numa CTE; ROW_NUMBER() OVER (PARTITION BY pais ORDER BY minutos DESC, id) e fique com rn <= 3.",
+  "concept": "ROW_NUMBER",
+  "from": "amanda",
+  "ordered": true,
+  "order_keys": [
+   0,
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp17",
+  "lvl": 4,
+  "title": "Fisgou no piloto?",
+  "msg": "Retenção do piloto: de quem viu o episódio 1 da temporada 1 de cada série, qual % viu o episódio 2 da temporada 1? Série, quantos viram o ep. 1 e a % (1 casa), da maior % pra menor.",
+  "sol": "WITH e1 AS (SELECT DISTINCT s.usuario_id, e.titulo_id FROM sessoes s JOIN episodios e ON e.id = s.episodio_id WHERE e.temporada = 1 AND e.numero = 1), e2 AS (SELECT DISTINCT s.usuario_id, e.titulo_id FROM sessoes s JOIN episodios e ON e.id = s.episodio_id WHERE e.temporada = 1 AND e.numero = 2) SELECT t.nome, COUNT(*), ROUND(100.0 * COUNT(e2.usuario_id) / COUNT(*), 1) AS pct FROM e1 LEFT JOIN e2 ON e2.usuario_id = e1.usuario_id AND e2.titulo_id = e1.titulo_id JOIN titulos t ON t.id = e1.titulo_id WHERE t.tipo = 'série' GROUP BY t.id, t.nome ORDER BY pct DESC",
+  "hint": "Uma CTE com quem viu o ep. 1 e outra com quem viu o ep. 2 (DISTINCT usuário e título); LEFT JOIN entre elas e COUNT(e2.usuario_id) / COUNT(*).",
+  "concept": "LEFT JOIN",
+  "from": "lucas",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp18",
+  "lvl": 4,
+  "title": "Base acumulada",
+  "msg": "Assinaturas novas por mês (mês de assinou_em, AAAA-MM) e o total acumulado desde o começo, em ordem de mês.",
+  "sol": "WITH m AS (SELECT strftime('%Y-%m', assinou_em) AS mes, COUNT(*) AS n FROM usuarios GROUP BY mes) SELECT mes, n, SUM(n) OVER (ORDER BY mes) FROM m ORDER BY mes",
+  "hint": "Conte por mês numa CTE; o acumulado é SUM(n) OVER (ORDER BY mes).",
+  "concept": "janela",
+  "from": "olga",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp19",
+  "lvl": 4,
+  "title": "Sobe e desce",
+  "msg": "Minutos vistos por dia de 2026-12-01 a 2026-12-29 e a diferença para o dia anterior (no primeiro dia fica vazio). Dia, minutos e diferença, em ordem de dia.",
+  "sol": "WITH d AS (SELECT date(inicio) AS dia, SUM(minutos_vistos) AS m FROM sessoes WHERE inicio >= '2026-12-01' AND inicio < '2026-12-30' GROUP BY dia) SELECT dia, m, m - LAG(m) OVER (ORDER BY dia) FROM d ORDER BY dia",
+  "hint": "LAG(m) OVER (ORDER BY dia) traz o dia anterior.",
+  "concept": "LAG",
+  "from": "cris",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp20",
+  "lvl": 4,
+  "title": "Pódio por gênero",
+  "msg": "Os 2 títulos com melhor média de estrelas em cada gênero; se empatar, entram todos os empatados (DENSE_RANK). Gênero, título e média (2 casas), por gênero e da maior média pra menor; empate, por título.",
+  "sol": "WITH m AS (SELECT t.genero, t.nome, AVG(a.estrelas) AS media FROM avaliacoes a JOIN titulos t ON t.id = a.titulo_id GROUP BY t.id, t.genero, t.nome), x AS (SELECT genero, nome, media, DENSE_RANK() OVER (PARTITION BY genero ORDER BY media DESC) AS pos FROM m) SELECT genero, nome, ROUND(media, 2) AS media FROM x WHERE pos <= 2 ORDER BY genero, media DESC, nome",
+  "hint": "DENSE_RANK() OVER (PARTITION BY genero ORDER BY media DESC) <= 2 deixa os empatados juntos (ROW_NUMBER cortaria um).",
+  "concept": "DENSE_RANK",
+  "from": "zebigode",
+  "ordered": true,
+  "order_keys": [
+   0,
+   2,
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp21",
+  "lvl": 5,
+  "title": "Maratona sem pausa",
+  "msg": "Maratona = sessões seguidas do mesmo usuário em que cada uma começa menos de 15 minutos depois do fim da anterior (fim = início + minutos_vistos). Os 5 usuários com a maior maratona: nome e número de sessões dela, do maior pro menor; empate, por nome.",
+  "sol": "WITH s AS (SELECT usuario_id, inicio, datetime(inicio, '+' || minutos_vistos || ' minutes') AS fim FROM sessoes), l AS (SELECT usuario_id, inicio, CASE WHEN (julianday(inicio) - julianday(LAG(fim) OVER (PARTITION BY usuario_id ORDER BY inicio))) * 1440 < 15 THEN 0 ELSE 1 END AS novo FROM s), g AS (SELECT usuario_id, SUM(novo) OVER (PARTITION BY usuario_id ORDER BY inicio ROWS UNBOUNDED PRECEDING) AS grp FROM l), m AS (SELECT usuario_id, grp, COUNT(*) AS n FROM g GROUP BY usuario_id, grp) SELECT u.nome, MAX(m.n) AS maior FROM m JOIN usuarios u ON u.id = m.usuario_id GROUP BY u.id, u.nome ORDER BY maior DESC, u.nome LIMIT 5",
+  "hint": "LAG(fim) marca onde começa uma maratona nova (pausa >= 15 min vira 1); a soma acumulada desses 1 (SUM OVER) dá o número da maratona. Conte cada uma e pegue o MAX por usuário.",
+  "concept": "gaps and islands",
+  "from": "tati",
+  "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp22",
+  "lvl": 5,
+  "title": "Play em dobro",
+  "msg": "Bug do app: registrou a mesma sessão duas vezes (mesmo usuário e mesmo episódio, começando menos de 60 segundos depois da anterior igual). Sem as cópias, quantos minutos foram vistos por dispositivo? Dispositivo e minutos, do maior pro menor. Sem DELETE.",
+  "sol": "WITH x AS (SELECT dispositivo, minutos_vistos, inicio, LAG(inicio) OVER (PARTITION BY usuario_id, episodio_id ORDER BY inicio, id) AS ant FROM sessoes) SELECT dispositivo, SUM(minutos_vistos) AS m FROM x WHERE ant IS NULL OR (julianday(inicio) - julianday(ant)) * 86400 >= 60 GROUP BY dispositivo ORDER BY m DESC",
+  "hint": "LAG(inicio) OVER (PARTITION BY usuario_id, episodio_id ORDER BY inicio) acha a anterior igual; é cópia se a diferença em segundos ((julianday(a) - julianday(b)) * 86400) for menor que 60.",
+  "concept": "deduplicação",
+  "from": "cris",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp23",
+  "lvl": 5,
+  "title": "Coorte",
+  "msg": "Coorte de quem assinou de 2026-01 a 2026-09: mês de assinatura (AAAA-MM), assinantes e a % que continuava assinando 1, 2 e 3 meses depois (cancelou_em vazio ou depois de assinou_em + N meses), 1 casa cada. Em ordem de mês.",
+  "sol": "SELECT strftime('%Y-%m', assinou_em) AS mes, COUNT(*), ROUND(100.0 * SUM(CASE WHEN cancelou_em IS NULL OR cancelou_em > date(assinou_em, '+1 month') THEN 1 ELSE 0 END) / COUNT(*), 1), ROUND(100.0 * SUM(CASE WHEN cancelou_em IS NULL OR cancelou_em > date(assinou_em, '+2 months') THEN 1 ELSE 0 END) / COUNT(*), 1), ROUND(100.0 * SUM(CASE WHEN cancelou_em IS NULL OR cancelou_em > date(assinou_em, '+3 months') THEN 1 ELSE 0 END) / COUNT(*), 1) FROM usuarios WHERE assinou_em BETWEEN '2026-01-01' AND '2026-09-30' GROUP BY mes ORDER BY mes",
+  "hint": "date(assinou_em, '+1 month') soma 1 mês. Uma coluna por mês com 100.0 * SUM(CASE ...) / COUNT(*).",
+  "concept": "coorte",
+  "from": "olga",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "sp24",
+  "lvl": 5,
+  "title": "Dia a dia de um título",
+  "msg": "Minutos vistos de \"{titulo}\" em cada dia de 2026-12-15 a 2026-12-29, com 0 nos dias em que ninguém viu. Dia e minutos, em ordem de dia.",
+  "sol": "WITH RECURSIVE dias(d) AS (SELECT '2026-12-15' UNION ALL SELECT date(d, '+1 day') FROM dias WHERE d < '2026-12-29') SELECT dias.d, COALESCE(SUM(x.minutos_vistos), 0) FROM dias LEFT JOIN (SELECT s.inicio, s.minutos_vistos FROM sessoes s JOIN episodios e ON e.id = s.episodio_id JOIN titulos t ON t.id = e.titulo_id WHERE t.nome = '{titulo}') x ON date(x.inicio) = dias.d GROUP BY dias.d ORDER BY dias.d",
+  "hint": "Calendário com WITH RECURSIVE (date(d, '+1 day')) e LEFT JOIN com as sessões do título; COALESCE(SUM(...), 0) nos dias vazios.",
+  "concept": "CTE recursiva",
+  "params": {
+   "titulo": [
+    "Os Esquecidos",
+    "Raízes",
+    "Amor em Tóquio",
+    "Zona Morta"
+   ]
+  },
+  "from": "zebigode",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ }
+]

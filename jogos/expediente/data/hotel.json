@@ -1,0 +1,394 @@
+[
+ {
+  "id": "ma01",
+  "lvl": 2,
+  "title": "Réveillon",
+  "msg": "Quantas reservas (não canceladas) estarão hospedadas na virada do ano, a noite de 2026-12-31, em cada hotel? Ou seja, checkin até 2026-12-31 e checkout depois disso. Hotel e quantidade, do mais cheio pro menos.",
+  "sol": "SELECT h.nome, COUNT(*) AS n FROM reservas r JOIN quartos q ON q.id = r.quarto_id JOIN hoteis h ON h.id = q.hotel_id WHERE r.status <> 'cancelada' AND r.checkin <= '2026-12-31' AND r.checkout > '2026-12-31' GROUP BY h.id, h.nome ORDER BY n DESC",
+  "hint": "reservas → quartos → hoteis. A noite do dia D está ocupada se checkin <= D e checkout > D.",
+  "concept": "JOIN",
+  "from": "iolanda",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma02",
+  "lvl": 2,
+  "title": "Nota dos hotéis",
+  "msg": "Nota média de cada hotel que tem 20 avaliações ou mais: hotel e média (2 casas), da melhor pra pior.",
+  "sol": "SELECT h.nome, ROUND(AVG(a.nota), 2) AS media FROM avaliacoes a JOIN reservas r ON r.id = a.reserva_id JOIN quartos q ON q.id = r.quarto_id JOIN hoteis h ON h.id = q.hotel_id GROUP BY h.id, h.nome HAVING COUNT(*) >= 20 ORDER BY media DESC",
+  "hint": "avaliacoes → reservas → quartos → hoteis; GROUP BY hotel e HAVING COUNT(*) >= 20.",
+  "concept": "HAVING",
+  "from": "iolanda",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma03",
+  "lvl": 2,
+  "title": "Gringos",
+  "msg": "Quantos hóspedes estrangeiros (país diferente de Brasil) temos no cadastro, por país? País e quantidade, do maior pro menor.",
+  "sol": "SELECT pais, COUNT(*) AS n FROM hospedes WHERE pais <> 'Brasil' GROUP BY pais ORDER BY n DESC",
+  "hint": "WHERE pais <> 'Brasil', GROUP BY pais.",
+  "concept": "GROUP BY",
+  "from": "mateus",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma04",
+  "lvl": 2,
+  "title": "Canal que cancela",
+  "msg": "Quantas reservas canceladas vieram de cada canal? Canal e quantidade, do maior pro menor.",
+  "sol": "SELECT canal, COUNT(*) AS n FROM reservas WHERE status = 'cancelada' GROUP BY canal ORDER BY n DESC",
+  "hint": "WHERE status = 'cancelada' e GROUP BY canal.",
+  "concept": "GROUP BY",
+  "from": "mateus",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma05",
+  "lvl": 2,
+  "title": "Suítes de luxo",
+  "msg": "Quais quartos do tipo \"suíte\" têm diária acima de {v} reais? Nome do hotel, número do quarto e diária, da diária maior pra menor.",
+  "sol": "SELECT h.nome, q.numero, q.diaria FROM quartos q JOIN hoteis h ON h.id = q.hotel_id WHERE q.tipo = 'suíte' AND q.diaria > {v} ORDER BY q.diaria DESC",
+  "hint": "JOIN hoteis para o nome; WHERE tipo = 'suíte' AND diaria > valor.",
+  "concept": "JOIN",
+  "params": {
+   "v": [
+    1200,
+    1500,
+    1800
+   ]
+  },
+  "from": "gabi",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma06",
+  "lvl": 2,
+  "title": "Estadia média",
+  "msg": "Quantas noites dura uma reserva (não cancelada), em média, em cada hotel? Hotel e média (1 casa), da maior pra menor.",
+  "sol": "SELECT h.nome, ROUND(AVG(julianday(r.checkout) - julianday(r.checkin)), 1) AS noites FROM reservas r JOIN quartos q ON q.id = r.quarto_id JOIN hoteis h ON h.id = q.hotel_id WHERE r.status <> 'cancelada' GROUP BY h.id, h.nome ORDER BY noites DESC",
+  "hint": "Noites = julianday(checkout) - julianday(checkin). AVG por hotel.",
+  "concept": "julianday",
+  "from": "mateus",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma07",
+  "lvl": 2,
+  "title": "Consumo do dia",
+  "msg": "Reservas com checkin em {dia}: id da reserva e quanto o hóspede consumiu no total (2 casas; 0 se não consumiu nada). Tô vendo se o frigobar paga o meu salário.",
+  "sol": "SELECT r.id, ROUND(COALESCE(SUM(c.valor), 0), 2) FROM reservas r LEFT JOIN consumo c ON c.reserva_id = r.id WHERE r.checkin = '{dia}' GROUP BY r.id",
+  "hint": "LEFT JOIN consumo mantém quem não consumiu; COALESCE(SUM(c.valor), 0) troca o NULL por 0.",
+  "concept": "LEFT JOIN",
+  "params": {
+   "dia": [
+    "2026-12-20",
+    "2026-12-26",
+    "2026-12-28",
+    "2026-11-15"
+   ]
+  },
+  "from": "pierre",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ma08",
+  "lvl": 2,
+  "title": "Média de inteiro",
+  "msg": "A estagiária fez a nota média por hotel e veio tudo 3 ou 4, sem decimal. Conserta? Hotel e média com 2 casas.",
+  "sol": "SELECT h.nome, ROUND(AVG(a.nota), 2) FROM avaliacoes a JOIN reservas r ON r.id = a.reserva_id JOIN quartos q ON q.id = r.quarto_id JOIN hoteis h ON h.id = q.hotel_id GROUP BY h.id, h.nome",
+  "hint": "nota é inteiro, e SUM inteiro / COUNT inteiro dá inteiro. Use AVG(nota) (ou SUM(nota) * 1.0 / COUNT(*)).",
+  "concept": "tipos",
+  "kind": "fix",
+  "given": "SELECT h.nome, ROUND(SUM(a.nota) / COUNT(*), 2) FROM avaliacoes a JOIN reservas r ON r.id = a.reserva_id JOIN quartos q ON q.id = r.quarto_id JOIN hoteis h ON h.id = q.hotel_id GROUP BY h.id, h.nome",
+  "from": "nina",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "ma09",
+  "lvl": 2,
+  "title": "Quem chega hoje",
+  "msg": "Quem fez checkin hoje (2026-12-30)? Hotel, número do quarto e nome do hóspede, por hotel e quarto. Não conta cancelada.",
+  "sol": "SELECT h.nome, q.numero, p.nome FROM reservas r JOIN quartos q ON q.id = r.quarto_id JOIN hoteis h ON h.id = q.hotel_id JOIN hospedes p ON p.id = r.hospede_id WHERE r.checkin = '2026-12-30' AND r.status <> 'cancelada' ORDER BY h.nome, q.numero",
+  "hint": "Quatro tabelas: reservas, quartos, hoteis e hospedes. Cada JOIN pela sua chave.",
+  "concept": "JOIN",
+  "from": "gabi",
+  "ordered": true,
+  "order_keys": [
+   0,
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma10",
+  "lvl": 3,
+  "title": "Diária média realizada",
+  "msg": "ADR de dezembro: para reservas não canceladas com checkin em dezembro de 2026, receita ÷ noites vendidas, por hotel. Hotel e ADR (2 casas), do maior pro menor.",
+  "sol": "SELECT h.nome, ROUND(SUM(r.valor) / SUM(julianday(r.checkout) - julianday(r.checkin)), 2) AS adr FROM reservas r JOIN quartos q ON q.id = r.quarto_id JOIN hoteis h ON h.id = q.hotel_id WHERE r.status <> 'cancelada' AND r.checkin BETWEEN '2026-12-01' AND '2026-12-31' GROUP BY h.id, h.nome ORDER BY adr DESC",
+  "hint": "SUM(valor) / SUM(noites) por hotel (não é a média das diárias!).",
+  "concept": "GROUP BY",
+  "from": "mateus",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma11",
+  "lvl": 3,
+  "title": "Overbooking",
+  "msg": "Achei duas famílias no mesmo quarto! Quero os pares de reservas (não canceladas) do mesmo quarto com datas que se cruzam: id da primeira, id da segunda (a primeira tem id menor) e id do quarto.",
+  "sol": "SELECT a.id, b.id, a.quarto_id FROM reservas a JOIN reservas b ON b.quarto_id = a.quarto_id AND b.id > a.id WHERE a.status <> 'cancelada' AND b.status <> 'cancelada' AND a.checkin < b.checkout AND b.checkin < a.checkout",
+  "hint": "Self join em reservas pelo quarto, com b.id > a.id. Duas estadias se cruzam quando a.checkin < b.checkout AND b.checkin < a.checkout.",
+  "concept": "self join",
+  "from": "gabi",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ma12",
+  "lvl": 3,
+  "title": "Ranking de dezembro",
+  "msg": "Ranking dos hotéis pela receita das reservas não canceladas com checkin em dezembro: hotel, receita (2 casas) e posição com RANK.",
+  "sol": "SELECT h.nome, ROUND(SUM(r.valor), 2) AS rec, RANK() OVER (ORDER BY SUM(r.valor) DESC) AS pos FROM reservas r JOIN quartos q ON q.id = r.quarto_id JOIN hoteis h ON h.id = q.hotel_id WHERE r.status <> 'cancelada' AND r.checkin BETWEEN '2026-12-01' AND '2026-12-31' GROUP BY h.id, h.nome ORDER BY pos",
+  "hint": "RANK() OVER (ORDER BY SUM(r.valor) DESC) depois do GROUP BY.",
+  "concept": "RANK",
+  "from": "iolanda",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma13",
+  "lvl": 3,
+  "title": "Gastador",
+  "msg": "Quais reservas consumiram mais que o triplo da média de consumo por reserva (só entre as que consumiram algo)? Id da reserva e total consumido (2 casas), do maior pro menor.",
+  "sol": "WITH c AS (SELECT reserva_id, SUM(valor) AS total FROM consumo GROUP BY reserva_id) SELECT reserva_id, ROUND(total, 2) AS t FROM c WHERE total > 3 * (SELECT AVG(total) FROM c) ORDER BY t DESC",
+  "hint": "CTE com o total por reserva; compare com 3 * (SELECT AVG(total) FROM cte).",
+  "concept": "CTE",
+  "from": "pierre",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma14",
+  "lvl": 3,
+  "title": "Peso de cada canal",
+  "msg": "Da receita de reservas não canceladas de 2026 (checkin em 2026), quanto % veio de cada canal? Canal, receita (2 casas) e % do total (1 casa), do maior pro menor.",
+  "sol": "SELECT canal, ROUND(SUM(valor), 2) AS rec, ROUND(100.0 * SUM(valor) / SUM(SUM(valor)) OVER (), 1) FROM reservas WHERE status <> 'cancelada' AND checkin < '2027-01-01' GROUP BY canal ORDER BY rec DESC",
+  "hint": "O total geral pode vir de SUM(SUM(valor)) OVER () (ou de uma subconsulta).",
+  "concept": "janela",
+  "from": "mateus",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma15",
+  "lvl": 3,
+  "title": "Sem reclamação",
+  "msg": "Quais hotéis nunca receberam avaliação com nota 1 ou 2? Só o nome do hotel.",
+  "sol": "SELECT h.nome FROM hoteis h WHERE NOT EXISTS (SELECT 1 FROM avaliacoes a JOIN reservas r ON r.id = a.reserva_id JOIN quartos q ON q.id = r.quarto_id WHERE q.hotel_id = h.id AND a.nota <= 2)",
+  "hint": "NOT EXISTS com a subconsulta ligando q.hotel_id = h.id e a.nota <= 2.",
+  "concept": "NOT EXISTS",
+  "from": "iolanda",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ma16",
+  "lvl": 4,
+  "title": "RevPAR de dezembro",
+  "msg": "RevPAR de dezembro por hotel: receita das reservas não canceladas com checkin em dezembro ÷ (número de quartos do hotel × 31 noites). Hotel e RevPAR (2 casas), do maior pro menor.",
+  "sol": "WITH rec AS (SELECT q.hotel_id, SUM(r.valor) AS v FROM reservas r JOIN quartos q ON q.id = r.quarto_id WHERE r.status <> 'cancelada' AND r.checkin BETWEEN '2026-12-01' AND '2026-12-31' GROUP BY q.hotel_id), qt AS (SELECT hotel_id, COUNT(*) AS n FROM quartos GROUP BY hotel_id) SELECT h.nome, ROUND(rec.v / (qt.n * 31), 2) AS revpar FROM rec JOIN qt ON qt.hotel_id = rec.hotel_id JOIN hoteis h ON h.id = rec.hotel_id ORDER BY revpar DESC",
+  "hint": "Duas CTEs (receita por hotel e quartos por hotel) e uma divisão. Somar quartos no mesmo GROUP BY da receita contaria errado.",
+  "concept": "CTE",
+  "from": "mateus",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma17",
+  "lvl": 4,
+  "title": "Hóspede de casa",
+  "msg": "Clube Maré Alta: quem já fez 10 reservas ou mais (não canceladas) ganha um presente. Nome do hóspede e o checkin da 10ª reserva dele, por nome.",
+  "sol": "WITH x AS (SELECT p.nome, r.checkin, ROW_NUMBER() OVER (PARTITION BY r.hospede_id ORDER BY r.checkin, r.id) AS n FROM reservas r JOIN hospedes p ON p.id = r.hospede_id WHERE r.status <> 'cancelada') SELECT nome, checkin FROM x WHERE n = 10 ORDER BY nome",
+  "hint": "ROW_NUMBER() OVER (PARTITION BY hospede_id ORDER BY checkin) numera as reservas de cada um; fique com a de número 10.",
+  "concept": "ROW_NUMBER",
+  "from": "iolanda",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma18",
+  "lvl": 4,
+  "title": "O que mais sai",
+  "msg": "Em cada hotel, qual item de consumo mais aparece (número de lançamentos)? Hotel, item e quantidade; empate, o item que vem antes no alfabeto. Por hotel.",
+  "sol": "WITH c AS (SELECT h.nome, c.item, COUNT(*) AS n FROM consumo c JOIN reservas r ON r.id = c.reserva_id JOIN quartos q ON q.id = r.quarto_id JOIN hoteis h ON h.id = q.hotel_id GROUP BY h.id, h.nome, c.item), x AS (SELECT nome, item, n, ROW_NUMBER() OVER (PARTITION BY nome ORDER BY n DESC, item) AS rn FROM c) SELECT nome, item, n FROM x WHERE rn = 1 ORDER BY nome",
+  "hint": "Conte por hotel e item; ROW_NUMBER() OVER (PARTITION BY hotel ORDER BY n DESC, item) e fique com o 1º.",
+  "concept": "ROW_NUMBER",
+  "from": "pierre",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma19",
+  "lvl": 4,
+  "title": "Volta quando?",
+  "msg": "Para o hóspede {nome}: cada reserva não cancelada (checkin e checkout) e quantos dias se passaram desde o checkout da reserva anterior dele (vazio na primeira), em ordem de checkin.",
+  "sol": "SELECT r.checkin, r.checkout, julianday(r.checkin) - julianday(LAG(r.checkout) OVER (ORDER BY r.checkin)) FROM reservas r JOIN hospedes p ON p.id = r.hospede_id WHERE p.nome = '{nome}' AND r.status <> 'cancelada' ORDER BY r.checkin",
+  "hint": "LAG(checkout) OVER (ORDER BY checkin) traz o checkout anterior; a diferença com julianday dá os dias.",
+  "concept": "LAG",
+  "params": {
+   "nome": [
+    "Gabriel Nunes",
+    "Gabriela Lima",
+    "Natália Pereira",
+    "Isabela Pereira",
+    "Thiago Nunes"
+   ]
+  },
+  "from": "nina",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma20",
+  "lvl": 4,
+  "title": "Quarto parado",
+  "msg": "O quarto de id {q}: para cada reserva não cancelada com checkin em dezembro, o checkout, o checkin da próxima reserva do quarto e quantos dias ele ficou vazio entre as duas. Em ordem de checkin.",
+  "sol": "WITH x AS (SELECT checkin, checkout, LEAD(checkin) OVER (ORDER BY checkin) AS prox FROM reservas WHERE quarto_id = {q} AND status <> 'cancelada') SELECT checkout, prox, julianday(prox) - julianday(checkout) FROM x WHERE checkin BETWEEN '2026-12-01' AND '2026-12-31' ORDER BY checkin",
+  "hint": "LEAD(checkin) OVER (ORDER BY checkin) olha a próxima reserva. Calcule o LEAD antes de filtrar dezembro (numa CTE), senão a última de dezembro perde a próxima.",
+  "concept": "LEAD",
+  "params": {
+   "q": [
+    5,
+    40,
+    77,
+    120
+   ]
+  },
+  "from": "gabi",
+  "ordered": true,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "ma21",
+  "lvl": 5,
+  "title": "Janeiro dia a dia",
+  "msg": "Ocupação do hotel de id {h} em cada noite de janeiro de 2027: dia (de 2027-01-01 a 2027-01-31) e quantos quartos ocupados (reservas não canceladas). Noite sem ninguém aparece com 0. Em ordem de dia.",
+  "sol": "WITH RECURSIVE dias(d) AS (SELECT '2027-01-01' UNION ALL SELECT date(d, '+1 day') FROM dias WHERE d < '2027-01-31') SELECT dias.d, COUNT(x.id) FROM dias LEFT JOIN (SELECT r.id, r.checkin, r.checkout FROM reservas r JOIN quartos q ON q.id = r.quarto_id WHERE q.hotel_id = {h} AND r.status <> 'cancelada') x ON x.checkin <= dias.d AND x.checkout > dias.d GROUP BY dias.d ORDER BY dias.d",
+  "hint": "Gere o calendário com WITH RECURSIVE dias(d) (date(d, '+1 day')) e faça LEFT JOIN com as reservas do hotel; COUNT(x.id) dá 0 nas noites vazias.",
+  "concept": "CTE recursiva",
+  "params": {
+   "h": [
+    1,
+    4,
+    9,
+    12
+   ]
+  },
+  "from": "iolanda",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma22",
+  "lvl": 5,
+  "title": "Tendência de chegadas",
+  "msg": "Check-ins por dia na rede inteira em dezembro (reservas não canceladas, até 2026-12-30) e a média móvel de 7 dias (o dia e os 6 anteriores, 1 casa). Só a partir do 7º dia. Dia, check-ins e média, em ordem de dia.",
+  "sol": "WITH d AS (SELECT checkin AS dia, COUNT(*) AS n FROM reservas WHERE status <> 'cancelada' AND checkin BETWEEN '2026-12-01' AND '2026-12-30' GROUP BY checkin), m AS (SELECT dia, n, AVG(n) OVER (ORDER BY dia ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS mm, COUNT(*) OVER (ORDER BY dia ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS k FROM d) SELECT dia, n, ROUND(mm, 1) FROM m WHERE k = 7 ORDER BY dia",
+  "hint": "AVG(n) OVER (ORDER BY dia ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) + um COUNT(*) na mesma janela para saber quando ela tem 7 dias.",
+  "concept": "média móvel",
+  "from": "mateus",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma23",
+  "lvl": 5,
+  "title": "Mediana sem função",
+  "msg": "O SQLite não tem MEDIAN. Quero a mediana da diária dos quartos de cada cidade (com número par de quartos, a média dos 2 do meio), 2 casas. Cidade e mediana, em ordem de cidade.",
+  "sol": "WITH x AS (SELECT h.cidade, q.diaria, ROW_NUMBER() OVER (PARTITION BY h.cidade ORDER BY q.diaria) AS rn, COUNT(*) OVER (PARTITION BY h.cidade) AS n FROM quartos q JOIN hoteis h ON h.id = q.hotel_id) SELECT cidade, ROUND(AVG(diaria), 2) FROM x WHERE rn IN ((n + 1) / 2, (n + 2) / 2) GROUP BY cidade ORDER BY cidade",
+  "hint": "Numere as diárias de cada cidade em ordem (ROW_NUMBER) e conte (COUNT(*) OVER). O meio é rn = (n + 1) / 2 e (n + 2) / 2 (divisão inteira); tire a média dos dois.",
+  "concept": "mediana",
+  "from": "nina",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "ma24",
+  "lvl": 5,
+  "title": "Noites por mês",
+  "msg": "Quantas noites foram vendidas em cada mês (reservas não canceladas)? Reserva que atravessa a virada do mês conta as noites em cada mês certinho. Mês (AAAA-MM) e noites, em ordem de mês.",
+  "sol": "WITH RECURSIVE n(id, noite, checkout) AS (SELECT id, checkin, checkout FROM reservas WHERE status <> 'cancelada' UNION ALL SELECT id, date(noite, '+1 day'), checkout FROM n WHERE date(noite, '+1 day') < checkout) SELECT strftime('%Y-%m', noite) AS mes, COUNT(*) FROM n GROUP BY mes ORDER BY mes",
+  "hint": "Explode cada reserva em uma linha por noite com WITH RECURSIVE (noite = date(noite, '+1 day') enquanto for antes do checkout) e conte por mês.",
+  "concept": "CTE recursiva",
+  "from": "nina",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ }
+]

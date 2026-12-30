@@ -229,15 +229,35 @@ static func spacer() -> Control:
 
 
 static func avatar(key: String, size: int = 44) -> Control:
-	var info: Dictionary = G.PEOPLE.get(key, {"name": "?", "color": Color.GRAY})
+	var info: Dictionary = G.person(key) if key != "me" and key != "" else {"name": "?", "color": Color.GRAY, "look": "player"}
 	var p: Panel = Panel.new()
 	p.custom_minimum_size = Vector2(size, size)
 	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var s: StyleBoxFlat = _flat(info.get("color", Color.GRAY), size / 2)
-	s.border_color = Color(1, 1, 1, 0.25)
+	p.clip_contents = true
+	var s: StyleBoxFlat = _flat(Color(info.get("color", Color.GRAY)).darkened(0.35), size / 2)
+	s.border_color = Color(info.get("color", Color.GRAY)).lightened(0.2)
 	s.set_border_width_all(2)
 	p.add_theme_stylebox_override("panel", s)
+	var look: String = str(info.get("look", key))
+	if Pawn.has_sprite(look):
+		# retrato: cabeça do boneco em pixel
+		var m: Dictionary = Pawn.meta()[look]
+		var a: Dictionary = m["anims"]["idle"]
+		var at: AtlasTexture = AtlasTexture.new()
+		at.atlas = load("res://sprites/%s.png" % look)
+		var w: float = float(a["w"])
+		at.region = Rect2(float(a["row"]) * 0.0 + w * 0.18, float(a["row"]) * float(m["ch"]) + 2.0, w * 0.64, w * 0.64)
+		var tr: TextureRect = TextureRect.new()
+		tr.texture = at
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tr.offset_top = size * 0.06
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(tr)
+		return p
 	var l: Label = label(str(info.get("name", "?")).replace("Dona ", "").replace("Seu ", "").replace("Sr. ", "").substr(0, 1), int(size * 0.45), Color.WHITE, G.font_bold)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

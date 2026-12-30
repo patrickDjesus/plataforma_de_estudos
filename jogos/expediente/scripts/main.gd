@@ -23,6 +23,8 @@ func _ready() -> void:
 	var last: String = "loja"
 	if (G.save["history"] as Array).size() > 0:
 		last = str(G.save["history"][0]["e"])
+	if not G.COMPANIES.has(last):
+		last = "loja"
 	_set_office(last)
 	show_title()
 	if test_mode != "":
@@ -139,6 +141,31 @@ func _run_test() -> void:
 	await _wait(12)
 	await _shot("04b_fim_da_tarde")
 	day.minute = m0
+	# conversa com um colega do mesmo andar
+	var npc: String = ""
+	for id in office.people:
+		var q: Pawn = office.people[id]
+		if id != "player" and q.floor_i == office.player.floor_i and not office._riding(q):
+			npc = id
+			break
+	if npc != "":
+		office.player.stand_up()
+		office.player.position.x = (office.people[npc] as Pawn).position.x - 14.0
+		await _wait(10)
+		await _shot("04c_perto_colega")
+		day.open_social(npc)
+		await _wait(40)
+		await _shot("04d_conversa")
+		day._social_pick({"id": "papo"})
+		await _wait(40)
+		await _shot("04e_conversa2")
+		day._social_pick({"id": "presentes"})
+		await _wait(20)
+		await _shot("04f_presentes")
+		day.close_social()
+		day.minute = m0
+		office.sit_player(func() -> void: pass)
+		await _wait(30)
 	# acelera até a primeira chegada
 	G.save["settings"]["speed"] = 2
 	for t in day.tasks:

@@ -9,6 +9,7 @@
   "concept": "SELECT",
   "from": "lucia",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -21,6 +22,7 @@
   "concept": "WHERE",
   "from": "carla",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -33,30 +35,37 @@
   "concept": "ORDER BY",
   "from": "lucia",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
   "id": "pd04",
   "lvl": 1,
   "title": "Cinco mais baratos",
-  "msg": "Vou fazer uma plaquinha de \"até 5 reais\". Me dá os 5 produtos mais baratos, nome e preço, do mais barato pro mais caro.",
+  "msg": "Vou montar a vitrine de promoção. Me dá os 5 produtos mais baratos do cardápio, nome e preço, do mais barato pro mais caro.",
   "sol": "SELECT nome, preco FROM produtos ORDER BY preco LIMIT 5",
   "hint": "Ordene por preço (crescente é o padrão) e corte com LIMIT 5.",
   "concept": "LIMIT",
   "from": "carla",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
   "id": "pd05",
   "lvl": 1,
   "title": "Quantos produtos?",
-  "msg": "Quantos produtos diferentes a gente vende hoje? Só o número.",
+  "msg": "Quantos produtos tem no nosso cardápio, contando os que estão em falta? Só o número.",
   "sol": "SELECT COUNT(*) FROM produtos",
   "hint": "COUNT(*) conta as linhas: SELECT COUNT(*) FROM produtos",
   "concept": "COUNT",
   "from": "lucia",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -69,6 +78,9 @@
   "concept": "WHERE",
   "from": "jorge",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
@@ -81,6 +93,7 @@
   "concept": "WHERE",
   "from": "lucia",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -89,10 +102,11 @@
   "title": "Tudo que é pão",
   "msg": "Cliente pediu \"tudo que tem pão no nome\". Me passa o nome e o preço de cada um?",
   "sol": "SELECT nome, preco FROM produtos WHERE nome LIKE '%pão%'",
-  "hint": "LIKE com % procura um pedaço: WHERE nome LIKE '%pão%'.",
+  "hint": "LIKE com % procura um pedaço: WHERE nome LIKE '%pão%'. (No SQLite o LIKE só ignora maiúscula em letra sem acento: 'Pão' e 'pão' contam, 'PÃO' não.)",
   "concept": "LIKE",
   "from": "carla",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -114,13 +128,14 @@
   },
   "from": "lucia",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
   "id": "pd10",
   "lvl": 2,
   "title": "Quanto saiu",
-  "msg": "Quantas unidades do produto de id {pid} a gente vendeu no total? Preciso saber quanto fazer.",
+  "msg": "Quantas unidades do produto de id {pid} saíram no balcão? Só a tabela vendas: encomenda não conta.",
   "sol": "SELECT SUM(qtd) FROM vendas WHERE produto_id = {pid}",
   "hint": "SUM(qtd) soma a coluna qtd. Filtre pelo produto_id.",
   "concept": "SUM",
@@ -135,6 +150,7 @@
   },
   "from": "jorge",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -147,6 +163,7 @@
   "concept": "AND",
   "from": "carla",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -159,6 +176,7 @@
   "concept": "GROUP BY",
   "from": "lucia",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -171,18 +189,20 @@
   "concept": "GROUP BY",
   "from": "carla",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
   "id": "pd14",
   "lvl": 2,
   "title": "Sem telefone",
-  "msg": "Tem encomenda sem telefone de contato! Me passa o id e o nome do cliente dessas encomendas.",
+  "msg": "Tem encomenda sem telefone de contato! Me passa o número da encomenda (id) e o nome do cliente.",
   "sol": "SELECT id, cliente FROM encomendas WHERE telefone IS NULL",
   "hint": "Campo vazio é NULL, e NULL se testa com IS NULL (nunca = NULL).",
   "concept": "IS NULL",
   "from": "lucia",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -195,6 +215,9 @@
   "concept": "WHERE",
   "from": "carla",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
@@ -207,6 +230,7 @@
   "concept": "SUM",
   "from": "lucia",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -219,6 +243,7 @@
   "concept": "JOIN",
   "from": "lucia",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -226,11 +251,14 @@
   "lvl": 3,
   "title": "O campeão",
   "msg": "Qual produto mais vende em unidades? Me dá o nome e o total de unidades, só o primeiro.",
-  "sol": "SELECT p.nome, SUM(v.qtd) AS total FROM vendas v JOIN produtos p ON p.id = v.produto_id GROUP BY p.nome ORDER BY total DESC LIMIT 1",
+  "sol": "SELECT p.nome, SUM(v.qtd) AS total FROM vendas v JOIN produtos p ON p.id = v.produto_id GROUP BY p.id, p.nome ORDER BY total DESC LIMIT 1",
   "hint": "JOIN para pegar o nome, GROUP BY nome, ORDER BY a soma DESC e LIMIT 1.",
   "concept": "JOIN",
   "from": "jorge",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
@@ -244,7 +272,8 @@
   "kind": "fix",
   "given": "SELECT nome preco FROM produtos WHERE categoria = 'Bolos'",
   "from": "jorge",
-  "ordered": false
+  "ordered": false,
+  "order_keys": null
  },
  {
   "id": "pd20",
@@ -257,7 +286,8 @@
   "kind": "fix",
   "given": "SELECT nome FROM produtos WHERE categoria = 'doces'",
   "from": "carla",
-  "ordered": false
+  "ordered": false,
+  "order_keys": null
  },
  {
   "id": "pd21",
@@ -269,6 +299,7 @@
   "concept": "BETWEEN",
   "from": "lucia",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -281,6 +312,7 @@
   "concept": "DISTINCT",
   "from": "carla",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -301,11 +333,12 @@
   },
   "from": "jorge",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
   "id": "pd24",
-  "lvl": 3,
+  "lvl": 2,
   "title": "Clientes fiéis",
   "msg": "Quais clientes fizeram mais de uma encomenda? Cliente e quantas encomendas fez, do que mais encomendou pro que menos.",
   "sol": "SELECT cliente, COUNT(*) AS n FROM encomendas GROUP BY cliente HAVING COUNT(*) > 1 ORDER BY n DESC",
@@ -313,11 +346,14 @@
   "concept": "HAVING",
   "from": "lucia",
   "ordered": true,
+  "order_keys": [
+   1
+  ],
   "kind": "write"
  },
  {
   "id": "pd25",
-  "lvl": 2,
+  "lvl": 1,
   "title": "Sem estoque",
   "msg": "Quais produtos estão zerados no estoque? Só o nome.",
   "sol": "SELECT nome FROM produtos WHERE estoque = 0",
@@ -325,6 +361,7 @@
   "concept": "WHERE",
   "from": "carla",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -337,6 +374,7 @@
   "concept": "JOIN",
   "from": "lucia",
   "ordered": false,
+  "order_keys": null,
   "kind": "write"
  },
  {
@@ -350,6 +388,98 @@
   "kind": "fix",
   "given": "SELECT pagamento, COUNT(*) FROM vendas",
   "from": "jorge",
-  "ordered": false
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "pd28",
+  "lvl": 3,
+  "title": "Quanto saiu em dezembro",
+  "msg": "Chefe, quantas unidades de {prod} saíram no balcão em dezembro de 2026? Pelo nome, que eu não decoro id.",
+  "sol": "SELECT SUM(v.qtd) FROM vendas v JOIN produtos p ON p.id = v.produto_id WHERE p.nome = '{prod}' AND v.data BETWEEN '2026-12-01' AND '2026-12-31'",
+  "hint": "O nome está em produtos e a quantidade em vendas: JOIN produtos p ON p.id = v.produto_id, depois WHERE no nome e na data e SUM(v.qtd).",
+  "concept": "JOIN",
+  "params": {
+   "prod": [
+    "Pão francês",
+    "Coxinha",
+    "Brigadeiro",
+    "Pão de queijo",
+    "Café coado"
+   ]
+  },
+  "from": "jorge",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pd29",
+  "lvl": 2,
+  "title": "Lista pra ligar",
+  "msg": "Vou ligar pra todo mundo que encomendou. Cliente e telefone, uma linha por encomenda. Quando não tiver telefone, escreve \"sem telefone\" no lugar.",
+  "sol": "SELECT cliente, COALESCE(telefone, 'sem telefone') FROM encomendas",
+  "hint": "COALESCE(coluna, 'texto') devolve o texto quando a coluna é NULL.",
+  "concept": "COALESCE",
+  "from": "carla",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pd30",
+  "lvl": 3,
+  "title": "Próximas entregas",
+  "msg": "O que tem pra entregar depois de hoje (2026-12-30)? Cliente, nome do produto, quantidade e data de entrega, da entrega mais próxima pra mais distante.",
+  "sol": "SELECT e.cliente, p.nome, e.qtd, e.data_entrega FROM encomendas e JOIN produtos p ON p.id = e.produto_id WHERE e.data_entrega > '2026-12-30' ORDER BY e.data_entrega",
+  "hint": "JOIN produtos para trocar o produto_id pelo nome; WHERE data_entrega > hoje; ORDER BY data_entrega.",
+  "concept": "JOIN",
+  "from": "lucia",
+  "ordered": true,
+  "order_keys": [
+   3
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "pd31",
+  "lvl": 1,
+  "title": "Bolos e doces",
+  "msg": "Cliente quer ver o que tem de Bolos e de Doces. Nome, categoria e preço.",
+  "sol": "SELECT nome, categoria, preco FROM produtos WHERE categoria IN ('Bolos', 'Doces')",
+  "hint": "IN serve para uma lista de valores: WHERE categoria IN ('Bolos', 'Doces'). (Ou duas condições com OR.)",
+  "concept": "IN",
+  "from": "carla",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pd32",
+  "lvl": 2,
+  "title": "Quantas têm telefone",
+  "msg": "Quantas encomendas a gente tem no total e quantas têm telefone? Duas colunas: total e com telefone.",
+  "sol": "SELECT COUNT(*), COUNT(telefone) FROM encomendas",
+  "hint": "COUNT(*) conta todas as linhas; COUNT(coluna) só conta onde a coluna não é NULL.",
+  "concept": "COUNT",
+  "from": "lucia",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pd33",
+  "lvl": 3,
+  "title": "Os que giram",
+  "msg": "Quais produtos venderam mais de 100 unidades no balcão em dezembro de 2026? Nome e unidades, do que mais vendeu pro que menos.",
+  "sol": "SELECT p.nome, SUM(v.qtd) AS u FROM vendas v JOIN produtos p ON p.id = v.produto_id WHERE v.data BETWEEN '2026-12-01' AND '2026-12-31' GROUP BY p.id, p.nome HAVING SUM(v.qtd) > 100 ORDER BY u DESC",
+  "hint": "JOIN produtos, WHERE no mês, GROUP BY produto e HAVING SUM(v.qtd) > 100.",
+  "concept": "HAVING",
+  "from": "jorge",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
  }
 ]

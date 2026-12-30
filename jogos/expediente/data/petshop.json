@@ -1,0 +1,252 @@
+[
+ {
+  "id": "pt01",
+  "lvl": 1,
+  "title": "Bicharada",
+  "msg": "Oi, amor! Um cliente quer indicação de quem tem {especie}. Me passa o nome e o porte de todos os pets dessa espécie (está escrito \"{especie}\" no banco).",
+  "sol": "SELECT nome, porte FROM pets WHERE especie = '{especie}'",
+  "hint": "WHERE especie = '...' com o texto entre aspas simples.",
+  "concept": "WHERE",
+  "params": {
+   "especie": [
+    "gato",
+    "coelho",
+    "hamster",
+    "calopsita"
+   ]
+  },
+  "from": "lu",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pt02",
+  "lvl": 1,
+  "title": "Acabando",
+  "msg": "Quais produtos estão com estoque abaixo de 5? Nome e estoque, do menor estoque pro maior, que eu vou ligar pro fornecedor.",
+  "sol": "SELECT nome, estoque FROM produtos WHERE estoque < 5 ORDER BY estoque",
+  "hint": "WHERE estoque < 5 e ORDER BY estoque (crescente é o padrão).",
+  "concept": "ORDER BY",
+  "from": "gisele",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "pt03",
+  "lvl": 1,
+  "title": "Os Bo",
+  "msg": "Tem um bicho aqui que só responde por \"Bo-alguma-coisa\" e eu esqueci o nome. Me lista os pets cujo nome começa com \"Bo\": nome e espécie.",
+  "sol": "SELECT nome, especie FROM pets WHERE nome LIKE 'Bo%'",
+  "hint": "LIKE 'Bo%' = começa com Bo e depois qualquer coisa.",
+  "concept": "LIKE",
+  "from": "caue",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pt04",
+  "lvl": 1,
+  "title": "Tamanho da clientela",
+  "msg": "Quantos pets tem de cada porte? Porte e quantidade. Quero saber quanto shampoo comprar, kkk.",
+  "sol": "SELECT porte, COUNT(*) FROM pets GROUP BY porte",
+  "hint": "GROUP BY porte junta os iguais; COUNT(*) conta cada grupo.",
+  "concept": "GROUP BY",
+  "from": "caue",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pt05",
+  "lvl": 1,
+  "title": "Agenda do dia",
+  "msg": "Quantos agendamentos tem no dia {dia}? Só o número.",
+  "sol": "SELECT COUNT(*) FROM agendamentos WHERE data = '{dia}'",
+  "hint": "COUNT(*) com WHERE data = 'AAAA-MM-DD'.",
+  "concept": "COUNT",
+  "params": {
+   "dia": [
+    "2026-12-19",
+    "2026-12-23",
+    "2026-12-17",
+    "2026-12-28"
+   ]
+  },
+  "from": "lu",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pt06",
+  "lvl": 1,
+  "title": "Vitrine chique",
+  "msg": "Vou montar a vitrine com os 5 produtos mais caros. Nome e preço, do mais caro pro mais barato.",
+  "sol": "SELECT nome, preco FROM produtos ORDER BY preco DESC LIMIT 5",
+  "hint": "ORDER BY preco DESC e LIMIT 5.",
+  "concept": "LIMIT",
+  "from": "gisele",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "pt07",
+  "lvl": 1,
+  "title": "Que bichos atendemos",
+  "msg": "Bom dia. Para o meu relatório: quais espécies aparecem no cadastro? Cada uma uma vez.",
+  "sol": "SELECT DISTINCT especie FROM pets",
+  "hint": "SELECT DISTINCT especie.",
+  "concept": "DISTINCT",
+  "from": "drfernando",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pt08",
+  "lvl": 1,
+  "title": "Pacientes pequenos",
+  "msg": "Vou fazer um mutirão de vacina dos bichos pequenos. Nome e espécie de todos os coelhos, hamsters e calopsitas.",
+  "sol": "SELECT nome, especie FROM pets WHERE especie IN ('coelho', 'hamster', 'calopsita')",
+  "hint": "IN pega uma lista: WHERE especie IN ('coelho', 'hamster', 'calopsita').",
+  "concept": "IN",
+  "from": "drfernando",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pt09",
+  "lvl": 2,
+  "title": "Os faltosos",
+  "msg": "Tem gente que marca e não aparece! Quais tutores faltaram 2 vezes ou mais (compareceu = 0)? Nome do tutor e quantas faltas, de quem mais faltou pra quem menos.",
+  "sol": "SELECT t.nome, COUNT(*) AS faltas FROM agendamentos a JOIN pets p ON p.id = a.pet_id JOIN tutores t ON t.id = p.tutor_id WHERE a.compareceu = 0 GROUP BY t.id, t.nome HAVING COUNT(*) >= 2 ORDER BY faltas DESC",
+  "hint": "agendamentos → pets → tutores. WHERE compareceu = 0, GROUP BY tutor e HAVING COUNT(*) >= 2.",
+  "concept": "HAVING",
+  "from": "gisele",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "pt10",
+  "lvl": 2,
+  "title": "Nunca vieram",
+  "msg": "Quais pets estão cadastrados mas nunca tiveram nenhum agendamento? Nome do pet e espécie. Vou mandar cupom!",
+  "sol": "SELECT p.nome, p.especie FROM pets p LEFT JOIN agendamentos a ON a.pet_id = p.id WHERE a.id IS NULL",
+  "hint": "LEFT JOIN mantém o pet sem agendamento; nele, as colunas de agendamentos ficam NULL.",
+  "concept": "LEFT JOIN",
+  "from": "lu",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pt11",
+  "lvl": 2,
+  "title": "Aniversariantes",
+  "msg": "Vou mandar parabéns pros pets que fazem aniversário em janeiro. Nome do pet e data de nascimento.",
+  "sol": "SELECT nome, nascimento FROM pets WHERE strftime('%m', nascimento) = '01'",
+  "hint": "strftime('%m', data) devolve o mês com 2 dígitos ('01' a '12').",
+  "concept": "strftime",
+  "from": "lu",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pt12",
+  "lvl": 2,
+  "title": "Faturamento de dezembro",
+  "msg": "Quanto cada serviço rendeu em dezembro de 2026, só de quem compareceu? Serviço e total (2 casas), do que mais rendeu pro que menos.",
+  "sol": "SELECT servico, ROUND(SUM(preco), 2) AS total FROM agendamentos WHERE compareceu = 1 AND data BETWEEN '2026-12-01' AND '2026-12-31' GROUP BY servico ORDER BY total DESC",
+  "hint": "Filtre mês e comparecimento no WHERE, depois GROUP BY servico com SUM(preco).",
+  "concept": "GROUP BY",
+  "from": "gisele",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "pt13",
+  "lvl": 2,
+  "title": "Veio bicho pequeno",
+  "msg": "Queria os gatos e cachorros de porte grande pra separar a banheira grande, mas veio gato de todo tamanho! Conserta? Nome, espécie e porte.",
+  "sol": "SELECT nome, especie, porte FROM pets WHERE (especie = 'gato' OR especie = 'cachorro') AND porte = 'grande'",
+  "hint": "AND é resolvido antes do OR. Ponha o OR entre parênteses.",
+  "concept": "OR",
+  "kind": "fix",
+  "given": "SELECT nome, especie, porte FROM pets WHERE especie = 'gato' OR especie = 'cachorro' AND porte = 'grande'",
+  "from": "caue",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "pt14",
+  "lvl": 2,
+  "title": "Tutor coruja",
+  "msg": "Qual tutor tem mais pets? Nome do tutor e quantos pets, só o primeiro.",
+  "sol": "SELECT t.nome, COUNT(*) AS n FROM tutores t JOIN pets p ON p.tutor_id = t.id GROUP BY t.id, t.nome ORDER BY n DESC LIMIT 1",
+  "hint": "JOIN pets, GROUP BY tutor, ORDER BY a contagem DESC e LIMIT 1.",
+  "concept": "JOIN",
+  "from": "gisele",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "pt15",
+  "lvl": 2,
+  "title": "Agenda de amanhã",
+  "msg": "O que tem marcado pra amanhã, 2026-12-31? Serviço, nome do pet e nome do tutor.",
+  "sol": "SELECT a.servico, p.nome, t.nome FROM agendamentos a JOIN pets p ON p.id = a.pet_id JOIN tutores t ON t.id = p.tutor_id WHERE a.data = '2026-12-31'",
+  "hint": "Dois JOINs: agendamentos → pets (pet_id) → tutores (tutor_id).",
+  "concept": "JOIN",
+  "from": "lu",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pt16",
+  "lvl": 2,
+  "title": "Quantos têm zap",
+  "msg": "Quantos tutores a gente tem e quantos deixaram telefone? Duas colunas: total e com telefone.",
+  "sol": "SELECT COUNT(*), COUNT(telefone) FROM tutores",
+  "hint": "COUNT(*) conta todas as linhas; COUNT(telefone) pula os NULL.",
+  "concept": "COUNT",
+  "from": "gisele",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "pt17",
+  "lvl": 2,
+  "title": "Minhas quintas",
+  "msg": "Quantas consultas eu atendi (compareceu = 1) em cada mês? Mês no formato AAAA-MM e quantidade, em ordem de mês.",
+  "sol": "SELECT strftime('%Y-%m', data) AS mes, COUNT(*) FROM agendamentos WHERE servico = 'Consulta' AND compareceu = 1 GROUP BY mes ORDER BY mes",
+  "hint": "strftime('%Y-%m', data) tira o mês; agrupe por ele.",
+  "concept": "strftime",
+  "from": "drfernando",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ }
+]

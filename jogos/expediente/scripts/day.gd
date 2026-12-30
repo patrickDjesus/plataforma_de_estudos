@@ -8,8 +8,8 @@ signal quit_to_menu
 const START: float = 540.0  # 09:00
 const END: float = 1080.0  # 18:00
 const SPEEDS: Array = [3.0, 2.0, 1.2]  # segundos reais por minuto do jogo
-const LVL_MULT: Array = [1.0, 1.0, 1.25, 1.55, 1.9]
-const DEADLINE: Array = [60, 60, 80, 100, 120]
+const LVL_MULT: Array = [1.0, 1.0, 1.25, 1.55, 1.9, 2.3]
+const DEADLINE: Array = [60, 60, 80, 100, 120, 140]
 
 var office: Office
 var sql: SqlBox
@@ -32,6 +32,16 @@ var in_pc: bool = false
 var over: bool = false
 var uid: int = 0
 var promoted: bool = false
+var rep_gain: float = 0.0
+var spent: float = 0.0
+var chatting: bool = false
+var chat_id: String = ""
+var used: Dictionary = {}  # ações sociais usadas hoje ("cafe:id" etc.)
+var favors: int = 0
+var deadline_deals: int = 0
+var meeting_done: bool = false
+var dialog_opts: VBoxContainer
+const HINT_PAY: Array = [1.0, 0.95, 0.88, 0.75]
 
 var layer: CanvasLayer
 var hud: Control
@@ -47,6 +57,8 @@ var hud_money: Label
 var hud_tasks: Label
 var hud_use: Button
 var hud_mood: ProgressBar
+var hud_rep: ProgressBar
+var hud_rep_l: Label
 var pause_cover: Control
 var end_btn: Button
 var fade: ColorRect
@@ -58,6 +70,7 @@ func start(o: Office) -> void:
 	office = o
 	sql = SqlBox.new()
 	sql.open(G.company)
+	sql.today = str(G.comp().get("today", "2026-12-30"))
 	var picked: Array = G.pick_day_tasks(G.company)
 	var n: int = picked.size()
 	var span: float = 420.0  # chegadas até ~16:00
@@ -70,12 +83,13 @@ func start(o: Office) -> void:
 		task["status"] = "futuro"
 		task["arrive_at"] = t
 		task["hints"] = 0
+		task["free"] = 1 if G.cargo_index(G.company) >= 3 else 0
 		task["tries"] = 0
 		task["sql"] = task.get("given", "")
 		task["paid"] = 0.0
 		if not team.has(task["from"]):
 			task["from"] = G.comp()["boss"]
-		var remote: bool = G.PEOPLE[task["from"]].get("remote", false)
+		var remote: bool = bool(G.person(task["from"]).get("remote", false))
 		task["via"] = "chat" if remote or randf() < 0.35 else "pessoa"
 		tasks.append(task)
 		t += span / n * randf_range(0.7, 1.25)
@@ -83,11 +97,13 @@ func start(o: Office) -> void:
 	_build_ui()
 	office.set_cam_mode("desk")
 	office.monitor_clicked.connect(func() -> void:
-		if not in_pc and not talking and not paused:
+		if not in_pc and not talking and not paused and not chatting:
 			enter_pc())
+	office.talk_requested.connect(open_social)
+	_decay_affinity()
 	last_input_ms = Time.get_ticks_msec()
 	Sfx.ambience(true)
-	_toast("Bom dia! Ande com A/D, elevador com W/S. Na sua mesa, E ou Espaço abre o computador.", G.comp()["color"])
+	_toast("Bom dia! A/D anda (Shift corre), W/S no elevador. E perto de alguém conversa; na sua mesa abre o computador.", G.comp()["color"])
 
 
 func secs_per_min() -> float:
@@ -126,9 +142,17 @@ func _build_ui() -> void:
 	th.add_child(mv)
 	var mon: VBoxContainer = UI.vbox(0)
 	mon.add_child(UI.label("GANHO HOJE", 12, UI.MUTED, G.font_bold))
-	hud_money = UI.label("R$ 0", 30, Color("86efac"), G.font_title)
+	hud_money = UI.label("R$ 0", 28, Color("86efac"), G.font_mono_bold)
 	mon.add_child(hud_money)
 	th.add_child(mon)
+	var rv: VBoxContainer = UI.vbox(4)
+	rv.add_child(UI.label(G.cargo_name(G.company).to_upper() + " · REPUTAÇÃO", 12, UI.MUTED, G.font_bold))
+	hud_rep = UI.bar(G.rep_progress(G.company), Color("a78bfa"), 10)
+	hud_rep.custom_minimum_size.x = 150
+	rv.add_child(hud_rep)
+	hud_rep_l = UI.label("", 13, UI.MUTED, G.font_mono)
+	rv.add_child(hud_rep_l)
+	th.add_child(rv)
 	hud.add_child(top)
 	# botões de baixo
 	var bottom: HBoxContainer = UI.hbox(12)
@@ -145,9 +169,10 @@ func _build_ui() -> void:
 	hud.add_child(bottom)
 	# avisos
 	toast_box = UI.vbox(10)
-	toast_box.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	toast_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	toast_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	toast_box.offset_top = 20
+	toast_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	toast_box.offset_bottom = -96
 	toast_box.offset_right = -20
 	toast_box.custom_minimum_size.x = 380
 	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -173,6 +198,8 @@ func _build_ui() -> void:
 	dialog_btns = UI.hbox(10)
 	dialog_btns.alignment = BoxContainer.ALIGNMENT_END
 	dv.add_child(dialog_btns)
+	dialog_opts = UI.vbox(6)
+	dv.add_child(dialog_opts)
 	dh.add_child(dv)
 	dialog.add_child(dh)
 	dialog.visible = false
@@ -282,7 +309,7 @@ func toggle_pause() -> void:
 # ---------------------------------------------------------------- PC
 
 func enter_pc() -> void:
-	if in_pc or over or talking:
+	if in_pc or over or talking or chatting:
 		return
 	if not office.player_seated():
 		office.sit_player(func() -> void:
@@ -337,7 +364,7 @@ func _process(delta: float) -> void:
 			_typing_full = ""
 	if paused:
 		return
-	if not talking:
+	if not talking and not chatting:
 		minute += delta / secs_per_min()
 	office.set_time(minute)
 	# chegadas
@@ -359,9 +386,9 @@ func _process(delta: float) -> void:
 			_delegate_done(t)
 	if visiting.is_empty() and not visit_queue.is_empty():
 		_start_visit(visit_queue.pop_front())
-	if not visiting.is_empty() and visiting.get("arrived", false) and not talking and not in_pc and office.player_near_desk():
+	if not visiting.is_empty() and visiting.get("arrived", false) and not talking and not chatting and not in_pc and office.player_near_desk():
 		_start_talk()
-	if not visiting.is_empty() and visiting.get("arrived", false) and not talking:
+	if not visiting.is_empty() and visiting.get("arrived", false) and not talking and not chatting:
 		visit_wait += delta / secs_per_min()
 		if visit_wait > 12.0:
 			_visitor_gives_up()
@@ -373,6 +400,8 @@ func _process(delta: float) -> void:
 func _update_hud() -> void:
 	hud_clock.text = UI.hhmm(minute)
 	hud_money.text = G.money_str(earned)
+	var car: Dictionary = G.career(G.company)
+	hud_rep_l.text = "%d rep  %s" % [int(car["rep"]) + int(rep_gain), ("+%d hoje" % int(rep_gain)) if rep_gain >= 0 else ("%d hoje" % int(rep_gain))]
 	hud_mood.value = mood / 100.0
 	(hud_mood.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = UI.GREEN if mood >= 60 else (UI.AMBER if mood >= 35 else UI.RED)
 	var open: int = 0
@@ -389,7 +418,7 @@ func _update_hud() -> void:
 			"futuro":
 				future += 1
 	hud_tasks.text = "%d aberto%s · %d entregue%s" % [open, "" if open == 1 else "s", done, "" if done == 1 else "s"]
-	end_btn.visible = open == 0 and future == 0 and visiting.is_empty() and minute > START + 30
+	end_btn.visible = open == 0 and future == 0 and visiting.is_empty() and minute > START + 30 and not chatting
 	if Engine.get_process_frames() % 30 == 0:
 		office.set_stickies(titles)
 		_update_screen(open)
@@ -447,6 +476,10 @@ func _input(event: InputEvent) -> void:
 		if in_pc and pc.handle_key(k):
 			get_viewport().set_input_as_handled()
 			return
+		if chatting:
+			_social_key(k)
+			get_viewport().set_input_as_handled()
+			return
 		if not in_pc and not paused and not talking and office.handle_key(k):
 			get_viewport().set_input_as_handled()
 			return
@@ -467,12 +500,12 @@ func _input(event: InputEvent) -> void:
 func _arrive_chat(t: Dictionary) -> void:
 	t["status"] = "aberto"
 	t["arrived"] = minute
-	t["deadline"] = minute + DEADLINE[int(t["lvl"])]
+	t["deadline"] = _deadline(t)
 	pc.add_chat(t["from"], t["msg"])
 	Sfx.play("notify")
 	office.phone_ping(true)
 	get_tree().create_timer(3.0).timeout.connect(func() -> void: office.phone_ping(false))
-	_toast("%s mandou um pedido no chat: %s" % [G.PEOPLE[t["from"]]["name"], t["title"]], G.PEOPLE[t["from"]]["color"])
+	_toast("%s mandou um pedido no chat: %s" % [G.person(t["from"])["name"], t["title"]], G.person(t["from"])["color"])
 	pc.refresh()
 
 
@@ -483,11 +516,11 @@ func _start_visit(t: Dictionary) -> void:
 		visiting["arrived"] = true
 		Sfx.play("notify", 0.8)
 		if in_pc:
-			_toast("%s chegou na sua mesa. Volte (Esc) para atender." % G.PEOPLE[t["from"]]["name"], G.PEOPLE[t["from"]]["color"])
+			_toast("%s chegou na sua mesa. Volte (Esc) para atender." % G.person(t["from"])["name"], G.person(t["from"])["color"])
 		elif office.player_near_desk():
 			_start_talk()
 		else:
-			_toast("%s está te esperando na sua mesa." % G.PEOPLE[t["from"]]["name"], G.PEOPLE[t["from"]]["color"]))
+			_toast("%s está te esperando na sua mesa." % G.person(t["from"])["name"], G.person(t["from"])["color"]))
 
 
 func _start_talk() -> void:
@@ -495,7 +528,7 @@ func _start_talk() -> void:
 		return
 	talking = true
 	var t: Dictionary = visiting
-	var who: Dictionary = G.PEOPLE[t["from"]]
+	var who: Dictionary = G.person(t["from"])
 	for c in dialog_av.get_children():
 		c.queue_free()
 	dialog_av.add_child(UI.avatar(t["from"], 64))
@@ -504,6 +537,8 @@ func _start_talk() -> void:
 	_typing_t = 0.0
 	dialog_text.text = ""
 	for c in dialog_btns.get_children():
+		c.queue_free()
+	for c in dialog_opts.get_children():
 		c.queue_free()
 	if t["kind"] != "write" and t.get("given", "") != "":
 		dialog_btns.add_child(UI.label("O SQL dele já vai estar no editor.", 14, UI.MUTED))
@@ -534,12 +569,18 @@ func _accept_talk() -> void:
 	visiting = {}
 	t["status"] = "aberto"
 	t["arrived"] = minute
-	t["deadline"] = minute + DEADLINE[int(t["lvl"])]
+	t["deadline"] = _deadline(t)
 	office.talk(false)
 	office.leave()
 	Sfx.play("paper")
-	_toast("Novo pedido: " + t["title"], G.PEOPLE[t["from"]]["color"])
+	_toast("Novo pedido: " + t["title"], G.person(t["from"])["color"])
 	pc.refresh()
+
+
+func _deadline(t: Dictionary) -> float:
+	var lv: int = clampi(int(t["lvl"]), 0, DEADLINE.size() - 1)
+	var d: float = minute + DEADLINE[lv] * (1.3 if not G.save["concepts"].has(str(t.get("concept", ""))) else 1.0)
+	return min(d, END)
 
 
 func _visitor_gives_up() -> void:
@@ -547,6 +588,7 @@ func _visitor_gives_up() -> void:
 	visiting = {}
 	office.leave()
 	mood = max(0.0, mood - 4.0)
+	G.add_aff(t["from"], -5.0)
 	t["via"] = "chat"
 	t["msg"] = "Passei aí e você estava ocupado. " + t["msg"]
 	_arrive_chat(t)
@@ -561,27 +603,46 @@ func has_open() -> bool:
 	return false
 
 
+func open_tasks() -> Array:
+	return tasks.filter(func(t: Dictionary) -> bool: return t["status"] == "aberto")
+
+
+func task_pay(t: Dictionary) -> float:
+	return float(G.comp()["pay"]) * LVL_MULT[clampi(int(t["lvl"]), 0, LVL_MULT.size() - 1)] * G.salary_mult(G.company)
+
+
+func add_rep(v: float, why: String = "") -> void:
+	rep_gain += v
+	if why != "" and in_pc:
+		pc.flash_rep(v, why)
+
+
 func deliver(t: Dictionary, text: String) -> Dictionary:
 	if paused or t["status"] != "aberto":
 		return {"ok": false, "say": "Agora não dá."}
 	var got: Dictionary = sql.run(text)
-	var want: Dictionary = sql.run(t["sol"])
-	var cmp: Dictionary = SqlBox.compare(got, want, bool(t.get("ordered", false)), float(t.get("tol", 0.0)))
-	t["tries"] = int(t["tries"]) + 1
 	t["sql"] = text
 	t["last_result"] = got
+	if not got.get("ok", false):
+		# erro de escrita não conta como tentativa
+		return {"ok": false, "say": "Nem rodou: " + str(got.get("err", "")), "result": got}
+	var want: Dictionary = sql.run(t["sol"])
+	var cmp: Dictionary = SqlBox.compare(got, want, bool(t.get("ordered", false)), float(t.get("tol", 0.0)), t.get("order_keys"))
+	t["tries"] = int(t["tries"]) + 1
+	var who: String = G.person(t["from"])["name"]
 	if not cmp["ok"]:
-		if cmp["why"] == "erro":
-			return {"ok": false, "say": "Nem rodou: " + str(cmp["tip"]), "result": got}
 		rejections += 1
 		mood = max(0.0, mood - 2.0)
 		Sfx.play("error")
-		var who: String = G.PEOPLE[t["from"]]["name"]
-		return {"ok": false, "say": "%s devolveu: %s" % [who, cmp["tip"]], "result": got}
-	var base: float = float(G.comp()["pay"]) * LVL_MULT[int(t["lvl"])]
-	var pay: float = base
-	if int(t["hints"]) > 0:
-		pay *= 0.75
+		var say: String = "%s devolveu: %s" % [who, cmp["tip"]]
+		if int(t["tries"]) >= 2 and str(cmp.get("extra", "")) != "":
+			say += "  Essa linha sua não era pra vir: " + str(cmp["extra"])
+		return {"ok": false, "say": say, "result": got}
+	var pay: float = task_pay(t)
+	if t.get("favor", false):
+		pay = 0.0
+	var paid_hints: int = max(0, int(t["hints"]) - int(t.get("free", 0)))
+	pay *= HINT_PAY[clampi(paid_hints, 0, 3)]
 	var late: bool = minute > float(t["deadline"])
 	if late:
 		pay *= 0.5
@@ -594,80 +655,149 @@ func deliver(t: Dictionary, text: String) -> Dictionary:
 	t["late"] = late
 	t["done_at"] = minute
 	earned += pay
+	# reputação: nível, de primeira, rapidez, atraso
+	var r: float = 4.0 * max(1, int(t["lvl"]))
+	if int(t["tries"]) == 1:
+		r += 3.0
+	var span: float = max(1.0, float(t["deadline"]) - float(t["arrived"]))
+	if not late and (minute - float(t["arrived"])) < span * 0.4:
+		r += 2.0
+	if late:
+		r -= 6.0
+	if t.get("favor", false):
+		r = 3.0
+		G.add_aff(t["from"], 12.0)
+	else:
+		G.add_aff(t["from"], 3.0 if int(t["tries"]) == 1 and not late else (1.0 if not late else -2.0))
+	add_rep(r)
 	mood = clamp(mood + (-3.0 if late else (8.0 if int(t["tries"]) == 1 else 5.0)), 0.0, 100.0)
 	Sfx.play("ok")
 	var lines: Array = ["Perfeito, era isso!", "Valeu, salvou meu dia!", "Show, já vou usar.", "Isso mesmo, obrigado!", "Certinho!"]
-	var say: String = lines[randi() % lines.size()]
-	if late:
-		say = "Chegou atrasado, mas tá certo."
+	var say2: String = lines[randi() % lines.size()]
+	if t.get("favor", false):
+		say2 = "Você é demais! Fico te devendo uma."
+	elif late:
+		say2 = "Chegou atrasado, mas tá certo."
 	elif int(t["tries"]) == 1:
-		say += "  De primeira! +20%"
-	return {"ok": true, "say": say, "paid": pay, "result": got}
+		say2 += "  De primeira! +20%"
+	say2 += "  (+%d rep)" % int(r)
+	return {"ok": true, "say": say2, "paid": pay, "result": got, "rep": r}
 
 
-func use_hint(t: Dictionary) -> void:
-	if t.is_empty() or int(t["hints"]) > 0:
+## dica em degraus: 1 = a ideia, 2 = o esqueleto, 3 = o caminho completo
+func hint_text(t: Dictionary, level: int) -> String:
+	match level:
+		1:
+			var inf: Array = Concepts.info(str(t.get("concept", "")))
+			if inf.is_empty():
+				return "Ideia: releia o pedido e veja quais tabelas têm essas informações. Comece pelo FROM."
+			return "Ideia (%s): %s Ex.: %s" % [t.get("concept", ""), inf[0], inf[1]]
+		2:
+			return "Esqueleto: " + Concepts.skeleton(str(t["sol"]), sql.tables)
+		_:
+			return "Caminho: " + str(t["hint"])
+
+
+func use_hint(t: Dictionary, free: bool = false, from_key: String = "") -> void:
+	if t.is_empty() or int(t["hints"]) >= 3:
 		return
-	t["hints"] = 1
-	pc.add_chat(t["from"], "Dica: " + str(t["hint"]))
+	t["hints"] = int(t["hints"]) + 1
+	if free:
+		t["free"] = int(t.get("free", 0)) + 1
+	pc.add_chat(from_key if from_key != "" else t["from"], hint_text(t, int(t["hints"])))
 	pc.right_tabs.current_tab = 1
 	pc._update_view()
 
 
 func ask_help(t: Dictionary) -> void:
-	if t.is_empty() or int(t["hints"]) > 0:
+	if t.is_empty() or int(t["hints"]) >= 3:
 		return
 	var helper: String = G.comp()["help"]
 	help_used += 1
-	if help_used > 2:
-		t["hints"] = 1
-	else:
-		t["hints"] = 0
-		t["helped"] = true
-	pc.add_chat("me", "Marcos, me ajuda no \"%s\"?" % t["title"], true)
-	pc.right_tabs.current_tab = 1
-	var tip: String = str(t["hint"])
-	get_tree().create_timer(1.2).timeout.connect(func() -> void:
-		pc.add_chat(helper, "Bora. " + tip + (" Vai que dá!" if randf() < 0.5 else ""))
+	pc.add_chat("me", "%s, me ajuda no \"%s\"?" % [G.person(helper)["name"], t["title"]], true)
+	var free: bool = help_used <= 2
+	get_tree().create_timer(1.0).timeout.connect(func() -> void:
+		use_hint(t, free, helper)
 		Sfx.play("notify"))
-	pc._update_view()
 
 
-func delegate(t: Dictionary) -> void:
-	if t.is_empty() or delegated >= int(G.comp()["delegate"]):
+## quantos pedidos dá para passar hoje (cargo + empresa)
+func deleg_cap() -> int:
+	return G.CARGO_DELEG[G.cargo_index(G.company)] + int(G.comp().get("delegate", 0))
+
+
+func deleg_chance(pid: String, t: Dictionary) -> float:
+	var sk: int = Talk.skill_of(str(G.person(pid).get("role", "")))
+	if pid == G.comp()["help"]:
+		sk = 5
+	var c: float = 0.35 + 0.12 * (sk - int(t["lvl"])) + 0.004 * (G.aff(pid) - 50.0) + 0.05 * (G.cargo_index(G.company) - 2)
+	return clamp(c, 0.1, 0.95)
+
+
+func best_delegate(t: Dictionary) -> String:
+	var best: String = ""
+	var bc: float = -1.0
+	for pid in G.comp()["team"]:
+		if pid == t["from"] or bool(G.person(pid).get("remote", false)):
+			continue
+		if int(used.get("deleg:" + pid, 0)) >= 2:
+			continue
+		var c: float = deleg_chance(pid, t)
+		if c > bc:
+			bc = c
+			best = pid
+	return best
+
+
+func delegate(t: Dictionary, who: String = "", free: bool = false) -> void:
+	if t.is_empty() or t["status"] != "aberto":
 		return
-	delegated += 1
-	var who: String = "julia" if int(t["lvl"]) >= 3 else "pedro"
-	if t["from"] == who:
-		who = "marcos"
+	if not free and delegated >= deleg_cap():
+		return
+	if who == "":
+		who = best_delegate(t)
+	if who == "":
+		return
+	if not free:
+		delegated += 1
+	used["deleg:" + who] = int(used.get("deleg:" + who, 0)) + 1
+	if int(used["deleg:" + who]) >= 2:
+		G.add_aff(who, -4.0)
 	t["status"] = "delegado"
 	t["deleg_to"] = who
-	t["deleg_done"] = minute + randf_range(35.0, 60.0)
-	pc.add_chat("me", "%s, consegue pegar o \"%s\" pra mim?" % [G.PEOPLE[who]["name"], t["title"]], true)
-	get_tree().create_timer(1.0).timeout.connect(func() -> void:
-		pc.add_chat(who, "Deixa comigo! Te aviso quando entregar."))
+	t["deleg_ok"] = randf() < deleg_chance(who, t)
+	t["deleg_done"] = minute + randf_range(25.0, 45.0) * max(1, int(t["lvl"])) * (1.4 if G.aff(who) < 40 else 1.0)
+	pc.add_chat("me", "%s, consegue pegar o \"%s\" pra mim?" % [G.person(who)["name"], t["title"]], true)
+	var sk: int = Talk.skill_of(str(G.person(who).get("role", "")))
+	var reply: String = "Deixa comigo! Te aviso quando entregar."
+	if int(t["lvl"]) - sk >= 2:
+		reply = "Hm... isso é puxado pra mim, mas vou tentar."
+	get_tree().create_timer(1.0).timeout.connect(func() -> void: pc.add_chat(who, reply))
 	pc.cur = {}
 	pc.refresh()
 
 
 func _delegate_done(t: Dictionary) -> void:
 	var who: String = t["deleg_to"]
-	if who == "pedro" and randf() < 0.35:
+	if not t.get("deleg_ok", true):
 		t["status"] = "aberto"
-		t["deadline"] = max(float(t["deadline"]), minute + 30.0)
-		pc.add_chat(who, "Foi mal... travei nesse. Devolvi pra você, desculpa!")
-		_toast("Pedro devolveu \"%s\" pra você." % t["title"], UI.AMBER)
+		t["deadline"] = min(END, max(float(t["deadline"]), minute + 30.0))
+		add_rep(-2.0)
+		pc.add_chat(who, "Foi mal... travei nesse. Devolvi pra você com mais meia hora de prazo.")
+		_toast("%s devolveu \"%s\" pra você." % [G.person(who)["name"], t["title"]], UI.AMBER)
 		pc.refresh()
 		return
-	var pay: float = round(float(G.comp()["pay"]) * LVL_MULT[int(t["lvl"])] * 0.3)
+	var pay: float = round(task_pay(t) * 0.4)
 	t["status"] = "entregue"
 	t["paid"] = pay
 	t["done_at"] = minute
 	t["delegated"] = true
 	earned += pay
+	add_rep(1.0)
+	G.add_aff(who, 2.0)
 	mood = clamp(mood + 2.0, 0.0, 100.0)
 	pc.add_chat(who, "Entreguei o \"%s\"! A parte do crédito é sua também." % t["title"])
-	_toast("%s entregou \"%s\" (+%s)" % [G.PEOPLE[who]["name"], t["title"], G.money_str(pay)], UI.GREEN)
+	_toast("%s entregou \"%s\" (+%s)" % [G.person(who)["name"], t["title"], G.money_str(pay)], UI.GREEN)
 	pc.refresh()
 
 
@@ -687,6 +817,10 @@ func _toast(text: String, c: Color) -> void:
 	l.custom_minimum_size.x = 340
 	p.add_child(l)
 	toast_box.add_child(p)
+	while toast_box.get_child_count() > 2:
+		var old: Node = toast_box.get_child(0)
+		toast_box.remove_child(old)
+		old.queue_free()
 	UI.pop(p)
 	var tw: Tween = p.create_tween()
 	tw.tween_interval(5.5)
@@ -701,26 +835,35 @@ func end_day() -> void:
 		return
 	over = true
 	Sfx.ambience(false)
-	if talking:
+	if talking or chatting:
 		dialog.visible = false
 		talking = false
+		chatting = false
 	var delivered: int = 0
 	var late: int = 0
 	var missed: int = 0
+	var arrived: int = 0
 	var concepts: Array = []
 	var list: Array = []
 	for t in tasks:
+		if t.get("favor", false):
+			continue
+		if t["status"] == "futuro":
+			continue  # nem chegou: não conta
+		arrived += 1
 		if t["status"] == "entregue":
 			delivered += 1
 			if t.get("late", false):
 				late += 1
 			if not t.get("delegated", false) and not concepts.has(t.get("concept", "")):
 				concepts.append(t.get("concept", ""))
-		elif t["status"] != "futuro" or minute >= END:
+		else:
 			missed += 1
 			mood = max(0.0, mood - 8.0)
-		list.append({"title": t["title"], "from": t["from"], "status": t["status"], "paid": t["paid"], "late": t.get("late", false), "tries": t["tries"], "delegated": t.get("delegated", false)})
-	var total: int = tasks.size()
+			add_rep(-6.0)
+		list.append({"title": t["title"], "from": t["from"], "status": t["status"], "paid": t["paid"], "late": t.get("late", false),
+			"tries": t["tries"], "delegated": t.get("delegated", false), "sol": t["sol"] if t["status"] != "entregue" or int(t["tries"]) > 1 else ""})
+	var total: int = arrived
 	var grade: String = "D"
 	var ratio: float = float(delivered) / max(1, total)
 	var score: float = ratio * 60.0 + mood * 0.4 - late * 3.0
@@ -738,19 +881,23 @@ func end_day() -> void:
 	elif grade == "A":
 		bonus = float(G.comp()["pay"]) * 0.7
 	earned += bonus
+	add_rep({"S": 8.0, "A": 5.0, "B": 2.0, "C": 0.0, "D": -4.0}[grade] + 2.0)
 	var mins: int = int(round(active_s / 60.0))
-	var cargo_before: int = G.cargo_index(G.company)
 	var car: Dictionary = G.career(G.company)
+	var cargo_before: int = G.cargo_index(G.company)
 	car["done"] = int(car["done"]) + delivered - _count_delegated()
 	car["days"] = int(car["days"]) + 1
+	car["rep"] = max(0, int(car["rep"]) + int(round(rep_gain)))
 	for t in tasks:
 		if t["status"] == "entregue" and not t.get("delegated", false):
 			car["seen"][t["id"]] = int(car["seen"].get(t["id"], 0)) + 1
+			G.save["concepts"][str(t.get("concept", ""))] = int(G.save["concepts"].get(str(t.get("concept", "")), 0)) + 1
 	var order: String = "SABCD"
 	if car["best"] == "" or order.find(grade) < order.find(str(car["best"])):
 		car["best"] = grade
+	G.update_cargo(G.company)
 	promoted = G.cargo_index(G.company) > cargo_before
-	G.save["money"] = float(G.save["money"]) + earned
+	G.save["money"] = float(G.save["money"]) + earned - spent
 	G.save["days"] = int(G.save["days"]) + 1
 	G.save["minutes"] = int(G.save["minutes"]) + mins
 	var payload: Dictionary = {
@@ -765,9 +912,15 @@ func end_day() -> void:
 	if hist.size() > 40:
 		hist.resize(40)
 	G.write_save()
+	var friends: Array = []
+	for pid in G.comp()["team"]:
+		friends.append({"id": pid, "aff": G.aff(pid)})
+	friends.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["aff"]) > float(b["aff"]))
 	var result: Dictionary = {"grade": grade, "delivered": delivered, "total": total, "late": late, "missed": missed,
-		"earned": earned, "bonus": bonus, "mood": mood, "mins": mins, "rejections": rejections, "first_try": first_try,
-		"list": list, "code": code, "promoted": promoted, "cargo": G.cargo_name(G.company)}
+		"earned": earned, "bonus": bonus, "spent": spent, "mood": mood, "mins": mins, "rejections": rejections, "first_try": first_try,
+		"list": list, "code": code, "promoted": promoted, "cargo": G.cargo_name(G.company), "rep_gain": int(round(rep_gain)),
+		"rep": int(car["rep"]), "next": G.next_cargo_info(G.company), "rep_prog": G.rep_progress(G.company),
+		"perk": G.CARGO_PERKS[G.cargo_index(G.company)], "friends": friends.slice(0, 3), "favors": favors}
 	var tw: Tween = create_tween()
 	tw.tween_property(fade, "color:a", 1.0, 0.6)
 	tw.tween_callback(func() -> void:
@@ -781,3 +934,354 @@ func _count_delegated() -> int:
 		if t["status"] == "entregue" and t.get("delegated", false):
 			n += 1
 	return n
+
+
+# ---------------------------------------------------------------- conversa com os colegas
+
+func _decay_affinity() -> void:
+	var car: Dictionary = G.career(G.company)
+	var today: int = int(car["days"])
+	for pid in G.comp()["team"]:
+		var last: int = int(car["talk"].get(pid, today))
+		if today - last >= 3 and G.aff(pid) > 30.0:
+			G.add_aff(pid, -2.0)
+
+
+func _used(key: String) -> bool:
+	return used.has(key)
+
+
+func _wallet() -> float:
+	return float(G.save["money"]) + earned - spent
+
+
+func open_social(pid: String) -> void:
+	if over or in_pc or talking or chatting or paused:
+		return
+	if not visiting.is_empty() and visiting["from"] == pid and visiting.get("arrived", false):
+		_start_talk()
+		return
+	if not visiting.is_empty() and visiting["from"] == pid:
+		return
+	chatting = true
+	chat_id = pid
+	office.talk_with(pid)
+	office.control = false
+	var pd: Dictionary = G.person(pid)
+	var colega: String = _other_name(pid)
+	var first: String
+	if bool(pd.get("remote", false)):
+		first = "Oi! Tô em chamada de vídeo do escritório de fora, mas fala."
+	elif mood < 30.0 and pid == G.comp()["boss"]:
+		first = "Agora não tô no meu melhor dia. Seja rápido."
+	elif Talk.slot(minute) == "tarde" and str(pd.get("trait", "")) in ["focado", "ansioso"] and randf() < 0.3 and not _used("talk:" + pid):
+		first = "Agora não dá, tô no meio de um JOIN... mas fala rapidinho."
+	else:
+		first = Talk.line(str(pd.get("trait", "piadista")), minute, colega)
+	_social_show(first)
+
+
+func _other_name(pid: String) -> String:
+	var team: Array = (G.comp()["team"] as Array).filter(func(x: String) -> bool: return x != pid)
+	if team.is_empty():
+		return "o chefe"
+	return str(G.person(team[randi() % team.size()])["name"])
+
+
+func _social_show(text: String) -> void:
+	var pid: String = chat_id
+	var pd: Dictionary = G.person(pid)
+	for c in dialog_av.get_children():
+		c.queue_free()
+	dialog_av.add_child(UI.avatar(pid, 64))
+	var lv: int = Talk.level(G.aff(pid))
+	var tr: String = Talk.TRAITS.get(str(pd.get("trait", "")), "") if lv >= 1 else "???"
+	dialog_name.text = "%s · %s    %s %s · %s" % [pd["name"], pd.get("role", ""), Talk.hearts(G.aff(pid)), Talk.LEVELS[lv], tr]
+	_typing_full = text
+	_typing_t = 0.0
+	dialog_text.text = ""
+	for c in dialog_btns.get_children():
+		c.queue_free()
+	for c in dialog_opts.get_children():
+		c.queue_free()
+	var opts: Array = _social_options(pid)
+	for i in opts.size():
+		var o: Dictionary = opts[i]
+		var b: Button = UI.ghost("%d   %s" % [i + 1, o["t"]], func() -> void: _social_pick(o), 16)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.disabled = bool(o.get("off", false))
+		dialog_opts.add_child(b)
+	dialog.visible = true
+	hud_use.visible = false
+	UI.pop(dialog)
+
+
+func _social_key(k: InputEventKey) -> void:
+	if k.keycode == KEY_ESCAPE or k.keycode == KEY_E and dialog_opts.get_child_count() == 0:
+		close_social()
+		return
+	var n: int = -1
+	if k.keycode >= KEY_1 and k.keycode <= KEY_9:
+		n = k.keycode - KEY_1
+	elif k.keycode >= KEY_KP_1 and k.keycode <= KEY_KP_9:
+		n = k.keycode - KEY_KP_1
+	if n >= 0 and n < dialog_opts.get_child_count():
+		var b: Button = dialog_opts.get_child(n)
+		if not b.disabled:
+			b.pressed.emit()
+
+
+func close_social() -> void:
+	if not chatting:
+		return
+	chatting = false
+	dialog.visible = false
+	hud_use.visible = true
+	office.end_talk(false)
+	office.control = true
+	chat_id = ""
+	for c in dialog_opts.get_children():
+		c.queue_free()
+
+
+func _spend_time(m: float) -> void:
+	minute = min(minute + m, END - 1.0)
+
+
+func _gain(pid: String, v: float) -> void:
+	var up: int = G.add_aff(pid, v)
+	if v > 0:
+		Sfx.play("ok", 1.6)
+	if up > 0:
+		var lv: int = Talk.level(G.aff(pid))
+		var unlock: Array = ["", "conversa solta e você descobre o jeito dele(a)", "dica de graça no seu pedido (1×/dia)",
+			"revisar seu SQL antes de entregar", "pegar um pedido seu e chamar pro happy hour"]
+		_toast("%s agora é seu/sua %s! Libera: %s." % [G.person(pid)["name"], Talk.LEVELS[lv], unlock[lv]], Color("f43f5e"))
+	elif v < 0:
+		Sfx.play("error", 1.4)
+
+
+func _social_options(pid: String) -> Array:
+	var pd: Dictionary = G.person(pid)
+	var lv: int = Talk.level(G.aff(pid))
+	var tr: String = str(pd.get("trait", "piadista"))
+	var sl: String = Talk.slot(minute)
+	var opts: Array = []
+	var cur_t: Dictionary = pc.cur if not pc.cur.is_empty() and pc.cur["status"] == "aberto" else ({} if open_tasks().is_empty() else open_tasks()[0])
+	opts.append({"t": "Puxar assunto  (10 min)", "id": "papo"})
+	if sl == "manha" and not _used("cafe:" + pid):
+		opts.append({"t": "Bora tomar um café?  (15 min)", "id": "cafe"})
+	if sl == "almoco" and not _used("almoco:" + pid):
+		opts.append({"t": "Bora almoçar junto?  (40 min)", "id": "almoco"})
+	if sl == "fim" and lv >= 4 and not _used("happy"):
+		opts.append({"t": "Happy hour depois do expediente?", "id": "happy"})
+	if not _used("elogio:" + pid):
+		opts.append({"t": "Elogiar o trabalho  (2 min)", "id": "elogio"})
+	if not _used("gift:" + pid):
+		opts.append({"t": "Dar um presente...", "id": "presentes"})
+	opts.append({"t": "E aí, novidades?  (5 min)", "id": "fofoca"})
+	if not cur_t.is_empty():
+		var ttl: String = str(cur_t["title"])
+		if lv >= 2 and not _used("ajuda:" + pid) and int(cur_t["hints"]) < 3:
+			opts.append({"t": "Me dá uma luz no \"%s\"?  (5 min)" % ttl, "id": "ajuda", "task": cur_t})
+		elif lv < 2:
+			opts.append({"t": "Me dá uma luz?  (precisa ♥♥ Parceiro)", "id": "x", "off": true})
+		if lv >= 3 and int(used.get("revisao", 0)) < 3 and str(cur_t.get("sql", "")).strip_edges() != "":
+			opts.append({"t": "Revisa meu SQL antes de eu entregar?  (5 min)", "id": "revisa", "task": cur_t})
+		var can_cmd: bool = delegated < deleg_cap() and pid != cur_t["from"]
+		var can_friend: bool = lv >= 4 and not _used("favorzao") and pid != cur_t["from"]
+		if (can_cmd or can_friend) and not bool(pd.get("remote", false)):
+			var ch: int = int(round(deleg_chance(pid, cur_t) * 100.0))
+			opts.append({"t": "%s \"%s\"  (%d%% de dar certo)" % ["Passa pra você:" if can_cmd else "Pega esse pra mim?", ttl, ch], "id": "delegar", "task": cur_t, "free": not can_cmd})
+	if lv >= 1 and not _used("favor:" + pid) and favors < 2:
+		opts.append({"t": "Precisa de alguma ajuda minha?", "id": "favor"})
+	if pid == G.comp()["boss"]:
+		if G.cargo_index(G.company) >= 1 and deadline_deals < 1 and not open_tasks().is_empty():
+			opts.append({"t": "Dá pra esticar o prazo de um pedido?  (+30 min)", "id": "prazo"})
+		if G.cargo_index(G.company) >= 4 and not meeting_done:
+			opts.append({"t": "Reunião de equipe  (30 min, todo o time)", "id": "reuniao"})
+		opts.append({"t": "Como tá minha avaliação?", "id": "avaliacao"})
+	opts.append({"t": "Tchau!  (Esc)", "id": "tchau"})
+	return opts.slice(max(0, opts.size() - 9))
+
+
+func _social_pick(o: Dictionary) -> void:
+	var pid: String = chat_id
+	var pd: Dictionary = G.person(pid)
+	var tr: String = str(pd.get("trait", "piadista"))
+	var car: Dictionary = G.career(G.company)
+	match str(o["id"]):
+		"tchau":
+			close_social()
+		"papo":
+			_spend_time(10.0)
+			if _used("talk:" + pid):
+				_social_show("Já gastei minha cota social de hoje com você. Bora trabalhar!")
+				_gain(pid, 0.5)
+			else:
+				used["talk:" + pid] = true
+				car["talk"][pid] = int(car["days"])
+				_gain(pid, float(Talk.react(tr, "papo")))
+				_social_show(Talk.line(tr, minute, _other_name(pid)))
+		"cafe":
+			used["cafe:" + pid] = true
+			car["talk"][pid] = int(car["days"])
+			_spend_time(15.0)
+			_gain(pid, float(Talk.react(tr, "cafe")))
+			var f: int = office.floor_of_kind(["coffee"])
+			close_social()
+			office.walk_together(pid, f, office.prop_x(f, ["coffee"]) + 20.0)
+			_toast("Café com %s. %s" % [pd["name"], "Ele(a) adorou." if tr == "cafeinado" else ""], Color("b45309"))
+		"almoco":
+			used["almoco:" + pid] = true
+			car["talk"][pid] = int(car["days"])
+			_spend_time(40.0)
+			_gain(pid, float(Talk.react(tr, "almoco")))
+			mood = min(100.0, mood + 2.0)
+			_social_show(["Que delícia! Esse lugar do prato feito nunca erra.", "Valeu pela companhia. Almoço sozinho é triste.", "Comi demais. Agora preciso de um café... ou de um sofá."][randi() % 3])
+		"happy":
+			used["happy"] = true
+			_gain(pid, 8.0)
+			for other in G.comp()["team"]:
+				if other != pid:
+					G.add_aff(other, 2.0)
+			_social_show("Fechado! Seis horas no bar da esquina. Vou avisar o pessoal.")
+		"elogio":
+			used["elogio:" + pid] = true
+			_spend_time(2.0)
+			_gain(pid, float(Talk.react(tr, "elogio")))
+			_social_show({"perfeccionista": "Hm. Obrigado. Eu sei que ficou bom, mas é bom ouvir.", "ansioso": "Sério?! Ufa. Achei que ninguém tinha reparado.",
+				"focado": "Valeu. Agora deixa eu terminar aqui.", "fofoqueiro": "Aaah, você reparou! Vou contar pra todo mundo que você disse isso."}.get(tr, "Valeu! Isso faz o dia valer a pena."))
+		"presentes":
+			_gift_menu(pid)
+		"fofoca":
+			_spend_time(5.0)
+			var pts: float = float(Talk.react(tr, "fofoca"))
+			if _used("fofoca:" + pid):
+				pts = 0.0
+			used["fofoca:" + pid] = true
+			_gain(pid, pts)
+			var tip: String = ""
+			if Talk.level(G.aff(pid)) >= 2:
+				for t in tasks:
+					if t["status"] == "futuro":
+						tip = " Ah, e ouvi que %s vai te pedir uma coisa com %s daqui a pouco." % [G.person(t["from"])["name"], t.get("concept", "SQL")]
+						break
+			if tr == "fofoqueiro" and randf() < 0.25:
+				var alvo: String = _other_name(pid)
+				for other in G.comp()["team"]:
+					if str(G.person(other)["name"]) == alvo:
+						G.add_aff(other, -6.0)
+				_toast("%s soube que vocês estavam falando dele(a)..." % alvo, UI.AMBER)
+			_social_show(Talk.line("fofoqueiro" if tr == "fofoqueiro" else tr, minute, _other_name(pid)) + tip)
+		"ajuda":
+			used["ajuda:" + pid] = true
+			_spend_time(5.0)
+			var t: Dictionary = o["task"]
+			use_hint(t, true, pid)
+			_social_show("Olha só: " + hint_text(t, int(t["hints"])) + "  (De graça, entre amigos.)")
+		"revisa":
+			used["revisao"] = int(used.get("revisao", 0)) + 1
+			_spend_time(5.0)
+			var t2: Dictionary = o["task"]
+			var got: Dictionary = sql.run(str(t2.get("sql", "")))
+			var want: Dictionary = sql.run(t2["sol"])
+			var cmp: Dictionary = SqlBox.compare(got, want, bool(t2.get("ordered", false)), float(t2.get("tol", 0.0)), t2.get("order_keys"))
+			if cmp["ok"]:
+				_social_show("Tá redondo. Pode mandar sem medo.")
+			elif cmp["why"] == "erro":
+				_social_show("Isso aí nem roda: " + str(cmp["tip"]))
+			else:
+				_social_show("Roda, mas não vai passar. " + str(cmp["tip"]))
+		"delegar":
+			var t3: Dictionary = o["task"]
+			if bool(o.get("free", false)):
+				used["favorzao"] = true
+			delegate(t3, pid, bool(o.get("free", false)))
+			_gain(pid, 1.0)
+			_social_show("Pode deixar comigo. Te aviso quando entregar.")
+		"favor":
+			used["favor:" + pid] = true
+			if randf() < 0.55:
+				var ids: Array = tasks.map(func(x: Dictionary) -> String: return str(x["id"]))
+				var fv: Dictionary = G.pick_favor(G.company, ids)
+				if fv.is_empty():
+					_social_show("Agora não, mas valeu por perguntar!")
+				else:
+					favors += 1
+					uid += 1
+					fv["uid"] = uid
+					fv["from"] = pid
+					fv["favor"] = true
+					fv["title"] = "Favor: " + str(fv["title"])
+					fv["msg"] = "É coisa minha, não é pedido oficial... " + str(fv["msg"])
+					fv["hints"] = 0
+					fv["free"] = 0
+					fv["tries"] = 0
+					fv["sql"] = fv.get("given", "")
+					fv["paid"] = 0.0
+					fv["via"] = "pessoa"
+					fv["status"] = "aberto"
+					fv["arrived"] = minute
+					fv["deadline"] = END
+					tasks.append(fv)
+					pc.refresh()
+					_social_show("Sério? Então... " + str(fv["msg"]).replace("É coisa minha, não é pedido oficial... ", "") + "  (Ficou no seu PC. Não paga, mas eu não esqueço!)")
+			else:
+				_gain(pid, 1.0)
+				_social_show("Agora não, mas valeu por perguntar! Você é gente boa.")
+		"prazo":
+			deadline_deals += 1
+			var ot: Array = open_tasks()
+			ot.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["deadline"]) < float(b["deadline"]))
+			var tt: Dictionary = ot[0]
+			tt["deadline"] = min(END, float(tt["deadline"]) + 30.0)
+			mood = max(0.0, mood - 2.0)
+			pc.refresh()
+			_social_show("Tá bom, mais meia hora no \"%s\". Mas só dessa vez." % tt["title"])
+		"reuniao":
+			meeting_done = true
+			_spend_time(30.0)
+			for other in G.comp()["team"]:
+				G.add_aff(other, 4.0)
+			mood = min(100.0, mood + 5.0)
+			_social_show("Boa reunião. Todo mundo saiu sabendo o que fazer. É disso que eu gosto num coordenador.")
+		"avaliacao":
+			var msg: String = "Você está como %s. %s. " % [G.cargo_name(G.company), G.next_cargo_info(G.company)]
+			msg += "Hoje: %+d de reputação até agora. " % int(rep_gain)
+			msg += "Entregue rápido e de primeira que sobe mais. Pedido perdido pesa muito."
+			_social_show(msg)
+
+
+func _gift_menu(pid: String) -> void:
+	var pd: Dictionary = G.person(pid)
+	for c in dialog_opts.get_children():
+		c.queue_free()
+	_typing_full = "O que você vai dar pra %s? (Saldo: %s)" % [pd["name"], G.money_str(_wallet())]
+	_typing_t = 0.0
+	var i: int = 0
+	for g in Talk.GIFTS:
+		i += 1
+		var price: float = float(g["price"])
+		var b: Button = UI.ghost("%d   %s  ·  %s" % [i, g["name"], G.money_str(price)], func() -> void: _give(pid, g), 16)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.disabled = _wallet() < price
+		dialog_opts.add_child(b)
+	var back: Button = UI.ghost("%d   Deixa pra lá" % (i + 1), func() -> void: _social_show("Tudo bem!"), 16)
+	back.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	dialog_opts.add_child(back)
+
+
+func _give(pid: String, g: Dictionary) -> void:
+	var pd: Dictionary = G.person(pid)
+	used["gift:" + pid] = true
+	spent += float(g["price"])
+	var liked: bool = str(pd.get("likes", "")) == str(g["id"])
+	var v: float = 12.0 if liked else 5.0
+	if str(g["id"]) == "cafe" and Talk.slot(minute) == "manha":
+		v *= 1.5
+	if str(g["id"]) == "livro":
+		v += 4.0
+	_gain(pid, v)
+	Sfx.play("cash", 0.8)
+	_social_show(("%s?! Como você sabia que eu amo isso?" % g["name"]) if liked else ("Pra mim? Obrigado(a), que gentileza!"))

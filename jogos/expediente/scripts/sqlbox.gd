@@ -21,6 +21,7 @@ func open(company_id: String) -> bool:
 	var script: String = f.get_as_text()
 	db.call("query", script)
 	_load_schema()
+	db.call("query", "PRAGMA query_only = ON")
 	return true
 
 
@@ -52,58 +53,132 @@ static func clean(sql: String) -> String:
 	return s
 
 
-static func _has_inner_semicolon(s: String) -> bool:
-	var q: bool = false
-	for i in s.length():
-		var ch: String = s[i]
-		if ch == "'":
-			q = not q
-		elif ch == ";" and not q:
-			return true
-	return false
+## Lê o SQL pulando textos ('...'), nomes entre aspas ("...", `...`, [...]) e comentários.
+## Devolve {code: SQL sem comentários, semis: quantos ; fora de texto, depth_ok}
+static func scan(sql: String) -> Dictionary:
+	var out: String = ""
+	var semis: int = 0
+	var i: int = 0
+	var n: int = sql.length()
+	var depth: int = 0
+	while i < n:
+		var ch: String = sql[i]
+		var nx: String = sql[i + 1] if i + 1 < n else ""
+		if ch == "-" and nx == "-":
+			while i < n and sql[i] != "\n":
+				i += 1
+			out += " "
+			continue
+		if ch == "/" and nx == "*":
+			i += 2
+			while i < n and not (sql[i] == "*" and i + 1 < n and sql[i + 1] == "/"):
+				i += 1
+			i += 2
+			out += " "
+			continue
+		if ch == "'" or ch == "\"" or ch == "`" or ch == "[":
+			var close: String = "]" if ch == "[" else ch
+			var j: int = i + 1
+			while j < n:
+				if sql[j] == close:
+					if close != "]" and j + 1 < n and sql[j + 1] == close:
+						j += 2
+						continue
+					break
+				j += 1
+			out += sql.substr(i, min(j + 1, n) - i)
+			i = j + 1
+			continue
+		if ch == ";":
+			semis += 1
+		elif ch == "(":
+			depth += 1
+		elif ch == ")":
+			depth -= 1
+		out += ch
+		i += 1
+	return {"code": out, "semis": semis, "depth": depth}
 
 
-static func _strip_comments(s: String) -> String:
-	var out: PackedStringArray = []
-	for line in s.split("\n"):
-		var l: String = line
-		var p: int = l.find("--")
-		if p >= 0:
-			l = l.substr(0, p)
-		out.append(l)
-	return "\n".join(out)
+## Põe LIMIT dentro de toda CTE recursiva (consulta sem fim não trava o jogo).
+static func _cap_recursive(s: String) -> String:
+	var low: String = s.to_lower()
+	if low.find("recursive") < 0:
+		return s
+	var out: String = s
+	var pos: int = 0
+	while true:
+		var low2: String = out.to_lower()
+		var a: int = low2.find(" as", pos)
+		if a < 0:
+			break
+		var k: int = a + 3
+		while k < out.length() and out[k] in [" ", "\n", "\t"]:
+			k += 1
+		if k >= out.length() or out[k] != "(":
+			pos = a + 3
+			continue
+		var d: int = 0
+		var e: int = k
+		while e < out.length():
+			if out[e] == "(":
+				d += 1
+			elif out[e] == ")":
+				d -= 1
+				if d == 0:
+					break
+			e += 1
+		var body: String = out.substr(k + 1, e - k - 1)
+		if body.to_lower().find("union") >= 0 and body.to_lower().find("limit") < 0:
+			out = out.substr(0, e) + " LIMIT 20000" + out.substr(e)
+			e += 12
+		pos = e
+	return out
 
 
-## Roda uma consulta. Devolve {ok, cols, rows, err, ms, kind}
-func run(sql: String) -> Dictionary:
-	var s: String = clean(_strip_comments(sql))
+var today: String = "2026-12-30"
+
+
+## Roda uma consulta. Devolve {ok, cols, rows, err, ms, more}
+func run(sql: String, cap: int = 5000) -> Dictionary:
+	var sc: Dictionary = scan(sql)
+	var s: String = clean(str(sc["code"]))
 	if s == "":
 		return {"ok": false, "err": "Escreva uma consulta primeiro.", "cols": [], "rows": []}
-	if _has_inner_semicolon(s):
+	if int(scan(s)["semis"]) > 0:
 		return {"ok": false, "err": "Rode um comando por vez (tem mais de um ; no texto).", "cols": [], "rows": []}
+	if int(sc["depth"]) > 0:
+		return {"ok": false, "err": "Faltou fechar um parêntese.", "cols": [], "rows": []}
+	if int(sc["depth"]) < 0:
+		return {"ok": false, "err": "Tem um ) a mais.", "cols": [], "rows": []}
 	var low: String = s.to_lower()
 	var is_query: bool = low.begins_with("select") or low.begins_with("with")
-	if not is_query:
+	if not is_query or low.find("attach") >= 0 and RegEx.create_from_string("\\battach\\b").search(low) != null:
 		return {"ok": false, "err": "Aqui no trabalho você só consulta (SELECT). Nada de mexer no banco de produção!", "cols": [], "rows": []}
+	# data do sistema do jogo: 'now' vira o "hoje" da empresa
+	s = RegEx.create_from_string("(?i)'now'").sub(s, "'" + today + "'", true)
+	s = _cap_recursive(s)
 	var t0: int = Time.get_ticks_usec()
-	var ok: bool = db.call("query", "SELECT * FROM (\n" + s + "\n)")
+	var ok: bool = db.call("query", "SELECT * FROM (\n" + s + "\n) LIMIT %d" % (cap + 1))
 	var ms: float = (Time.get_ticks_usec() - t0) / 1000.0
 	if not ok:
 		return {"ok": false, "err": translate_error(str(db.get("error_message"))), "cols": [], "rows": [], "ms": ms}
 	var res: Array = db.get("query_result")
 	var cols: Array = []
 	var rows: Array = []
+	var more: bool = res.size() > cap
 	if res.size() > 0:
 		cols = (res[0] as Dictionary).keys()
-		for r in res:
+		for r in res.slice(0, cap):
 			rows.append((r as Dictionary).values())
 	else:
 		cols = _guess_cols(s)
-	return {"ok": true, "cols": cols, "rows": rows, "err": "", "ms": ms}
+	return {"ok": true, "cols": cols, "rows": rows, "err": "", "ms": ms, "more": more}
 
 
 func _guess_cols(s: String) -> Array:
 	# Sem linhas não há nomes de coluna: tenta pegar pela estrutura com LIMIT 0 numa view temporária
+	db.call("query", "PRAGMA query_only = OFF")
 	var ok: bool = db.call("query", "CREATE TEMP VIEW IF NOT EXISTS _v AS SELECT * FROM (\n" + s + "\n)")
 	var cols: Array = []
 	if ok:
@@ -111,6 +186,7 @@ func _guess_cols(s: String) -> Array:
 		for c in db.get("query_result"):
 			cols.append(str(c["name"]))
 		db.call("query", "DROP VIEW IF EXISTS _v")
+	db.call("query", "PRAGMA query_only = ON")
 	return cols
 
 
@@ -150,7 +226,7 @@ static func translate_error(e: String) -> String:
 
 static func _cell(v: Variant, decimals: int) -> String:
 	if v == null:
-		return "∅"
+		return "0"  # NULL e 0 contam igual (SUM sem linhas, CASE sem ELSE)
 	if v is float or v is int:
 		var f: float = float(v)
 		var p: float = pow(10.0, decimals)
@@ -158,23 +234,50 @@ static func _cell(v: Variant, decimals: int) -> String:
 		if r == 0.0:
 			r = 0.0
 		return str(r)
-	return str(v).strip_edges()
+	var t: String = str(v).strip_edges()
+	if t.is_valid_float():
+		return _cell(t.to_float(), decimals)
+	return fold(t)
 
 
-static func _norm(rows: Array, ordered: bool, decimals: int) -> Array:
+## minúsculas e sem acento ("Grátis" = "gratis")
+static func fold(t: String) -> String:
+	var a: String = "áàâãäéèêëíìîïóòôõöúùûüçñ"
+	var b: String = "aaaaaeeeeiiiiooooouuuucn"
+	var low: String = t.to_lower()
+	var out: String = ""
+	for ch in low:
+		var k: int = a.find(ch)
+		out += b[k] if k >= 0 else ch
+	return out
+
+
+static func _norm(rows: Array, ordered: bool, decimals: int, keys: Variant = null) -> Array:
 	var out: Array = []
 	for r in rows:
 		var parts: PackedStringArray = []
-		for v in r:
-			parts.append(_cell(v, decimals))
+		if keys is Array and ordered:
+			for k in keys:
+				if int(k) < (r as Array).size():
+					parts.append(_cell(r[int(k)], decimals))
+		else:
+			for v in r:
+				parts.append(_cell(v, decimals))
 		out.append("|".join(parts))
 	if not ordered:
 		out.sort()
 	return out
 
 
-## Compara o resultado do jogador com a solução. Devolve {ok, why, tip}
-static func compare(got: Dictionary, want: Dictionary, ordered: bool, tol: float = 0.0) -> Dictionary:
+static func _row_str(r: Array) -> String:
+	var p: PackedStringArray = []
+	for v in r:
+		p.append("∅" if v == null else str(v))
+	return " | ".join(p)
+
+
+## Compara o resultado do jogador com a solução. Devolve {ok, why, tip, extra}
+static func compare(got: Dictionary, want: Dictionary, ordered: bool, tol: float = 0.0, keys: Variant = null) -> Dictionary:
 	if not got.get("ok", false):
 		return {"ok": false, "why": "erro", "tip": str(got.get("err", ""))}
 	var dec: int = 1 if tol > 0.0 else 2
@@ -190,11 +293,20 @@ static func compare(got: Dictionary, want: Dictionary, ordered: bool, tol: float
 	var a: Array = _norm(gr, false, dec)
 	var b: Array = _norm(wr, false, dec)
 	if a != b:
-		# colunas certas em outra ordem?
 		if _same_cols_other_order(gr, wr, dec):
 			return {"ok": false, "why": "ordem_col", "tip": "Os dados estão certos, mas as colunas estão em outra ordem. Siga a ordem que pedi."}
-		return {"ok": false, "why": "valores", "tip": "Quantidade certa, mas alguns valores não batem. Confere as contas, os filtros e o arredondamento."}
-	if ordered and _norm(gr, true, dec) != _norm(wr, true, dec):
+		# uma linha sua que não era esperada
+		var extra: String = ""
+		var wset: Dictionary = {}
+		for x in b:
+			wset[x] = true
+		for i in gr.size():
+			var key: String = _norm([gr[i]], false, dec)[0]
+			if not wset.has(key):
+				extra = _row_str(gr[i])
+				break
+		return {"ok": false, "why": "valores", "tip": "Quantidade certa, mas alguns valores não batem. Confere as contas, os filtros e o arredondamento.", "extra": extra}
+	if ordered and _norm(gr, true, dec, keys) != _norm(wr, true, dec, keys):
 		return {"ok": false, "why": "ordem", "tip": "Os dados estão certos, só a ordem das linhas não. Releia como pedi para ordenar."}
 	return {"ok": true, "why": "", "tip": ""}
 

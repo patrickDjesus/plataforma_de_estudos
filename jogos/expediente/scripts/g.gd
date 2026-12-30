@@ -2,8 +2,19 @@ extends Node
 ## Estado global: empresas, pessoas, carreira salva, código para o site.
 
 const SAVE_PATH: String = "user://carreira.json"
-const CARGOS: Array = ["Estagiário", "Júnior", "Pleno", "Sênior"]
-const CARGO_MIN: Array = [0, 6, 16, 32]
+const CARGOS: Array = ["Estagiário", "Júnior", "Pleno", "Sênior", "Coordenador"]
+const CARGO_REP: Array = [0, 120, 350, 700, 1100]  # reputação mínima
+const CARGO_DAYS: Array = [0, 3, 7, 14, 22]  # dias de casa mínimos
+const CARGO_PAY: Array = [1.0, 1.3, 1.7, 2.2, 2.8]  # salário × pagamento da empresa
+const CARGO_DELEG: Array = [0, 0, 1, 2, 3]  # pedidos que pode passar para colegas por dia
+const CARGO_PERKS: Array = [
+	"Pedidos básicos. Converse com o time e ganhe reputação.",
+	"Negociar prazo (+30 min, 1×/dia) e ver o humor do chefe com detalhe.",
+	"Passar 1 pedido por dia para um colega (comandar).",
+	"Passar 2 pedidos por dia, 1ª dica de graça em todo pedido.",
+	"Passar 3 pedidos por dia e reunião de equipe (todo o time +afinidade).",
+]
+const SIZE_NAMES: Dictionary = {"pequena": "Pequena", "media": "Média", "grande": "Grande"}
 
 var COMPANIES: Dictionary = {
 	"padaria": {
@@ -53,6 +64,8 @@ var PEOPLE: Dictionary = {
 	"priya": {"name": "Priya", "role": "Escritório de Londres", "model": "feminine", "skin": "skin-a", "color": Color("0ea5e9"), "remote": true},
 }
 
+var ALIAS: Dictionary = {}  # empresa -> {id original -> id único}
+
 var save: Dictionary = {}
 var company: String = "padaria"
 var last_day: Dictionary = {}  # resultado do último dia (para a tela final)
@@ -73,12 +86,85 @@ func _ready() -> void:
 	font_title = px
 	font_mono = load("res://fonts/JetBrainsMono-Regular.ttf")
 	font_mono_bold = load("res://fonts/JetBrainsMono-Bold.ttf")
+	_load_companies()
 	load_save()
 	get_window().min_size = Vector2i(1100, 640)
 
 
+func _load_companies() -> void:
+	for c in COMPANIES:
+		COMPANIES[c]["id"] = c
+		COMPANIES[c]["size_id"] = {"padaria": "pequena", "loja": "media", "atlas": "grande"}[c]
+		COMPANIES[c]["today"] = "2026-12-30"
+		COMPANIES[c]["floors"] = []
+		COMPANIES[c]["max_lvl"] = 4
+	var tk: Array = Talk.TRAITS.keys()
+	var lk: Array = ["cafe", "doce", "salgado", "cha", "livro", "planta"]
+	for pid in PEOPLE:
+		var h: int = abs(hash(pid))
+		if not PEOPLE[pid].has("trait"):
+			PEOPLE[pid]["trait"] = tk[h % tk.size()]
+		if not PEOPLE[pid].has("likes"):
+			PEOPLE[pid]["likes"] = lk[(h / 7) % lk.size()]
+	var path: String = "res://data/empresas.json"
+	if not FileAccess.file_exists(path):
+		return
+	var arr: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not arr is Array:
+		return
+	for e in arr:
+		var id: String = str(e["id"])
+		var old: Dictionary = COMPANIES.get(id, {})
+		var alias: Dictionary = {}
+		var team: Array = []
+		for pe in e.get("people", []):
+			var pid: String = str(pe["id"])
+			var key: String = pid
+			if PEOPLE.has(pid) and not old.get("team", []).has(pid):
+				key = id + "_" + pid
+			alias[pid] = key
+			var col: Color = Color.from_hsv(float(hash(key) % 360) / 360.0, 0.55, 0.9)
+			var pd: Dictionary = PEOPLE.get(key, {"color": col})
+			pd["name"] = str(pe.get("name", pid))
+			pd["role"] = str(pe.get("role", ""))
+			pd["look"] = str(pe.get("look", pid))
+			pd["trait"] = str(pe.get("trait", "piadista"))
+			pd["likes"] = str(pe.get("likes", "cafe"))
+			pd["floor"] = int(pe.get("floor", -1))
+			pd["company"] = id
+			PEOPLE[key] = pd
+			if not pd.get("remote", false) or old.has("team"):
+				team.append(key)
+		ALIAS[id] = alias
+		var cd: Dictionary = old.duplicate()
+		cd["id"] = id
+		cd["name"] = str(e.get("name", id))
+		cd["size_id"] = str(e.get("size", "pequena"))
+		cd["size"] = SIZE_NAMES.get(cd["size_id"], "Pequena")
+		cd["ramo"] = str(e.get("ramo", ""))
+		cd["pitch"] = str(e.get("pitch", cd.get("pitch", "")))
+		cd["learn"] = str(e.get("learn", cd.get("learn", "")))
+		cd["pay"] = int(e.get("pay", cd.get("pay", 100)))
+		cd["per_day"] = int(e.get("per_day", cd.get("per_day", 5)))
+		cd["base_lvl"] = int(e.get("base_lvl", cd.get("base_lvl", 1)))
+		cd["max_lvl"] = int(e.get("max_lvl", 4))
+		cd["today"] = str(e.get("today", "2026-12-30"))
+		cd["color"] = Color(str(e.get("color", "#3b82f6")))
+		cd["color2"] = Color(str(e.get("color2", "#1d4ed8")))
+		cd["boss"] = alias.get(str(e.get("boss", "")), str(e.get("boss", "")))
+		var hp: String = str(e.get("help", ""))
+		cd["help"] = alias.get(hp, hp)
+		cd["delegate"] = int(cd.get("delegate", 0))
+		cd["team"] = team
+		cd["floors"] = e.get("floors", [])
+		cd["player_floor"] = int(e.get("player_floor", 1))
+		if not cd.has("people"):
+			cd["people"] = "%d pessoas" % (team.size() * 6 + 4)
+		COMPANIES[id] = cd
+
+
 func load_save() -> void:
-	save = {"money": 0, "days": 0, "minutes": 0, "companies": {}, "history": [], "settings": {"speed": 1, "volume": 0.8, "quality": 1}}
+	save = {"money": 0, "days": 0, "minutes": 0, "companies": {}, "history": [], "concepts": {}, "settings": {"speed": 1, "volume": 0.8, "quality": 1}}
 	if FileAccess.file_exists(SAVE_PATH):
 		var f: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
 		var data: Variant = JSON.parse_string(f.get_as_text())
@@ -88,6 +174,16 @@ func load_save() -> void:
 	for c in COMPANIES:
 		if not save["companies"].has(c):
 			save["companies"][c] = {"done": 0, "days": 0, "seen": {}, "best": ""}
+		var car: Dictionary = save["companies"][c]
+		if not car.has("rep"):
+			car["rep"] = int(car.get("done", 0)) * 15  # saves antigos: entregas viram reputação
+			car["cargo"] = 0
+			car["aff"] = {}
+			car["talk"] = {}
+			car["gift"] = {}
+		car["cargo"] = max(int(car.get("cargo", 0)), _cargo_by(int(car["rep"]), int(car["days"])))
+	if not save.has("concepts"):
+		save["concepts"] = {}
 
 
 func write_save() -> void:
@@ -103,37 +199,140 @@ func career(c: String) -> Dictionary:
 	return save["companies"][c]
 
 
-func cargo_index(c: String) -> int:
-	var done: int = int(career(c)["done"])
+func _cargo_by(rep: int, days: int) -> int:
 	var idx: int = 0
-	for i in CARGO_MIN.size():
-		if done >= CARGO_MIN[i]:
+	for i in CARGOS.size():
+		if rep >= CARGO_REP[i] and days >= CARGO_DAYS[i]:
 			idx = i
 	return idx
+
+
+func cargo_index(c: String) -> int:
+	return int(career(c).get("cargo", 0))
 
 
 func cargo_name(c: String) -> String:
 	return CARGOS[cargo_index(c)]
 
 
+## sobe o cargo se a reputação e os dias deixarem (nunca desce). Devolve true se subiu.
+func update_cargo(c: String) -> bool:
+	var car: Dictionary = career(c)
+	var by: int = _cargo_by(int(car["rep"]), int(car["days"]))
+	if by > int(car["cargo"]):
+		car["cargo"] = by
+		return true
+	return false
+
+
+func salary_mult(c: String) -> float:
+	return CARGO_PAY[cargo_index(c)]
+
+
 func next_cargo_info(c: String) -> String:
 	var i: int = cargo_index(c)
 	if i >= CARGOS.size() - 1:
 		return "Cargo máximo"
-	return "%d/%d entregas para %s" % [int(career(c)["done"]), CARGO_MIN[i + 1], CARGOS[i + 1]]
+	var car: Dictionary = career(c)
+	return "%s: %d/%d rep · %d/%d dias" % [CARGOS[i + 1], int(car["rep"]), CARGO_REP[i + 1], int(car["days"]), CARGO_DAYS[i + 1]]
+
+
+func rep_progress(c: String) -> float:
+	var i: int = cargo_index(c)
+	if i >= CARGOS.size() - 1:
+		return 1.0
+	var r: float = float(career(c)["rep"])
+	return clamp((r - CARGO_REP[i]) / float(CARGO_REP[i + 1] - CARGO_REP[i]), 0.0, 1.0)
+
+
+## maior cargo do jogador em qualquer empresa (libera vagas maiores)
+func best_cargo() -> int:
+	var b: int = 0
+	for c in COMPANIES:
+		b = max(b, cargo_index(c))
+	return b
+
+
+func companies_of(size_id: String) -> Array:
+	var out: Array = []
+	for c in COMPANIES:
+		if str(COMPANIES[c].get("size_id", "")) == size_id:
+			out.append(c)
+	return out
+
+
+## sorteia uma vaga do porte: a menos jogada tem mais chance, evita a anterior
+func roll_company(size_id: String, avoid: String = "") -> String:
+	var list: Array = companies_of(size_id)
+	if list.is_empty():
+		return company
+	var pool: Array = []
+	for c in list:
+		if c == avoid and list.size() > 1:
+			continue
+		var w: int = max(1, 4 - int(career(c)["days"]))
+		for i in w:
+			pool.append(c)
+	return pool[randi() % pool.size()]
+
+
+# ---------------------------------------------------------------- afinidade
+
+func aff(pid: String) -> float:
+	var car: Dictionary = career(company)
+	if car["aff"].has(pid):
+		return float(car["aff"][pid])
+	return 25.0 if pid == comp()["boss"] else 30.0
+
+
+func aff_in(c: String, pid: String) -> float:
+	var car: Dictionary = career(c)
+	if car["aff"].has(pid):
+		return float(car["aff"][pid])
+	return 25.0 if pid == COMPANIES[c]["boss"] else 30.0
+
+
+func add_aff(pid: String, v: float) -> int:
+	var before: int = Talk.level(aff(pid))
+	career(company)["aff"][pid] = clamp(aff(pid) + v, 0.0, 100.0)
+	return Talk.level(aff(pid)) - before
+
+
+func person(pid: String) -> Dictionary:
+	if PEOPLE.has(pid):
+		return PEOPLE[pid]
+	var ck: String = company + ":" + pid
+	if PEOPLE.has(ck):
+		return PEOPLE[ck]
+	# colega sem nome (mesa extra): nome e jeito fixos
+	var h: int = abs(hash(company + pid))
+	var fem: bool = pid.right(2).is_valid_int() and int(pid.right(2)) % 2 == 1
+	var names: Array = Talk.EXTRA_NAMES_F if fem else Talk.EXTRA_NAMES_M
+	var traits: Array = Talk.TRAITS.keys()
+	var likes: Array = ["cafe", "doce", "salgado", "cha", "livro", "planta"]
+	var pd: Dictionary = {"name": names[h % names.size()], "role": Talk.EXTRA_ROLES[(h / 7) % Talk.EXTRA_ROLES.size()],
+		"look": pid, "trait": traits[(h / 13) % traits.size()], "likes": likes[(h / 17) % likes.size()],
+		"color": Color.from_hsv(float(h % 360) / 360.0, 0.5, 0.9), "extra": true}
+	PEOPLE[ck] = pd
+	return pd
 
 
 func load_tasks(c: String) -> Array:
 	var f: FileAccess = FileAccess.open("res://data/%s.json" % c, FileAccess.READ)
 	var arr: Variant = JSON.parse_string(f.get_as_text())
-	return arr if arr is Array else []
+	if not arr is Array:
+		return []
+	var al: Dictionary = ALIAS.get(c, {})
+	for t in arr:
+		t["from"] = al.get(str(t["from"]), str(t["from"]))
+	return arr
 
 
 ## Escolhe os pedidos do dia: dentro do nível do cargo, priorizando os que ele viu menos.
 func pick_day_tasks(c: String) -> Array:
 	var all: Array = load_tasks(c)
 	var cd: Dictionary = COMPANIES[c]
-	var max_lvl: int = int(cd["base_lvl"]) + cargo_index(c)
+	var max_lvl: int = mini(int(cd["base_lvl"]) + cargo_index(c), int(cd.get("max_lvl", 5)))
 	var seen: Dictionary = career(c)["seen"]
 	var pool: Array = all.filter(func(t: Dictionary) -> bool: return int(t["lvl"]) <= max_lvl)
 	pool.shuffle()
@@ -147,20 +346,32 @@ func pick_day_tasks(c: String) -> Array:
 	return out
 
 
+## um pedido que não está no dia (para favor pessoal de um colega)
+func pick_favor(c: String, exclude: Array) -> Dictionary:
+	var all: Array = load_tasks(c)
+	var max_lvl: int = int(COMPANIES[c]["base_lvl"]) + cargo_index(c)
+	var pool: Array = all.filter(func(t: Dictionary) -> bool: return int(t["lvl"]) <= max_lvl and not exclude.has(t["id"]) and str(t.get("kind", "write")) == "write")
+	if pool.is_empty():
+		return {}
+	return instantiate_task(pool[randi() % pool.size()])
+
+
 func instantiate_task(t: Dictionary) -> Dictionary:
 	var x: Dictionary = t.duplicate(true)
 	var params: Variant = t.get("params")
 	var msg: String = t["msg"]
 	var sol: String = t["sol"]
+	var given: String = str(t.get("given", ""))
 	if params is Dictionary:
 		for k in params:
 			var vals: Array = params[k]
 			var v: String = str(vals[randi() % vals.size()])
 			msg = msg.replace("{" + k + "}", v)
 			sol = sol.replace("{" + k + "}", v)
+			given = given.replace("{" + k + "}", v)
 	x["msg"] = msg
 	x["sol"] = sol
-	x["given"] = str(t.get("given", ""))
+	x["given"] = given
 	return x
 
 

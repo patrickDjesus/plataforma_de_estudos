@@ -1,0 +1,342 @@
+[
+ {
+  "id": "vb01",
+  "lvl": 1,
+  "title": "Cancelados de novembro",
+  "msg": "Quantos pedidos foram cancelados em novembro de 2026? A coluna feito_em tem data e hora.",
+  "sol": "SELECT COUNT(*) FROM pedidos WHERE status = 'cancelado' AND feito_em >= '2026-11-01' AND feito_em < '2026-12-01'",
+  "hint": "Com data e hora, use feito_em >= '2026-11-01' AND feito_em < '2026-12-01' (o BETWEEN até '2026-11-30' perderia o dia 30 depois da meia-noite).",
+  "concept": "datas",
+  "from": "henrique",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "vb02",
+  "lvl": 1,
+  "title": "Vitrine da categoria",
+  "msg": "Vou montar o post de {cat}! Nome, tamanho e preço de cada produto dessa categoria, do mais barato pro mais caro.",
+  "sol": "SELECT nome, tamanho, preco FROM produtos WHERE categoria = '{cat}' ORDER BY preco",
+  "hint": "WHERE categoria = '...' ORDER BY preco.",
+  "concept": "ORDER BY",
+  "params": {
+   "cat": [
+    "Camisetas",
+    "Calças",
+    "Vestidos",
+    "Casacos"
+   ]
+  },
+  "from": "gui",
+  "ordered": true,
+  "order_keys": [
+   2
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "vb03",
+  "lvl": 1,
+  "title": "Etiquetas",
+  "msg": "Preciso mandar fazer etiqueta de tamanho. Quais tamanhos existem no catálogo? Cada um uma vez.",
+  "sol": "SELECT DISTINCT tamanho FROM produtos",
+  "hint": "SELECT DISTINCT tamanho FROM produtos.",
+  "concept": "DISTINCT",
+  "from": "rose",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "vb04",
+  "lvl": 1,
+  "title": "Clientes do Sul",
+  "msg": "Vou mandar o aviso do frete grátis do Sul. Nome e UF dos clientes do PR, SC e RS.",
+  "sol": "SELECT nome, uf FROM clientes WHERE uf IN ('PR', 'SC', 'RS')",
+  "hint": "WHERE uf IN ('PR', 'SC', 'RS').",
+  "concept": "IN",
+  "from": "mel",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "vb05",
+  "lvl": 1,
+  "title": "Os mais caros",
+  "msg": "Os 5 produtos mais caros do catálogo (cada tamanho conta como um produto): nome, tamanho e preço, do mais caro pro mais barato; empate no preço, pelo id do produto.",
+  "sol": "SELECT nome, tamanho, preco FROM produtos ORDER BY preco DESC, id LIMIT 5",
+  "hint": "ORDER BY preco DESC, id e LIMIT 5.",
+  "concept": "LIMIT",
+  "from": "gui",
+  "ordered": true,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "vb06",
+  "lvl": 1,
+  "title": "Cupons de Natal",
+  "msg": "Quantos pedidos usaram cupom que começa com \"NATAL\"? Só o número.",
+  "sol": "SELECT COUNT(*) FROM pedidos WHERE cupom LIKE 'NATAL%'",
+  "hint": "LIKE 'NATAL%' = começa com NATAL.",
+  "concept": "LIKE",
+  "from": "gui",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "vb07",
+  "lvl": 1,
+  "title": "Não achei nada",
+  "msg": "Tô tentando listar os pedidos cancelados (id e data) e não vem NADA. O que tem de errado?",
+  "sol": "SELECT id, feito_em FROM pedidos WHERE status = 'cancelado'",
+  "hint": "O texto tem que ser igual ao do banco, letra por letra. Veja como o status está escrito lá (SELECT DISTINCT status FROM pedidos).",
+  "concept": "WHERE",
+  "kind": "fix",
+  "given": "SELECT id, feito_em FROM pedidos WHERE status = 'Cancelado'",
+  "from": "mel",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "vb08",
+  "lvl": 1,
+  "title": "Quem usa cupom",
+  "msg": "Quantos pedidos temos ao todo e quantos usaram cupom? Duas colunas: total e com cupom.",
+  "sol": "SELECT COUNT(*), COUNT(cupom) FROM pedidos",
+  "hint": "COUNT(cupom) pula as linhas em que cupom é NULL.",
+  "concept": "COUNT",
+  "from": "henrique",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "vb09",
+  "lvl": 2,
+  "title": "Receita por categoria",
+  "msg": "Quanto cada categoria faturou em pedidos entregues (qtd × preço pago)? Categoria e total (2 casas), do maior pro menor.",
+  "sol": "SELECT pr.categoria, ROUND(SUM(i.qtd * i.preco_pago), 2) AS total FROM itens i JOIN produtos pr ON pr.id = i.produto_id JOIN pedidos p ON p.id = i.pedido_id WHERE p.status = 'entregue' GROUP BY pr.categoria ORDER BY total DESC",
+  "hint": "itens → produtos (categoria) e itens → pedidos (status). SUM(i.qtd * i.preco_pago) por categoria.",
+  "concept": "JOIN",
+  "from": "henrique",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "vb10",
+  "lvl": 2,
+  "title": "Tamanho que volta",
+  "msg": "Qual tamanho mais volta em devolução? Tamanho e quantidade de devoluções, do que mais volta pro que menos.",
+  "sol": "SELECT pr.tamanho, COUNT(*) AS n FROM devolucoes d JOIN produtos pr ON pr.id = d.produto_id GROUP BY pr.tamanho ORDER BY n DESC",
+  "hint": "O tamanho está em produtos: JOIN produtos, GROUP BY tamanho e ORDER BY a contagem DESC.",
+  "concept": "JOIN",
+  "from": "rose",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "vb11",
+  "lvl": 2,
+  "title": "Black Friday fora de época",
+  "msg": "O cupom BLACK30 só valia de 2026-11-20 a 2026-11-30. Tem pedido usando ele fora desse período? Id do pedido, data e nome do cliente.",
+  "sol": "SELECT p.id, p.feito_em, c.nome FROM pedidos p JOIN clientes c ON c.id = p.cliente_id WHERE p.cupom = 'BLACK30' AND (p.feito_em < '2026-11-20' OR p.feito_em >= '2026-12-01')",
+  "hint": "Fora do período = antes de '2026-11-20' OU a partir de '2026-12-01'. Ponha o OR entre parênteses junto do AND.",
+  "concept": "OR",
+  "from": "henrique",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "vb12",
+  "lvl": 2,
+  "title": "Cadastrou e sumiu",
+  "msg": "Quais clientes se cadastraram e nunca fizeram pedido? Nome e UF.",
+  "sol": "SELECT c.nome, c.uf FROM clientes c LEFT JOIN pedidos p ON p.cliente_id = c.id WHERE p.id IS NULL",
+  "hint": "LEFT JOIN pedidos e WHERE p.id IS NULL.",
+  "concept": "LEFT JOIN",
+  "from": "gui",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "vb13",
+  "lvl": 2,
+  "title": "Por que voltou",
+  "msg": "Quantas devoluções de cada motivo? Motivo e quantidade, do mais comum pro menos.",
+  "sol": "SELECT motivo, COUNT(*) AS n FROM devolucoes GROUP BY motivo ORDER BY n DESC",
+  "hint": "GROUP BY motivo e ORDER BY a contagem DESC.",
+  "concept": "GROUP BY",
+  "from": "rose",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "vb14",
+  "lvl": 2,
+  "title": "Faturamento mensal",
+  "msg": "Faturamento de pedidos entregues por mês (qtd × preço pago). Mês (AAAA-MM) e total com 2 casas, em ordem de mês.",
+  "sol": "SELECT strftime('%Y-%m', p.feito_em) AS mes, ROUND(SUM(i.qtd * i.preco_pago), 2) FROM pedidos p JOIN itens i ON i.pedido_id = p.id WHERE p.status = 'entregue' GROUP BY mes ORDER BY mes",
+  "hint": "strftime('%Y-%m', feito_em) tira o mês. JOIN itens para somar.",
+  "concept": "strftime",
+  "from": "henrique",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "vb15",
+  "lvl": 2,
+  "title": "Devolução que não existe",
+  "msg": "Queria a quantidade de devoluções de cada pedido de SP entregue em dezembro (0 se não teve), mas os sem devolução aparecem com 1! Id do pedido e devoluções.",
+  "sol": "SELECT p.id, COUNT(d.id) FROM pedidos p JOIN clientes c ON c.id = p.cliente_id LEFT JOIN devolucoes d ON d.pedido_id = p.id WHERE c.uf = 'SP' AND p.status = 'entregue' AND p.feito_em >= '2026-12-01' GROUP BY p.id",
+  "hint": "COUNT(*) conta a linha do LEFT JOIN mesmo sem devolução. Conte uma coluna da devolução: COUNT(d.id).",
+  "concept": "LEFT JOIN",
+  "kind": "fix",
+  "given": "SELECT p.id, COUNT(*) FROM pedidos p JOIN clientes c ON c.id = p.cliente_id LEFT JOIN devolucoes d ON d.pedido_id = p.id WHERE c.uf = 'SP' AND p.status = 'entregue' AND p.feito_em >= '2026-12-01' GROUP BY p.id",
+  "from": "mel",
+  "ordered": false,
+  "order_keys": null
+ },
+ {
+  "id": "vb16",
+  "lvl": 2,
+  "title": "Ranking de cupom",
+  "msg": "Em dezembro de 2026: quantos pedidos com cada cupom? Pedido sem cupom aparece como \"nenhum\". Cupom e quantidade, do mais usado pro menos.",
+  "sol": "SELECT COALESCE(cupom, 'nenhum') AS c, COUNT(*) AS n FROM pedidos WHERE feito_em >= '2026-12-01' GROUP BY c ORDER BY n DESC",
+  "hint": "COALESCE(cupom, 'nenhum') e GROUP BY essa expressão.",
+  "concept": "COALESCE",
+  "from": "gui",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "vb17",
+  "lvl": 3,
+  "title": "Margem dos produtos",
+  "msg": "Os 10 produtos com maior margem % ((preço − custo) / preço × 100, 1 casa): nome, tamanho e margem, da maior pra menor; empate na margem, pelo id do produto.",
+  "sol": "SELECT nome, tamanho, ROUND((preco - custo) * 100.0 / preco, 1) AS margem FROM produtos ORDER BY margem DESC, id LIMIT 10",
+  "hint": "Conta no SELECT com 100.0; ORDER BY margem DESC, id e LIMIT 10.",
+  "concept": "cálculo",
+  "from": "henrique",
+  "ordered": true,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "vb18",
+  "lvl": 3,
+  "title": "Caçadores de cupom",
+  "msg": "Quem só compra com cupom? Clientes com 3 pedidos ou mais e NENHUM sem cupom. Nome e número de pedidos, do maior pro menor e, no empate, por nome.",
+  "sol": "SELECT c.nome, COUNT(*) AS n FROM pedidos p JOIN clientes c ON c.id = p.cliente_id GROUP BY c.id, c.nome HAVING COUNT(*) >= 3 AND SUM(CASE WHEN p.cupom IS NULL THEN 1 ELSE 0 END) = 0 ORDER BY n DESC, c.nome",
+  "hint": "No HAVING: COUNT(*) >= 3 AND SUM(CASE WHEN cupom IS NULL THEN 1 ELSE 0 END) = 0.",
+  "concept": "HAVING",
+  "from": "gui",
+  "ordered": true,
+  "order_keys": [
+   1,
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "vb19",
+  "lvl": 3,
+  "title": "Primeira compra",
+  "msg": "Para os clientes de {uf}: a primeira compra de cada um. Nome, id do pedido e data, por nome.",
+  "sol": "WITH x AS (SELECT c.nome, p.id, p.feito_em, ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY p.feito_em) AS rn FROM pedidos p JOIN clientes c ON c.id = p.cliente_id WHERE c.uf = '{uf}') SELECT nome, id, feito_em FROM x WHERE rn = 1 ORDER BY nome",
+  "hint": "ROW_NUMBER() OVER (PARTITION BY cliente ORDER BY feito_em) numera as compras; fique com rn = 1.",
+  "concept": "ROW_NUMBER",
+  "params": {
+   "uf": [
+    "RJ",
+    "MG",
+    "PR",
+    "BA"
+   ]
+  },
+  "from": "nanda",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "vb20",
+  "lvl": 3,
+  "title": "Taxa de devolução",
+  "msg": "Taxa de devolução por categoria: itens devolvidos ÷ itens vendidos em pedidos entregues, em % (1 casa). Conta cada linha de item como 1. Categoria e %, da maior pra menor.",
+  "sol": "SELECT pr.categoria, ROUND(100.0 * COUNT(d.id) / COUNT(*), 1) AS pct FROM itens i JOIN pedidos p ON p.id = i.pedido_id JOIN produtos pr ON pr.id = i.produto_id LEFT JOIN devolucoes d ON d.pedido_id = i.pedido_id AND d.produto_id = i.produto_id WHERE p.status = 'entregue' GROUP BY pr.categoria ORDER BY pct DESC",
+  "hint": "LEFT JOIN devolucoes pelo pedido E pelo produto; COUNT(d.id) conta só as devolvidas; divida por COUNT(*) com 100.0.",
+  "concept": "LEFT JOIN",
+  "from": "rose",
+  "ordered": true,
+  "order_keys": [
+   1
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "vb21",
+  "lvl": 3,
+  "title": "Ticket médio",
+  "msg": "Ticket médio por mês: valor médio por pedido entregue (soma dos itens do pedido). Mês (AAAA-MM) e média com 2 casas, em ordem de mês.",
+  "sol": "SELECT mes, ROUND(AVG(total), 2) FROM (SELECT strftime('%Y-%m', p.feito_em) AS mes, p.id, SUM(i.qtd * i.preco_pago) AS total FROM pedidos p JOIN itens i ON i.pedido_id = p.id WHERE p.status = 'entregue' GROUP BY p.id) GROUP BY mes ORDER BY mes",
+  "hint": "Primeiro some cada pedido (subconsulta agrupada por pedido); depois a média por mês.",
+  "concept": "subconsulta",
+  "from": "henrique",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ },
+ {
+  "id": "vb22",
+  "lvl": 3,
+  "title": "Caro pra categoria",
+  "msg": "Quais produtos custam mais que a média de preço da própria categoria? Nome, tamanho, categoria e preço.",
+  "sol": "SELECT p.nome, p.tamanho, p.categoria, p.preco FROM produtos p WHERE p.preco > (SELECT AVG(x.preco) FROM produtos x WHERE x.categoria = p.categoria)",
+  "hint": "Subconsulta correlacionada: a média é calculada para a categoria da linha de fora (x.categoria = p.categoria).",
+  "concept": "subconsulta",
+  "from": "nanda",
+  "ordered": false,
+  "order_keys": null,
+  "kind": "write"
+ },
+ {
+  "id": "vb23",
+  "lvl": 3,
+  "title": "Gastou mais no Natal",
+  "msg": "Quais clientes gastaram mais em dezembro do que em novembro (pedidos não cancelados, soma dos itens)? Quem não comprou em novembro conta como 0. Nome, total de novembro e total de dezembro (2 casas), por nome.",
+  "sol": "WITH g AS (SELECT p.cliente_id, SUM(CASE WHEN p.feito_em < '2026-12-01' THEN i.qtd * i.preco_pago ELSE 0 END) AS nov, SUM(CASE WHEN p.feito_em >= '2026-12-01' THEN i.qtd * i.preco_pago ELSE 0 END) AS dez FROM pedidos p JOIN itens i ON i.pedido_id = p.id WHERE p.status <> 'cancelado' AND p.feito_em >= '2026-11-01' GROUP BY p.cliente_id) SELECT c.nome, ROUND(g.nov, 2), ROUND(g.dez, 2) FROM g JOIN clientes c ON c.id = g.cliente_id WHERE g.dez > g.nov ORDER BY c.nome",
+  "hint": "Numa CTE, some por cliente com SUM(CASE WHEN mês = novembro ...) e SUM(CASE WHEN mês = dezembro ...); depois filtre dez > nov.",
+  "concept": "CTE",
+  "from": "nanda",
+  "ordered": true,
+  "order_keys": [
+   0
+  ],
+  "kind": "write"
+ }
+]
