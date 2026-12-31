@@ -77,6 +77,12 @@ func run(m: Node, arg: String) -> void:
 	var okn: int = 0
 	var tpl: Array = w._load_templates()
 	for tp in tpl:
+		var falta: bool = false
+		for nd in tp.get("needs", []):
+			if not str(nd) in ["andares", "vendas"] and not World.has_table(day.sql, str(nd)):
+				falta = true
+		if falta:
+			continue  # a empresa não tem a tabela: o jogo nunca sorteia esse modelo aqui
 		var vals: Dictionary = w.values()
 		var t2: Dictionary = w.make_task(tp, vals)
 		var r: Dictionary = day.sql.run(w.fill(str(tp["sol"]), vals))
