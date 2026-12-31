@@ -59,8 +59,6 @@ func run(main: Node, arg: String) -> void:
 		await main._wait(40)
 		await _whole(main, o, "%s_apagando" % co)
 		day.paused = false
-		day.queue_free()
-		main.day = null
 	print("CENARIO OK")
 
 

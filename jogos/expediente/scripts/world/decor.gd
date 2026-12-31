@@ -290,7 +290,7 @@ static func glow(ci: CanvasItem, o: Office, i: int, y: float, nt: float) -> void
 	match o.decor:
 		"natal":
 			var a: float = 0.25 + 0.45 * nt
-			for b in _bulbs(o, 4.0, x1, ceil_y + 6.0, 5.0, t, i):
+			for b in _bulbs(o, 4.0, o.label_left(i), ceil_y + 6.0, 5.0, t, i):
 				ci.draw_rect(Rect2(float(b[0]) - 1, float(b[1]) - 1, 3, 4), Color(b[2], a * 0.5))
 				ci.draw_rect(Rect2(float(b[0]), float(b[1]) + 2, 1, 3), Color(b[2], a * 0.25))
 		"halloween":
