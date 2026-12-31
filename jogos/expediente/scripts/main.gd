@@ -204,8 +204,11 @@ func _mount(sc: SideScene, where: String) -> void:
 	hud = LifeHud.make(sc, where)
 	hud.go.connect(_on_go)
 	ui_layer.add_child(hud)
-	for n in Unlocks.fresh():
+	var fresh: Array = Unlocks.fresh()
+	for n in fresh.slice(0, 2):
 		_toast(str(n))
+	if fresh.size() > 2:
+		_toast("E mais %d novidades. Veja no escritório." % (fresh.size() - 2))
 	Bus.screen_changed.emit(where)
 
 
@@ -235,18 +238,30 @@ func show_home() -> void:
 		_after_payslip(func() -> void: pass)
 
 
+var _toast_box: VBoxContainer
+
+
+## Avisos das cenas de fora (rua, casa): em fila no alto, no máximo 3, cada um some sozinho.
 func _toast(txt: String) -> void:
-	var l: Label = UI.label(txt, 18, Color("fde68a"), G.font_bold)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	l.add_theme_constant_override("outline_size", 8)
-	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	l.position.y = 92
-	ui_layer.add_child(l)
-	l.resized.connect(func() -> void: l.position.x = (ui_layer.get_viewport().get_visible_rect().size.x - l.size.x) / 2.0)
-	var tw: Tween = l.create_tween()
-	tw.tween_interval(4.0)
-	tw.tween_property(l, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(l.queue_free)
+	if _toast_box == null or not is_instance_valid(_toast_box):
+		_toast_box = UI.vbox(6)
+		_toast_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		_toast_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_toast_box.offset_top = 78
+		_toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui_layer.add_child(_toast_box)
+	var live: Array = _toast_box.get_children().filter(func(c: Node) -> bool: return not c.is_queued_for_deletion())
+	if live.size() >= 3:
+		(live[0] as Node).queue_free()
+	var p: PanelContainer = UI.px_panel(Color(0.07, 0.09, 0.13, 0.94), Vector2(14, 8))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	p.add_child(UI.px_label(txt, 18, Color("fde68a")))
+	_toast_box.add_child(p)
+	var tw: Tween = p.create_tween()
+	tw.tween_interval(4.5 + 0.8 * _toast_box.get_child_count())
+	tw.tween_property(p, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(p.queue_free)
 
 
 func open_place(pw: PlaceWindow) -> void:
