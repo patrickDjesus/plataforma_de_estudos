@@ -189,6 +189,10 @@ func refresh() -> void:
 	if waiting:
 		attend_b.text = "Atender %s   Tab" % G.person(d.visiting["from"])["name"]
 	use_b.visible = not d.talking and not d.chatting and not d.in_pc
+	var near: bool = d.office.player_near_desk()
+	var ut: String = ("Usar o computador" if near else "Ir para o computador") + "   Espaço"
+	if use_b.text != ut:
+		use_b.text = ut
 	end_b.visible = open == 0 and future == 0 and d.visiting.is_empty() and d.minute > Day.START + 30 and not d.chatting
 	goal.show_goal(UxObjective.compute(d))
 	arrows.queue_redraw()

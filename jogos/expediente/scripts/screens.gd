@@ -652,7 +652,7 @@ static func _tomorrow(r: Dictionary) -> Array:
 	var seen: Dictionary = G.career(G.company)["seen"]
 	var known: Dictionary = G.save.get("concepts", {})
 	for t in G.load_tasks(G.company):
-		if int(t["lvl"]) <= max_lvl and not seen.has(t["id"]) and str(t.get("concept", "")) != "" and not known.has(str(t.get("concept", ""))):
+		if int(t["lvl"]) <= max_lvl and not seen.has(t["id"]) and str(t.get("concept", "")) != "" and not known.has(str(t.get("concept", ""))) and str(t.get("concept", "")) != "SELECT":
 			out.append("Pode aparecer um comando novo: %s." % t["concept"])
 			break
 	var best: String = ""

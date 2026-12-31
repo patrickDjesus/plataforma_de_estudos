@@ -237,7 +237,7 @@ func _update_spot() -> void:
 	if coach.visible:
 		var r0: Rect2 = targets[0]
 		var vs: Vector2 = spot.size
-		var pos: Vector2 = Vector2(r0.position.x, r0.end.y + 14.0)
+		var pos: Vector2 = Vector2(r0.end.x - coach.size.x, r0.end.y + 14.0)
 		if pos.y + 150.0 > vs.y:
 			pos.y = r0.position.y - coach.size.y - 14.0
 		if step == 4 or step == 5:
