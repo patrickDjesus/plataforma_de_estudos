@@ -54,6 +54,7 @@ func _show(c: Control) -> void:
 
 
 func show_title() -> void:
+	Bus.screen_changed.emit("title")
 	if office:
 		office.set_cam_mode("menu")
 	_show(Screens.title(show_pick, func() -> void: get_tree().quit(), _apply_quality))
@@ -65,6 +66,7 @@ func _apply_quality() -> void:
 
 
 func show_pick() -> void:
+	Bus.screen_changed.emit("pick")
 	_show(Screens.pick(show_briefing, show_title, func(_k: String) -> void: pass))
 
 
@@ -94,6 +96,7 @@ func start_day() -> void:
 		day = null
 		show_title())
 	day.start(office)
+	Bus.screen_changed.emit("day")
 
 
 func _on_day_end(r: Dictionary) -> void:
@@ -102,6 +105,7 @@ func _on_day_end(r: Dictionary) -> void:
 		day.queue_free()
 		day = null
 	office.set_cam_mode("menu")
+	Bus.screen_changed.emit("report")
 	_show(Screens.report(r, func() -> void: show_briefing(G.company), show_pick, show_title))
 
 
@@ -122,6 +126,14 @@ func _wait(n: int) -> void:
 
 func _run_test() -> void:
 	var co: String = test_mode
+	# testes dos sistemas novos: res://scripts/tests/<nome>.gd com func run(main, arg) (pode usar await)
+	for sc in Bus.scripts_in("res://scripts/tests"):
+		var nm: String = (sc as Script).resource_path.get_file().get_basename()
+		if co == nm or co.begins_with(nm + "_"):
+			var tst: Object = (sc as Script).new()
+			await tst.call("run", self, co.substr(nm.length() + 1) if co.length() > nm.length() else "")
+			get_tree().quit()
+			return
 	if co.begins_with("falar_"):
 		await _talk_key_test(co.substr(6).replace("_mais", ""))
 		return

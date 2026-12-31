@@ -5,6 +5,8 @@ extends Node
 
 signal monitor_clicked
 signal talk_requested(id: String)
+signal customer_bought(item: String)  # cliente da rua comprou algo (para o banco vivo)
+var fx: Node2D  # camada livre por cima do prédio para eventos/clima/decoração (z 40)
 
 const FH: float = 104.0  # altura de um andar (px)
 const LIFT_W: float = 40.0
@@ -60,6 +62,13 @@ var lift_target: int = -1
 var lift_reqs: Array = []
 var lift_wait: float = 0.0
 var lift_door: float = 1.0  # 1 = aberta
+
+
+## Pawn de uma pessoa do prédio (ou null).
+func pawn_of(pid: String) -> Pawn:
+	if pid == "player" or pid == "me":
+		return player
+	return people.get(pid, null)
 
 
 func _ready() -> void:
@@ -135,6 +144,9 @@ func build(c: String) -> void:
 	hint.office = self
 	hint.z_index = 50
 	world.add_child(hint)
+	fx = Node2D.new()
+	fx.z_index = 40
+	world.add_child(fx)
 	_place_things()
 	get_viewport().size_changed.connect(_resize)
 	_resize()
@@ -953,6 +965,7 @@ func _customer() -> void:
 		p.talk_on = true
 		if company == "padaria" and randf() < 0.5:
 			p.say(["PÃO!", "5 PÃES", "UM CAFÉ"][randi() % 3], 1.8)
+		customer_bought.emit(id)
 		await get_tree().create_timer(randf_range(3.0, 6.0)).timeout
 		p.talk_on = false
 		p.walk_to(-160.0)

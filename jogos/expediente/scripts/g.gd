@@ -1,7 +1,7 @@
 extends Node
 ## Estado global: empresas, pessoas, carreira salva, código para o site.
 
-const SAVE_PATH: String = "user://carreira.json"
+var SAVE_PATH: String = "user://carreira.json"  # --save=<nome> troca (testes em paralelo)
 const CARGOS: Array = ["Estagiário", "Júnior", "Pleno", "Sênior", "Coordenador"]
 const CARGO_REP: Array = [0, 120, 350, 700, 1100]  # reputação mínima
 const CARGO_DAYS: Array = [0, 3, 7, 14, 22]  # dias de casa mínimos
@@ -86,6 +86,9 @@ func _ready() -> void:
 	font_title = px
 	font_mono = load("res://fonts/JetBrainsMono-Regular.ttf")
 	font_mono_bold = load("res://fonts/JetBrainsMono-Bold.ttf")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--save="):
+			SAVE_PATH = "user://%s.json" % a.substr(7)
 	_load_companies()
 	load_save()
 	get_window().min_size = Vector2i(1100, 640)
@@ -186,6 +189,21 @@ func load_save() -> void:
 		car["cargo"] = max(int(car.get("cargo", 0)), _cargo_by(int(car["rep"]), int(car["days"])))
 	if not save.has("concepts"):
 		save["concepts"] = {}
+
+
+## Garante uma chave no save com valor padrão (para sistemas novos). Devolve o valor guardado.
+func ensure(key: String, default: Variant) -> Variant:
+	if not save.has(key) or typeof(save[key]) != typeof(default):
+		save[key] = default
+	return save[key]
+
+
+## Mesma coisa dentro da carreira de uma empresa.
+func ensure_car(c: String, key: String, default: Variant) -> Variant:
+	var car: Dictionary = career(c)
+	if not car.has(key) or typeof(car[key]) != typeof(default):
+		car[key] = default
+	return car[key]
 
 
 func write_save() -> void:

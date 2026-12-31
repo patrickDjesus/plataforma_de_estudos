@@ -41,6 +41,13 @@ var favors: int = 0
 var deadline_deals: int = 0
 var meeting_done: bool = false
 var dialog_opts: VBoxContainer
+# ---- engates para os sistemas novos (scripts/sys/*.gd, ver DaySystem)
+var systems: Array = []  # DaySystem criados no começo do dia
+var mods: Dictionary = {"pay": 1.0, "deadline": 1.0, "mood_rate": 1.0, "runs_cap": 0, "end_min": 1080.0}
+var checkers: Dictionary = {}  # kind -> Callable(t, text) -> {ok, tip, score?, extra?}
+var report_extra: Array = []  # [{title, lines}] seções a mais no relatório
+var _last_min: int = -1
+var _sys_opts: Dictionary = {}  # id da opção de conversa -> [sistema, id]
 const HINT_PAY: Array = [1.0, 0.95, 0.88, 0.75]
 
 var layer: CanvasLayer
@@ -60,6 +67,7 @@ var hud_mood: ProgressBar
 var hud_rep: ProgressBar
 var hud_rep_l: Label
 var pause_cover: Control
+var pause_tabs: TabContainer
 var end_btn: Button
 var fade: ColorRect
 var _typing_full: String = ""
@@ -75,23 +83,8 @@ func start(o: Office) -> void:
 	var n: int = picked.size()
 	var span: float = 420.0  # chegadas até ~16:00
 	var t: float = START + 4.0
-	var team: Array = G.comp()["team"]
 	for i in n:
-		var task: Dictionary = picked[i]
-		uid += 1
-		task["uid"] = uid
-		task["status"] = "futuro"
-		task["arrive_at"] = t
-		task["hints"] = 0
-		task["free"] = 1 if G.cargo_index(G.company) >= 3 else 0
-		task["tries"] = 0
-		task["sql"] = task.get("given", "")
-		task["paid"] = 0.0
-		if not team.has(task["from"]):
-			task["from"] = G.comp()["boss"]
-		var remote: bool = bool(G.person(task["from"]).get("remote", false))
-		task["via"] = "chat" if remote or randf() < 0.35 else "pessoa"
-		tasks.append(task)
+		add_task(picked[i], t)
 		t += span / n * randf_range(0.7, 1.25)
 	G.save["settings"]["speed"] = int(G.save["settings"].get("speed", 1))
 	_build_ui()
@@ -103,7 +96,55 @@ func start(o: Office) -> void:
 	_decay_affinity()
 	last_input_ms = Time.get_ticks_msec()
 	Sfx.ambience(true)
+	Bus.toast.connect(_toast)
+	_load_systems()
+	Bus.day_started.emit(self)
 	_toast("Bom dia! A/D anda (Shift corre), W/S no elevador. E perto de alguém conversa; na sua mesa abre o computador.", G.comp()["color"])
+
+
+## Acrescenta um pedido ao dia. `at` = minuto em que chega; `via` = "pessoa", "chat" ou "" (sorteia).
+func add_task(task: Dictionary, at: float, via: String = "") -> Dictionary:
+	uid += 1
+	task["uid"] = uid
+	task["status"] = "futuro"
+	task["arrive_at"] = at
+	task["hints"] = 0
+	task["free"] = 1 if G.cargo_index(G.company) >= 3 else 0
+	task["tries"] = 0
+	task["sql"] = task.get("given", "")
+	task["paid"] = 0.0
+	if not task.has("from") or not (G.comp()["team"] as Array).has(task["from"]):
+		task["from"] = G.comp()["boss"]
+	if via == "":
+		var remote: bool = bool(G.person(task["from"]).get("remote", false))
+		via = "chat" if remote or randf() < 0.35 else "pessoa"
+	task["via"] = via
+	tasks.append(task)
+	return task
+
+
+func _load_systems() -> void:
+	for s in Bus.scripts_in("res://scripts/sys"):
+		var o: Variant = (s as Script).new()
+		if o is DaySystem:
+			var ds: DaySystem = o
+			ds.day = self
+			systems.append(ds)
+		elif o is Node:
+			(o as Node).queue_free()
+	systems.sort_custom(func(a: DaySystem, b: DaySystem) -> bool: return a.order < b.order)
+	for ds in systems:
+		add_child(ds)
+	for ds in systems:
+		ds.on_start()
+		for app in ds.pc_apps():
+			pc.add_app(str(app["id"]), str(app["title"]), (app["build"] as Callable).call())
+		for tab in ds.pause_tabs():
+			_add_pause_tab(str(tab["title"]), (tab["build"] as Callable).call())
+
+
+func end_min() -> float:
+	return float(mods.get("end_min", END))
 
 
 func secs_per_min() -> float:
@@ -231,8 +272,14 @@ func _pause_menu() -> Control:
 	cover.add_child(cc)
 	var p: PanelContainer = UI.panel()
 	p.custom_minimum_size.x = 460
+	pause_tabs = TabContainer.new()
+	pause_tabs.add_theme_font_override("font", G.font_bold)
+	pause_tabs.add_theme_font_size_override("font_size", 15)
+	pause_tabs.tabs_visible = false  # só aparece quando algum sistema acrescenta aba
+	p.add_child(pause_tabs)
 	var v: VBoxContainer = UI.vbox(14)
-	p.add_child(v)
+	v.name = "Jogo"
+	pause_tabs.add_child(v)
 	var t: Label = UI.label("Pausado", 44, Color.WHITE, G.font_title)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
@@ -295,6 +342,13 @@ func _pause_menu() -> Control:
 	return cover
 
 
+func _add_pause_tab(title: String, c: Control) -> void:
+	c.name = title
+	pause_tabs.add_child(c)
+	pause_tabs.tabs_visible = true
+	(pause_tabs.get_parent() as Control).custom_minimum_size.x = 760
+
+
 func toggle_pause() -> void:
 	if over:
 		return
@@ -303,6 +357,9 @@ func toggle_pause() -> void:
 	pause_cover.visible = paused
 	if paused:
 		UI.pop(pause_cover.get_child(0).get_child(0))
+		for c in pause_tabs.get_children():
+			if c.has_method("refresh"):
+				c.call("refresh")
 	pc.update_hud()
 
 
@@ -367,6 +424,18 @@ func _process(delta: float) -> void:
 	if not talking and not chatting:
 		minute += delta / secs_per_min()
 	office.set_time(minute)
+	var mi: int = int(minute)
+	if mi != _last_min:
+		var from_m: int = mi if _last_min < 0 else _last_min + 1
+		_last_min = mi
+		for m in range(from_m, mi + 1):
+			for ds in systems:
+				ds.on_minute(m)
+			Bus.minute.emit(m)
+			if m % 60 == 0:
+				Bus.hour.emit(m / 60)
+		if over:
+			return
 	# chegadas
 	var open_n: int = 0
 	for t in tasks:
@@ -393,7 +462,7 @@ func _process(delta: float) -> void:
 		if visit_wait > 12.0:
 			_visitor_gives_up()
 	_update_hud()
-	if minute >= END:
+	if minute >= end_min():
 		end_day()
 
 
@@ -480,6 +549,11 @@ func _input(event: InputEvent) -> void:
 			_social_key(k)
 			get_viewport().set_input_as_handled()
 			return
+		if not in_pc and not paused and not talking:
+			for ds in systems:
+				if ds.on_key(k):
+					get_viewport().set_input_as_handled()
+					return
 		if not in_pc and not paused and not talking and office.handle_key(k):
 			get_viewport().set_input_as_handled()
 			return
@@ -497,10 +571,17 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+func _task_opened(t: Dictionary) -> void:
+	for ds in systems:
+		ds.on_task_arrived(t)
+	Bus.task_arrived.emit(t)
+
+
 func _arrive_chat(t: Dictionary) -> void:
 	t["status"] = "aberto"
 	t["arrived"] = minute
 	t["deadline"] = _deadline(t)
+	_task_opened(t)
 	pc.add_chat(t["from"], t["msg"])
 	Sfx.play("notify")
 	office.phone_ping(true)
@@ -574,13 +655,15 @@ func _accept_talk() -> void:
 	office.leave()
 	Sfx.play("paper")
 	_toast("Novo pedido: " + t["title"], G.person(t["from"])["color"])
+	_task_opened(t)
 	pc.refresh()
 
 
 func _deadline(t: Dictionary) -> float:
 	var lv: int = clampi(int(t["lvl"]), 0, DEADLINE.size() - 1)
 	var d: float = minute + DEADLINE[lv] * (1.3 if not G.save["concepts"].has(str(t.get("concept", ""))) else 1.0)
-	return min(d, END)
+	d = minute + (d - minute) * float(mods.get("deadline", 1.0))
+	return min(d, end_min())
 
 
 func _visitor_gives_up() -> void:
@@ -608,7 +691,7 @@ func open_tasks() -> Array:
 
 
 func task_pay(t: Dictionary) -> float:
-	return float(G.comp()["pay"]) * LVL_MULT[clampi(int(t["lvl"]), 0, LVL_MULT.size() - 1)] * G.salary_mult(G.company)
+	return float(G.comp()["pay"]) * LVL_MULT[clampi(int(t["lvl"]), 0, LVL_MULT.size() - 1)] * G.salary_mult(G.company) * float(mods.get("pay", 1.0)) * float(t.get("pay_mult", 1.0))
 
 
 func add_rep(v: float, why: String = "") -> void:
@@ -620,14 +703,25 @@ func add_rep(v: float, why: String = "") -> void:
 func deliver(t: Dictionary, text: String) -> Dictionary:
 	if paused or t["status"] != "aberto":
 		return {"ok": false, "say": "Agora não dá."}
-	var got: Dictionary = sql.run(text)
-	t["sql"] = text
-	t["last_result"] = got
-	if not got.get("ok", false):
-		# erro de escrita não conta como tentativa
-		return {"ok": false, "say": "Nem rodou: " + str(got.get("err", "")), "result": got}
-	var want: Dictionary = sql.run(t["sol"])
-	var cmp: Dictionary = SqlBox.compare(got, want, bool(t.get("ordered", false)), float(t.get("tol", 0.0)), t.get("order_keys"))
+	var kind: String = str(t.get("kind", "write"))
+	var got: Dictionary = {}
+	var cmp: Dictionary
+	if checkers.has(kind):
+		# formato com conferência própria (prever, revisar, montar...)
+		cmp = (checkers[kind] as Callable).call(t, text)
+		got = cmp.get("result", {})
+		t["sql"] = text
+		if cmp.get("no_try", false):
+			return {"ok": false, "say": str(cmp.get("tip", "")), "result": got}
+	else:
+		got = sql.run(text)
+		t["sql"] = text
+		t["last_result"] = got
+		if not got.get("ok", false):
+			# erro de escrita não conta como tentativa
+			return {"ok": false, "say": "Nem rodou: " + str(got.get("err", "")), "result": got}
+		var want: Dictionary = sql.run(t["sol"])
+		cmp = SqlBox.compare(got, want, bool(t.get("ordered", false)), float(t.get("tol", 0.0)), t.get("order_keys"))
 	t["tries"] = int(t["tries"]) + 1
 	var who: String = G.person(t["from"])["name"]
 	if not cmp["ok"]:
@@ -637,7 +731,9 @@ func deliver(t: Dictionary, text: String) -> Dictionary:
 		var say: String = "%s devolveu: %s" % [who, cmp["tip"]]
 		if int(t["tries"]) >= 2 and str(cmp.get("extra", "")) != "":
 			say += "  Essa linha sua não era pra vir: " + str(cmp["extra"])
-		return {"ok": false, "say": say, "result": got}
+		var bad: Dictionary = {"ok": false, "say": say, "result": got, "cmp": cmp}
+		_after_deliver(t, bad)
+		return bad
 	var pay: float = task_pay(t)
 	if t.get("favor", false):
 		pay = 0.0
@@ -649,6 +745,7 @@ func deliver(t: Dictionary, text: String) -> Dictionary:
 	if int(t["tries"]) == 1:
 		pay *= 1.2
 		first_try += 1
+	pay *= clampf(float(cmp.get("score", 1.0)), 0.0, 1.0)
 	pay = round(pay)
 	t["status"] = "entregue"
 	t["paid"] = pay
@@ -681,7 +778,15 @@ func deliver(t: Dictionary, text: String) -> Dictionary:
 	elif int(t["tries"]) == 1:
 		say2 += "  De primeira! +20%"
 	say2 += "  (+%d rep)" % int(r)
-	return {"ok": true, "say": say2, "paid": pay, "result": got, "rep": r}
+	var good: Dictionary = {"ok": true, "say": say2, "paid": pay, "result": got, "rep": r, "cmp": cmp}
+	_after_deliver(t, good)
+	return good
+
+
+func _after_deliver(t: Dictionary, res: Dictionary) -> void:
+	for ds in systems:
+		ds.on_deliver(t, res)
+	Bus.delivered.emit(t, res)
 
 
 ## dica em degraus: 1 = a ideia, 2 = o esqueleto, 3 = o caminho completo
@@ -781,7 +886,7 @@ func _delegate_done(t: Dictionary) -> void:
 	var who: String = t["deleg_to"]
 	if not t.get("deleg_ok", true):
 		t["status"] = "aberto"
-		t["deadline"] = min(END, max(float(t["deadline"]), minute + 30.0))
+		t["deadline"] = min(end_min(), max(float(t["deadline"]), minute + 30.0))
 		add_rep(-2.0)
 		pc.add_chat(who, "Foi mal... travei nesse. Devolvi pra você com mais meia hora de prazo.")
 		_toast("%s devolveu \"%s\" pra você." % [G.person(who)["name"], t["title"]], UI.AMBER)
@@ -882,6 +987,11 @@ func end_day() -> void:
 		bonus = float(G.comp()["pay"]) * 0.7
 	earned += bonus
 	add_rep({"S": 8.0, "A": 5.0, "B": 2.0, "C": 0.0, "D": -4.0}[grade] + 2.0)
+	var pre: Dictionary = {"grade": grade, "delivered": delivered, "total": total, "late": late, "missed": missed}
+	for ds in systems:
+		ds.on_end(pre)
+	Bus.day_ending.emit(self, pre)
+	grade = str(pre.get("grade", grade))
 	var mins: int = int(round(active_s / 60.0))
 	var car: Dictionary = G.career(G.company)
 	var cargo_before: int = G.cargo_index(G.company)
@@ -920,11 +1030,13 @@ func end_day() -> void:
 		"earned": earned, "bonus": bonus, "spent": spent, "mood": mood, "mins": mins, "rejections": rejections, "first_try": first_try,
 		"list": list, "code": code, "promoted": promoted, "cargo": G.cargo_name(G.company), "rep_gain": int(round(rep_gain)),
 		"rep": int(car["rep"]), "next": G.next_cargo_info(G.company), "rep_prog": G.rep_progress(G.company),
-		"perk": G.CARGO_PERKS[G.cargo_index(G.company)], "friends": friends.slice(0, 3), "favors": favors}
+		"perk": G.CARGO_PERKS[G.cargo_index(G.company)], "friends": friends.slice(0, 3), "favors": favors,
+		"extra": report_extra, "pre": pre}
 	var tw: Tween = create_tween()
 	tw.tween_property(fade, "color:a", 1.0, 0.6)
 	tw.tween_callback(func() -> void:
 		sql.close()
+		Bus.day_ended.emit(result)
 		finished.emit(result))
 
 
@@ -965,6 +1077,7 @@ func open_social(pid: String) -> void:
 		return
 	chatting = true
 	chat_id = pid
+	Bus.talk_opened.emit(pid)
 	office.talk_with(pid)
 	office.control = false
 	var pd: Dictionary = G.person(pid)
@@ -1162,7 +1275,7 @@ func close_social() -> void:
 
 
 func _spend_time(m: float) -> void:
-	minute = min(minute + m, END - 1.0)
+	minute = min(minute + m, end_min() - 1.0)
 
 
 func _gain(pid: String, v: float) -> void:
@@ -1222,6 +1335,16 @@ func _social_options(pid: String) -> Array:
 		if G.cargo_index(G.company) >= 4 and not meeting_done:
 			opts.append({"t": "Reunião de equipe  (30 min, todo o time)", "id": "reuniao"})
 		opts.append({"t": "Como tá minha avaliação?", "id": "avaliacao"})
+	_sys_opts.clear()
+	for ds in systems:
+		for so in ds.social_options(pid):
+			var key: String = "sys%d" % _sys_opts.size()
+			_sys_opts[key] = [ds, str(so["id"])]
+			var o2: Dictionary = so.duplicate()
+			o2["id"] = key
+			if not o2.has("t"):
+				o2["t"] = str(so.get("label", "..."))
+			opts.insert(min(3, opts.size()), o2)
 	opts.append({"t": "Tchau!  (Esc)", "id": "tchau"})
 	if opts.size() > 9:
 		# mantém conversar, lembrar e tchau; corta o do meio
@@ -1236,6 +1359,10 @@ func _social_pick(o: Dictionary) -> void:
 	var pd: Dictionary = G.person(pid)
 	var tr: String = str(pd.get("trait", "piadista"))
 	var car: Dictionary = G.career(G.company)
+	if _sys_opts.has(str(o["id"])):
+		var so: Array = _sys_opts[str(o["id"])]
+		(so[0] as DaySystem).on_social_pick(pid, str(so[1]))
+		return
 	match str(o["id"]):
 		"tchau":
 			close_social()
@@ -1390,7 +1517,7 @@ func _social_pick(o: Dictionary) -> void:
 					fv["via"] = "pessoa"
 					fv["status"] = "aberto"
 					fv["arrived"] = minute
-					fv["deadline"] = END
+					fv["deadline"] = end_min()
 					tasks.append(fv)
 					pc.refresh()
 					_social_show("Sério? Então... " + str(fv["msg"]).replace("É coisa minha, não é pedido oficial... ", "") + "  (Ficou no seu PC. Não paga, mas eu não esqueço!)")
@@ -1402,7 +1529,7 @@ func _social_pick(o: Dictionary) -> void:
 			var ot: Array = open_tasks()
 			ot.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["deadline"]) < float(b["deadline"]))
 			var tt: Dictionary = ot[0]
-			tt["deadline"] = min(END, float(tt["deadline"]) + 30.0)
+			tt["deadline"] = min(end_min(), float(tt["deadline"]) + 30.0)
 			mood = max(0.0, mood - 2.0)
 			pc.refresh()
 			_social_show("Tá bom, mais meia hora no \"%s\". Mas só dessa vez." % tt["title"])

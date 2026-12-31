@@ -15,6 +15,7 @@ boot_splash/show_image=false
 
 G="*res://scripts/g.gd"
 Sfx="*res://scripts/sfx.gd"
+Bus="*res://scripts/bus.gd"
 
 [display]
 

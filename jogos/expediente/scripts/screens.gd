@@ -376,6 +376,16 @@ static func report(r: Dictionary, on_next: Callable, on_change: Callable, on_men
 			var sl: Label = UI.wrap_label("Uma resposta: " + str(it["sol"]).replace("\n", " "), 13, Color("94a3b8"), G.font_mono)
 			lv.add_child(sl)
 	left.add_child(lp)
+	# seções dos sistemas novos (eventos, história, conceitos...)
+	for sec in r.get("extra", []):
+		var xp: PanelContainer = UI.panel(Color(1, 1, 1, 0.04), 14)
+		(xp.get_theme_stylebox("panel") as StyleBoxFlat).shadow_size = 0
+		var xv: VBoxContainer = UI.vbox(6)
+		xp.add_child(xv)
+		xv.add_child(UI.label(str(sec.get("title", "")).to_upper(), 13, UI.MUTED, G.font_bold))
+		for ln in sec.get("lines", []):
+			xv.add_child(UI.wrap_label(str(ln), 16, Color.WHITE))
+		left.add_child(xp)
 	# direita: código do site + botões
 	var right: VBoxContainer = UI.vbox(16)
 	right.custom_minimum_size.x = 470

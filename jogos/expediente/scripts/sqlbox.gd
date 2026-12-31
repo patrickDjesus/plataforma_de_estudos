@@ -25,6 +25,39 @@ func open(company_id: String) -> bool:
 	return true
 
 
+## Roda SQL que MUDA o banco (patch de evento/história, dados do mundo). Só para o jogo, nunca para o jogador.
+## Devolve true se rodou. Volta o banco para "só leitura" no fim.
+func exec_write(sql: String) -> bool:
+	if db == null:
+		return false
+	db.call("query", "PRAGMA query_only = OFF")
+	var ok: bool = db.call("query", sql)
+	if not ok:
+		push_warning("exec_write: " + str(db.get("error_message")) + "  SQL: " + sql.substr(0, 200))
+	db.call("query", "PRAGMA query_only = ON")
+	return ok
+
+
+## Roda um script com vários comandos (separados por ;) que mudam o banco.
+func exec_script(sql: String) -> bool:
+	var ok: bool = exec_write(sql)
+	_load_schema()
+	return ok
+
+
+## Consulta interna do jogo (sem as travas do jogador). Devolve as linhas como Array de Dictionary.
+func select(sql: String) -> Array:
+	if db == null:
+		return []
+	if not db.call("query", sql):
+		return []
+	return (db.get("query_result") as Array).duplicate(true)
+
+
+func reload_schema() -> void:
+	_load_schema()
+
+
 func close() -> void:
 	if db != null:
 		db.call("close_db")

@@ -391,6 +391,22 @@ func _right() -> Control:
 	return p
 
 
+## App novo no computador (por enquanto vira uma aba à direita).
+func add_app(id: String, title: String, c: Control) -> void:
+	c.name = title
+	c.set_meta("app_id", id)
+	right_tabs.add_child(c)
+
+
+## Abre um app pelo id (se existir).
+func open_app(id: String) -> void:
+	for i in right_tabs.get_tab_count():
+		var c: Control = right_tabs.get_tab_control(i)
+		if str(c.get_meta("app_id", "")) == id:
+			right_tabs.current_tab = i
+			return
+
+
 # ---------------------------------------------------------------- dados na tela
 
 func refresh() -> void:
