@@ -391,6 +391,25 @@ func _right() -> Control:
 	return p
 
 
+## [leva G] Remonta a lista de tabelas (o banco do dia mudou: patch de história/evento).
+func refresh_schema() -> void:
+	if schema_tree == null:
+		return
+	schema_tree.clear()
+	var root: TreeItem = schema_tree.create_item()
+	for t in day.sql.tables:
+		var it: TreeItem = schema_tree.create_item(root)
+		it.set_text(0, "%s  (%d)" % [t["name"], t["rows"]])
+		it.set_custom_color(0, Color("34d399"))
+		it.set_metadata(0, {"table": t["name"]})
+		it.collapsed = true
+		for c in t["cols"]:
+			var ci: TreeItem = schema_tree.create_item(it)
+			ci.set_text(0, "%s  %s" % [c["name"], str(c["type"]).to_lower()])
+			ci.set_custom_color(0, Color("cbd5e1"))
+			ci.set_metadata(0, {"col": c["name"]})
+
+
 ## App novo no computador (por enquanto vira uma aba à direita).
 func add_app(id: String, title: String, c: Control) -> void:
 	c.name = title
@@ -565,6 +584,10 @@ func _update_view() -> void:
 		chips.add_child(UI.chip("CONSERTAR SQL", UI.AMBER))
 	elif cur["kind"] == "finish":
 		chips.add_child(UI.chip("TERMINAR SQL", Color("a78bfa")))
+	elif cur["kind"] == "clue":  # [leva G] pedido de investigação da história
+		chips.add_child(UI.chip("INVESTIGAÇÃO · até %d linha%s" % [int(cur.get("max_rows", 5)), "" if int(cur.get("max_rows", 5)) == 1 else "s"], Color("f472b6")))
+	if cur.get("story", false) and cur["kind"] != "clue":  # [leva G]
+		chips.add_child(UI.chip("HISTÓRIA", Color("f472b6")))
 	chips.add_child(UI.chip("Nível %d" % int(cur["lvl"]), G.comp()["color"]))
 	if cur["status"] == "entregue":
 		chips.add_child(UI.chip("ENTREGUE", UI.GREEN))

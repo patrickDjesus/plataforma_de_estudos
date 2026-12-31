@@ -1,0 +1,469 @@
+{
+ "title": "Cupom fantasma",
+ "who": "bia",
+ "chapters": [
+  {
+   "id": "pa1",
+   "title": "A margem caiu",
+   "open": {
+    "from": "duda",
+    "subj": "Margem de dezembro",
+    "text": "A margem de dezembro despencou e eu não sei por quê. Desconfio de cupom."
+   },
+   "recap": "A Duda achou um cupom que ninguém criou: VOLTA50, metade do preço.",
+   "teaser": {
+    "from": "duda",
+    "text": "VOLTA50... cinquenta por cento. Quem é que usou isso? Amanhã a gente descobre."
+   },
+   "tasks": [
+    {
+     "id": "pa_h01",
+     "kind": "write",
+     "from": "duda",
+     "lvl": 1,
+     "at": 580,
+     "title": "Cupons de dezembro",
+     "msg": "Quantos pedidos usaram cada cupom em dezembro (data a partir de 2026-12-01)? Cupom e quantidade, sem os pedidos sem cupom.",
+     "sol": "SELECT cupom, COUNT(*) AS n FROM pedidos WHERE data >= '2026-12-01' AND cupom IS NOT NULL GROUP BY cupom",
+     "hint": "WHERE data >= '2026-12-01' AND cupom IS NOT NULL, depois GROUP BY cupom com COUNT(*).",
+     "concept": "GROUP BY",
+     "trap": "SELECT cupom, COUNT(*) AS n FROM pedidos WHERE cupom IS NOT NULL GROUP BY cupom",
+     "ok_say": "Trinta pedidos com um tal de VOLTA50 em uma semana?!",
+     "ordered": false,
+     "order_keys": null
+    },
+    {
+     "id": "pa_h02",
+     "kind": "clue",
+     "from": "duda",
+     "lvl": 1,
+     "at": 700,
+     "title": "O cupom intruso",
+     "msg": "Os cupons oficiais estão na tabela cupons. Qual cupom aparece nos pedidos e não está lá (cada cupom uma vez só)?",
+     "sol": "SELECT DISTINCT cupom FROM pedidos WHERE cupom IS NOT NULL",
+     "hint": "SELECT DISTINCT cupom FROM pedidos mostra cada cupom uma vez; compare com SELECT codigo FROM cupons.",
+     "concept": "DISTINCT",
+     "trap": "SELECT cupom FROM pedidos WHERE cupom IS NOT NULL",
+     "find": [
+      "VOLTA50"
+     ],
+     "max_rows": 6,
+     "ok_say": "VOLTA50 não é nosso. Ninguém criou isso aqui."
+    }
+   ],
+   "patch": "CREATE TABLE cupons (codigo TEXT, desconto INTEGER, criado_por TEXT, criado_em TEXT);\nINSERT INTO cupons (codigo, desconto, criado_por, criado_em) VALUES ('BEMVINDO10', 10, 'Bia', '2025-01-10'), ('FRETEGRATIS', 0, 'Caio', '2025-06-01'), ('NATAL15', 15, 'Caio', '2026-12-01'), ('VOLTA5', 5, 'Duda', '2026-03-02'), ('PASCOA20', 20, 'Caio', '2026-03-20');\nINSERT INTO clientes (id, nome, email, cidade, uf, criado_em) VALUES (901, 'Ana Teste', 'ana10@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (902, 'Bruno Teste', 'bruno11@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (903, 'Carla Fake', 'carla12@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (904, 'Davi Bot', 'davi13@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (905, 'Eva Promo', 'eva14@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (906, 'Fábio Zero', 'fábio15@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (907, 'Gil Cupom', 'gil16@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (908, 'Hana Livre', 'hana17@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (909, 'Ivo Grátis', 'ivo18@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (910, 'Júlia Oferta', 'júlia19@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (911, 'Kaio Volta', 'kaio20@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (912, 'Lara Desc', 'lara21@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (913, 'Mauro Net', 'mauro22@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (914, 'Nina Clique', 'nina23@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (915, 'Otto Link', 'otto24@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (916, 'Pietra Pix', 'pietra25@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (917, 'Quim Bônus', 'quim26@tempmail.net', 'São Paulo', 'SP', '2026-12-19'), (918, 'Rui Promo', 'rui27@tempmail.net', 'São Paulo', 'SP', '2026-12-19');\nINSERT INTO pedidos (id, cliente_id, data, status, frete, cupom) VALUES (9001, 901, '2026-12-19', 'pendente', 0.0, 'VOLTA50'), (9002, 902, '2026-12-20', 'enviado', 0.0, 'VOLTA50'), (9003, 903, '2026-12-21', 'entregue', 0.0, 'VOLTA50'), (9004, 904, '2026-12-22', 'pendente', 0.0, 'VOLTA50'), (9005, 905, '2026-12-23', 'enviado', 0.0, 'VOLTA50'), (9006, 906, '2026-12-24', 'pendente', 0.0, 'VOLTA50'), (9007, 907, '2026-12-19', 'enviado', 0.0, 'VOLTA50'), (9008, 908, '2026-12-20', 'entregue', 0.0, 'VOLTA50'), (9009, 909, '2026-12-21', 'pendente', 0.0, 'VOLTA50'), (9010, 910, '2026-12-22', 'enviado', 0.0, 'VOLTA50'), (9011, 911, '2026-12-23', 'pendente', 0.0, 'VOLTA50'), (9012, 912, '2026-12-24', 'enviado', 0.0, 'VOLTA50'), (9013, 913, '2026-12-19', 'entregue', 0.0, 'VOLTA50'), (9014, 914, '2026-12-20', 'pendente', 0.0, 'VOLTA50'), (9015, 915, '2026-12-21', 'enviado', 0.0, 'VOLTA50'), (9016, 916, '2026-12-22', 'pendente', 0.0, 'VOLTA50'), (9017, 917, '2026-12-23', 'enviado', 0.0, 'VOLTA50'), (9018, 918, '2026-12-24', 'entregue', 0.0, 'VOLTA50'), (9019, 901, '2026-12-19', 'pendente', 0.0, 'VOLTA50'), (9020, 902, '2026-12-20', 'enviado', 0.0, 'VOLTA50'), (9021, 903, '2026-12-21', 'pendente', 0.0, 'VOLTA50'), (9022, 904, '2026-12-22', 'enviado', 0.0, 'VOLTA50'), (9023, 905, '2026-12-23', 'entregue', 0.0, 'VOLTA50'), (9024, 906, '2026-12-24', 'pendente', 0.0, 'VOLTA50'), (9025, 907, '2026-12-19', 'enviado', 0.0, 'VOLTA50'), (9026, 908, '2026-12-20', 'pendente', 0.0, 'VOLTA50'), (9027, 909, '2026-12-21', 'enviado', 0.0, 'VOLTA50'), (9028, 910, '2026-12-22', 'entregue', 0.0, 'VOLTA50'), (9029, 911, '2026-12-23', 'pendente', 0.0, 'VOLTA50'), (9030, 912, '2026-12-24', 'enviado', 0.0, 'VOLTA50');\nINSERT INTO itens (pedido_id, produto_id, qtd, preco_unit) VALUES (9001, 30, 2, 745.0), (9002, 16, 1, 645.0), (9003, 32, 1, 595.0), (9004, 27, 2, 349.5), (9005, 3, 1, 449.5), (9006, 30, 1, 745.0), (9007, 16, 2, 645.0), (9008, 32, 1, 595.0), (9009, 27, 1, 349.5), (9010, 3, 2, 449.5), (9011, 30, 1, 745.0), (9012, 16, 1, 645.0), (9013, 32, 2, 595.0), (9014, 27, 1, 349.5), (9015, 3, 1, 449.5), (9016, 30, 2, 745.0), (9017, 16, 1, 645.0), (9018, 32, 1, 595.0), (9019, 27, 2, 349.5), (9020, 3, 1, 449.5), (9021, 30, 1, 745.0), (9022, 16, 2, 645.0), (9023, 32, 1, 595.0), (9024, 27, 1, 349.5), (9025, 3, 2, 449.5), (9026, 30, 1, 745.0), (9027, 16, 1, 645.0), (9028, 32, 2, 595.0), (9029, 27, 1, 349.5), (9030, 3, 1, 449.5);",
+   "min_days": 1,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "A Duda imprimiu a margem de dezembro e colou no monitor.",
+   "choice": {
+    "who": "duda",
+    "ask": "Bloqueio o VOLTA50 agora?",
+    "opts": [
+     {
+      "id": "bloqueia",
+      "t": "Bloqueia já",
+      "reply": "Bloqueado. Mas o estrago de dezembro já tá feito.",
+      "set": {
+       "bloqueou": true
+      },
+      "aff": {
+       "duda": 3
+      },
+      "recap": "O cupom foi bloqueado."
+     },
+     {
+      "id": "espera",
+      "t": "Espera: vamos ver quem usou",
+      "reply": "Ok, deixo rodando mais um dia. Se der ruim, a culpa é sua.",
+      "set": {},
+      "aff": {
+       "duda": 1,
+       "caio": 2
+      },
+      "recap": "O cupom ficou ativo para a investigação."
+     }
+    ]
+   }
+  },
+  {
+   "id": "pa2",
+   "title": "Clientes de mentira",
+   "open": {
+    "from": "caio",
+    "subj": "Quem usou o cupom?",
+    "text": "Os pedidos com VOLTA50 vêm de clientes que eu nunca vi. Me ajuda a olhar quem são."
+   },
+   "recap": "Os clientes do VOLTA50 são de mentira: todos com e-mail @tempmail.net, cadastrados no mesmo dia.",
+   "teaser": {
+    "from": "rafa",
+    "text": "Esses clientes abriram chamado reclamando do cupom. Fui eu que atendi... amanhã eu explico."
+   },
+   "tasks": [
+    {
+     "id": "pa_h03",
+     "kind": "clue",
+     "from": "caio",
+     "lvl": 2,
+     "at": 590,
+     "title": "Quem usou",
+     "msg": "Quem usou o cupom VOLTA50? Nome e e-mail dos clientes, cada cliente uma vez (até 20 linhas).",
+     "sol": "SELECT DISTINCT c.nome, c.email FROM pedidos p JOIN clientes c ON c.id = p.cliente_id WHERE p.cupom = 'VOLTA50'",
+     "hint": "JOIN clientes c ON c.id = p.cliente_id, WHERE p.cupom = 'VOLTA50' e DISTINCT para não repetir.",
+     "concept": "JOIN",
+     "trap": "SELECT DISTINCT c.nome, c.email FROM pedidos p JOIN clientes c ON c.id = p.cliente_id WHERE p.cupom = 'VOLTA5'",
+     "find": [
+      "@tempmail.net"
+     ],
+     "max_rows": 20,
+     "ok_say": "Tempmail? É e-mail descartável. Isso é robô ou é golpe."
+    },
+    {
+     "id": "pa_h04",
+     "kind": "write",
+     "from": "caio",
+     "lvl": 2,
+     "at": 720,
+     "title": "Dia de cadastro",
+     "msg": "Em que dias entraram mais de 5 clientes novos? Dia (criado_em) e quantidade.",
+     "sol": "SELECT criado_em, COUNT(*) AS n FROM clientes GROUP BY criado_em HAVING COUNT(*) > 5",
+     "hint": "GROUP BY criado_em e HAVING COUNT(*) > 5. HAVING filtra os grupos, WHERE não serve aqui.",
+     "concept": "HAVING",
+     "trap": "SELECT criado_em, COUNT(*) AS n FROM clientes GROUP BY criado_em HAVING COUNT(*) > 1",
+     "ok_say": "Dezoito cadastros no dia 19. A gente nunca passou de três.",
+     "ordered": false,
+     "order_keys": null
+    }
+   ],
+   "patch": "",
+   "min_days": 2,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Caio criou uma regra no e-mail: tudo de tempmail vai pra uma pasta.",
+   "choice": {
+    "who": "caio",
+    "ask": "Dezoito clientes falsos. O que eu faço com eles?",
+    "opts": [
+     {
+      "id": "marca",
+      "t": "Marcar como suspeitos",
+      "reply": "Marcados. O marketing vai chorar, mas tudo bem.",
+      "set": {
+       "marcou": true
+      },
+      "aff": {
+       "caio": 3
+      }
+     },
+     {
+      "id": "guarda",
+      "t": "Deixar quieto e seguir a pista",
+      "reply": "Beleza. Quem fez isso não pode saber que a gente viu.",
+      "set": {},
+      "aff": {
+       "caio": 2,
+       "bia": 2
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "pa3",
+   "title": "Chamados fechados",
+   "open": {
+    "from": "bia",
+    "subj": "Chamados do cupom",
+    "text": "Os clientes falsos abriram chamados e alguém fechou todos. Quero saber quem."
+   },
+   "recap": "Todos os 14 chamados dos clientes falsos foram fechados pelo Rafa.",
+   "teaser": {
+    "from": "leo",
+    "text": "Ei... você tem um minuto amanhã? Preciso te contar uma coisa. Só pra você."
+   },
+   "tasks": [
+    {
+     "id": "pa_h05",
+     "kind": "clue",
+     "from": "bia",
+     "lvl": 2,
+     "at": 600,
+     "title": "Quem fechou",
+     "msg": "Quem fechou os chamados dos clientes com e-mail @tempmail.net? Atendente e quantos (a tabela atendimentos diz quem fechou).",
+     "sol": "SELECT a.atendente, COUNT(*) AS n FROM chamados ch JOIN atendimentos a ON a.chamado_id = ch.id JOIN clientes c ON c.id = ch.cliente_id WHERE c.email LIKE '%@tempmail.net' GROUP BY a.atendente",
+     "hint": "Dois JOINs: chamados com atendimentos (chamado_id) e com clientes (cliente_id). Filtre c.email LIKE '%@tempmail.net' e agrupe por atendente.",
+     "concept": "JOIN",
+     "trap": "SELECT a.atendente, COUNT(*) AS n FROM chamados ch JOIN atendimentos a ON a.chamado_id = ch.id GROUP BY a.atendente",
+     "find": [
+      "Rafa",
+      14
+     ],
+     "max_rows": 3,
+     "ok_say": "Catorze. Todos com o Rafa."
+    }
+   ],
+   "patch": "INSERT INTO chamados (id, cliente_id, aberto_em, assunto, resolvido) VALUES (96, 901, '2026-12-20 10:15', 'Cupom não aplicado', 1), (97, 902, '2026-12-21 11:15', 'Cupom não aplicado', 1), (98, 903, '2026-12-22 12:15', 'Cupom não aplicado', 1), (99, 904, '2026-12-23 13:15', 'Cupom não aplicado', 1), (100, 905, '2026-12-24 14:15', 'Cupom não aplicado', 1), (101, 906, '2026-12-25 15:15', 'Cupom não aplicado', 1), (102, 907, '2026-12-20 16:15', 'Cupom não aplicado', 1), (103, 908, '2026-12-21 17:15', 'Cupom não aplicado', 1), (104, 909, '2026-12-22 18:15', 'Cupom não aplicado', 1), (105, 910, '2026-12-23 19:15', 'Cupom não aplicado', 1), (106, 911, '2026-12-24 10:15', 'Cupom não aplicado', 1), (107, 912, '2026-12-25 11:15', 'Cupom não aplicado', 1), (108, 913, '2026-12-20 12:15', 'Cupom não aplicado', 1), (109, 914, '2026-12-21 13:15', 'Cupom não aplicado', 1);\nCREATE TABLE atendimentos (chamado_id INTEGER, atendente TEXT);\nINSERT INTO atendimentos (chamado_id, atendente) VALUES (3, 'Rafa'), (4, 'Tati'), (5, 'Joel'), (6, 'Rafa'), (7, 'Tati'), (8, 'Joel'), (9, 'Rafa'), (10, 'Tati'), (11, 'Joel'), (13, 'Tati'), (15, 'Rafa'), (16, 'Tati'), (17, 'Joel'), (18, 'Rafa'), (20, 'Joel'), (21, 'Rafa'), (22, 'Tati'), (25, 'Tati'), (26, 'Joel'), (27, 'Rafa'), (28, 'Tati'), (29, 'Joel'), (30, 'Rafa'), (31, 'Tati'), (32, 'Joel'), (33, 'Rafa'), (34, 'Tati'), (36, 'Rafa'), (40, 'Tati'), (41, 'Joel'), (42, 'Rafa'), (44, 'Joel'), (45, 'Rafa'), (46, 'Tati'), (47, 'Joel'), (48, 'Rafa'), (50, 'Joel'), (52, 'Tati'), (54, 'Rafa'), (56, 'Joel'), (57, 'Rafa'), (59, 'Joel'), (60, 'Rafa'), (61, 'Tati'), (63, 'Rafa'), (65, 'Joel'), (66, 'Rafa'), (67, 'Tati'), (68, 'Joel'), (69, 'Rafa'), (70, 'Tati'), (71, 'Joel'), (74, 'Joel'), (76, 'Tati'), (77, 'Joel'), (78, 'Rafa'), (79, 'Tati'), (80, 'Joel'), (81, 'Rafa'), (83, 'Joel'), (84, 'Rafa'), (86, 'Joel'), (87, 'Rafa'), (89, 'Joel'), (90, 'Rafa'), (91, 'Tati'), (92, 'Joel'), (93, 'Rafa'), (94, 'Tati'), (95, 'Joel'), (96, 'Rafa'), (97, 'Rafa'), (98, 'Rafa'), (99, 'Rafa'), (100, 'Rafa'), (101, 'Rafa'), (102, 'Rafa'), (103, 'Rafa'), (104, 'Rafa'), (105, 'Rafa'), (106, 'Rafa'), (107, 'Rafa'), (108, 'Rafa'), (109, 'Rafa');",
+   "min_days": 3,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Rafa está almoçando sozinho na copa.",
+   "choice": {
+    "who": "bia",
+    "ask": "Todos fechados pelo Rafa. Foi ele?",
+    "opts": [
+     {
+      "id": "rafa",
+      "t": "Foi o Rafa. Os números mostram",
+      "reply": "Vou chamar o Rafa na minha sala. Que decepção.",
+      "set": {
+       "rafa_culpado": true
+      },
+      "aff": {
+       "rafa": -20,
+       "bia": 2
+      },
+      "recap": "Você apontou o Rafa para a Bia."
+     },
+     {
+      "id": "defende",
+      "t": "Fechar chamado não é criar cupom",
+      "reply": "Justo. O Rafa fecha chamado o dia inteiro. Falta prova.",
+      "set": {
+       "defendeu": true
+      },
+      "aff": {
+       "rafa": 10
+      },
+      "need_aff": {
+       "rafa": 40
+      },
+      "recap": "Você defendeu o Rafa: fechar chamado não é criar cupom."
+     },
+     {
+      "id": "espera",
+      "t": "Me dá mais um dia",
+      "reply": "Um dia. Depois eu decido sozinha.",
+      "set": {},
+      "aff": {
+       "bia": -1
+      },
+      "recap": "Você pediu mais um dia para a Bia."
+     }
+    ]
+   }
+  },
+  {
+   "id": "pa4",
+   "title": "O teste que vazou",
+   "open": {
+    "from": "leo",
+    "subj": "Preciso falar",
+    "text": "Acho que sei de onde veio o cupom. Olha o log do sistema antes de me julgar."
+   },
+   "recap": "Reviravolta: o VOLTA50 nasceu num teste do Léo que subiu para produção. O Rafa só fechou os chamados a pedido da Bia.",
+   "teaser": {
+    "from": "bia",
+    "text": "Amanhã eu quero a lista do que cancelar e quanto isso custou. Sem desculpa."
+   },
+   "tasks": [
+    {
+     "id": "pa_h06",
+     "kind": "clue",
+     "from": "leo",
+     "lvl": 1,
+     "at": 580,
+     "title": "O log do sistema",
+     "msg": "No log_sistema, quais ações mexeram com cupom em produção (ambiente = 'producao')? Quero data, usuário e ação.",
+     "sol": "SELECT em, usuario, acao FROM log_sistema WHERE acao LIKE '%cupom%' AND ambiente = 'producao'",
+     "hint": "LIKE '%cupom%' acha a palavra em qualquer parte do texto. Junte com AND ambiente = 'producao'.",
+     "concept": "LIKE",
+     "trap": "SELECT em, usuario, acao FROM log_sistema WHERE acao LIKE 'cupom%' AND ambiente = 'producao'",
+     "find": [
+      "leo.martins",
+      "VOLTA50"
+     ],
+     "max_rows": 3,
+     "ok_say": "Fui eu. Subi o teste com o cupom junto. Desculpa."
+    },
+    {
+     "id": "pa_h07",
+     "kind": "write",
+     "from": "bia",
+     "lvl": 2,
+     "at": 720,
+     "title": "Cupons oficiais",
+     "msg": "Para cada cupom oficial da tabela cupons, quantos pedidos em dezembro (data >= 2026-12-01)? Inclua os que tiveram zero.",
+     "sol": "SELECT cu.codigo, COUNT(p.id) AS n FROM cupons cu LEFT JOIN pedidos p ON p.cupom = cu.codigo AND p.data >= '2026-12-01' GROUP BY cu.codigo",
+     "hint": "LEFT JOIN mantém o cupom sem pedido. A data vai no ON (no WHERE ela some com os zeros). COUNT(p.id) conta zero.",
+     "concept": "LEFT JOIN",
+     "trap": "SELECT cu.codigo, COUNT(p.id) AS n FROM cupons cu JOIN pedidos p ON p.cupom = cu.codigo WHERE p.data >= '2026-12-01' GROUP BY cu.codigo",
+     "ok_say": "O PASCOA20 com zero, como devia. Os nossos estão limpos.",
+     "ordered": false,
+     "order_keys": null
+    }
+   ],
+   "patch": "CREATE TABLE log_sistema (id INTEGER PRIMARY KEY, em TEXT, usuario TEXT, ambiente TEXT, acao TEXT);\nINSERT INTO log_sistema (id, em, usuario, ambiente, acao) VALUES (1, '2026-12-02 10:12', 'caio.lima', 'producao', 'criou cupom NATAL15'), (2, '2026-12-05 16:40', 'duda.reis', 'producao', 'exportou relatório de margem'), (3, '2026-12-11 09:03', 'leo.martins', 'teste', 'criou cupom VOLTA50 para testar o checkout'), (4, '2026-12-18 23:40', 'leo.martins', 'producao', 'subiu versão do checkout com cupom VOLTA50'), (5, '2026-12-21 08:30', 'rafa.souza', 'producao', 'fechou 14 chamados em lote (pedido da Bia)'), (6, '2026-12-22 14:10', 'bia.costa', 'producao', 'aprovou campanha de fim de ano'), (7, '2026-12-23 11:00', 'leo.martins', 'teste', 'apagou base de teste');",
+   "min_days": 4,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Léo não tirou o fone de ouvido o dia todo.",
+   "choice": {
+    "who": "leo",
+    "ask": "Fui eu. E agora? Você vai contar pra Bia?",
+    "opts": [
+     {
+      "id": "leva",
+      "t": "Vamos juntos contar pra Bia agora",
+      "reply": "Tá. Vamos. Minha perna tá tremendo.",
+      "set": {
+       "leo_exposto": true,
+       "rafa_culpado": false
+      },
+      "aff": {
+       "leo": 2,
+       "rafa": 8,
+       "bia": 3
+      },
+      "recap": "Você levou o Léo até a Bia e o Rafa ficou limpo."
+     },
+     {
+      "id": "conta",
+      "t": "Conta você. Eu fico do seu lado",
+      "reply": "Obrigado. Você podia ter me entregado.",
+      "set": {
+       "leo_contou": true,
+       "rafa_culpado": false
+      },
+      "aff": {
+       "leo": 12,
+       "rafa": 8
+      },
+      "recap": "O Léo contou tudo à Bia, com você do lado."
+     },
+     {
+      "id": "quieto",
+      "t": "Fica quieto por enquanto",
+      "reply": "Tá... mas isso vai me comer por dentro.",
+      "set": {
+       "quieto": true
+      },
+      "aff": {
+       "leo": 3
+      },
+      "recap": "O segredo do Léo ficou entre vocês dois."
+     }
+    ]
+   }
+  },
+  {
+   "id": "pa5",
+   "title": "Lista de cancelamento",
+   "open": {
+    "from": "bia",
+    "subj": "Fechamento do caso",
+    "text": "Preciso cancelar os pedidos falsos e saber o tamanho do prejuízo."
+   },
+   "recap": "A lista de cancelamento e o prejuízo do VOLTA50 foram para a Bia.",
+   "teaser": {
+    "from": "bia",
+    "text": "Caso fechado. Na segunda a gente conversa sobre o futuro de algumas pessoas."
+   },
+   "tasks": [
+    {
+     "id": "pa_h08",
+     "kind": "write",
+     "from": "bia",
+     "lvl": 3,
+     "at": 600,
+     "title": "Pedidos a cancelar",
+     "msg": "Pedidos de clientes cadastrados em 2026-12-19 que ainda não foram entregues: id e status.",
+     "sol": "SELECT id, status FROM pedidos WHERE cliente_id IN (SELECT id FROM clientes WHERE criado_em = '2026-12-19') AND status <> 'entregue'",
+     "hint": "Subconsulta: cliente_id IN (SELECT id FROM clientes WHERE criado_em = '2026-12-19') AND status <> 'entregue'.",
+     "concept": "subconsulta",
+     "trap": "SELECT id, status FROM pedidos WHERE cliente_id IN (SELECT id FROM clientes WHERE criado_em = '2026-12-19')",
+     "ok_say": "Vou cancelar agora. Pelo menos esses não saem do estoque.",
+     "ordered": false,
+     "order_keys": null
+    },
+    {
+     "id": "pa_h09",
+     "kind": "clue",
+     "from": "duda",
+     "lvl": 3,
+     "at": 740,
+     "title": "Quanto custou",
+     "msg": "Quanto o VOLTA50 deu de desconto? Soma de (preço de tabela menos preço pago) vezes a quantidade, num número só.",
+     "sol": "SELECT ROUND(SUM((pr.preco - i.preco_unit) * i.qtd), 2) FROM itens i JOIN pedidos p ON p.id = i.pedido_id JOIN produtos pr ON pr.id = i.produto_id WHERE p.cupom = 'VOLTA50'",
+     "hint": "JOIN itens com pedidos (cupom) e com produtos (preco). SUM((pr.preco - i.preco_unit) * i.qtd).",
+     "concept": "JOIN",
+     "trap": "SELECT ROUND(SUM(pr.preco - i.preco_unit), 2) FROM itens i JOIN pedidos p ON p.id = i.pedido_id JOIN produtos pr ON pr.id = i.produto_id WHERE p.cupom = 'VOLTA50'",
+     "find": [
+      22272.0
+     ],
+     "max_rows": 1,
+     "ok_say": "Esse é o buraco. Dói, mas pelo menos agora tem número."
+    }
+   ],
+   "patch": "",
+   "min_days": 5,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "Alguém colou um papel no checkout: \"teste NÃO é produção\".",
+   "choice": {
+    "who": "bia",
+    "ask": "E o Léo? Fico com ele ou não?",
+    "opts": [
+     {
+      "id": "fica",
+      "t": "Ele fica. Eu reviso o SQL dele",
+      "reply": "Então ele é sua responsabilidade. Revisão toda sexta.",
+      "set": {
+       "fica_leo": true
+      },
+      "aff": {
+       "leo": 10,
+       "bia": 2
+      }
+     },
+     {
+      "id": "decide",
+      "t": "A decisão é sua, Bia",
+      "reply": "Eu decido, então. Não vai ser fácil.",
+      "set": {},
+      "aff": {
+       "bia": 3
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "finals": [
+  {
+   "id": "C",
+   "if": {
+    "rafa_culpado": true
+   },
+   "title": "O Rafa saiu",
+   "text": "O Rafa pediu demissão antes de a verdade aparecer. O suporte nunca mais foi o mesmo.",
+   "from": "bia"
+  },
+  {
+   "id": "A",
+   "if": {
+    "fica_leo": true
+   },
+   "title": "O aprendiz",
+   "text": "O Léo ficou e agora te pede revisão de SQL toda sexta. Ele nunca mais subiu teste em produção.",
+   "from": "bia"
+  },
+  {
+   "id": "B",
+   "if": {},
+   "title": "Desligado",
+   "text": "A Bia desligou o Léo. O checkout ganhou duas travas novas e ninguém fala do VOLTA50.",
+   "from": "bia"
+  }
+ ],
+ "company": "loja"
+}

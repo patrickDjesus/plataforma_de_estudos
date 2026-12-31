@@ -28,7 +28,9 @@
      "hint": "Filtre a coluna pagamento: WHERE pagamento = 'fiado' (texto entre aspas simples).",
      "concept": "WHERE",
      "trap": "SELECT data, hora, qtd FROM vendas WHERE pagamento = 'dinheiro'",
-     "ok_say": "Fiado no sistema e nada no caderno. Tem coisa aí."
+     "ok_say": "Fiado no sistema e nada no caderno. Tem coisa aí.",
+     "ordered": false,
+     "order_keys": null
     },
     {
      "id": "pd_h02",
@@ -128,7 +130,9 @@
      "hint": "Cada venda tem qtd. SUM(qtd) soma as roscas; COUNT(*) contaria só as vendas.",
      "concept": "SUM",
      "trap": "SELECT COUNT(*) AS roscas FROM vendas WHERE produto_id = 23 AND pagamento = 'fiado'",
-     "ok_say": "Doze roscas no fiado. Doze! Isso é uma fornada."
+     "ok_say": "Doze roscas no fiado. Doze! Isso é uma fornada.",
+     "ordered": false,
+     "order_keys": null
     }
    ],
    "patch": "",
@@ -190,7 +194,9 @@
      "hint": "A tabela é ponto. WHERE saida > '20:30' (hora é texto, com aspas).",
      "concept": "WHERE",
      "trap": "SELECT funcionario_id, data, saida FROM ponto WHERE saida > '20:00'",
-     "ok_say": "Dois ids aparecem: o 3 e o 6. A Carla é a 3..."
+     "ok_say": "Dois ids aparecem: o 3 e o 6. A Carla é a 3...",
+     "ordered": false,
+     "order_keys": null
     },
     {
      "id": "pd_h06",
@@ -391,7 +397,9 @@
      "hint": "WHERE pago = 0 antes do GROUP BY cliente; COUNT(*) conta por cliente.",
      "concept": "GROUP BY",
      "trap": "SELECT cliente, COUNT(*) AS n FROM encomendas GROUP BY cliente",
-     "ok_say": "O contador vai gostar. Tá tudo aqui."
+     "ok_say": "O contador vai gostar. Tá tudo aqui.",
+     "ordered": false,
+     "order_keys": null
     },
     {
      "id": "pd_h10",

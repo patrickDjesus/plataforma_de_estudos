@@ -185,6 +185,8 @@ def check_story(cid, story):
                     err(w, 'resultado grande demais')
             elif t['kind'] == 'write':
                 writes.append(dict(t, from_=t['from']))
+                t['ordered'] = V.order_clause(t['sol']) is not None
+                t['order_keys'] = V.order_keys(t['sol'], cols) if t['ordered'] else None
                 if trows is not None and V.norm(trows, False) == V.norm(rows, False) and len(tcols) == len(cols):
                     err(w, 'a pegadinha dá o mesmo resultado')
             else:
