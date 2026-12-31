@@ -139,8 +139,12 @@ func clear() -> void:
 	info_l.text = ""
 	err_box.visible = false
 	shape_box.visible = false
-	if cur_tab == "grafico":
-		chart.set_result(last)
+	pinned = {}
+	pin_b.text = "Fixar"
+	tree.columns = 1
+	tree.set_column_title(0, "")
+	if cur_tab != "tabela":
+		show_tab("tabela")
 
 
 ## Mostra um resultado de SqlBox.run. `title` vai antes da contagem (ex.: "Prévia de vendas").
