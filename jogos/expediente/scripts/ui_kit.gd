@@ -459,6 +459,101 @@ static func px_button(text: String, c: Color, cb: Callable = Callable(), size: i
 		b.add_theme_color_override("font_shadow_color", Color(INK, 0.8))
 		b.add_theme_constant_override("shadow_offset_x", 2)
 		b.add_theme_constant_override("shadow_offset_y", 2)
+# ---------------------------------------------------------------- [leva B] pixel do DadOS (PC)
+# Molduras de pixel (9-slice gerado em código), botões em relevo, carinhas do humor e o tema do PC.
+
+const OS_BG: Color = Color("1c2133")  # corpo das janelas
+const OS_BG2: Color = Color("141827")  # campos e listas
+const OS_LINE: Color = Color("0a0c14")  # contorno
+const OS_LIGHT: Color = Color("3b4562")  # relevo claro
+const OS_DARK: Color = Color("0f1220")  # relevo escuro
+const OS_TEXT: Color = Color("e6ebf5")
+const OS_MUTED: Color = Color("8e99b3")
+static var _pxcache: Dictionary = {}
+static var _pixelify: FontVariation
+static var _pixelify_b: FontVariation
+static var _os_theme: Theme
+
+
+## Pixelify Sans (texto do PC), sem a ligadura "fi" (que vira um borrão em pixel).
+static func pixelify() -> Font:
+	if _pixelify == null:
+		_pixelify = _pix_var(400)
+	return _pixelify
+
+
+static func pixelify_bold() -> Font:
+	if _pixelify_b == null:
+		_pixelify_b = _pix_var(700)
+	return _pixelify_b
+
+
+static func _pix_var(w: int) -> FontVariation:
+	var fv: FontVariation = FontVariation.new()
+	fv.base_font = load("res://fonts/PixelifySans.ttf")
+	var ts: TextServer = TextServerManager.get_primary_interface()
+	fv.variation_opentype = {ts.name_to_tag("wght"): w}
+	fv.opentype_features = {ts.name_to_tag("liga"): 0, ts.name_to_tag("calt"): 0}
+	return fv
+
+
+## Tamanhos do Pixelify que ficam legíveis (abaixo de 18 o C vira O).
+static func px_size(s: int) -> int:
+	if s <= 16:
+		return 18
+	if s <= 20:
+		return 20
+	return s
+
+
+## Caixa de pixel: contorno de 1 px lógico, relevo (claro em cima/esquerda, escuro embaixo/direita),
+## cantos chanfrados. `s` = tamanho do pixel na tela. `inset` = relevo invertido (campo afundado).
+static func px_box(fill: Color, light: Color, dark: Color, outline: Color = OS_LINE, s: int = 2, pad: int = 10, inset: bool = false, chamfer: bool = true) -> StyleBoxTexture:
+	var key: String = "%s|%s|%s|%s|%d|%d|%s|%s" % [fill.to_html(), light.to_html(), dark.to_html(), outline.to_html(), s, pad, inset, chamfer]
+	if _pxcache.has(key):
+		return _pxcache[key]
+	var n: int = 8
+	var img: Image = Image.create(n * s, n * s, false, Image.FORMAT_RGBA8)
+	var hi: Color = dark if inset else light
+	var lo: Color = light if inset else dark
+	for y in n:
+		for x in n:
+			var c: Color = fill
+			if x == 0 or y == 0 or x == n - 1 or y == n - 1:
+				c = outline
+				if chamfer and (x == 0 or x == n - 1) and (y == 0 or y == n - 1):
+					c = Color(0, 0, 0, 0)
+			elif y == 1 or x == 1:
+				c = hi
+				if (x == n - 2 and y == 1) or (x == 1 and y == n - 2):
+					c = fill
+			elif y == n - 2 or x == n - 2:
+				c = lo
+			img.fill_rect(Rect2i(x * s, y * s, s, s), c)
+	var sb: StyleBoxTexture = StyleBoxTexture.new()
+	sb.texture = ImageTexture.create_from_image(img)
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		sb.set_texture_margin(side, 3 * s)
+		sb.set_content_margin(side, pad)
+	_pxcache[key] = sb
+	return sb
+
+
+## Caixa simples de uma cor com contorno (sem relevo).
+static func px_flat(fill: Color, outline: Color = OS_LINE, s: int = 2, pad: int = 8) -> StyleBoxTexture:
+	return px_box(fill, fill, fill, outline, s, pad)
+
+
+## Botão de pixel em relevo. Cor clara = texto escuro.
+static func os_button(text: String, c: Color = Color("33405e"), cb: Callable = Callable(), size: int = 16, icon_tex: Texture2D = null) -> Button:
+	var b: Button = Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	px_style_button(b, c, size)
+	if icon_tex:
+		b.icon = icon_tex
+		b.add_theme_constant_override("h_separation", 8)
 	if cb.is_valid():
 		b.pressed.connect(func() -> void:
 			Sfx.play("click")
@@ -477,6 +572,45 @@ static func keycap(k: String, size: int = 14) -> PanelContainer:
 	l.add_theme_font_size_override("font_size", fs(size))
 	l.add_theme_color_override("font_color", Color("111827"))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+static func px_style_button(b: Button, c: Color, size: int = 16) -> void:
+	var dark_text: bool = c.get_luminance() > 0.62
+	var n: StyleBoxTexture = px_box(c, c.lightened(0.28), c.darkened(0.38), OS_LINE, 2, 12)
+	var h: StyleBoxTexture = px_box(c.lightened(0.1), c.lightened(0.4), c.darkened(0.3), OS_LINE, 2, 12)
+	var p: StyleBoxTexture = px_box(c.darkened(0.12), c.lightened(0.28), c.darkened(0.38), OS_LINE, 2, 12, true)
+	var d: StyleBoxTexture = px_box(Color(c, 0.45).blend(Color(OS_BG, 0.5)), c.darkened(0.1), c.darkened(0.5), Color(OS_LINE, 0.7), 2, 12)
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", h)
+	b.add_theme_stylebox_override("pressed", p)
+	b.add_theme_stylebox_override("hover_pressed", p)
+	b.add_theme_stylebox_override("disabled", d)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var fc: Color = Color("161206") if dark_text else Color.WHITE
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(k, fc)
+	b.add_theme_color_override("font_disabled_color", Color(fc, 0.45))
+	b.add_theme_font_override("font", pixelify_bold())
+	b.add_theme_font_size_override("font_size", px_size(size))
+
+
+## Rótulo em fonte de pixel. `silk` = Silkscreen (maiúsculas de sistema, tamanhos 8/16/24).
+static func os_label(text: String, size: int = 18, c: Color = OS_TEXT, bold: bool = false, silk: bool = false) -> Label:
+	var f: Font = (Px.bold() if bold else Px.font()) if silk else (pixelify_bold() if bold else pixelify())
+	var l: Label = label(text, size if silk else px_size(size), c, f)
+	return l
+
+
+static func px_wrap(text: String, size: int = 18, c: Color = OS_TEXT, bold: bool = false) -> Label:
+	var l: Label = os_label(text, size, c, bold)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 40
+	return l
+
+
+## Selo de pixel (chip quadrado).
+static func px_chip(text: String, c: Color, size: int = 16) -> PanelContainer:
+	var p: PanelContainer = PanelContainer.new()
+	p.add_theme_stylebox_override("panel", px_box(Color(c.darkened(0.55), 1.0), c.darkened(0.2), c.darkened(0.7), OS_LINE, 2, 6))
+	var l: Label = label(text.to_upper(), size, c.lightened(0.35), Px.bold())
 	p.add_child(l)
 	return p
 
@@ -513,3 +647,174 @@ static func tip_once(id: String) -> bool:
 		return false
 	seen[id] = true
 	return true
+## Imagem de pixel a partir de linhas de texto: cada letra vira a cor do dicionário ("." = vazio).
+static func px_image(rows: Array, pal: Dictionary, s: int = 2) -> ImageTexture:
+	var key: String = "img|" + str(rows) + str(pal) + str(s)
+	if _pxcache.has(key):
+		return _pxcache[key]
+	var h: int = rows.size()
+	var w: int = 0
+	for r in rows:
+		w = max(w, str(r).length())
+	var img: Image = Image.create(max(1, w * s), max(1, h * s), false, Image.FORMAT_RGBA8)
+	for y in h:
+		var r: String = rows[y]
+		for x in r.length():
+			var ch: String = r[x]
+			if ch == "." or ch == " " or not pal.has(ch):
+				continue
+			img.fill_rect(Rect2i(x * s, y * s, s, s), pal[ch])
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	_pxcache[key] = tex
+	return tex
+
+
+## Carinha de pixel do humor (0..100): 5 estados, de bravo a feliz. 16x16 lógico.
+static func mood_face(m: float, s: int = 2) -> ImageTexture:
+	var st: int = clampi(int(m / 20.0), 0, 4)
+	var key: String = "face|%d|%d" % [st, s]
+	if _pxcache.has(key):
+		return _pxcache[key]
+	var skin: Color = [Color("ef4444"), Color("f97316"), Color("facc15"), Color("a3e635"), Color("4ade80")][st]
+	var img: Image = Image.create(16 * s, 16 * s, false, Image.FORMAT_RGBA8)
+	var ink: Color = Color("1a1206")
+	for y in 16:
+		for x in 16:
+			var dx: float = x - 7.5
+			var dy: float = y - 7.5
+			var d: float = sqrt(dx * dx + dy * dy)
+			if d <= 7.6:
+				var c: Color = skin
+				if d > 6.6:
+					c = ink
+				elif dx + dy < -6.0:
+					c = skin.lightened(0.35)
+				elif dx + dy > 6.0:
+					c = skin.darkened(0.2)
+				img.fill_rect(Rect2i(x * s, y * s, s, s), c)
+	var px: Callable = func(x: int, y: int) -> void: img.fill_rect(Rect2i(x * s, y * s, s, s), ink)
+	# olhos (bravo = sobrancelha caída)
+	for e in [[5, 6], [10, 6]]:
+		px.call(e[0], e[1])
+		px.call(e[0], e[1] + 1)
+	if st <= 1:
+		px.call(4, 4)
+		px.call(5, 5)
+		px.call(11, 4)
+		px.call(10, 5)
+	# boca
+	match st:
+		0:
+			for x in range(5, 11):
+				px.call(x, 11 if x in [5, 10] else 10)
+		1:
+			for x in range(5, 11):
+				px.call(x, 11)
+			px.call(4, 12)
+			px.call(11, 12)
+		2:
+			for x in range(5, 11):
+				px.call(x, 11)
+		3:
+			for x in range(6, 10):
+				px.call(x, 11)
+			px.call(5, 10)
+			px.call(10, 10)
+		_:
+			for x in range(5, 11):
+				px.call(x, 12)
+			px.call(4, 11)
+			px.call(11, 11)
+			px.call(4, 10)
+			px.call(11, 10)
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	_pxcache[key] = tex
+	return tex
+
+
+## Tema do PC: tudo em pixel (texto em Pixelify, código em JetBrains Mono).
+static func os_theme() -> Theme:
+	if _os_theme:
+		return _os_theme
+	var t: Theme = make_theme().duplicate()
+	t.default_font = pixelify()
+	t.default_font_size = 20
+	t.set_color("font_color", "Label", OS_TEXT)
+	t.set_font("bold_font", "RichTextLabel", pixelify_bold())
+	t.set_font("normal_font", "RichTextLabel", pixelify())
+	var btn: Color = Color("33405e")
+	t.set_stylebox("normal", "Button", px_box(btn, btn.lightened(0.28), btn.darkened(0.38), OS_LINE, 2, 12))
+	t.set_stylebox("hover", "Button", px_box(btn.lightened(0.1), btn.lightened(0.4), btn.darkened(0.3), OS_LINE, 2, 12))
+	t.set_stylebox("pressed", "Button", px_box(btn.darkened(0.1), btn.lightened(0.28), btn.darkened(0.38), OS_LINE, 2, 12, true))
+	t.set_stylebox("disabled", "Button", px_box(OS_BG, OS_LIGHT, OS_DARK, Color(OS_LINE, 0.7), 2, 12))
+	t.set_font("font", "Button", pixelify_bold())
+	t.set_font_size("font_size", "Button", 18)
+	var field: StyleBoxTexture = px_box(OS_BG2, OS_LIGHT, OS_DARK, OS_LINE, 2, 8, true)
+	for cls in ["LineEdit", "TextEdit"]:
+		t.set_stylebox("normal", cls, field)
+		t.set_stylebox("focus", cls, field)
+		t.set_stylebox("read_only", cls, field)
+	t.set_font("font", "LineEdit", pixelify())
+	# rolagem quadrada
+	var grab: StyleBoxFlat = _flat(Color("4b5778"), 0)
+	grab.border_color = OS_LINE
+	grab.set_border_width_all(2)
+	grab.anti_aliasing = false
+	grab.content_margin_left = 6
+	grab.content_margin_right = 6
+	grab.content_margin_top = 6
+	grab.content_margin_bottom = 6
+	var grab_h: StyleBoxFlat = grab.duplicate()
+	grab_h.bg_color = Color("66749a")
+	var track: StyleBoxFlat = _flat(Color(0, 0, 0, 0.25), 0)
+	track.anti_aliasing = false
+	track.content_margin_left = 6
+	track.content_margin_right = 6
+	track.content_margin_top = 6
+	track.content_margin_bottom = 6
+	for sc in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("grabber", sc, grab)
+		t.set_stylebox("grabber_highlight", sc, grab_h)
+		t.set_stylebox("grabber_pressed", sc, grab_h)
+		t.set_stylebox("scroll", sc, track)
+	# abas
+	var tsel: StyleBoxTexture = px_box(OS_BG, OS_LIGHT, OS_BG, OS_LINE, 2, 10)
+	var tun: StyleBoxTexture = px_box(OS_BG2, OS_BG2.lightened(0.08), OS_DARK, OS_LINE, 2, 10)
+	t.set_stylebox("tab_selected", "TabContainer", tsel)
+	t.set_stylebox("tab_unselected", "TabContainer", tun)
+	t.set_stylebox("tab_hovered", "TabContainer", tun)
+	t.set_stylebox("panel", "TabContainer", px_box(OS_BG, OS_BG, OS_BG, OS_LINE, 2, 6))
+	t.set_stylebox("tabbar_background", "TabContainer", StyleBoxEmpty.new())
+	t.set_font("font", "TabContainer", pixelify_bold())
+	t.set_font_size("font_size", "TabContainer", 18)
+	t.set_color("font_selected_color", "TabContainer", Color.WHITE)
+	t.set_color("font_unselected_color", "TabContainer", OS_MUTED)
+	t.set_color("font_hovered_color", "TabContainer", OS_TEXT)
+	# menus
+	var pm: StyleBoxTexture = px_box(Color("1f2538"), OS_LIGHT, OS_DARK, OS_LINE, 2, 8)
+	t.set_stylebox("panel", "PopupMenu", pm)
+	t.set_stylebox("hover", "PopupMenu", px_flat(Color("33405e"), Color("33405e"), 2, 4))
+	t.set_font("font", "PopupMenu", pixelify())
+	t.set_font_size("font_size", "PopupMenu", 20)
+	t.set_color("font_color", "PopupMenu", OS_TEXT)
+	t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
+	t.set_color("font_disabled_color", "PopupMenu", Color(OS_MUTED, 0.6))
+	t.set_constant("v_separation", "PopupMenu", 10)
+	t.set_stylebox("panel", "TooltipPanel", px_box(Color("10131f"), OS_LIGHT, OS_DARK, OS_LINE, 2, 8))
+	t.set_font("font", "TooltipLabel", pixelify())
+	t.set_stylebox("panel", "Tree", StyleBoxEmpty.new())
+	t.set_stylebox("selected", "Tree", px_flat(Color("2b3552"), Color("2b3552"), 2, 2))
+	t.set_stylebox("selected_focus", "Tree", px_flat(Color("33405e"), Color("33405e"), 2, 2))
+	var th: StyleBoxFlat = _flat(Color("252c42"), 0)
+	th.anti_aliasing = false
+	th.border_color = OS_LINE
+	th.border_width_bottom = 2
+	_pad(th, 8, 6)
+	t.set_stylebox("title_button_normal", "Tree", th)
+	t.set_stylebox("title_button_hover", "Tree", th)
+	t.set_stylebox("title_button_pressed", "Tree", th)
+	t.set_font("title_button_font", "Tree", pixelify_bold())
+	t.set_font_size("title_button_font_size", "Tree", 18)
+	t.set_color("title_button_color", "Tree", Color("aab6d3"))
+	_os_theme = t
+	return t

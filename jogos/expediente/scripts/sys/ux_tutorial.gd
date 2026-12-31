@@ -206,11 +206,8 @@ func _update_spot() -> void:
 	var text: String = ""
 	match step:
 		3:
-			var mp: Control = pc.msg_l.get_parent() as Control if pc.msg_l else null
-			if mp:
-				targets.append(mp.get_global_rect())
-			if pc.title_l:
-				targets.append(pc.title_l.get_parent().get_parent().get_global_rect())
+			if pc.pedidos and pc.pedidos.read_scroll and pc.pedidos.read_scroll.is_visible_in_tree():  # [integração] PC novo (leva B)
+				targets.append(pc.pedidos.read_scroll.get_global_rect())
 			text = "Este é o pedido de %s. Leia o que ela quer: quais colunas, qual filtro." % G.person(task["from"])["name"]
 			spot.dim = 0.6
 		4:
@@ -225,8 +222,8 @@ func _update_spot() -> void:
 				targets.append(pc.editor.get_global_rect())
 			if pc.deliver_b:
 				targets.append(pc.deliver_b.get_global_rect())
-			if pc.hint_b and pc.hint_b.visible:
-				targets.append(pc.hint_b.get_global_rect())
+			if pc.pedidos and pc.pedidos.help_b and pc.pedidos.help_b.is_visible_in_tree():
+				targets.append(pc.pedidos.help_b.get_global_rect())
 			text = "Agora peça só o que ela quer e entregue. Travou? A Dica é grátis hoje."
 			spot.dim = 0.0
 	spot.rects = targets

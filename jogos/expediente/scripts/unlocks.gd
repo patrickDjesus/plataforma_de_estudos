@@ -34,6 +34,7 @@ const TABLE: Dictionary = {
 	"me_salva": [1, 0, "Às vezes um colega vai pedir socorro com o SQL dele."],
 	"arbitro": [2, 0, ""],
 	"rival": [0, 1, "Tem alguém do seu cargo de olho na mesma promoção."],
+	"overflow": [1, 0, "Novo no seu PC: DadoOverflow, o fórum de SQL."],  # [leva B]
 }
 
 
