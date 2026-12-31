@@ -1010,6 +1010,8 @@ func end_day() -> void:
 		"min": mins, "ok": delivered - _count_delegated(), "tot": total, "late": late,
 		"nota": grade, "r": int(earned), "cargo": G.cargo_name(G.company), "c": concepts,
 	}
+	for k in pre.get("payload", {}):  # [leva A] sistemas acrescentam chaves ao código do site ("m" = conceitos)
+		payload[k] = pre["payload"][k]
 	var code: String = G.make_site_code(payload)
 	var hist: Array = G.save["history"]
 	hist.push_front({"d": payload["d"], "e": G.company, "nota": grade, "r": int(earned), "min": mins, "code": code})

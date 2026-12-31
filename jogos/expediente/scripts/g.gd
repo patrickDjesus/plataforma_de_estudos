@@ -186,7 +186,7 @@ func load_save() -> void:
 			car["gift"] = {}
 		if not car.has("know"):
 			car["know"] = {}
-		car["cargo"] = max(int(car.get("cargo", 0)), _cargo_by(int(car["rep"]), int(car["days"])))
+		car["cargo"] = max(int(car.get("cargo", 0)), mini(_cargo_by(int(car["rep"]), int(car["days"])), max(1, int(car.get("cargo", 0)))))  # [leva A] do Júnior para cima só com prova
 	if not save.has("concepts"):
 		save["concepts"] = {}
 
@@ -239,6 +239,16 @@ func cargo_name(c: String) -> String:
 func update_cargo(c: String) -> bool:
 	var car: Dictionary = career(c)
 	var by: int = _cargo_by(int(car["rep"]), int(car["days"]))
+	# [leva A] prova de promoção: do Júnior para cima o cargo só sobe passando na prova
+	if car.get("exam_pass", false):
+		car.erase("exam_pass")
+		car.erase("exam_ready")
+		car["cargo"] = mini(int(car["cargo"]) + 1, CARGOS.size() - 1)
+		return true
+	if int(car["cargo"]) >= 1:
+		car["exam_ready"] = by > int(car["cargo"])
+		return false
+	by = mini(by, 1)
 	if by > int(car["cargo"]):
 		car["cargo"] = by
 		return true
@@ -359,7 +369,9 @@ func load_tasks(c: String) -> Array:
 	return arr
 
 
-## Escolhe os pedidos do dia: dentro do nível do cargo, priorizando os que ele viu menos.
+## Escolhe os pedidos do dia pela memória dos conceitos [leva A]:
+## dentro do nível do cargo; 1 revisão (+15%, selo "Revisão"); no máximo 1 conceito novo (com os
+## pré-requisitos vistos); nunca 2 seguidos do mesmo conceito; formatos rápidos misturados (nunca 3 iguais seguidos).
 func pick_day_tasks(c: String) -> Array:
 	var all: Array = load_tasks(c)
 	var cd: Dictionary = COMPANIES[c]
@@ -367,13 +379,95 @@ func pick_day_tasks(c: String) -> Array:
 	var seen: Dictionary = career(c)["seen"]
 	var pool: Array = all.filter(func(t: Dictionary) -> bool: return int(t["lvl"]) <= max_lvl)
 	pool.shuffle()
-	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(seen.get(a["id"], 0)) < int(seen.get(b["id"], 0)))
 	var n: int = int(cd["per_day"])
-	var day: Array = pool.slice(0, n)
-	day.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["lvl"]) < int(b["lvl"]))
+	var info: Array = []
+	for t in pool:
+		var main: String = Concepts.canon(str(t.get("concept", "")), str(t.get("sol", "")))
+		var tags: Array = Concepts.tags_of(t)
+		var news: Array = tags.filter(func(x: String) -> bool: return not Mastery.seen(x))
+		var score: float = -2.0 * float(seen.get(t["id"], 0)) + randf() * 0.5
+		var due: bool = Mastery.state(main) == Mastery.REVISAR or Mastery.due(main)
+		if due:
+			score += 3.0
+		if Mastery.frontier(main):
+			score += 2.0
+		if not Mastery.prereqs_ok(main):
+			score -= 4.0
+		score -= 0.4 * float(int(t["lvl"]) - 1) * (1.0 if news.size() > 0 else 0.0)
+		info.append({"t": t, "main": main, "news": news, "due": due, "score": score})
+	info.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["score"]) > float(b["score"]))
+	var day: Array = []
+	var new_used: Array = []
+	var review_done: bool = false
+	# 1 revisão
+	for it in info:
+		if it["due"] and it["news"].is_empty():
+			it["review"] = true
+			day.append(it)
+			review_done = true
+			break
+	# o resto: no máximo 1 conceito novo
+	for pass_i in 3:
+		for it in info:
+			if day.size() >= n:
+				break
+			if day.has(it):
+				continue
+			var nw: Array = it["news"]
+			var extra_new: Array = nw.filter(func(x: String) -> bool: return not new_used.has(x))
+			if pass_i == 0 and extra_new.size() > 0 and new_used.size() + extra_new.size() > 1:
+				continue
+			if pass_i == 1 and extra_new.size() > 0 and new_used.size() + extra_new.size() > 2:
+				continue
+			for x in extra_new:
+				new_used.append(x)
+			day.append(it)
+	day.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["t"]["lvl"]) < int(b["t"]["lvl"]))
+	# nunca 2 seguidos do mesmo conceito (vai pegando o próximo que não repete)
+	var rest: Array = day.duplicate()
+	day.clear()
+	while not rest.is_empty():
+		var k: int = 0
+		if not day.is_empty():
+			for j in rest.size():
+				if rest[j]["main"] != day[day.size() - 1]["main"]:
+					k = j
+					break
+		day.append(rest[k])
+		rest.remove_at(k)
+	# formatos rápidos (a conversão de verdade acontece no começo do dia, com o banco aberto)
+	var fmts: Array = []
+	if Unlocks.has("formatos_rapidos"):
+		var opts: Array = Formats.KINDS.duplicate()
+		opts.shuffle()
+		var want_n: int = 2 if day.size() >= 5 else 1
+		for it in day:
+			if fmts.size() >= want_n:
+				break
+			if it.get("review", false) or not it["news"].is_empty() or str(it["t"].get("kind", "write")) != "write":
+				continue
+			it["fmt"] = opts[fmts.size() % opts.size()]
+			fmts.append(it)
 	var out: Array = []
-	for t in day:
-		out.append(instantiate_task(t))
+	for it in day:
+		var x: Dictionary = instantiate_task(it["t"])
+		x["main"] = it["main"]
+		if it.get("review", false):
+			x["review"] = true
+			x["pay_mult"] = float(x.get("pay_mult", 1.0)) * Mastery.REVIEW_BONUS
+		if it.has("fmt"):
+			x["want_fmt"] = it["fmt"]
+		out.append(x)
+	# nunca 3 formatos iguais seguidos
+	for i in range(2, out.size()):
+		var k0: String = str(out[i].get("want_fmt", out[i].get("kind", "write")))
+		if k0 == str(out[i - 1].get("want_fmt", out[i - 1].get("kind", "write"))) and k0 == str(out[i - 2].get("want_fmt", out[i - 2].get("kind", "write"))):
+			for j in range(i + 1, out.size()):
+				if str(out[j].get("want_fmt", out[j].get("kind", "write"))) != k0:
+					var tmp2: Dictionary = out[i]
+					out[i] = out[j]
+					out[j] = tmp2
+					break
 	return out
 
 

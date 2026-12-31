@@ -79,6 +79,12 @@ var bank_tabs: TabContainer
 var ed_root: VBoxContainer
 var ed_stack: Control
 var ed_split: VSplitContainer
+var work_view: Control:  # [leva A] compatibilidade: onde a tela dos formatos entra (área do editor)
+	get:
+		return ed_stack
+var result_tree: Tree:  # [leva A/H] tabela do resultado
+	get:
+		return result.tree if result != null else null
 var result: PcResult
 var run_b: Button
 var deliver_b: Button
@@ -1044,6 +1050,7 @@ func _update_view() -> void:
 		tool_note.text = "Rascunho livre"
 		if pedidos:
 			pedidos.show_task({})
+		FormatView.sync(self)  # [leva A]
 		return
 	var open: bool = cur["status"] == "aberto"
 	editor.editable = open
@@ -1059,6 +1066,7 @@ func _update_view() -> void:
 		next_b.visible = day.has_open()
 	if pedidos:
 		pedidos.show_task(cur, true)
+	FormatView.sync(self)  # [leva A] tela dos formatos, cena do JOIN e faixa do pedido
 
 
 static func _slug(s: String) -> String:
@@ -1215,6 +1223,7 @@ func run_query() -> void:
 	_show_result(r, "Seleção" if sel else "")
 	if not r.get("ok", false):
 		_mark_error(str(r.get("err", "")), text, offset)
+	FormatView.after_run(self, r)  # [leva A] avisos do lint
 
 
 func _show_result(r: Dictionary, title: String) -> void:
@@ -1264,6 +1273,7 @@ func deliver() -> void:
 	pedidos.show_task(t, true)
 	_scroll_pedidos_end()
 	_update_view()
+	FormatView.after_deliver(self, res)  # [leva A] linhas a mais pintadas, coluna por coluna
 
 
 ## Só a forma: colunas e linhas dele contra as do pedido. Nunca os valores da resposta.
@@ -1367,6 +1377,8 @@ func handle_key(ev: InputEventKey) -> bool:
 		return false
 	if boot and is_instance_valid(boot) and not boot.finished:
 		boot.skip()
+		return true
+	if FormatView.key(self, ev):  # [leva A] prever: teclas 1 a 4
 		return true
 	var ctrl: bool = ev.ctrl_pressed or ev.meta_pressed
 	if ev.keycode == KEY_ENTER or ev.keycode == KEY_KP_ENTER:
