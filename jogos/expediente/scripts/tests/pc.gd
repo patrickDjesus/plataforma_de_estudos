@@ -22,9 +22,9 @@ func run(main: Node, arg: String) -> void:
 	await main._wait(10)
 	print("pedido chegou=", day.tasks[0]["status"])
 	day.enter_pc()
-	await main._wait(45)
+	await main._wait(2)
 	await main._shot("pc_00_boot")
-	await main._wait(80)
+	await main._wait(110)
 	await main._shot("pc_01_area_de_trabalho")
 	print("chat canal=", pc.chat.current, " badge=", pc.badges.get("chat", 0))
 	var t: Dictionary = day.tasks[0]
@@ -46,7 +46,8 @@ func run(main: Node, arg: String) -> void:
 	pc.editor.text = "SELECT * FROM " + str(day.sql.tables[0]["name"])
 	pc.run_query()
 	pc.deliver()
-	await main._wait(14)
+	await main._wait(3)
+	print("carimbos=", pc.stamp_layer.get_child_count())
 	await main._shot("pc_04_devolvido")
 	await main._wait(90)
 	await main._shot("pc_05_fio_devolucao")
@@ -54,7 +55,7 @@ func run(main: Node, arg: String) -> void:
 	pc.editor.text = t["sol"]
 	pc.run_query()
 	pc.deliver()
-	await main._wait(14)
+	await main._wait(3)
 	await main._shot("pc_06_aprovado")
 	print("status=", t["status"], " thread=", (t.get("thread", []) as Array).size())
 	# gráfico do resultado

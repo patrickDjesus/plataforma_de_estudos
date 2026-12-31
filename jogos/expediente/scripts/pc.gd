@@ -254,6 +254,8 @@ func _ensure_window(id: String) -> OSWindow:
 
 func _focus_win(w: OSWindow) -> void:
 	active_win = w
+	if w:
+		w.move_to_front()
 	for k in windows:
 		(windows[k] as OSWindow).set_active(windows[k] == w)
 	if w and w.app_id == "chat":
@@ -1190,6 +1192,7 @@ func run_query() -> void:
 		for i in fl:
 			offset += editor.get_line(i).length() + 1
 		offset += fc
+	_clear_error()
 	var r: Dictionary = day.sql.run(text)
 	if not cur.is_empty():
 		cur["last_result"] = r
