@@ -1,0 +1,210 @@
+[
+ {
+  "id": "where",
+  "title": "Filtrar sem medo",
+  "concept": "WHERE",
+  "lvl": 1,
+  "color": "#3b82f6",
+  "card": "WHERE deixa passar só as linhas que cumprem a condição. Texto vai entre aspas simples.",
+  "example": "SELECT titulo FROM livros WHERE genero = 'Mistério'",
+  "ex": [
+   {
+    "msg": "Títulos dos livros de Romance.",
+    "sol": "SELECT titulo FROM livros WHERE genero = 'Romance'",
+    "ordered": false
+   },
+   {
+    "msg": "Livros com mais de 300 páginas: título e páginas.",
+    "sol": "SELECT titulo, paginas FROM livros WHERE paginas > 300",
+    "ordered": false
+   },
+   {
+    "msg": "Leitores da Vila Nova com menos de 40 anos: só o nome.",
+    "sol": "SELECT nome FROM leitores WHERE bairro = 'Vila Nova' AND idade < 40",
+    "ordered": false
+   }
+  ]
+ },
+ {
+  "id": "order",
+  "title": "Pôr em ordem",
+  "concept": "ORDER BY",
+  "lvl": 1,
+  "color": "#8b5cf6",
+  "card": "ORDER BY ordena o resultado. DESC = do maior para o menor. LIMIT corta o topo.",
+  "example": "SELECT titulo, ano FROM livros ORDER BY ano DESC LIMIT 3",
+  "ex": [
+   {
+    "msg": "Livros do mais antigo para o mais novo: título e ano.",
+    "sol": "SELECT titulo, ano FROM livros ORDER BY ano",
+    "ordered": true
+   },
+   {
+    "msg": "Os 3 livros mais longos: título e páginas.",
+    "sol": "SELECT titulo, paginas FROM livros ORDER BY paginas DESC LIMIT 3",
+    "ordered": true
+   },
+   {
+    "msg": "Leitores do mais velho para o mais novo: nome e idade.",
+    "sol": "SELECT nome, idade FROM leitores ORDER BY idade DESC",
+    "ordered": true
+   }
+  ]
+ },
+ {
+  "id": "group",
+  "title": "Contar por grupo",
+  "concept": "GROUP BY",
+  "lvl": 2,
+  "color": "#10b981",
+  "card": "GROUP BY junta linhas iguais numa só. COUNT(*) conta quantas caíram em cada grupo.",
+  "example": "SELECT genero, COUNT(*) FROM livros GROUP BY genero",
+  "ex": [
+   {
+    "msg": "Quantos livros de cada gênero? Gênero e quantidade.",
+    "sol": "SELECT genero, COUNT(*) FROM livros GROUP BY genero",
+    "ordered": false
+   },
+   {
+    "msg": "Quantos leitores por bairro? Bairro e quantidade.",
+    "sol": "SELECT bairro, COUNT(*) FROM leitores GROUP BY bairro",
+    "ordered": false
+   },
+   {
+    "msg": "Total de páginas por gênero: gênero e soma.",
+    "sol": "SELECT genero, SUM(paginas) FROM livros GROUP BY genero",
+    "ordered": false
+   }
+  ]
+ },
+ {
+  "id": "join",
+  "title": "Juntar duas tabelas",
+  "concept": "JOIN",
+  "lvl": 2,
+  "color": "#f59e0b",
+  "card": "JOIN liga tabelas pela coluna em comum. livros.autor_id aponta para autores.id.",
+  "example": "SELECT l.titulo, a.nome FROM livros l JOIN autores a ON a.id = l.autor_id",
+  "ex": [
+   {
+    "msg": "Título de cada livro e o nome do autor.",
+    "sol": "SELECT l.titulo, a.nome FROM livros l JOIN autores a ON a.id = l.autor_id",
+    "ordered": false
+   },
+   {
+    "msg": "Livros de autores do Brasil: só o título.",
+    "sol": "SELECT l.titulo FROM livros l JOIN autores a ON a.id = l.autor_id WHERE a.pais = 'Brasil'",
+    "ordered": false
+   },
+   {
+    "msg": "Quantos livros cada autor tem aqui? Nome do autor e quantidade.",
+    "sol": "SELECT a.nome, COUNT(*) FROM livros l JOIN autores a ON a.id = l.autor_id GROUP BY a.nome",
+    "ordered": false
+   }
+  ]
+ },
+ {
+  "id": "null",
+  "title": "O que falta: NULL",
+  "concept": "LEFT JOIN",
+  "lvl": 3,
+  "color": "#ef4444",
+  "card": "NULL é \"sem valor\". Compare com IS NULL, nunca com = NULL. LEFT JOIN mantém quem não tem par.",
+  "example": "SELECT id FROM emprestimos WHERE devolucao IS NULL",
+  "ex": [
+   {
+    "msg": "Empréstimos ainda não devolvidos: id e saída.",
+    "sol": "SELECT id, saida FROM emprestimos WHERE devolucao IS NULL",
+    "ordered": false
+   },
+   {
+    "msg": "Livros que nunca foram emprestados: só o título.",
+    "sol": "SELECT l.titulo FROM livros l LEFT JOIN emprestimos e ON e.livro_id = l.id WHERE e.id IS NULL",
+    "ordered": false
+   },
+   {
+    "msg": "Quantos empréstimos cada leitor fez (inclusive zero)? Nome e quantidade.",
+    "sol": "SELECT r.nome, COUNT(e.id) FROM leitores r LEFT JOIN emprestimos e ON e.leitor_id = r.id GROUP BY r.nome",
+    "ordered": false
+   }
+  ]
+ },
+ {
+  "id": "having",
+  "title": "Filtrar grupos",
+  "concept": "HAVING",
+  "lvl": 3,
+  "color": "#ec4899",
+  "card": "WHERE filtra linhas antes do grupo. HAVING filtra o grupo depois da conta.",
+  "example": "SELECT genero, COUNT(*) FROM livros GROUP BY genero HAVING COUNT(*) >= 3",
+  "ex": [
+   {
+    "msg": "Gêneros com 3 livros ou mais: gênero e quantidade.",
+    "sol": "SELECT genero, COUNT(*) FROM livros GROUP BY genero HAVING COUNT(*) >= 3",
+    "ordered": false
+   },
+   {
+    "msg": "Leitores com mais de 4 empréstimos: id do leitor e quantidade.",
+    "sol": "SELECT leitor_id, COUNT(*) FROM emprestimos GROUP BY leitor_id HAVING COUNT(*) > 4",
+    "ordered": false
+   },
+   {
+    "msg": "Autores com mais de 600 páginas somadas: id do autor e soma.",
+    "sol": "SELECT autor_id, SUM(paginas) FROM livros GROUP BY autor_id HAVING SUM(paginas) > 600",
+    "ordered": false
+   }
+  ]
+ },
+ {
+  "id": "sub",
+  "title": "Consulta dentro de consulta",
+  "concept": "Subconsulta",
+  "lvl": 4,
+  "color": "#0ea5e9",
+  "card": "Uma consulta entre parênteses vira um valor ou uma lista para a de fora usar.",
+  "example": "SELECT titulo FROM livros WHERE paginas > (SELECT AVG(paginas) FROM livros)",
+  "ex": [
+   {
+    "msg": "Livros com mais páginas que a média: título.",
+    "sol": "SELECT titulo FROM livros WHERE paginas > (SELECT AVG(paginas) FROM livros)",
+    "ordered": false
+   },
+   {
+    "msg": "Leitores que já pegaram algum livro: só o nome.",
+    "sol": "SELECT nome FROM leitores WHERE id IN (SELECT leitor_id FROM emprestimos)",
+    "ordered": false
+   },
+   {
+    "msg": "O livro mais antigo: título e ano (use MIN numa subconsulta).",
+    "sol": "SELECT titulo, ano FROM livros WHERE ano = (SELECT MIN(ano) FROM livros)",
+    "ordered": false
+   }
+  ]
+ },
+ {
+  "id": "case",
+  "title": "Se isso, então aquilo",
+  "concept": "CASE",
+  "lvl": 4,
+  "color": "#14b8a6",
+  "card": "CASE WHEN cria uma coluna nova com regra: cada linha cai no primeiro WHEN que bater.",
+  "example": "SELECT titulo, CASE WHEN paginas > 300 THEN 'longo' ELSE 'curto' END FROM livros",
+  "ex": [
+   {
+    "msg": "Título e 'longo' (mais de 300 páginas) ou 'curto'.",
+    "sol": "SELECT titulo, CASE WHEN paginas > 300 THEN 'longo' ELSE 'curto' END FROM livros",
+    "ordered": false
+   },
+   {
+    "msg": "Nome e 'jovem' (menos de 30), senão 'adulto'.",
+    "sol": "SELECT nome, CASE WHEN idade < 30 THEN 'jovem' ELSE 'adulto' END FROM leitores",
+    "ordered": false
+   },
+   {
+    "msg": "Quantos livros antes de 1950 e quantos depois? Coluna 'epoca' (antigo/novo) e quantidade.",
+    "sol": "SELECT CASE WHEN ano < 1950 THEN 'antigo' ELSE 'novo' END AS epoca, COUNT(*) FROM livros GROUP BY epoca",
+    "ordered": false
+   }
+  ]
+ }
+]

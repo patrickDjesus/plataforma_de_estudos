@@ -1,0 +1,77 @@
+[
+ {
+  "company": "padaria",
+  "sql": "SELECT p.nome AS a, SUM(v.qtd) AS n FROM vendas v JOIN produtos p ON p.id = v.produto_id GROUP BY p.nome ORDER BY n DESC LIMIT 1",
+  "fmt": "{a} é o campeão da Pão de Ouro: {n} vendidos"
+ },
+ {
+  "company": "padaria",
+  "sql": "SELECT COUNT(*) AS n FROM encomendas WHERE pago = 0",
+  "fmt": "Pão de Ouro tem {n} encomendas esperando pagamento"
+ },
+ {
+  "company": "loja",
+  "sql": "SELECT uf AS a, COUNT(*) AS n FROM clientes GROUP BY uf ORDER BY n DESC LIMIT 1",
+  "fmt": "Ponto Azul: {a} lidera em clientes, com {n}"
+ },
+ {
+  "company": "loja",
+  "sql": "SELECT COUNT(*) AS n FROM chamados WHERE resolvido = 0",
+  "fmt": "Suporte da Ponto Azul tem {n} chamados abertos"
+ },
+ {
+  "company": "atlas",
+  "sql": "SELECT p.nome AS a, COUNT(*) AS n FROM envios e JOIN paises p ON p.id = e.destino_pais_id GROUP BY p.nome ORDER BY n DESC LIMIT 1",
+  "fmt": "Grupo Atlas: {a} recebe mais cargas, {n} envios"
+ },
+ {
+  "company": "atlas",
+  "sql": "SELECT COUNT(*) AS n FROM ocorrencias",
+  "fmt": "Atlas registra {n} ocorrências na rota"
+ },
+ {
+  "company": "oficina",
+  "sql": "SELECT s.nome AS a, COUNT(*) AS n FROM ordens o JOIN servicos s ON s.id = o.servico_id GROUP BY s.nome ORDER BY n DESC LIMIT 1",
+  "fmt": "Oficina do bairro: {a} é o serviço mais pedido ({n})"
+ },
+ {
+  "company": "petshop",
+  "sql": "SELECT especie AS a, COUNT(*) AS n FROM pets GROUP BY especie ORDER BY n DESC LIMIT 1",
+  "fmt": "Pet shop: {a} domina a clientela, {n} bichos"
+ },
+ {
+  "company": "burger",
+  "sql": "SELECT c.nome AS a, SUM(i.qtd) AS n FROM itens i JOIN cardapio c ON c.id = i.item_id GROUP BY c.nome ORDER BY n DESC LIMIT 1",
+  "fmt": "Hamburgueria: {a} sai {n} vezes e vira febre"
+ },
+ {
+  "company": "academia",
+  "sql": "SELECT u.nome AS a, COUNT(*) AS n FROM checkins k JOIN unidades u ON u.id = k.unidade_id GROUP BY u.nome ORDER BY n DESC LIMIT 1",
+  "fmt": "Academia: unidade {a} lota com {n} check-ins"
+ },
+ {
+  "company": "idiomas",
+  "sql": "SELECT idioma AS a, COUNT(*) AS n FROM turmas GROUP BY idioma ORDER BY n DESC LIMIT 1",
+  "fmt": "Escola de idiomas: {a} tem {n} turmas"
+ },
+ {
+  "company": "moda",
+  "sql": "SELECT motivo AS a, COUNT(*) AS n FROM devolucoes GROUP BY motivo ORDER BY n DESC LIMIT 1",
+  "fmt": "Moda online: \"{a}\" lidera as devoluções ({n})"
+ },
+ {
+  "company": "banco",
+  "sql": "SELECT COUNT(*) AS n FROM alertas",
+  "fmt": "Banco digital barra {n} transações suspeitas"
+ },
+ {
+  "company": "hotel",
+  "sql": "SELECT h.cidade AS a, ROUND(AVG(v.nota), 1) AS n FROM avaliacoes v JOIN reservas r ON r.id = v.reserva_id JOIN quartos q ON q.id = r.quarto_id JOIN hoteis h ON h.id = q.hotel_id GROUP BY h.cidade ORDER BY n DESC LIMIT 1",
+  "fmt": "Hotéis: {a} tem a melhor nota dos hóspedes, {n}"
+ },
+ {
+  "company": "stream",
+  "sql": "SELECT t.nome AS a, COUNT(*) AS n FROM sessoes s JOIN episodios e ON e.id = s.episodio_id JOIN titulos t ON t.id = e.titulo_id GROUP BY t.nome ORDER BY n DESC LIMIT 1",
+  "fmt": "Streaming: {a} é a série mais vista ({n} sessões)"
+ }
+]

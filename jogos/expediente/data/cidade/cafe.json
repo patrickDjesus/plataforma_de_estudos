@@ -1,0 +1,200 @@
+[
+ {
+  "id": "cf01",
+  "lvl": 1,
+  "concept": "SELECT",
+  "msg": "Me mostra o nome e o preço de tudo do cardápio?",
+  "sol": "SELECT nome, preco FROM cardapio",
+  "ordered": false,
+  "n": 12
+ },
+ {
+  "id": "cf02",
+  "lvl": 1,
+  "concept": "WHERE",
+  "msg": "Quais itens são do tipo Doce? Só o nome.",
+  "sol": "SELECT nome FROM cardapio WHERE tipo = 'Doce'",
+  "ordered": false,
+  "n": 3
+ },
+ {
+  "id": "cf03",
+  "lvl": 1,
+  "concept": "WHERE",
+  "msg": "O que custa menos de R$ 7? Nome e preço.",
+  "sol": "SELECT nome, preco FROM cardapio WHERE preco < 7",
+  "ordered": false,
+  "n": 4
+ },
+ {
+  "id": "cf04",
+  "lvl": 1,
+  "concept": "ORDER BY",
+  "msg": "Cardápio do mais caro para o mais barato: nome e preço.",
+  "sol": "SELECT nome, preco FROM cardapio ORDER BY preco DESC",
+  "ordered": true,
+  "n": 12
+ },
+ {
+  "id": "cf05",
+  "lvl": 1,
+  "concept": "WHERE",
+  "msg": "Quais bebidas e comidas são servidas quentes? Só o nome.",
+  "sol": "SELECT nome FROM cardapio WHERE quente = 1",
+  "ordered": false,
+  "n": 7
+ },
+ {
+  "id": "cf06",
+  "lvl": 1,
+  "concept": "COUNT",
+  "msg": "Quantos pedidos foram pagos no pix? Um número só.",
+  "sol": "SELECT COUNT(*) FROM pedidos WHERE pagamento = 'pix'",
+  "ordered": false,
+  "n": 1
+ },
+ {
+  "id": "cf07",
+  "lvl": 1,
+  "concept": "COUNT",
+  "msg": "Quantos clientes moram na Vila Nova?",
+  "sol": "SELECT COUNT(*) FROM clientes WHERE bairro = 'Vila Nova'",
+  "ordered": false,
+  "n": 1
+ },
+ {
+  "id": "cf08",
+  "lvl": 1,
+  "concept": "ORDER BY",
+  "msg": "Os 3 itens mais baratos: nome e preço.",
+  "sol": "SELECT nome, preco FROM cardapio ORDER BY preco LIMIT 3",
+  "ordered": true,
+  "n": 3
+ },
+ {
+  "id": "cf09",
+  "lvl": 2,
+  "concept": "GROUP BY",
+  "msg": "Quantos pedidos por forma de pagamento? Pagamento e quantidade.",
+  "sol": "SELECT pagamento, COUNT(*) FROM pedidos GROUP BY pagamento",
+  "ordered": false,
+  "n": 3
+ },
+ {
+  "id": "cf10",
+  "lvl": 2,
+  "concept": "GROUP BY",
+  "msg": "Quantos itens tem de cada tipo no cardápio? Tipo e quantidade.",
+  "sol": "SELECT tipo, COUNT(*) FROM cardapio GROUP BY tipo",
+  "ordered": false,
+  "n": 4
+ },
+ {
+  "id": "cf11",
+  "lvl": 2,
+  "concept": "SUM",
+  "msg": "Quantas unidades saíram no dia 2027-01-05? Some a qtd.",
+  "sol": "SELECT SUM(qtd) FROM pedidos WHERE dia = '2027-01-05'",
+  "ordered": false,
+  "n": 1
+ },
+ {
+  "id": "cf12",
+  "lvl": 2,
+  "concept": "AVG",
+  "msg": "Qual o preço médio dos cafés (tipo Café)?",
+  "sol": "SELECT AVG(preco) FROM cardapio WHERE tipo = 'Café'",
+  "ordered": false,
+  "n": 1
+ },
+ {
+  "id": "cf13",
+  "lvl": 2,
+  "concept": "GROUP BY",
+  "msg": "Quantos pedidos por dia? Dia e quantidade, do primeiro ao último dia.",
+  "sol": "SELECT dia, COUNT(*) FROM pedidos GROUP BY dia ORDER BY dia",
+  "ordered": true,
+  "n": 5
+ },
+ {
+  "id": "cf14",
+  "lvl": 2,
+  "concept": "WHERE",
+  "msg": "Pedidos antes das 08:00: id e hora.",
+  "sol": "SELECT id, hora FROM pedidos WHERE hora < '08:00'",
+  "ordered": false,
+  "n": 20
+ },
+ {
+  "id": "cf15",
+  "lvl": 2,
+  "concept": "MIN/MAX",
+  "msg": "Qual o item mais caro e o mais barato? Duas colunas: maior e menor preço.",
+  "sol": "SELECT MAX(preco), MIN(preco) FROM cardapio",
+  "ordered": false,
+  "n": 1
+ },
+ {
+  "id": "cf16",
+  "lvl": 3,
+  "concept": "JOIN",
+  "msg": "Nome do cliente e nome do item de cada pedido do dia 2027-01-04.",
+  "sol": "SELECT c.nome, i.nome FROM pedidos p JOIN clientes c ON c.id = p.cliente_id JOIN cardapio i ON i.id = p.item_id WHERE p.dia = '2027-01-04'",
+  "ordered": false,
+  "n": 17
+ },
+ {
+  "id": "cf17",
+  "lvl": 3,
+  "concept": "JOIN",
+  "msg": "Quantas unidades de cada item saíram? Nome do item e total.",
+  "sol": "SELECT i.nome, SUM(p.qtd) FROM pedidos p JOIN cardapio i ON i.id = p.item_id GROUP BY i.nome",
+  "ordered": false,
+  "n": 12
+ },
+ {
+  "id": "cf18",
+  "lvl": 3,
+  "concept": "HAVING",
+  "msg": "Clientes com mais de 7 pedidos: nome e quantidade.",
+  "sol": "SELECT c.nome, COUNT(*) FROM pedidos p JOIN clientes c ON c.id = p.cliente_id GROUP BY c.nome HAVING COUNT(*) > 7",
+  "ordered": false,
+  "n": 3
+ },
+ {
+  "id": "cf19",
+  "lvl": 3,
+  "concept": "JOIN",
+  "msg": "Faturamento por tipo do cardápio (preço vezes qtd). Tipo e total.",
+  "sol": "SELECT i.tipo, SUM(i.preco * p.qtd) FROM pedidos p JOIN cardapio i ON i.id = p.item_id GROUP BY i.tipo",
+  "ordered": false,
+  "n": 4
+ },
+ {
+  "id": "cf20",
+  "lvl": 3,
+  "concept": "ORDER BY",
+  "msg": "O item que mais vendeu (em unidades): nome e total, só 1 linha.",
+  "sol": "SELECT i.nome, SUM(p.qtd) AS t FROM pedidos p JOIN cardapio i ON i.id = p.item_id GROUP BY i.nome ORDER BY t DESC LIMIT 1",
+  "ordered": true,
+  "n": 1
+ },
+ {
+  "id": "cf21",
+  "lvl": 4,
+  "concept": "LEFT JOIN",
+  "msg": "Itens que ninguém pediu no dia 2027-01-04: só o nome.",
+  "sol": "SELECT i.nome FROM cardapio i LEFT JOIN pedidos p ON p.item_id = i.id AND p.dia = '2027-01-04' WHERE p.id IS NULL",
+  "ordered": false,
+  "n": 3
+ },
+ {
+  "id": "cf22",
+  "lvl": 4,
+  "concept": "Subconsulta",
+  "msg": "Itens mais caros que a média do cardápio: nome e preço.",
+  "sol": "SELECT nome, preco FROM cardapio WHERE preco > (SELECT AVG(preco) FROM cardapio)",
+  "ordered": false,
+  "n": 5
+ }
+]
