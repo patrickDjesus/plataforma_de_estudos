@@ -24,6 +24,11 @@ const TABLE: Dictionary = {
 	"crises": [0, 2, "Agora as crises podem aparecer no seu dia."],
 	"aprendiz": [0, 2, "Um estagiário vai sentar do seu lado."],
 	"plantao": [0, 2, "Novo modo: Plantão noturno."],
+	# [leva J] progresso e modos
+	"desafio": [1, 0, "Novo no menu: Desafio do dia (1 pedido por dia, mantém a sequência)."],
+	"retrabalho": [2, 0, "Pedido que deu trabalho volta outro dia para revisar."],
+	"dourado": [2, 0, "Às vezes chega um pedido dourado: vale um prêmio raro."],
+	"relogio": [3, 0, "Novo modo: Contra o relógio."],
 	"prova": [0, 1, "Para subir de cargo agora tem prova."],
 }
 
