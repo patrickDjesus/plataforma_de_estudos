@@ -30,6 +30,10 @@ const TABLE: Dictionary = {
 	"dourado": [2, 0, "Às vezes chega um pedido dourado: vale um prêmio raro."],
 	"relogio": [3, 0, "Novo modo: Contra o relógio."],
 	"prova": [0, 1, "Para subir de cargo agora tem prova."],
+	# [leva F] social
+	"me_salva": [1, 0, "Às vezes um colega vai pedir socorro com o SQL dele."],
+	"arbitro": [2, 0, ""],
+	"rival": [0, 1, "Tem alguém do seu cargo de olho na mesma promoção."],
 }
 
 

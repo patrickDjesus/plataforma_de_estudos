@@ -172,6 +172,8 @@ static func make(pid: String, base: Dictionary) -> Dictionary:
 	for i in DEBATES.size():
 		st[i] = (abs(hash(str(h) + "d" + str(i))) % 2)
 	out["stances"] = st
+	# aniversário (dia, mês): fixo pela pessoa
+	out["bday"] = [1 + (h / 31) % 28, 1 + (h / 977) % 12]
 	# gosto de presente segue o hobby às vezes
 	if not base.has("likes") or (h / 5) % 2 == 0:
 		out["likes"] = str(out["hobby"][3])
@@ -201,13 +203,14 @@ static func facts(pd: Dictionary) -> Dictionary:
 	f["time"] = [("Torce pro %s" % pd["team"]) if not str(pd["team"]).begins_with("nenhum") else "Não liga pra futebol",
 		("Sou %s até morrer. Domingo não fala comigo durante o jogo." % pd["team"]) if not str(pd["team"]).begins_with("nenhum") else "Futebol? Não entendo nada. Só sei que a bola é redonda."]
 	f["mania"] = ["Mania: " + str(pd["quirk"]), "Todo mundo aqui sabe que eu %s. Não julga." % pd["quirk"]]
+	f["aniver"] = ["Aniversário: " + bday_text(pd), "Meu aniversário é dia %s. Pode anotar, eu aceito bolo." % bday_text(pd)]
 	f["implica"] = ["Não suporta " + str(pd["peeve"]), "Sabe o que me tira do sério? %s. Sério." % str(pd["peeve"]).capitalize()]
 	return f
 
 
 ## assuntos da conversa: [id, botão, fatos que pode revelar, nível mínimo de afinidade]
 const TOPICS: Array = [
-	["origem", "De onde você é?", ["cidade", "idade"], 0],
+	["origem", "De onde você é?", ["cidade", "idade", "aniver"], 0],
 	["hobby", "O que você faz fora daqui?", ["hobby", "hobby2"], 0],
 	["comida", "Qual a sua comida preferida?", ["comida", "odeia"], 0],
 	["musica", "O que tá ouvindo?", ["musica"], 0],
@@ -216,3 +219,42 @@ const TOPICS: Array = [
 	["manias", "Me conta uma mania sua", ["mania", "implica"], 1],
 	["sonho", "Qual o seu sonho?", ["sonho"], 2],
 ]
+
+
+# ---------------------------------------------------------------- vida social (leva F)
+
+const MONTHS: Array = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
+
+
+## "14 de março"
+static func bday_text(pd: Dictionary) -> String:
+	var b: Array = pd.get("bday", [1, 1])
+	return "%d de %s" % [int(b[0]), MONTHS[clampi(int(b[1]) - 1, 0, 11)]]
+
+
+## Faz aniversário nesta data ({day, month})?
+static func bday_on(pd: Dictionary, date: Dictionary) -> bool:
+	var b: Array = pd.get("bday", [0, 0])
+	return int(b[0]) == int(date["day"]) and int(b[1]) == int(date["month"])
+
+
+## Afinidade fixa entre dois colegas (0 a 1): quem se dá bem passa fofoca mais fácil.
+static func bond(a: String, b: String) -> float:
+	var k: String = (a + "|" + b) if a < b else (b + "|" + a)
+	return float(abs(hash(k)) % 1000) / 1000.0
+
+
+## Tipo de "projeto pessoal" que o hobby vira (mini-banco da cena de Amigo).
+static func hobby_kit(hobby: String) -> String:
+	match hobby:
+		"corrida", "natação", "bike", "trilha", "escalada", "futevôlei", "skate", "dança":
+			return "treino"
+		"xadrez", "videogame":
+			return "partidas"
+		"pão", "cerveja", "cozinhar", "café":
+			return "receitas"
+		"horta":
+			return "horta"
+		"crochê", "tricô", "costura", "aquário", "programar", "violão", "maquete":
+			return "projetos"
+	return "colecao"

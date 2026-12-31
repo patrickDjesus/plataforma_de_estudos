@@ -225,6 +225,7 @@ func _build_ui() -> void:
 	dialog.add_child(dh)
 	dialog.visible = false
 	hud.add_child(dialog)
+	SocialUI.style_dialog(self)  # [leva F] visual da conversa
 	# PC
 	pc = PCScreen.new()
 	pc.visible = false
@@ -599,6 +600,7 @@ func _start_talk() -> void:
 		dialog_btns.add_child(UI.label("O SQL dele já vai estar no editor.", 14, UI.MUTED))
 	dialog_btns.add_child(UI.px_button("Já vou", Color("475569"), func() -> void: snooze_visitor(), 18, "Tab"))  # [leva I]
 	dialog_btns.add_child(UI.px_button("Pode deixar!", G.comp()["color"].darkened(0.1), func() -> void: _accept_talk(), 18, "Espaço"))
+	SocialUI.decorate(self, t["from"], true)  # [leva F]
 	dialog.visible = true
 	hud_use.visible = false
 	UI.pop(dialog)
@@ -816,6 +818,7 @@ func deleg_chance(pid: String, t: Dictionary) -> float:
 	if pid == G.comp()["help"]:
 		sk = 5
 	var c: float = 0.35 + 0.12 * (sk - int(t["lvl"])) + 0.004 * (G.aff(pid) - 50.0) + 0.05 * (G.cargo_index(G.company) - 2)
+	c += SocialRumors.deleg_bonus(pid)  # [leva F] fama: quem ouviu bem de você aceita mais
 	return clamp(c, 0.1, 0.95)
 
 
@@ -1077,6 +1080,7 @@ func open_social(pid: String) -> void:
 		first = "Agora não dá, tô no meio de um JOIN... mas fala rapidinho."
 	else:
 		first = Talk.line(str(pd.get("trait", "piadista")), minute, colega)
+		first = SocialMem.greet(self, pid, first)  # [leva F] lembra do que você fez / boato
 		# às vezes o colega puxa o assunto: pergunta algo para você
 		if not _used("ask:" + pid) and randf() < 0.35:
 			used["ask:" + pid] = true
@@ -1227,6 +1231,7 @@ func _social_show(text: String, custom: Variant = null) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.disabled = bool(o.get("off", false))
 		dialog_opts.add_child(b)
+	SocialUI.decorate(self, pid)  # [leva F] retrato, corações e opções desenhadas
 	dialog.visible = true
 	hud_use.visible = false
 	UI.pop(dialog)
@@ -1345,6 +1350,7 @@ func _social_pick(o: Dictionary) -> void:
 	var pd: Dictionary = G.person(pid)
 	var tr: String = str(pd.get("trait", "piadista"))
 	var car: Dictionary = G.career(G.company)
+	SocialMem.on_pick(self, pid, o)  # [leva F]
 	if _sys_opts.has(str(o["id"])):
 		var so: Array = _sys_opts[str(o["id"])]
 		(so[0] as DaySystem).on_social_pick(pid, str(so[1]))
@@ -1452,6 +1458,7 @@ func _social_pick(o: Dictionary) -> void:
 				for other in G.comp()["team"]:
 					if str(G.person(other)["name"]) == alvo:
 						G.add_aff(other, -6.0)
+				SocialMem.leak(self, alvo, pid)  # [leva F]
 				_toast("%s soube que vocês estavam falando dele(a)..." % alvo, UI.AMBER)
 			_social_show(Talk.line("fofoqueiro" if tr == "fofoqueiro" else tr, minute, _other_name(pid)) + tip)
 		"ajuda":
@@ -1550,6 +1557,7 @@ func _gift_menu(pid: String) -> void:
 	var back: Button = UI.ghost("%d   Deixa pra lá" % (i + 1), func() -> void: _social_show("Tudo bem!"), 16)
 	back.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	dialog_opts.add_child(back)
+	SocialUI.style_opts(self)  # [leva F]
 
 
 func _give(pid: String, g: Dictionary) -> void:
@@ -1557,6 +1565,7 @@ func _give(pid: String, g: Dictionary) -> void:
 	used["gift:" + pid] = true
 	spent += float(g["price"])
 	var liked: bool = str(pd.get("likes", "")) == str(g["id"])
+	SocialMem.note(pid, "presente", str(g["name"]))  # [leva F]
 	var v: float = 12.0 if liked else 5.0
 	if str(g["id"]) == "cafe" and Talk.slot(minute) == "manha":
 		v *= 1.5
