@@ -37,7 +37,7 @@ func _layout() -> void:
 	_pos.clear()
 	var rows: int = Concepts.STEPS.size()
 	var top: float = 14.0
-	var rh: float = (size.y - top - 10.0) / rows
+	var rh: float = (size.y - top - (34.0 if big else 10.0)) / rows
 	var left: float = 26.0 if not big else 170.0
 	for st in rows:
 		var ids: Array = []
@@ -46,7 +46,8 @@ func _layout() -> void:
 				ids.append(id)
 		var w: float = size.x - left - 18.0
 		for i in ids.size():
-			var x: float = left + (w * (float(i) + 0.5) / max(1, ids.size()))
+			var slot: int = i if st % 2 == 0 else ids.size() - 1 - i  # linha em serpentina
+			var x: float = left + (w * (float(slot) + 0.5) / max(1, ids.size()))
 			_pos[ids[i]] = Vector2(x, top + rh * (st + 0.5))
 
 
@@ -66,16 +67,20 @@ func _draw() -> void:
 		for id in Concepts.TRACK:
 			if Concepts.step_of(id) == st + 1:
 				ids.append(id)
-		var a: Vector2 = _pos[ids[0]]
-		var b: Vector2 = _pos[ids[ids.size() - 1]]
+		var p0: Vector2 = _pos[ids[0]]
+		var p1: Vector2 = _pos[ids[ids.size() - 1]]
+		var a: Vector2 = p0 if p0.x <= p1.x else p1
+		var b: Vector2 = p1 if p0.x <= p1.x else p0
 		var lit: bool = st + 1 <= reached
 		var col: Color = Color("475569") if not lit else Color("60a5fa")
 		var lw: float = 6.0 if big else 4.0
 		draw_line(Vector2(a.x - 14, a.y), Vector2(b.x + 14, b.y), Color(0, 0, 0, 0.4), lw + 4)
 		draw_line(Vector2(a.x - 14, a.y), Vector2(b.x + 14, b.y), col, lw)
+		var start: Vector2 = Vector2(p0.x - 14 if p0.x <= p1.x else p0.x + 14, p0.y)
 		if st > 0:
-			draw_line(prev_end, Vector2(a.x - 14, a.y), Color(col, 0.6), 2.0)
-		prev_end = Vector2(b.x + 14, b.y)
+			var mid_x: float = maxf(prev_end.x, start.x) + 10.0 if st % 2 == 1 else minf(prev_end.x, start.x) - 10.0
+			draw_polyline(PackedVector2Array([prev_end, Vector2(mid_x, prev_end.y), Vector2(mid_x, start.y), start]), Color(col, 0.7), 3.0 if big else 2.0)
+		prev_end = Vector2(p1.x + 14 if p0.x <= p1.x else p1.x - 14, p1.y)
 		if big:
 			draw_string(G.font_bold, Vector2(12, a.y + 5), "%d %s" % [st + 1, Concepts.STEPS[st]], HORIZONTAL_ALIGNMENT_LEFT, 150, 15, Color("cbd5e1"))
 		else:

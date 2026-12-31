@@ -105,6 +105,8 @@ static func columns_line(det: Dictionary, got: Dictionary) -> String:
 	var col_ok: Array = det.get("col_ok", [])
 	if col_ok.is_empty() or not got.get("ok", false):
 		return ""
+	if (got["rows"] as Array).is_empty():
+		return "Sua consulta não trouxe nenhuma linha (esperado: %d)." % int(det.get("want_rows", 0))
 	var names: Array = got["cols"]
 	var bits: PackedStringArray = []
 	for i in col_ok.size():

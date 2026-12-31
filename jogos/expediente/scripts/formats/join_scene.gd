@@ -75,16 +75,17 @@ func _build() -> void:
 	row.add_child(_card(str(info["b"])))
 	add_child(row)
 	preview = Tree.new()
-	preview.custom_minimum_size.y = 150
+	preview.custom_minimum_size.y = 130
 	preview.hide_root = true
 	preview.column_titles_visible = true
 	preview.visible = false
 	preview.add_theme_font_override("font", G.font_mono)
 	preview.add_theme_font_size_override("font_size", 14)
-	add_child(preview)
 	go_b = UI.action("Escrever o JOIN no editor", Color("16a34a"), func() -> void: finish(), false, 17)
 	go_b.visible = false
+	go_b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(go_b)
+	add_child(preview)
 
 
 func _card(table: String) -> PanelContainer:
@@ -104,7 +105,7 @@ func _card(table: String) -> PanelContainer:
 	for tb in pc.day.sql.tables:
 		if str(tb["name"]) == table:
 			cols = tb["cols"]
-	for c in cols.slice(0, 9):
+	for c in cols.slice(0, 7):
 		var chip: ColChip = ColChip.new()
 		chip.scene = self
 		chip.table = table

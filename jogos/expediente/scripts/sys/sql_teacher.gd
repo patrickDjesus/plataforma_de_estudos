@@ -46,7 +46,7 @@ func _prepare(t: Dictionary, first_seen: Dictionary) -> void:
 	first_seen[main] = true
 	if ok == 0 or Mastery.state(main) == Mastery.NOVO:
 		t["kind"] = "finish"
-		t["given"] = Concepts.skeleton_focus(str(t["sol"]), main)
+		t["given"] = Formats.pretty(Concepts.skeleton_focus(str(t["sol"]), main))
 		t["sql"] = t["given"]
 		t["scaffold"] = 1
 		if main == "join" and not bool(G.save.get("join_scene_done", false)) and not JoinScene.parse(str(t["sol"])).is_empty():

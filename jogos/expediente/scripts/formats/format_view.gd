@@ -128,8 +128,8 @@ static func _extras(p: PCScreen) -> void:
 	if fmt != "" and Formats.LABEL.has(fmt):
 		add.append([Formats.LABEL[fmt], Formats.COLOR[fmt]])
 	if int(cur.get("scaffold", 0)) == 1:
-		add.append(["1ª VEZ: COMPLETE", Color("a78bfa")])
-	for tag in Concepts.tags_of(cur).slice(0, 2):
+		add.append(["1ª VEZ", Color("a78bfa")])
+	for tag in Concepts.tags_of(cur).slice(0, 1 if add.size() > 0 else 2):
 		add.append([Concepts.cname(str(tag)), Mastery.COLORS[Mastery.state(str(tag))]])
 	for a in add:
 		var ch: PanelContainer = UI.chip(str(a[0]), a[1], 12)
@@ -162,6 +162,7 @@ static func after_run(p: PCScreen, r: Dictionary) -> void:
 	for l in lint:
 		msgs.append("Atenção: " + str(l["msg"]))
 	cur["warn_txt"] = "\n".join(msgs)
+	cur.erase("step_txt")
 	_extras(p)
 
 

@@ -166,7 +166,7 @@ func telas(main: Node) -> void:
 	var jt: Dictionary = G.instantiate_task(base["pd17"])
 	jt["kind"] = "finish"
 	jt["main"] = "join"
-	jt["given"] = Concepts.skeleton_focus(str(jt["sol"]), "join")
+	jt["given"] = Formats.pretty(Concepts.skeleton_focus(str(jt["sol"]), "join"))
 	jt["scaffold"] = 1
 	jt["join_scene"] = true
 	jt = day.add_task(jt, day.minute, "chat")
