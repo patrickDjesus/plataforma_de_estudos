@@ -17,7 +17,7 @@ var ground_y: float = 0.0
 var cam_y_off: float = -70.0
 var art: SceneArt
 var art_front: SceneArt
-var lights: SceneLights
+var scene_lights: SceneLights
 var night: NightLayer
 var tag: HintTag
 var tint: CanvasModulate
@@ -84,12 +84,12 @@ func setup_scene(start_clock: float, start_x: float) -> void:
 	ll.layer = 1
 	ll.follow_viewport_enabled = true
 	vp.add_child(ll)
-	lights = SceneLights.new()
-	lights.scene = self
+	scene_lights = SceneLights.new()
+	scene_lights.scene = self
 	var gm: CanvasItemMaterial = CanvasItemMaterial.new()
 	gm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	lights.material = gm
-	ll.add_child(lights)
+	scene_lights.material = gm
+	ll.add_child(scene_lights)
 	var hl: CanvasLayer = CanvasLayer.new()
 	hl.layer = 3
 	hl.follow_viewport_enabled = true
@@ -240,7 +240,7 @@ func _process(delta: float) -> void:
 	night.queue_redraw()
 	art.queue_redraw()
 	art_front.queue_redraw()
-	lights.queue_redraw()
+	scene_lights.queue_redraw()
 	tag.queue_redraw()
 	rain_fx.visible = weather == "chuva"
 	_update_near()

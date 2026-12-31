@@ -459,6 +459,63 @@ static func px_button(text: String, c: Color, cb: Callable = Callable(), size: i
 		b.add_theme_color_override("font_shadow_color", Color(INK, 0.8))
 		b.add_theme_constant_override("shadow_offset_x", 2)
 		b.add_theme_constant_override("shadow_offset_y", 2)
+	if cb.is_valid():
+		b.pressed.connect(func() -> void:
+			Sfx.play("click")
+			cb.call())
+	return b
+
+
+## Tecla desenhada (para mostrar atalhos sem texto de desenvolvedor).
+static func keycap(k: String, size: int = 14) -> PanelContainer:
+	var p: PanelContainer = PanelContainer.new()
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	p.add_theme_stylebox_override("panel", px_frame(Color("e5e7eb"), 2, Vector2(4, 0)))
+	var l: Label = Label.new()
+	l.text = k
+	l.add_theme_font_override("font", Px.bold())
+	l.add_theme_font_size_override("font_size", fs(size))
+	l.add_theme_color_override("font_color", Color("111827"))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	return p
+
+
+## Barra em pixel (moldura escura + preenchimento em degraus).
+static func px_bar(value: float, c: Color, w: int = 140, h: int = 12) -> ProgressBar:
+	var pb: ProgressBar = ProgressBar.new()
+	pb.show_percentage = false
+	pb.min_value = 0
+	pb.max_value = 1
+	pb.step = 0.0
+	pb.value = value
+	pb.custom_minimum_size = Vector2(w, h)
+	var bg: StyleBoxFlat = StyleBoxFlat.new()
+	bg.bg_color = Color("1e2533")
+	bg.border_color = INK
+	bg.set_border_width_all(2)
+	bg.anti_aliasing = false
+	var fl: StyleBoxFlat = StyleBoxFlat.new()
+	fl.bg_color = c
+	fl.border_color = INK
+	fl.set_border_width_all(2)
+	fl.border_width_right = 0
+	fl.anti_aliasing = false
+	pb.add_theme_stylebox_override("background", bg)
+	pb.add_theme_stylebox_override("fill", fl)
+	return pb
+
+
+## Um balão curto de "primeira vez" (aparece uma vez só por id; guarda em G.save.seen_tips).
+static func tip_once(id: String) -> bool:
+	var seen: Dictionary = G.ensure("seen_tips", {})
+	if seen.has(id):
+		return false
+	seen[id] = true
+	return true
+
+
+
 # ---------------------------------------------------------------- [leva B] pixel do DadOS (PC)
 # Molduras de pixel (9-slice gerado em código), botões em relevo, carinhas do humor e o tema do PC.
 
@@ -561,17 +618,6 @@ static func os_button(text: String, c: Color = Color("33405e"), cb: Callable = C
 	return b
 
 
-## Tecla desenhada (para mostrar atalhos sem texto de desenvolvedor).
-static func keycap(k: String, size: int = 14) -> PanelContainer:
-	var p: PanelContainer = PanelContainer.new()
-	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	p.add_theme_stylebox_override("panel", px_frame(Color("e5e7eb"), 2, Vector2(4, 0)))
-	var l: Label = Label.new()
-	l.text = k
-	l.add_theme_font_override("font", Px.bold())
-	l.add_theme_font_size_override("font_size", fs(size))
-	l.add_theme_color_override("font_color", Color("111827"))
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 static func px_style_button(b: Button, c: Color, size: int = 16) -> void:
 	var dark_text: bool = c.get_luminance() > 0.62
 	var n: StyleBoxTexture = px_box(c, c.lightened(0.28), c.darkened(0.38), OS_LINE, 2, 12)
@@ -615,38 +661,6 @@ static func px_chip(text: String, c: Color, size: int = 16) -> PanelContainer:
 	return p
 
 
-## Barra em pixel (moldura escura + preenchimento em degraus).
-static func px_bar(value: float, c: Color, w: int = 140, h: int = 12) -> ProgressBar:
-	var pb: ProgressBar = ProgressBar.new()
-	pb.show_percentage = false
-	pb.min_value = 0
-	pb.max_value = 1
-	pb.step = 0.0
-	pb.value = value
-	pb.custom_minimum_size = Vector2(w, h)
-	var bg: StyleBoxFlat = StyleBoxFlat.new()
-	bg.bg_color = Color("1e2533")
-	bg.border_color = INK
-	bg.set_border_width_all(2)
-	bg.anti_aliasing = false
-	var fl: StyleBoxFlat = StyleBoxFlat.new()
-	fl.bg_color = c
-	fl.border_color = INK
-	fl.set_border_width_all(2)
-	fl.border_width_right = 0
-	fl.anti_aliasing = false
-	pb.add_theme_stylebox_override("background", bg)
-	pb.add_theme_stylebox_override("fill", fl)
-	return pb
-
-
-## Um balão curto de "primeira vez" (aparece uma vez só por id; guarda em G.save.seen_tips).
-static func tip_once(id: String) -> bool:
-	var seen: Dictionary = G.ensure("seen_tips", {})
-	if seen.has(id):
-		return false
-	seen[id] = true
-	return true
 ## Imagem de pixel a partir de linhas de texto: cada letra vira a cor do dicionário ("." = vazio).
 static func px_image(rows: Array, pal: Dictionary, s: int = 2) -> ImageTexture:
 	var key: String = "img|" + str(rows) + str(pal) + str(s)
