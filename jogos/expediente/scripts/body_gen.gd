@@ -192,6 +192,9 @@ static func look_for(key: String, info: Dictionary = {}) -> Dictionary:
 	if named != "":
 		for k in OVERRIDE[named]:
 			lk[k] = OVERRIDE[named][k]
+	if named == "player" and G.save.get("player_look") is Dictionary:  # [leva E] roupa da loja
+		for k in G.save["player_look"]:
+			lk[k] = G.save["player_look"][k]
 	_looks[key] = lk
 	return lk
 

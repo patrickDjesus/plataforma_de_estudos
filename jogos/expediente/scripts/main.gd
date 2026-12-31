@@ -8,6 +8,9 @@ var day: Day
 var current: String = ""
 var test_mode: String = ""
 var shot_dir: String = ""
+var scene: SideScene  # rua ou casa (vida fora do trabalho)
+var hud: LifeHud
+var place: PlaceWindow
 
 
 func _ready() -> void:
@@ -66,11 +69,15 @@ func _apply_quality() -> void:
 
 
 func show_pick() -> void:
+	_clear_scene()
+	if office == null:
+		_set_office(G.company if G.COMPANIES.has(G.company) else "padaria")
 	Bus.screen_changed.emit("pick")
 	_show(Screens.pick(show_briefing, show_title, func(_k: String) -> void: pass))
 
 
 func show_briefing(c: String) -> void:
+	_clear_scene()
 	G.company = c
 	_set_office(c)
 	office.set_cam_mode("menu")
@@ -106,7 +113,237 @@ func _on_day_end(r: Dictionary) -> void:
 		day = null
 	office.set_cam_mode("menu")
 	Bus.screen_changed.emit("report")
-	_show(Screens.report(r, func() -> void: show_briefing(G.company), show_pick, show_title))
+	var leave: Callable = go_out if Unlocks.has("casa") else Callable()
+	_show(Screens.report(r, next_day_here, show_pick, show_title, leave))
+
+
+# ---------------------------------------------------------------- vida fora do trabalho (rua, casa, manhã)
+
+## "Próximo dia aqui": a noite passa sem cenas; o holerite da sexta aparece antes do briefing.
+func next_day_here() -> void:
+	Life.skip_evening()
+	if Life.is_weekend():
+		Life.skip_weekend()
+	_after_payslip(func() -> void: show_briefing(G.company))
+
+
+func _after_payslip(then: Callable) -> void:
+	var slip: Dictionary = Life.take_payslip()
+	if slip.is_empty():
+		then.call()
+		return
+	var pw: PlaceWindow = Wallet.payslip(slip)
+	pw.closed.connect(then)
+	ui_layer.add_child(pw)
+
+
+## "Sair do prédio": desce para a rua às 18:10 (ou direto para casa antes da rua abrir).
+func go_out() -> void:
+	if screen:
+		screen.queue_free()
+		screen = null
+	if office:
+		office.queue_free()
+		office = null
+		current = ""
+	Life.phase = "eve"
+	Life.clock = Life.EVE_START
+	if Unlocks.has("rua"):
+		show_street(Life.EVE_START, 205.0)
+	else:
+		show_home()
+
+
+func _clear_scene() -> void:
+	if place and is_instance_valid(place):
+		place.queue_free()
+	place = null
+	if scene:
+		scene.queue_free()
+		scene = null
+	if hud:
+		hud.queue_free()
+		hud = null
+
+
+func _mount(sc: SideScene, where: String) -> void:
+	scene = sc
+	sc.interact.connect(_on_place)
+	sc.menu_key.connect(func() -> void:
+		if hud: hud.toggle_menu())
+	hud = LifeHud.make(sc, where)
+	hud.go.connect(_on_go)
+	ui_layer.add_child(hud)
+	for n in Unlocks.fresh():
+		_toast(str(n))
+	Bus.screen_changed.emit(where)
+
+
+func show_street(clock: float = -1.0, x: float = 70.0) -> void:
+	var c0: float = Life.clock if clock < 0.0 else clock
+	_clear_scene()
+	if screen:
+		screen.queue_free()
+		screen = null
+	var st: Street = Street.new()
+	add_child(st)
+	st.setup_scene(c0, x)
+	_mount(st, "rua")
+
+
+func show_home() -> void:
+	var c0: float = Life.clock
+	_clear_scene()
+	if screen:
+		screen.queue_free()
+		screen = null
+	var h: Home = Home.new()
+	add_child(h)
+	h.setup_scene(c0, 30.0)
+	_mount(h, "casa")
+	if Life.phase == "eve":
+		_after_payslip(func() -> void: pass)
+
+
+func _toast(txt: String) -> void:
+	var l: Label = UI.label(txt, 18, Color("fde68a"), G.font_bold)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	l.add_theme_constant_override("outline_size", 8)
+	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	l.position.y = 92
+	ui_layer.add_child(l)
+	l.resized.connect(func() -> void: l.position.x = (ui_layer.get_viewport().get_visible_rect().size.x - l.size.x) / 2.0)
+	var tw: Tween = l.create_tween()
+	tw.tween_interval(4.0)
+	tw.tween_property(l, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(l.queue_free)
+
+
+func open_place(pw: PlaceWindow) -> void:
+	if place and is_instance_valid(place):
+		place.queue_free()
+	place = pw
+	if scene:
+		scene.control = false
+	pw.closed.connect(func() -> void:
+		if scene and is_instance_valid(scene):
+			scene.control = true
+		if place == pw:
+			place = null)
+	ui_layer.add_child(pw)
+
+
+## E (ou clique) num lugar da cena.
+func _on_place(id: String) -> void:
+	var m: float = scene.clock if scene else Life.clock
+	match id:
+		"casa":
+			show_home()
+		"porta":
+			if Unlocks.has("rua"):
+				show_street(-1.0, 70.0)
+			else:
+				_toast("A rua do bairro abre depois do seu 2º dia.")
+		"ponto":
+			if Life.phase == "eve":
+				_toast("Ônibus para o centro só de manhã. Hora de aproveitar o bairro.")
+			else:
+				_go_work()
+		"cafe", "biblioteca", "bar", "loja", "banca":
+			if not Street.is_open(id, m):
+				open_place(RuaPlaces.closed(id, {"cafe": "Café", "biblioteca": "Biblioteca", "bar": "Bar", "loja": "Loja", "banca": "Banca"}[id]))
+				return
+			match id:
+				"cafe": open_place(RuaPlaces.cafe())
+				"biblioteca": open_place(RuaPlaces.biblioteca())
+				"bar": open_place(RuaPlaces.bar())
+				"banca": open_place(RuaPlaces.banca())
+				"loja": open_place(Shop.open(_refresh_player))
+		"feira":
+			_toast("Feira de sábado: pastel, caldo de cana e conversa. A semana descansa.")
+		"praca":
+			_toast("Domingo na praça. Coreto, pipoca e nenhum pedido de SQL.")
+		"pc":
+			if Unlocks.has("freela"):
+				open_place(Freela.open())
+			else:
+				open_place(Wallet.open())
+		"cama":
+			_sleep()
+		"espelho":
+			open_place(HomePlaces.espelho(_refresh_player))
+		"estante":
+			open_place(HomePlaces.estante())
+		"planta":
+			open_place(HomePlaces.planta())
+		"pet":
+			open_place(HomePlaces.pet())
+		"sofa":
+			Life.pass_time(30.0)
+			if scene:
+				scene.clock = Life.clock
+			_toast("Meia hora de série no sofá.")
+
+
+## Atalho "Ir direto" (M): vai sem andar.
+func _on_go(id: String) -> void:
+	match id:
+		"trabalho":
+			_go_work()
+		"dia_aqui":
+			Life.skip_evening()
+			if Life.is_weekend():
+				Life.skip_weekend()
+			_go_work()
+		"casa":
+			show_home()
+		"rua":
+			show_street(-1.0, 70.0)
+		"dormir":
+			_sleep()
+		"carteira":
+			open_place(Wallet.open())
+		"pc":
+			_on_place("pc")
+		_:
+			if scene is Street:
+				scene.player.position.x = float(scene.spot(id).get("x", scene.player.position.x))
+				_on_place(id)
+			else:
+				show_street(-1.0, 70.0)
+				var sx: float = float(scene.spot(id).get("x", 70.0))
+				scene.player.position.x = sx
+				scene.cam.position.x = sx
+				_on_place(id)
+
+
+func _refresh_player() -> void:
+	if scene and scene.player:
+		var at: Vector2 = scene.player.position
+		scene.player.queue_free()
+		scene.player = scene._pawn("player", 0, at.x)
+		scene.player.position = at
+		scene.player.z_index = 8
+
+
+func _sleep() -> void:
+	if not (scene is Home):
+		show_home()
+	var h: Home = scene as Home
+	h.go_sleep(func() -> void:
+		Life.sleep()
+		show_home()
+		_toast("Bom dia! %s" % Life.label()))
+
+
+func _go_work() -> void:
+	if Life.is_weekend():
+		Life.skip_weekend()
+	Life.phase = "morning"
+	_clear_scene()
+	if not G.COMPANIES.has(G.company):
+		G.company = "padaria"
+	_after_payslip(func() -> void: show_briefing(G.company))
 
 
 # ---------------------------------------------------------------- teste automático (só com --test)

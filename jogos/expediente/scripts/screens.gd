@@ -258,7 +258,7 @@ static func briefing(key: String, on_start: Callable, on_back: Callable) -> Cont
 	return root
 
 
-static func report(r: Dictionary, on_next: Callable, on_change: Callable, on_menu: Callable) -> Control:
+static func report(r: Dictionary, on_next: Callable, on_change: Callable, on_menu: Callable, on_leave: Callable = Callable()) -> Control:  # [leva E] on_leave
 	var root: Control = Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.theme = UI.make_theme()
@@ -411,6 +411,10 @@ static func report(r: Dictionary, on_next: Callable, on_change: Callable, on_men
 	cv.add_child(cb)
 	cv.add_child(copied)
 	right.add_child(cp)
+	if on_leave.is_valid():  # [leva E] sair do prédio: rua e casa
+		var bl: Button = UI.action("Sair do prédio", Color("0f766e"), on_leave, false, 21)
+		bl.custom_minimum_size.y = 60
+		right.add_child(bl)
 	var b1: Button = UI.action("Próximo dia aqui", c["color"].darkened(0.05), on_next, false, 21)
 	b1.custom_minimum_size.y = 60
 	right.add_child(b1)
