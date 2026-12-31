@@ -6,7 +6,7 @@ $Base   = 'https://raw.githubusercontent.com/patrickDjesus/plataforma_de_estudos
 $Pasta  = Join-Path $env:LOCALAPPDATA $Nome
 $Exe    = Join-Path $Pasta "$Nome.exe"
 $Pck    = Join-Path $Pasta "$Nome.pck"
-$Local  = Join-Path $Pasta 'versao.json'
+$ArqVersao = Join-Path $Pasta 'versao.json'
 New-Item -ItemType Directory -Force -Path $Pasta | Out-Null
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -44,22 +44,36 @@ function Baixar([string]$arq, [string]$destino, [string]$texto) {
   Move-Item -Force $tmp $destino
 }
 
+function Tamanho([string]$f) { if (Test-Path $f) { (Get-Item $f).Length } else { -1 } }
+function Guardar($motor, $versao) { @{ motor = $motor; versao = $versao } | ConvertTo-Json | Set-Content $ArqVersao -Encoding UTF8 }
+
 try {
   $remoto = Invoke-RestMethod -TimeoutSec 6 -Uri "$Base/versao.json?t=$([DateTime]::Now.Ticks)"
-  $local = if (Test-Path $Local) { Get-Content $Local -Raw | ConvertFrom-Json } else { $null }
-  $novoMotor = ($local -eq $null) -or ($local.motor -ne $remoto.motor) -or -not (Test-Path $Exe)
-  $novoJogo  = $novoMotor -or ($local.versao -ne $remoto.versao) -or -not (Test-Path $Pck)
-  if ($novoMotor -or $novoJogo) { Get-Process $Nome -ErrorAction SilentlyContinue | Stop-Process -Force }
-  if ($novoMotor) {
+  if ($remoto -is [string]) { $remoto = $remoto | ConvertFrom-Json }
+  $anot = $null
+  if (Test-Path $ArqVersao) { try { $anot = Get-Content $ArqVersao -Raw | ConvertFrom-Json } catch { $anot = $null } }
+  # o arquivo certo já está no PC (mesmo tamanho) = não baixa de novo, mesmo sem anotação
+  $temMotor = if ($remoto.exe_bytes) { (Tamanho $Exe) -eq [int64]$remoto.exe_bytes } else { ($anot -ne $null) -and ($anot.motor -eq $remoto.motor) -and (Test-Path $Exe) }
+  $temJogo  = if ($remoto.pck_bytes) { ((Tamanho $Pck) -eq [int64]$remoto.pck_bytes) -and ($anot -ne $null) -and ($anot.versao -eq $remoto.versao) } else { ($anot -ne $null) -and ($anot.versao -eq $remoto.versao) -and (Test-Path $Pck) }
+  $dll = Join-Path $Pasta 'libgdsqlite.windows.template_release.x86_64.dll'
+  if (-not $temMotor -or -not $temJogo) { Get-Process $Nome -ErrorAction SilentlyContinue | Stop-Process -Force }
+  $versaoLocal = if ($anot) { $anot.versao } else { '' }
+  if (-not $temMotor) {
     Baixar $remoto.exe $Exe 'Baixando o motor do jogo (só desta vez)...'
-    Baixar 'libgdsqlite.windows.template_release.x86_64.dll' (Join-Path $Pasta 'libgdsqlite.windows.template_release.x86_64.dll') 'Baixando o banco de dados...'
+    Baixar 'libgdsqlite.windows.template_release.x86_64.dll' $dll 'Baixando o banco de dados...'
+    Guardar $remoto.motor $versaoLocal
+  } elseif (-not (Test-Path $dll)) {
+    Baixar 'libgdsqlite.windows.template_release.x86_64.dll' $dll 'Baixando o banco de dados...'
   }
-  if ($novoJogo) {
+  if (-not $temJogo) {
     Baixar $remoto.pck $Pck "Atualizando o $Nome..."
+    Guardar $remoto.motor $remoto.versao
     try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri "$Base/Jogar.ps1?v=$($remoto.versao)" -OutFile (Join-Path $Pasta 'Jogar.ps1') } catch {}
+  } elseif (($anot -eq $null) -or ($anot.motor -ne $remoto.motor)) {
+    Guardar $remoto.motor $remoto.versao
   }
-  if ($novoMotor -or $novoJogo) { $remoto | ConvertTo-Json | Set-Content $Local -Encoding UTF8 }
 } catch {
+  "$(Get-Date -Format s)  $($_.Exception.Message)  linha $($_.InvocationInfo.ScriptLineNumber)" | Add-Content (Join-Path $Pasta 'erro.txt')
   if (-not (Test-Path $Exe) -or -not (Test-Path $Pck)) {
     if ($form) { $form.Close() }
     [Windows.Forms.MessageBox]::Show("Não consegui baixar o jogo. Confira a internet e tente de novo.`n`n$($_.Exception.Message)", $Nome) | Out-Null

@@ -23,7 +23,7 @@ class TabsCompat:
 
 static var format_views: Dictionary = {}
 
-const TASKBAR_H: float = 46.0
+const TASKBAR_H: float = 58.0
 const GAP: float = 10.0
 const CORE: Array = ["pedidos", "editor", "banco", "chat"]
 
@@ -324,6 +324,8 @@ func _build_taskbar() -> void:
 	taskbar = PanelContainer.new()
 	taskbar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	taskbar.offset_top = -TASKBAR_H
+	taskbar.grow_vertical = Control.GROW_DIRECTION_BEGIN  # se crescer, cresce para cima, nunca para fora da tela
+	taskbar.clip_contents = true
 	taskbar.add_theme_stylebox_override("panel", UI.px_box(Color("161a28"), Color("3b4562"), Color("0b0d16"), UI.OS_LINE, 2, 4, false, false))
 	var h: HBoxContainer = UI.hbox(6)
 	taskbar.add_child(h)
@@ -340,10 +342,19 @@ func _build_taskbar() -> void:
 	h.add_child(start_b)
 	task_btns = UI.hbox(4)
 	h.add_child(task_btns)
-	h.add_child(UI.spacer())
+	# o objetivo ocupa só o espaço que sobra e corta o texto (antes empurrava a barra para fora da tela)
+	var mid: Control = Control.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.clip_contents = true
+	mid.mouse_filter = Control.MOUSE_FILTER_PASS
+	h.add_child(mid)
 	if day != null and day.has_method("objective_widget"):  # [leva I] faixa "o que fazer agora" também no PC
-		h.add_child(day.call("objective_widget"))
-		h.add_child(UI.spacer())
+		var goal: Control = day.call("objective_widget")
+		goal.custom_minimum_size.x = 0
+		goal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		goal.offset_left = 8
+		goal.offset_right = -8
+		mid.add_child(goal)
 	# bandeja
 	var tray: PanelContainer = PanelContainer.new()
 	tray.add_theme_stylebox_override("panel", UI.px_box(Color("0f121d"), Color("0b0d16"), Color("2a3048"), UI.OS_LINE, 2, 6, true))

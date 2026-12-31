@@ -266,7 +266,6 @@ func _build_ui() -> void:
 func objective_widget() -> Control:
 	if pc_goal == null:
 		pc_goal = UxGoalBar.new().setup(self, true)
-		pc_goal.custom_minimum_size.x = 420
 		pc_goal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return pc_goal
 
