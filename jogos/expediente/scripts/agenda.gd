@@ -35,8 +35,8 @@ static func times(pid: String, pd: Dictionary, day_n: int, boss: bool) -> Array:
 	var arr: float = float(r.randi_range(int(a[0]), int(a[1])))
 	if boss:
 		arr = float(r.randi_range(512, 536))
-	# um dia ou outro todo mundo atrasa (trânsito)
-	if r.randf() < 0.12:
+	# um dia ou outro alguém atrasa (trânsito); o chefe chega sempre antes das 09:00
+	if r.randf() < 0.12 and not boss:
 		arr += float(r.randi_range(10, 35))
 	var dep: float = float(r.randi_range(int(l[0]), int(l[1])))
 	return [arr, dep]
