@@ -52,6 +52,7 @@ static func title(on_play: Callable, on_quit: Callable, on_quality: Callable) ->
 		gq.text = "Gráficos: " + G.QUALITY_NAMES[G.quality()]
 		on_quality.call())
 	row.add_child(gq)
+	row.add_child(UI.ghost("Seu visual", func() -> void: root.add_child(CharacterCreator.make(Callable())), 18))  # [leva D] provisório: criador de personagem
 	row.add_child(UI.ghost("Sair", on_quit, 18))
 	v.add_child(row)
 	var s: Dictionary = G.save

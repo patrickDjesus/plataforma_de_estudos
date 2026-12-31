@@ -342,7 +342,7 @@ func _desk_anim(delta: float) -> String:
 	if not typing:
 		return "sit_idle" if who == "player" else "sit"
 	if not desk_live:
-		return "type"
+		return "type_fast" if sweat else "type"
 	if not _in_live:
 		_in_live = true
 		_desk_n += 1
@@ -523,6 +523,8 @@ func emote(kind: String, secs: float = 2.2) -> void:
 
 func walk_to(x: float) -> void:
 	sitting = false
+	if act_name != "" and act_name != "caixa" and act_name != "bandeja":
+		_end_act(false)
 	target_x = round(x)
 	if abs(target_x - position.x) < 0.5:
 		target_x = INF
@@ -541,6 +543,9 @@ func sit_down(at_x: float, dir: int, type_on: bool = true) -> void:
 	sitting = true
 	typing = type_on
 	_desk_cur = "type"
+	if act_name in ["dupla", "ouvir", "apontar", "impaciente", "relogio", "bracos", "rir", "caixa", "bandeja"]:
+		_end_act(false)
+	wait_level = 0
 	play("type" if type_on else "sit")
 	_apply()
 
@@ -603,12 +608,14 @@ func _draw_fx() -> void:
 		var hand: Vector2 = cell_to_local(a["hand"][fi])
 		Emotes.draw_hold(fx, obj, hand, facing, _t)
 	var head: Vector2 = cell_to_local(a["head"][fi])
-	var top: Vector2 = Vector2(head.x - 6.0 * facing, head.y) if facing < 0 else head
+	var behind: Vector2 = Vector2(head.x - (12.0 if facing > 0 else 0.0), head.y - 5.0)
 	if sweat:
-		Emotes.draw_emote(fx, "suor", Vector2(head.x + (2 if facing > 0 else -12), head.y - 2), _t, 9.0)
+		Emotes.draw_emote(fx, "suor", behind, _t, 9.0)
 	if _emo != "":
-		var at: Vector2 = Vector2(top.x if facing > 0 else top.x, head.y - 4)
-		if _emo == "zzz" or _emo == "suor":
+		var at: Vector2 = Vector2(head.x, head.y - 4)
+		if _emo == "suor":
+			at = behind
+		elif _emo == "zzz":
 			at = Vector2(head.x + (2 if facing > 0 else -12), head.y - 2)
 		Emotes.draw_emote(fx, _emo, at, _emo_age, _emo_t)
 	if not _dust.is_empty():

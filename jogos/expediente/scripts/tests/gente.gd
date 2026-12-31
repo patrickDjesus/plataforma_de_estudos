@@ -24,6 +24,7 @@ func run(m: Node, _arg: String) -> void:
 	layer.add_child(world)
 	await _page_acts()
 	await _page_emotes()
+	await _page_faces()
 	await _page_seasons()
 	await _page_creator()
 	print("GENTE OK")
@@ -180,18 +181,51 @@ func _page_emotes() -> void:
 	await main._shot("gente_emotes_rostos_b")
 
 
+func _page_faces() -> void:
+	await _clear()
+	world.scale = Vector2(6, 6)
+	var faces: Array = ["", "feliz", "bravo", "triste", "surpreso", "cansado", "rindo"]
+	var who: Array = ["player", "x05", "julia"]
+	for r in who.size():
+		for j in faces.size():
+			var x: float = 22 + j * 36
+			var y: float = 52 + r * 50
+			var q: Pawn = _pawn(str(who[r]), x, y, "idle")
+			q.set_face(str(faces[j]))
+	await main._wait(20)
+	await main._shot("gente_rostos_zoom")
+	# retrato da conversa com expressão
+	await _clear()
+	world.scale = Vector2(3, 3)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.position = Vector2(40, 40)
+	row.add_theme_constant_override("separation", 16)
+	layer.add_child(row)
+	for who2 in ["lucia", "player", "x05"]:
+		for f in faces:
+			BodyGen.faces[who2] = str(f)
+			var av: Control = UI.avatar(who2, 64)
+			for tm in av.find_children("*", "Timer", true, false):
+				(tm as Node).free()
+			row.add_child(av)
+		BodyGen.faces.erase(who2)
+	await main._wait(10)
+	await main._shot("gente_retratos")
+	row.queue_free()
+
+
 func _page_seasons() -> void:
 	await _clear()
 	var tags: Array = ["", "verao", "inverno", "natal", "sexta", "inverno+natal"]
 	var i: int = 0
 	for t in tags:
 		BodyGen.season_override = str(t)
-		for j in 5:
-			var x: float = 22 + j * 34 + (i % 3) * 180
+		for j in 8:
+			var x: float = 14 + j * 21 + (i % 3) * 180
 			var y: float = 80 + (i / 3) * 120
 			_floor(y)
-			_pawn(["x01", "x02", "x03", "x04", "x06"][j], x, y, "idle")
-		_label(str(t) if t != "" else "normal", 22 + (i % 3) * 180, 80 + (i / 3) * 120 + 6)
+			_pawn(["x01", "x02", "x03", "x04", "x06", "x07", "x09", "x11"][j], x, y, "idle")
+		_label(str(t) if t != "" else "normal", 14 + (i % 3) * 180, 80 + (i / 3) * 120 + 6)
 		i += 1
 	BodyGen.season_override = ""
 	# jeitos de andar
@@ -219,4 +253,22 @@ func _page_seasons() -> void:
 
 func _page_creator() -> void:
 	await _clear()
-	pass
+	var done: Array = [false]
+	var c: Control = CharacterCreator.make(func() -> void: done[0] = true)
+	layer.add_child(c)
+	await main._wait(20)
+	await main._shot("gente_criador")
+	# troca algumas peças pelos botões e salva
+	var btns: Array = c.find_children("*", "Button", true, false)
+	for b in btns:
+		if (b as Button).text == ">":
+			(b as Button).pressed.emit()
+			await main._wait(1)
+	await main._wait(25)
+	await main._shot("gente_criador_b")
+	for b in btns:
+		if (b as Button).text == "PRONTO":
+			(b as Button).pressed.emit()
+	await main._wait(5)
+	print("PLAYER_LOOK ", G.save.get("player_look", {}))
+	print("CRIADOR FECHOU ", done[0])

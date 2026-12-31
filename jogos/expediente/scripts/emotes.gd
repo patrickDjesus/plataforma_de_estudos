@@ -179,3 +179,27 @@ static func dust(ci: CanvasItem, puffs: Array, origin: Vector2) -> void:
 		var s: int = 1 if k < 0.3 else 2
 		ci.draw_rect(Rect2(p.x, p.y - s - roundf(k * 3.0), s, s), c)
 		ci.draw_rect(Rect2(p.x + float(d[3]) * (1.0 + roundf(k * 3.0)), p.y - 1 - roundf(k * 2.0), 1, 1), c)
+
+
+## Retrato (UI.avatar) que acompanha a expressão da pessoa enquanto está na tela.
+static func live_avatar(tr: TextureRect, key: String) -> void:
+	var tm: Timer = Timer.new()
+	tm.wait_time = 0.25
+	tm.autostart = true
+	tr.add_child(tm)
+	tr.set_meta("face", str(BodyGen.faces.get(key, "")))
+	tm.timeout.connect(func() -> void: _avatar_tick(tr, key))
+
+
+static func _avatar_tick(tr: TextureRect, key: String) -> void:
+	var now: String = str(BodyGen.faces.get(key, ""))
+	if now == str(tr.get_meta("face", "")):
+		return
+	tr.set_meta("face", now)
+	var sh: Dictionary = BodyGen.for_person(key)
+	var a: Dictionary = sh["meta"]["anims"]["idle"]
+	var w: float = float(a["w"])
+	var nat: AtlasTexture = AtlasTexture.new()
+	nat.atlas = sh["tex"]
+	nat.region = Rect2(w * 0.18, float(a["row"]) * BodyGen.CH + 2.0, w * 0.64, w * 0.64)
+	tr.texture = BodyGen.face_atlas(key, nat)

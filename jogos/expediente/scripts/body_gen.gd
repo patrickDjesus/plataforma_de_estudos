@@ -1532,14 +1532,18 @@ static func portrait(key: String, kind: String) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-## Usado pelo UI.avatar: troca o atlas pelo retrato com a expressão atual (se houver).
+## Usado pelo UI.avatar: enquadra a cabeça e troca o atlas pelo retrato com a expressão atual (se houver).
 static func face_atlas(key: String, at: AtlasTexture) -> AtlasTexture:
 	var k: String = "player" if key == "me" else key
 	var kind: String = str(faces.get(k, ""))
-	if kind == "":
-		return at
 	var sh: Dictionary = for_person(k)
 	var a: Dictionary = sh["meta"]["anims"]["idle"]
+	var hd: Vector2 = a["head"][0]
+	var box: Rect2 = Rect2(hd.x - 13.0, hd.y - 8.0, 28.0, 28.0)
+	if kind == "":
+		at.atlas = sh["tex"]
+		at.region = Rect2(box.position + Vector2(0, float(a["row"]) * CH), box.size)
+		return at
 	at.atlas = portrait(k, kind)
-	at.region = Rect2(at.region.position - Vector2(0, float(a["row"]) * CH), at.region.size)
+	at.region = box
 	return at
