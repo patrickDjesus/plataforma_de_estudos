@@ -316,7 +316,8 @@ func _night_on() -> void:
 		return
 	for id in day.office.people:
 		var pw: Pawn = day.office.people[id]
-		pw.visible = false
+		if pw != day.office.player:
+			pw.visible = false
 	day.office.set_power(false)
 	if day.office.fx:
 		night = NightFx.new()
@@ -376,6 +377,12 @@ class NightFx:
 		var desk: Vector2 = Vector2(float(office.player_desk["x"]), office.fy(int(office.player_desk["floor"])) - 40.0)
 		var me: Vector2 = office.player.position + Vector2(0, -30) if office.player else desk
 		var flick: float = 1.0 + 0.04 * sin(_t * 7.0) + (0.08 if fmod(_t, 4.7) < 0.08 else 0.0)
+		# noite lá fora (céu e rua)
+		var night_c: Color = Color(0.03, 0.03, 0.12, 0.62)
+		draw_rect(Rect2(-3000, top - 3000, w + 6000, 3000), night_c)
+		draw_rect(Rect2(-3000, top, 2940, 3000), night_c)
+		draw_rect(Rect2(w + 60.0, top, 2940, 3000), night_c)
+		draw_rect(Rect2(-60, 40, w + 120, 3000), night_c)
 		var y: float = top
 		while y < 40.0:
 			var x: float = -60.0
@@ -384,7 +391,7 @@ class NightFx:
 				var d1: float = cpos.distance_to(desk) / (90.0 * flick)
 				var d2: float = cpos.distance_to(me) / 55.0
 				var lit: float = clampf(1.0 - min(d1, d2), 0.0, 1.0)
-				var a: float = 0.72 * (1.0 - floor(lit * 4.0) / 4.0)
+				var a: float = 0.8 * (1.0 - floor(lit * 4.0) / 4.0)
 				if a > 0.01:
 					draw_rect(Rect2(x, y, blk, blk), Color(0.02, 0.02, 0.07, a))
 				x += blk

@@ -270,7 +270,7 @@ static func _next_popup() -> void:
 	var tw: Tween = holder.create_tween()
 	tw.tween_property(box, "position:y", 22.0, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void: sp.burst())
-	tw.tween_interval(3.4)
+	tw.tween_interval(3.4 if _queue.size() < 3 else 1.4)
 	tw.tween_property(box, "position:y", -170.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func() -> void:
 		layer.queue_free()

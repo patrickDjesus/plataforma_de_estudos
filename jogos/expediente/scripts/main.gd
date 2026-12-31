@@ -58,6 +58,7 @@ func show_title() -> void:
 	if office:
 		office.set_cam_mode("menu")
 	_show(Screens.title(show_pick, func() -> void: get_tree().quit(), _apply_quality))
+	ScreensExtra.attach_title(screen, self)  # [leva J] sequência, desafio do dia, modos, carreira
 
 
 func _apply_quality() -> void:
@@ -105,6 +106,10 @@ func _on_day_end(r: Dictionary) -> void:
 		day.queue_free()
 		day = null
 	office.set_cam_mode("menu")
+	if Modes.active_id() != "":  # [leva J] modos têm resultado próprio
+		Bus.screen_changed.emit("mode_result")
+		_show(ScreensExtra.mode_result(r, self))
+		return
 	Bus.screen_changed.emit("report")
 	_show(Screens.report(r, func() -> void: show_briefing(G.company), show_pick, show_title))
 
