@@ -181,9 +181,6 @@ func stamp(text: String, color: Color) -> void:
 func hitstop(secs: float = 0.07) -> void:
 	Engine.time_scale = 0.05
 	_stop_ms = Time.get_ticks_msec() + int(secs * 1000.0)
-	get_tree().create_timer(secs, true, false, true).timeout.connect(func() -> void:
-		if Time.get_ticks_msec() >= _stop_ms - 5:
-			Engine.time_scale = 1.0)
 
 
 ## Moedas tilintando, cada uma mais aguda (contador subindo).
@@ -483,6 +480,9 @@ func _label(text: String, size: int, color: Color, font: Font = null) -> Label:
 
 
 func _process(delta: float) -> void:
+	if _stop_ms > 0 and Time.get_ticks_msec() >= _stop_ms:
+		_stop_ms = 0
+		Engine.time_scale = 1.0
 	_t += delta / maxf(Engine.time_scale, 0.05)
 	if trauma > 0.0 or not _shaken.is_empty():
 		trauma = maxf(0.0, trauma - delta / maxf(Engine.time_scale, 0.05) * 1.6)
