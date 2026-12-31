@@ -210,14 +210,13 @@ static func facts(pd: Dictionary) -> Dictionary:
 
 ## assuntos da conversa: [id, botão, fatos que pode revelar, nível mínimo de afinidade]
 const TOPICS: Array = [
-	["origem", "De onde você é?", ["cidade", "idade"], 0],
+	["origem", "De onde você é?", ["cidade", "idade", "aniver"], 0],
 	["hobby", "O que você faz fora daqui?", ["hobby", "hobby2"], 0],
 	["comida", "Qual a sua comida preferida?", ["comida", "odeia"], 0],
 	["musica", "O que tá ouvindo?", ["musica"], 0],
 	["futebol", "E o futebol?", ["time"], 0],
 	["familia", "E a família?", ["familia", "pet"], 1],
 	["manias", "Me conta uma mania sua", ["mania", "implica"], 1],
-	["aniver", "Quando é seu aniversário?", ["aniver"], 1],
 	["sonho", "Qual o seu sonho?", ["sonho"], 2],
 ]
 

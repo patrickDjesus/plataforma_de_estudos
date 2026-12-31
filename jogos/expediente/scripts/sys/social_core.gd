@@ -246,7 +246,7 @@ class TeamTab extends VBoxContainer:
 			row.add_child(UI.avatar(pid, 34))
 			var pd: Dictionary = G.person(pid)
 			var sc: Array = G.career(G.company).get("scenes", {}).get(pid, [])
-			var b: String = "  ·  faz aniversário %s" % Persona.bday_text(pd) if SocialMem.of(pid).size() >= 0 and (G.career(G.company)["know"].get(pid, []) as Array).has("aniver") else ""
+			var b: String = "  ·  faz aniversário %s" % Persona.bday_text(pd) if (G.career(G.company)["know"].get(pid, []) as Array).has("aniver") else ""
 			row.add_child(UI.label("%s  %s %s  ·  %d cena%s%s" % [pd["name"], Talk.hearts(G.aff(pid)), Talk.LEVELS[Talk.level(G.aff(pid))], sc.size(), "" if sc.size() == 1 else "s", b], 15, UI.TEXT))
 			add_child(row)
 		var shown: int = 0
