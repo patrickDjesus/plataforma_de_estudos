@@ -72,6 +72,15 @@ var end_btn: Button
 var fade: ColorRect
 var _typing_full: String = ""
 var _typing_t: float = 0.0
+# ---- [leva I] experiência: HUD em pixel, objetivo, visita que não trava, salvar no meio do dia
+var ux_hud: UxHud
+var pc_toasts: VBoxContainer
+var pc_goal: UxGoalBar
+var wants_me: Dictionary = {}  # pid -> motivo: quem quer falar com você (setas na borda da tela)
+var clock_hold: bool = false  # tutorial segura o relógio
+var snoozed: bool = false  # "Já vou": a visita espera na mesa sem abrir a conversa sozinha
+var restored: Dictionary = {}  # dia carregado do "Continuar"
+var _quit_armed: int = 0
 
 
 func start(o: Office) -> void:
@@ -79,14 +88,27 @@ func start(o: Office) -> void:
 	sql = SqlBox.new()
 	sql.open(G.company)
 	sql.today = str(G.comp().get("today", "2026-12-30"))
-	var picked: Array = G.pick_day_tasks(G.company)
-	var n: int = picked.size()
-	var span: float = 420.0  # chegadas até ~16:00
-	var t: float = START + 4.0
-	for i in n:
-		add_task(picked[i], t)
-		t += span / n * randf_range(0.7, 1.25)
+	# [leva I] "Continuar" traz o dia salvo; "Meio expediente" encurta o dia
+	restored = DaySave.pending
+	DaySave.pending = {}
+	if restored.is_empty() or str(restored.get("company", "")) != G.company:
+		restored = {}
+		var picked: Array = G.pick_day_tasks(G.company)
+		var half: bool = UxPrefs.half_day()
+		set_meta("half_day", half)
+		if half:
+			picked = picked.slice(0, UxPrefs.HALF_TASKS)
+			mods["end_min"] = UxPrefs.HALF_END
+		var n: int = picked.size()
+		var span: float = (200.0 if half else 420.0)  # chegadas até ~16:00 (meio dia: ~12:20)
+		var t: float = START + 4.0
+		for i in n:
+			add_task(picked[i], t)
+			t += span / n * randf_range(0.7, 1.25)
+	else:
+		DaySave.restore_tasks(self, restored)
 	G.save["settings"]["speed"] = int(G.save["settings"].get("speed", 1))
+	UxPrefs.apply_default_speed()
 	_build_ui()
 	office.set_cam_mode("desk")
 	office.monitor_clicked.connect(func() -> void:
@@ -98,8 +120,12 @@ func start(o: Office) -> void:
 	Sfx.ambience(true)
 	Bus.toast.connect(_toast)
 	_load_systems()
+	if not restored.is_empty():
+		DaySave.restore_state(self, restored)
+		_last_min = int(minute)
 	Bus.day_started.emit(self)
-	_toast("Bom dia! A/D anda (Shift corre), W/S no elevador. E perto de alguém conversa; na sua mesa abre o computador.", G.comp()["color"])
+	if restored.is_empty() and not bool(get_meta("tutorial", false)):
+		_toast("Bom dia! O que fazer agora aparece no alto da tela.", G.comp()["color"])
 
 
 ## Acrescenta um pedido ao dia. `at` = minuto em que chega; `via` = "pessoa", "chat" ou "" (sorteia).
@@ -154,75 +180,29 @@ func secs_per_min() -> float:
 # ---------------------------------------------------------------- interface do escritório
 
 func _build_ui() -> void:
+	# [leva I] HUD em pixel (scripts/ux/hud.gd); as variáveis hud_* continuam valendo para as outras levas
 	layer = CanvasLayer.new()
 	add_child(layer)
-	hud = Control.new()
-	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.theme = UI.make_theme()
+	ux_hud = UxHud.new().build(self)
+	hud = ux_hud
 	layer.add_child(hud)
-	# topo
-	var top: PanelContainer = UI.panel(Color(0.04, 0.05, 0.07, 0.78), 16)
-	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	top.offset_top = 16
-	var th: HBoxContainer = UI.hbox(22)
-	top.add_child(th)
-	var cv: VBoxContainer = UI.vbox(0)
-	cv.add_child(UI.label(G.comp()["name"].to_upper(), 12, UI.MUTED, G.font_bold))
-	hud_clock = UI.label("09:00", 34, Color.WHITE, G.font_mono_bold)
-	cv.add_child(hud_clock)
-	th.add_child(cv)
-	var mv: VBoxContainer = UI.vbox(4)
-	mv.add_child(UI.label("HUMOR DO CHEFE", 12, UI.MUTED, G.font_bold))
-	hud_mood = UI.bar(0.7, UI.GREEN, 10)
-	hud_mood.custom_minimum_size.x = 150
-	mv.add_child(hud_mood)
-	hud_tasks = UI.label("", 14, UI.MUTED)
-	mv.add_child(hud_tasks)
-	th.add_child(mv)
-	var mon: VBoxContainer = UI.vbox(0)
-	mon.add_child(UI.label("GANHO HOJE", 12, UI.MUTED, G.font_bold))
-	hud_money = UI.label("R$ 0", 28, Color("86efac"), G.font_mono_bold)
-	mon.add_child(hud_money)
-	th.add_child(mon)
-	var rv: VBoxContainer = UI.vbox(4)
-	rv.add_child(UI.label(G.cargo_name(G.company).to_upper() + " · REPUTAÇÃO", 12, UI.MUTED, G.font_bold))
-	hud_rep = UI.bar(G.rep_progress(G.company), Color("a78bfa"), 10)
-	hud_rep.custom_minimum_size.x = 150
-	rv.add_child(hud_rep)
-	hud_rep_l = UI.label("", 13, UI.MUTED, G.font_mono)
-	rv.add_child(hud_rep_l)
-	th.add_child(rv)
-	hud.add_child(top)
-	# botões de baixo
-	var bottom: HBoxContainer = UI.hbox(12)
-	bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bottom.offset_bottom = -26
-	hud_use = UI.action("Usar o computador   [Espaço]", G.comp()["color"].darkened(0.1), func() -> void: enter_pc(), false, 20)
-	bottom.add_child(hud_use)
-	end_btn = UI.action("Encerrar o expediente", Color("475569"), func() -> void: end_day(), false, 18)
-	end_btn.visible = false
-	bottom.add_child(end_btn)
-	bottom.add_child(UI.ghost("Pausar  (Esc)", func() -> void: toggle_pause(), 16))
-	hud.add_child(bottom)
-	# avisos
-	toast_box = UI.vbox(10)
-	toast_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	toast_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	toast_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	toast_box.offset_bottom = -96
-	toast_box.offset_right = -20
-	toast_box.custom_minimum_size.x = 380
-	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# diálogo de visita
-	dialog = UI.panel(Color(0.05, 0.06, 0.09, 0.95), 20)
+	hud_clock = ux_hud.clock
+	hud_money = ux_hud.money
+	hud_tasks = ux_hud.tasks_l
+	hud_use = ux_hud.use_b
+	hud_mood = ux_hud.mood
+	hud_rep = ux_hud.rep
+	hud_rep_l = ux_hud.rep_l
+	end_btn = ux_hud.end_b
+	toast_box = ux_hud.toast_box
+	# diálogo de visita e conversa (moldura de pixel)
+	dialog = PanelContainer.new()
+	dialog.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	dialog.add_theme_stylebox_override("panel", UI.px_frame(Color(0.06, 0.08, 0.12, 0.97), 3, Vector2(16, 12)))
 	dialog.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	dialog.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	dialog.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	dialog.offset_bottom = -110
+	dialog.offset_bottom = -84
 	dialog.custom_minimum_size = Vector2(760, 0)
 	dialog.offset_left = -380
 	dialog.offset_right = 380
@@ -231,7 +211,7 @@ func _build_ui() -> void:
 	dh.add_child(dialog_av)
 	var dv: VBoxContainer = UI.vbox(8)
 	dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dialog_name = UI.label("", 16, UI.MUTED, G.font_bold)
+	dialog_name = UI.px_label("", 16, Color("cbd5e1"))
 	dv.add_child(dialog_name)
 	dialog_text = UI.wrap_label("", 21, Color.WHITE)
 	dialog_text.custom_minimum_size.x = 560
@@ -250,7 +230,17 @@ func _build_ui() -> void:
 	pc.visible = false
 	layer.add_child(pc)
 	pc.build(self)
-	layer.add_child(toast_box)
+	# avisos de dentro do PC (embaixo à direita, como antes)
+	pc_toasts = UI.vbox(10)
+	pc_toasts.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	pc_toasts.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	pc_toasts.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	pc_toasts.offset_bottom = -96
+	pc_toasts.offset_right = -20
+	pc_toasts.custom_minimum_size.x = 380
+	pc_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc_toasts.theme = UI.make_theme()
+	layer.add_child(pc_toasts)
 	# pausa
 	pause_cover = _pause_menu()
 	pause_cover.visible = false
@@ -262,84 +252,18 @@ func _build_ui() -> void:
 	layer.add_child(fade)
 
 
+## Faixa "o que fazer agora" para pôr dentro do PC (o PC chama na barra de cima).
+func objective_widget() -> Control:
+	if pc_goal == null:
+		pc_goal = UxGoalBar.new().setup(self, true)
+		pc_goal.custom_minimum_size.x = 420
+		pc_goal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return pc_goal
+
+
 func _pause_menu() -> Control:
-	var cover: ColorRect = ColorRect.new()
-	cover.color = Color(0.02, 0.03, 0.05, 0.72)
-	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	cover.theme = UI.make_theme()
-	var cc: CenterContainer = CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	cover.add_child(cc)
-	var p: PanelContainer = UI.panel()
-	p.custom_minimum_size.x = 460
-	pause_tabs = TabContainer.new()
-	pause_tabs.add_theme_font_override("font", G.font_bold)
-	pause_tabs.add_theme_font_size_override("font_size", 15)
-	pause_tabs.tabs_visible = false  # só aparece quando algum sistema acrescenta aba
-	p.add_child(pause_tabs)
-	var v: VBoxContainer = UI.vbox(14)
-	v.name = "Jogo"
-	pause_tabs.add_child(v)
-	var t: Label = UI.label("Pausado", 44, Color.WHITE, G.font_title)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(t)
-	var sub: Label = UI.label("O relógio da empresa está parado.", 16, UI.MUTED)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(sub)
-	v.add_child(UI.action("Continuar", G.comp()["color"], func() -> void: toggle_pause(), false, 20))
-	v.add_child(UI.label("Ritmo do dia", 14, UI.MUTED, G.font_bold))
-	var sp: HBoxContainer = UI.hbox(8)
-	var names: Array = ["Tranquilo (27 min)", "Normal (18 min)", "Corrido (11 min)"]
-	var group: ButtonGroup = ButtonGroup.new()
-	for i in 3:
-		var b: Button = UI.ghost(names[i], func() -> void:
-			G.save["settings"]["speed"] = i
-			G.write_save(), 14)
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = int(G.save["settings"].get("speed", 1)) == i
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sp.add_child(b)
-	v.add_child(sp)
-	v.add_child(UI.label("Gráficos", 14, UI.MUTED, G.font_bold))
-	var qrow: HBoxContainer = UI.hbox(8)
-	var qgroup: ButtonGroup = ButtonGroup.new()
-	for i in 3:
-		var qb: Button = UI.ghost(G.QUALITY_NAMES[i], func() -> void:
-			G.save["settings"]["quality"] = i
-			G.write_save()
-			office.apply_quality(), 14)
-		qb.toggle_mode = true
-		qb.button_group = qgroup
-		qb.button_pressed = G.quality() == i
-		qb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		qrow.add_child(qb)
-	v.add_child(qrow)
-	v.add_child(UI.label("Volume", 14, UI.MUTED, G.font_bold))
-	var vol: HSlider = HSlider.new()
-	vol.min_value = 0
-	vol.max_value = 1
-	vol.step = 0.05
-	vol.value = float(G.save["settings"].get("volume", 0.8))
-	vol.value_changed.connect(func(x: float) -> void:
-		G.save["settings"]["volume"] = x
-		Sfx.set_volume(x))
-	v.add_child(vol)
-	var row: HBoxContainer = UI.hbox(10)
-	var full: Button = UI.ghost("Tela cheia", func() -> void:
-		var w: Window = hud.get_window()
-		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN, 15)
-	full.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(full)
-	var leave: Button = UI.ghost("Desistir do dia", func() -> void:
-		paused = false
-		Sfx.ambience(false)
-		quit_to_menu.emit(), 15)
-	leave.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(leave)
-	v.add_child(row)
-	cc.add_child(p)
-	return cover
+	# [leva I] pausa com abas: Agora, Mapa, Diário, Controles, Ajustes (+ abas dos sistemas)
+	return UxPause.build(self)
 
 
 func _add_pause_tab(title: String, c: Control) -> void:
@@ -355,19 +279,71 @@ func toggle_pause() -> void:
 	paused = not paused
 	office.frozen = paused
 	pause_cover.visible = paused
+	_quit_armed = 0
 	if paused:
 		UI.pop(pause_cover.get_child(0).get_child(0))
 		for c in pause_tabs.get_children():
 			if c.has_method("refresh"):
 				c.call("refresh")
+		UxPause.on_open(self)
 	pc.update_hud()
+
+
+## [leva I] Abre a pausa direto numa aba (M = Mapa, J = Diário).
+func open_pause(tab: String = "") -> void:
+	if over:
+		return
+	if not paused:
+		toggle_pause()
+	for i in pause_tabs.get_tab_count():
+		if pause_tabs.get_tab_control(i).name == tab:
+			pause_tabs.current_tab = i
+			var c: Control = pause_tabs.get_tab_control(i)
+			if c.has_method("refresh"):
+				c.call("refresh")
+
+
+## [leva I] Atender quem está esperando na mesa (Tab, botão ou clique na faixa).
+func attend_visitor() -> void:
+	if over or paused or talking or visiting.is_empty() or not visiting.get("arrived", false):
+		return
+	snoozed = false
+	if in_pc:
+		leave_pc()
+		return
+	if chatting:
+		close_social()
+	if office.player_near_desk():
+		_start_talk()
+	else:
+		office.sit_player(func() -> void:
+			if not in_pc and not talking and not over:
+				_start_talk())
+
+
+## [leva I] "Já vou": fecha a conversa; a pessoa espera na mesa (anel de paciência) e o relógio volta a andar.
+func snooze_visitor() -> void:
+	if not talking:
+		return
+	talking = false
+	snoozed = true
+	dialog.visible = false
+	office.talk(false)
+	Sfx.play("click")
+	if UI.tip_once("ja_vou"):
+		_toast("Ela espera na sua mesa. Paciência no anel do objetivo; Tab atende.", UI.AMBER)
 
 
 # ---------------------------------------------------------------- PC
 
 func enter_pc() -> void:
+	if talking:
+		snooze_visitor()  # [leva I] dá para entrar no PC com alguém esperando
 	if in_pc or over or talking or chatting:
 		return
+	if not visiting.is_empty() and visiting.get("arrived", false):
+		snoozed = true
+		_toast("%s continua te esperando na mesa." % G.person(visiting["from"])["name"], UI.AMBER)
 	if not office.player_seated():
 		office.sit_player(func() -> void:
 			if not in_pc and not talking and not paused and not over:
@@ -402,6 +378,7 @@ func leave_pc() -> void:
 		office.set_cam_mode("desk"))
 	tw.tween_property(fade, "color:a", 0.0, 0.25)
 	if not visiting.is_empty() and not talking and visiting.get("arrived", false):
+		snoozed = false
 		get_tree().create_timer(0.5).timeout.connect(_start_talk)
 
 
@@ -421,7 +398,7 @@ func _process(delta: float) -> void:
 			_typing_full = ""
 	if paused:
 		return
-	if not talking and not chatting:
+	if not talking and not chatting and not clock_hold and not (in_pc and UxPrefs.pc_stop()):  # [leva I]
 		minute += delta / secs_per_min()
 	office.set_time(minute)
 	var mi: int = int(minute)
@@ -455,7 +432,7 @@ func _process(delta: float) -> void:
 			_delegate_done(t)
 	if visiting.is_empty() and not visit_queue.is_empty():
 		_start_visit(visit_queue.pop_front())
-	if not visiting.is_empty() and visiting.get("arrived", false) and not talking and not chatting and not in_pc and office.player_near_desk():
+	if not visiting.is_empty() and visiting.get("arrived", false) and not talking and not chatting and not in_pc and not snoozed and office.player_near_desk():
 		_start_talk()
 	if not visiting.is_empty() and visiting.get("arrived", false) and not talking and not chatting:
 		visit_wait += delta / secs_per_min()
@@ -467,33 +444,24 @@ func _process(delta: float) -> void:
 
 
 func _update_hud() -> void:
-	hud_clock.text = UI.hhmm(minute)
-	hud_money.text = G.money_str(earned)
-	var car: Dictionary = G.career(G.company)
-	hud_rep_l.text = "%d rep  %s" % [int(car["rep"]) + int(rep_gain), ("+%d hoje" % int(rep_gain)) if rep_gain >= 0 else ("%d hoje" % int(rep_gain))]
-	hud_mood.value = mood / 100.0
-	(hud_mood.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = UI.GREEN if mood >= 60 else (UI.AMBER if mood >= 35 else UI.RED)
-	var open: int = 0
-	var done: int = 0
-	var future: int = 0
-	var titles: Array = []
-	for t in tasks:
-		match t["status"]:
-			"aberto":
+	# [leva I] HUD em pixel e faixa do objetivo (scripts/ux/hud.gd)
+	var fr: int = Engine.get_process_frames()
+	if fr % 6 == 0 or hud_clock.text == "":
+		ux_hud.refresh()
+		if in_pc and pc_goal != null:
+			pc_goal.show_goal(UxObjective.compute(self))
+	if fr % 30 == 0:
+		var titles: Array = []
+		var open: int = 0
+		for t in tasks:
+			if t["status"] == "aberto":
 				open += 1
 				titles.append(t["title"])
-			"entregue":
-				done += 1
-			"futuro":
-				future += 1
-	hud_tasks.text = "%d aberto%s · %d entregue%s" % [open, "" if open == 1 else "s", done, "" if done == 1 else "s"]
-	end_btn.visible = open == 0 and future == 0 and visiting.is_empty() and minute > START + 30 and not chatting
-	if Engine.get_process_frames() % 30 == 0:
 		office.set_stickies(titles)
 		_update_screen(open)
-	if in_pc and Engine.get_process_frames() % 15 == 0:
+	if in_pc and fr % 15 == 0:
 		pc.update_hud()
-		if Engine.get_process_frames() % 120 == 0:
+		if fr % 120 == 0:
 			pc.refresh_cards_only()
 
 
@@ -569,6 +537,12 @@ func _input(event: InputEvent) -> void:
 			else:
 				enter_pc()
 			get_viewport().set_input_as_handled()
+		elif k.keycode == KEY_TAB and not paused:  # [leva I] Já vou / atender
+			if talking:
+				snooze_visitor()
+			else:
+				attend_visitor()
+			get_viewport().set_input_as_handled()
 
 
 func _task_opened(t: Dictionary) -> void:
@@ -623,7 +597,8 @@ func _start_talk() -> void:
 		c.queue_free()
 	if t["kind"] != "write" and t.get("given", "") != "":
 		dialog_btns.add_child(UI.label("O SQL dele já vai estar no editor.", 14, UI.MUTED))
-	dialog_btns.add_child(UI.action("Pode deixar!   [Espaço]", G.comp()["color"], func() -> void: _accept_talk(), false, 18))
+	dialog_btns.add_child(UI.px_button("Já vou", Color("475569"), func() -> void: snooze_visitor(), 18, "Tab"))  # [leva I]
+	dialog_btns.add_child(UI.px_button("Pode deixar!", G.comp()["color"].darkened(0.1), func() -> void: _accept_talk(), 18, "Espaço"))
 	dialog.visible = true
 	hud_use.visible = false
 	UI.pop(dialog)
@@ -644,6 +619,7 @@ func _accept_talk() -> void:
 	if not talking:
 		return
 	talking = false
+	snoozed = false
 	dialog.visible = false
 	hud_use.visible = true
 	var t: Dictionary = visiting
@@ -669,6 +645,10 @@ func _deadline(t: Dictionary) -> float:
 func _visitor_gives_up() -> void:
 	var t: Dictionary = visiting
 	visiting = {}
+	snoozed = false
+	if talking:
+		talking = false
+		dialog.visible = false
 	office.leave()
 	mood = max(0.0, mood - 4.0)
 	G.add_aff(t["from"], -5.0)
@@ -909,6 +889,10 @@ func _delegate_done(t: Dictionary) -> void:
 # ---------------------------------------------------------------- avisos
 
 func _toast(text: String, c: Color) -> void:
+	# [leva I] no escritório: alto à direita (moldura de pixel); no PC: embaixo à direita
+	if not in_pc and ux_hud != null:
+		ux_hud.toast(text, c)
+		return
 	var p: PanelContainer = PanelContainer.new()
 	var s: StyleBoxFlat = UI._flat(Color(0.05, 0.06, 0.09, 0.94), 14)
 	s.border_color = c
@@ -921,10 +905,10 @@ func _toast(text: String, c: Color) -> void:
 	var l: Label = UI.wrap_label(text, 16, Color.WHITE)
 	l.custom_minimum_size.x = 340
 	p.add_child(l)
-	toast_box.add_child(p)
-	while toast_box.get_child_count() > 2:
-		var old: Node = toast_box.get_child(0)
-		toast_box.remove_child(old)
+	pc_toasts.add_child(p)
+	while pc_toasts.get_child_count() > 2:
+		var old: Node = pc_toasts.get_child(0)
+		pc_toasts.remove_child(old)
 		old.queue_free()
 	UI.pop(p)
 	var tw: Tween = p.create_tween()
@@ -939,6 +923,7 @@ func end_day() -> void:
 	if over:
 		return
 	over = true
+	DaySave.clear()  # [leva I] o dia fechou: não tem mais o que continuar
 	Sfx.ambience(false)
 	if talking or chatting:
 		dialog.visible = false

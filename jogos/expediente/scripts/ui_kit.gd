@@ -11,6 +11,9 @@ const GREEN: Color = Color("22c55e")
 const RED: Color = Color("ef4444")
 const AMBER: Color = Color("f59e0b")
 const BLUE: Color = Color("3b82f6")
+const MUTED_HC: Color = Color("cfd7e6")  # [leva I] cinza claro do alto contraste
+const INK: Color = Color("0b0f17")  # contorno do pixel
+const GOLD: Color = Color("fde047")
 
 static var theme: Theme
 
@@ -20,7 +23,7 @@ static func make_theme() -> Theme:
 		return theme
 	theme = Theme.new()
 	theme.default_font = G.font_ui
-	theme.default_font_size = 18
+	theme.default_font_size = fs(18)
 	theme.set_color("font_color", "Label", TEXT)
 	theme.set_color("default_color", "RichTextLabel", TEXT)
 	theme.set_font("bold_font", "RichTextLabel", G.font_bold)
@@ -45,7 +48,7 @@ static func make_theme() -> Theme:
 	theme.set_color("font_hover_color", "Button", Color.WHITE)
 	theme.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.3))
 	theme.set_font("font", "Button", G.font_bold)
-	theme.set_font_size("font_size", "Button", 17)
+	theme.set_font_size("font_size", "Button", fs(17))
 	# campos
 	var le: StyleBoxFlat = _flat(Color(0, 0, 0, 0.35), 10)
 	le.border_color = Color(1, 1, 1, 0.12)
@@ -119,10 +122,12 @@ static func _pad(s: StyleBox, h: float, v: float) -> void:
 
 
 static func panel_style(c: Color = BG, r: int = 18, border: bool = true, shadow: bool = true) -> StyleBoxFlat:
+	if contrast() and c.a > 0.3:
+		c = Color(c.darkened(0.3), 1.0)
 	var s: StyleBoxFlat = _flat(c, r)
 	if border:
-		s.border_color = Color(1, 1, 1, 0.09)
-		s.set_border_width_all(1)
+		s.border_color = Color(1, 1, 1, 0.45 if contrast() else 0.09)
+		s.set_border_width_all(2 if contrast() else 1)
 	if shadow:
 		s.shadow_color = Color(0, 0, 0, 0.45)
 		s.shadow_size = 18
@@ -172,7 +177,7 @@ static func action(text: String, c: Color, cb: Callable = Callable(), dark_text:
 	b.add_theme_color_override("font_hover_color", fc)
 	b.add_theme_color_override("font_pressed_color", fc)
 	b.add_theme_color_override("font_disabled_color", Color(fc, 0.5))
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_size_override("font_size", fs(size))
 	if cb.is_valid():
 		b.pressed.connect(func() -> void:
 			Sfx.play("click")
@@ -185,7 +190,7 @@ static func ghost(text: String, cb: Callable = Callable(), size: int = 16) -> Bu
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_size_override("font_size", fs(size))
 	if cb.is_valid():
 		b.pressed.connect(func() -> void:
 			Sfx.play("click")
@@ -196,7 +201,9 @@ static func ghost(text: String, cb: Callable = Callable(), size: int = 16) -> Bu
 static func label(text: String, size: int = 18, c: Color = TEXT, font: Font = null) -> Label:
 	var l: Label = Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", fs(size))
+	if contrast() and c == MUTED:
+		c = MUTED_HC
 	l.add_theme_color_override("font_color", c)
 	if font:
 		l.add_theme_font_override("font", font)
@@ -309,3 +316,198 @@ static func shake(c: Control) -> void:
 static func hhmm(m: float) -> String:
 	var mi: int = int(m)
 	return "%02d:%02d" % [mi / 60, mi % 60]
+
+
+# ---------------------------------------------------------------- [leva I] acessibilidade e peças em pixel
+
+## Tamanho do texto escolhido nos Ajustes (0.9, 1.0, 1.15, 1.3).
+static func text_scale() -> float:
+	if G.save.is_empty():
+		return 1.0
+	return clampf(float(G.save.get("settings", {}).get("text_scale", 1.0)), 0.8, 1.5)
+
+
+static func fs(size: int) -> int:
+	var k: float = text_scale()
+	if is_equal_approx(k, 1.0):
+		return size
+	return int(round(size * k))
+
+
+static func contrast() -> bool:
+	if G.save.is_empty():
+		return false
+	return bool(G.save.get("settings", {}).get("contrast", false))
+
+
+static var _frames: Dictionary = {}
+
+
+## Moldura de pixel (9 fatias): contorno escuro com canto cortado, luz em cima/esquerda, sombra embaixo/direita.
+## `p` = tamanho do "pixel" na tela. `pad` = espaço interno além da moldura.
+static func px_frame(fill: Color, p: int = 3, pad: Vector2 = Vector2(10, 6), edge: Color = INK) -> StyleBoxTexture:
+	if contrast() and fill.a < 1.0:
+		fill = Color(fill.darkened(0.2), 1.0)
+	var key: String = "%s_%d_%s_%d_%d" % [fill.to_html(), p, edge.to_html(), int(pad.x), int(pad.y)]
+	if _frames.has(key):
+		return _frames[key]
+	var n: int = 8
+	var img: Image = Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var hi: Color = Color(fill.lightened(0.2), max(fill.a, 0.95))
+	var lo: Color = Color(fill.darkened(0.3), max(fill.a, 0.95))
+	if contrast():
+		hi = Color(1, 1, 1, 0.9)
+	for y in n:
+		for x in n:
+			var ex: bool = x == 0 or x == n - 1
+			var ey: bool = y == 0 or y == n - 1
+			if ex and ey:
+				continue
+			if ex or ey:
+				img.set_pixel(x, y, edge)
+				continue
+			var c: Color = fill
+			if y == 1 or x == 1:
+				c = hi
+			if y == n - 2 or x == n - 2:
+				c = lo
+			img.set_pixel(x, y, c)
+	img.resize(n * p, n * p, Image.INTERPOLATE_NEAREST)
+	var st: StyleBoxTexture = StyleBoxTexture.new()
+	st.texture = ImageTexture.create_from_image(img)
+	st.texture_margin_left = 3 * p
+	st.texture_margin_right = 3 * p
+	st.texture_margin_top = 3 * p
+	st.texture_margin_bottom = 3 * p
+	st.content_margin_left = 2 * p + pad.x
+	st.content_margin_right = 2 * p + pad.x
+	st.content_margin_top = 2 * p + pad.y
+	st.content_margin_bottom = 2 * p + pad.y
+	_frames[key] = st
+	return st
+
+
+static func px_panel(fill: Color = Color(0.07, 0.09, 0.13, 0.94), pad: Vector2 = Vector2(12, 8)) -> PanelContainer:
+	var p: PanelContainer = PanelContainer.new()
+	p.add_theme_stylebox_override("panel", px_frame(fill, 3, pad))
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return p
+
+
+## Rótulo do HUD: texto forte com sombra dura de 2 px (o Pixelify confunde C/O e 5/S em tamanho pequeno).
+static func px_label(text: String, size: int = 20, c: Color = TEXT, shadow: bool = true, font: Font = null) -> Label:
+	var l: Label = Label.new()
+	l.text = text
+	l.add_theme_font_override("font", font if font != null else G.font_bold)
+	l.add_theme_font_size_override("font_size", fs(size))
+	if contrast() and c == MUTED:
+		c = MUTED_HC
+	l.add_theme_color_override("font_color", c)
+	if shadow:
+		l.add_theme_color_override("font_shadow_color", Color(INK, 0.9))
+		l.add_theme_constant_override("shadow_offset_x", 2)
+		l.add_theme_constant_override("shadow_offset_y", 2)
+	return l
+
+
+## Números e relógio na fonte de pixel (Silkscreen, nítida em múltiplos de 8).
+static func px_num(text: String, size: int = 24, c: Color = TEXT) -> Label:
+	var l: Label = px_label(text, size, c, true, Px.bold())
+	return l
+
+
+## Rótulo pequeno em caixa alta (Silkscreen) para títulos de seção do HUD.
+static func px_caps(text: String, size: int = 16, c: Color = MUTED) -> Label:
+	var l: Label = Label.new()
+	l.text = text.to_upper()
+	l.add_theme_font_override("font", Px.font())
+	l.add_theme_font_size_override("font_size", fs(size))
+	if contrast() and c == MUTED:
+		c = MUTED_HC
+	l.add_theme_color_override("font_color", c)
+	l.add_theme_color_override("font_shadow_color", Color(INK, 0.9))
+	l.add_theme_constant_override("shadow_offset_x", 2)
+	l.add_theme_constant_override("shadow_offset_y", 2)
+	return l
+
+
+## Botão em pixel: moldura com relevo, sobe no hover, afunda no clique. `key` aparece numa tecla desenhada.
+static func px_button(text: String, c: Color, cb: Callable = Callable(), size: int = 20, key: String = "", dark_text: bool = false) -> Button:
+	var b: Button = Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	b.text = text + (("   " + key) if key != "" else "")
+	b.add_theme_stylebox_override("normal", px_frame(c, 3, Vector2(12, 5)))
+	b.add_theme_stylebox_override("hover", px_frame(c.lightened(0.14), 3, Vector2(12, 5)))
+	var pr: StyleBoxTexture = px_frame(c.darkened(0.12), 3, Vector2(12, 5)).duplicate()
+	pr.content_margin_top += 2
+	pr.content_margin_bottom -= 2
+	b.add_theme_stylebox_override("pressed", pr)
+	b.add_theme_stylebox_override("disabled", px_frame(Color(c.darkened(0.45), 0.9), 3, Vector2(12, 5)))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_font_override("font", G.font_bold)
+	b.add_theme_font_size_override("font_size", fs(size))
+	var fc: Color = Color("1a1405") if dark_text else Color.WHITE
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(k, fc)
+	b.add_theme_color_override("font_disabled_color", Color(fc, 0.45))
+	if not dark_text:
+		b.add_theme_color_override("font_shadow_color", Color(INK, 0.8))
+		b.add_theme_constant_override("shadow_offset_x", 2)
+		b.add_theme_constant_override("shadow_offset_y", 2)
+	if cb.is_valid():
+		b.pressed.connect(func() -> void:
+			Sfx.play("click")
+			cb.call())
+	return b
+
+
+## Tecla desenhada (para mostrar atalhos sem texto de desenvolvedor).
+static func keycap(k: String, size: int = 14) -> PanelContainer:
+	var p: PanelContainer = PanelContainer.new()
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	p.add_theme_stylebox_override("panel", px_frame(Color("e5e7eb"), 2, Vector2(4, 0)))
+	var l: Label = Label.new()
+	l.text = k
+	l.add_theme_font_override("font", Px.bold())
+	l.add_theme_font_size_override("font_size", fs(size))
+	l.add_theme_color_override("font_color", Color("111827"))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	return p
+
+
+## Barra em pixel (moldura escura + preenchimento em degraus).
+static func px_bar(value: float, c: Color, w: int = 140, h: int = 12) -> ProgressBar:
+	var pb: ProgressBar = ProgressBar.new()
+	pb.show_percentage = false
+	pb.min_value = 0
+	pb.max_value = 1
+	pb.step = 0.0
+	pb.value = value
+	pb.custom_minimum_size = Vector2(w, h)
+	var bg: StyleBoxFlat = StyleBoxFlat.new()
+	bg.bg_color = Color("1e2533")
+	bg.border_color = INK
+	bg.set_border_width_all(2)
+	bg.anti_aliasing = false
+	var fl: StyleBoxFlat = StyleBoxFlat.new()
+	fl.bg_color = c
+	fl.border_color = INK
+	fl.set_border_width_all(2)
+	fl.border_width_right = 0
+	fl.anti_aliasing = false
+	pb.add_theme_stylebox_override("background", bg)
+	pb.add_theme_stylebox_override("fill", fl)
+	return pb
+
+
+## Um balão curto de "primeira vez" (aparece uma vez só por id; guarda em G.save.seen_tips).
+static func tip_once(id: String) -> bool:
+	var seen: Dictionary = G.ensure("seen_tips", {})
+	if seen.has(id):
+		return false
+	seen[id] = true
+	return true

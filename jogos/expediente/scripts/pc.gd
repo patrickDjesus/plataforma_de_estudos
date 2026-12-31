@@ -102,6 +102,9 @@ func _top_bar() -> Control:
 	h.add_child(UI.label(G.comp()["name"], 17, UI.TEXT, G.font_bold))
 	h.add_child(UI.label("· " + G.cargo_name(G.company) + " de dados", 16, UI.MUTED))
 	h.add_child(UI.spacer())
+	if day.has_method("objective_widget"):  # [leva I] faixa "o que fazer agora" também no PC
+		h.add_child(day.call("objective_widget"))
+		h.add_child(UI.spacer())
 	clock_l = UI.label("09:00", 22, Color.WHITE, G.font_mono_bold)
 	h.add_child(clock_l)
 	h.add_child(UI.spacer())
