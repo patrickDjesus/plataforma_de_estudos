@@ -20,3 +20,14 @@ func run(main: Node, _arg: String) -> void:
 	st.player.position.x = 500.0
 	await main._wait(40)
 	await main._shot("r3_rua_chuva")
+	st.queue_free()
+	for hk in ["quitinete", "cobertura"]:
+		Life.data()["home"] = hk
+		Life.data()["pets"] = [{"kind": "gato", "name": "Bit"}]
+		Life.data()["streak"]["n"] = 4
+		var h: Home = Home.new()
+		main.add_child(h)
+		h.setup_scene(1200.0, 60.0)
+		await main._wait(50)
+		await main._shot("c_" + hk)
+		h.queue_free()
