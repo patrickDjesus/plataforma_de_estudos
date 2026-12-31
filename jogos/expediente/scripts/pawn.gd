@@ -150,6 +150,24 @@ func stand_up() -> void:
 	play("idle")
 
 
+# ---- ações e expressões (esboços; a leva D preenche)
+var expr: String = ""  # "", feliz, bravo, triste, surpreso, cansado
+
+
+## Emote em balão por cima da cabeça.
+func emote(kind: String, secs: float = 2.0) -> void:
+	say({"!": "!", "?": "?", "coracao": "<3", "raiva": "#@!", "suor": "...", "ideia": "!!", "zzz": "zzz", "nota": "~", "cafe": "café"}.get(kind, kind), secs)
+
+
+## Ação animada curta (cafe, telefone, celular, espreguicar, cochilo, raiva, comemorar, apontar, caixa, sofa).
+func act(_name: String, _secs: float = 3.0) -> void:
+	pass
+
+
+func set_face(kind: String) -> void:
+	expr = kind
+
+
 func say(text: String, secs: float = 2.5) -> void:
 	bubble = text
 	_bubble_t = secs

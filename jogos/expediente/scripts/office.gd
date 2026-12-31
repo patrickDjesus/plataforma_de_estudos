@@ -71,6 +71,38 @@ func pawn_of(pid: String) -> Pawn:
 	return people.get(pid, null)
 
 
+# ---- interface visual para os sistemas (esboços; leva K/D preenchem o desenho)
+var weather: String = "sol"  # sol, nublado, chuva, tempestade
+var power: bool = true
+var decor: String = ""  # natal, junina, aniversario, blackfriday, reveillon...
+
+
+func set_weather(kind: String) -> void:
+	weather = kind
+
+
+func set_power(on: bool) -> void:
+	power = on
+
+
+func set_decor(kind: String) -> void:
+	decor = kind
+
+
+## Balão de fala sobre uma pessoa.
+func say(pid: String, text: String, secs: float = 2.5) -> void:
+	var p: Pawn = pawn_of(pid)
+	if p:
+		p.say(text, secs)
+
+
+## Emote em balão (!, ?, coracao, raiva, suor, ideia, zzz, nota, cafe).
+func emote(pid: String, kind: String) -> void:
+	var p: Pawn = pawn_of(pid)
+	if p:
+		p.emote(kind)
+
+
 func _ready() -> void:
 	screen_ui = Control.new()
 	screen_ui.visible = false

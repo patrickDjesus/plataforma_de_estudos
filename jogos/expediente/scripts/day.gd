@@ -1009,6 +1009,7 @@ func end_day() -> void:
 	promoted = G.cargo_index(G.company) > cargo_before
 	G.save["money"] = float(G.save["money"]) + earned - spent
 	G.save["days"] = int(G.save["days"]) + 1
+	Life.next_workday()
 	G.save["minutes"] = int(G.save["minutes"]) + mins
 	var payload: Dictionary = {
 		"v": 1, "id": "%d%03d" % [int(Time.get_unix_time_from_system()), randi() % 1000],
