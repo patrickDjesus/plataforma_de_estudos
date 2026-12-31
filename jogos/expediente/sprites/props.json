@@ -1,0 +1,18 @@
+{
+ "arcade": 4,
+ "atm": 2,
+ "bathtub": 4,
+ "cat": 4,
+ "coffee": 4,
+ "cooler": 4,
+ "grill": 4,
+ "kitchenette": 2,
+ "oven": 4,
+ "plant_big": 4,
+ "plant_mid": 4,
+ "printer": 6,
+ "server": 4,
+ "stove": 4,
+ "treadmill": 4,
+ "vending": 2
+}
