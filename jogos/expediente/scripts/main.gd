@@ -57,7 +57,7 @@ func show_title() -> void:
 	Bus.screen_changed.emit("title")
 	if office:
 		office.set_cam_mode("menu")
-	_show(Screens.title(show_pick, func() -> void: get_tree().quit(), _apply_quality))
+	_show(Screens.title(show_pick, func() -> void: get_tree().quit(), _apply_quality, continue_day, show_briefing))  # [leva I] Continuar
 
 
 func _apply_quality() -> void:
@@ -74,7 +74,28 @@ func show_briefing(c: String) -> void:
 	G.company = c
 	_set_office(c)
 	office.set_cam_mode("menu")
-	_show(Screens.briefing(c, start_day, show_pick))
+	_show(Screens.briefing(c, begin_day, show_pick))  # [leva I] tela de carregamento antes do dia
+
+
+## [leva I] Mostra a tela de carregamento (dica de SQL) e só então monta o escritório (que trava alguns quadros).
+func begin_day() -> void:
+	_show(Screens.loading(G.company))
+	screen.modulate.a = 1.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	start_day()
+
+
+## [leva I] "Continuar o dia" do título: carrega a foto salva no meio do expediente.
+func continue_day() -> void:
+	var d: Dictionary = DaySave.read()
+	if d.is_empty():
+		show_pick()
+		return
+	G.company = str(d["company"])
+	DaySave.pending = d
+	begin_day()
 
 
 func start_day() -> void:
