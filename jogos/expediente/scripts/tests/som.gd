@@ -138,7 +138,6 @@ func _screens(main: Node) -> void:
 		day.pc.deliver()
 		await main._wait(12)
 		await main._shot("h05_de_primeira")
-		print("combo=", (day.get_node_or_null("JuiceDay") as Object) != null)
 	await main._wait(40)
 	# tensão do prazo: pedido aberto quase vencendo
 	day.pc.editor.text = t["sol"]
