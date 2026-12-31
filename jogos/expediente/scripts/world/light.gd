@@ -16,7 +16,7 @@ const OUT_DAY: Array = [
 	[1000.0, Color("ffd9b0")], [1045.0, Color("d7a59a")], [1080.0, Color("8d88b8")], [1110.0, Color("5f6396")],
 	[1180.0, Color("454a7c")], [1260.0, Color("373c68")],
 ]
-const NIGHT_ON: Color = Color(0.74, 0.72, 0.80)  # andar com as luzes acesas, de noite
+const NIGHT_ON: Color = Color(0.60, 0.60, 0.75)  # andar com as luzes acesas, de noite
 const NIGHT_OFF: Color = Color(0.25, 0.26, 0.42)  # andar apagado, de noite
 const DARK_DAY: Color = Color(0.70, 0.70, 0.78)  # apagão de dia (só a luz da janela)
 const LAMP: Color = Color("fff1c4")
@@ -128,7 +128,7 @@ static func draw_glow(ci: CanvasItem, o: Office) -> void:
 				if lit < 0.99:
 					# apagando: pisca antes de apagar
 					flick = lit * (0.6 + 0.4 * float(int(t * 23.0 + lx) % 2))
-				var a: float = (0.035 + 0.11 * (1.0 - dk)) * flick
+				var a: float = (0.035 + 0.13 * (1.0 - dk)) * flick
 				_cone(ci, lx, ceil_y + 8.0, y - 4.0, c, a, q)
 				if nt > 0.3:
 					ci.draw_rect(Rect2(lx - 9, ceil_y + 7, 18, 1), Color(c, 0.5 * nt * flick))
