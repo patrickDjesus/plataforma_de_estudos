@@ -322,15 +322,40 @@ const OS_DARK: Color = Color("0f1220")  # relevo escuro
 const OS_TEXT: Color = Color("e6ebf5")
 const OS_MUTED: Color = Color("8e99b3")
 static var _pxcache: Dictionary = {}
-static var _pixelify: FontFile
+static var _pixelify: FontVariation
+static var _pixelify_b: FontVariation
 static var _os_theme: Theme
 
 
-## Pixelify Sans (texto do PC). Negrito = G.font_title.
-static func pixelify() -> FontFile:
+## Pixelify Sans (texto do PC), sem a ligadura "fi" (que vira um borrão em pixel).
+static func pixelify() -> Font:
 	if _pixelify == null:
-		_pixelify = load("res://fonts/PixelifySans.ttf")
+		_pixelify = _pix_var(400)
 	return _pixelify
+
+
+static func pixelify_bold() -> Font:
+	if _pixelify_b == null:
+		_pixelify_b = _pix_var(700)
+	return _pixelify_b
+
+
+static func _pix_var(w: int) -> FontVariation:
+	var fv: FontVariation = FontVariation.new()
+	fv.base_font = load("res://fonts/PixelifySans.ttf")
+	var ts: TextServer = TextServerManager.get_primary_interface()
+	fv.variation_opentype = {ts.name_to_tag("wght"): w}
+	fv.opentype_features = {ts.name_to_tag("liga"): 0, ts.name_to_tag("calt"): 0}
+	return fv
+
+
+## Tamanhos do Pixelify que ficam legíveis (abaixo de 18 o C vira O).
+static func px_size(s: int) -> int:
+	if s <= 16:
+		return 18
+	if s <= 20:
+		return 20
+	return s
 
 
 ## Caixa de pixel: contorno de 1 px lógico, relevo (claro em cima/esquerda, escuro embaixo/direita),
@@ -404,14 +429,14 @@ static func px_style_button(b: Button, c: Color, size: int = 16) -> void:
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, fc)
 	b.add_theme_color_override("font_disabled_color", Color(fc, 0.45))
-	b.add_theme_font_override("font", G.font_title)
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_override("font", pixelify_bold())
+	b.add_theme_font_size_override("font_size", px_size(size))
 
 
 ## Rótulo em fonte de pixel. `silk` = Silkscreen (maiúsculas de sistema, tamanhos 8/16/24).
 static func px_label(text: String, size: int = 18, c: Color = OS_TEXT, bold: bool = false, silk: bool = false) -> Label:
-	var f: Font = (Px.bold() if bold else Px.font()) if silk else (G.font_title if bold else pixelify())
-	var l: Label = label(text, size, c, f)
+	var f: Font = (Px.bold() if bold else Px.font()) if silk else (pixelify_bold() if bold else pixelify())
+	var l: Label = label(text, size if silk else px_size(size), c, f)
 	return l
 
 
@@ -522,17 +547,17 @@ static func os_theme() -> Theme:
 		return _os_theme
 	var t: Theme = make_theme().duplicate()
 	t.default_font = pixelify()
-	t.default_font_size = 18
+	t.default_font_size = 20
 	t.set_color("font_color", "Label", OS_TEXT)
-	t.set_font("bold_font", "RichTextLabel", G.font_title)
+	t.set_font("bold_font", "RichTextLabel", pixelify_bold())
 	t.set_font("normal_font", "RichTextLabel", pixelify())
 	var btn: Color = Color("33405e")
 	t.set_stylebox("normal", "Button", px_box(btn, btn.lightened(0.28), btn.darkened(0.38), OS_LINE, 2, 12))
 	t.set_stylebox("hover", "Button", px_box(btn.lightened(0.1), btn.lightened(0.4), btn.darkened(0.3), OS_LINE, 2, 12))
 	t.set_stylebox("pressed", "Button", px_box(btn.darkened(0.1), btn.lightened(0.28), btn.darkened(0.38), OS_LINE, 2, 12, true))
 	t.set_stylebox("disabled", "Button", px_box(OS_BG, OS_LIGHT, OS_DARK, Color(OS_LINE, 0.7), 2, 12))
-	t.set_font("font", "Button", G.font_title)
-	t.set_font_size("font_size", "Button", 16)
+	t.set_font("font", "Button", pixelify_bold())
+	t.set_font_size("font_size", "Button", 18)
 	var field: StyleBoxTexture = px_box(OS_BG2, OS_LIGHT, OS_DARK, OS_LINE, 2, 8, true)
 	for cls in ["LineEdit", "TextEdit"]:
 		t.set_stylebox("normal", cls, field)
@@ -569,8 +594,8 @@ static func os_theme() -> Theme:
 	t.set_stylebox("tab_hovered", "TabContainer", tun)
 	t.set_stylebox("panel", "TabContainer", px_box(OS_BG, OS_BG, OS_BG, OS_LINE, 2, 6))
 	t.set_stylebox("tabbar_background", "TabContainer", StyleBoxEmpty.new())
-	t.set_font("font", "TabContainer", G.font_title)
-	t.set_font_size("font_size", "TabContainer", 16)
+	t.set_font("font", "TabContainer", pixelify_bold())
+	t.set_font_size("font_size", "TabContainer", 18)
 	t.set_color("font_selected_color", "TabContainer", Color.WHITE)
 	t.set_color("font_unselected_color", "TabContainer", OS_MUTED)
 	t.set_color("font_hovered_color", "TabContainer", OS_TEXT)
@@ -579,7 +604,7 @@ static func os_theme() -> Theme:
 	t.set_stylebox("panel", "PopupMenu", pm)
 	t.set_stylebox("hover", "PopupMenu", px_flat(Color("33405e"), Color("33405e"), 2, 4))
 	t.set_font("font", "PopupMenu", pixelify())
-	t.set_font_size("font_size", "PopupMenu", 18)
+	t.set_font_size("font_size", "PopupMenu", 20)
 	t.set_color("font_color", "PopupMenu", OS_TEXT)
 	t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
 	t.set_color("font_disabled_color", "PopupMenu", Color(OS_MUTED, 0.6))
@@ -597,8 +622,8 @@ static func os_theme() -> Theme:
 	t.set_stylebox("title_button_normal", "Tree", th)
 	t.set_stylebox("title_button_hover", "Tree", th)
 	t.set_stylebox("title_button_pressed", "Tree", th)
-	t.set_font("title_button_font", "Tree", G.font_title)
-	t.set_font_size("title_button_font_size", "Tree", 15)
+	t.set_font("title_button_font", "Tree", pixelify_bold())
+	t.set_font_size("title_button_font_size", "Tree", 18)
 	t.set_color("title_button_color", "Tree", Color("aab6d3"))
 	_os_theme = t
 	return t

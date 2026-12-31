@@ -127,7 +127,7 @@ func _axis(r: Rect2, rg: Vector2) -> void:
 		var y: float = floor(r.position.y + r.size.y * (1.0 - i / 4.0))
 		draw_rect(Rect2(r.position.x, y, r.size.x, 2), Color(1, 1, 1, 0.06))
 		var v: float = lerp(rg.x, rg.y, i / 4.0)
-		draw_string(f, Vector2(4, y + 5), _short(v), HORIZONTAL_ALIGNMENT_LEFT, 50, 14, UI.OS_MUTED)
+		draw_string(f, Vector2(4, y + 5), _short(v), HORIZONTAL_ALIGNMENT_LEFT, 50, 16, UI.OS_MUTED)
 	draw_rect(Rect2(r.position.x, r.position.y, 2, r.size.y), Color(1, 1, 1, 0.25))
 	draw_rect(Rect2(r.position.x, r.position.y + r.size.y, r.size.x, 2), Color(1, 1, 1, 0.25))
 
@@ -161,10 +161,10 @@ func _draw_bars(r: Rect2) -> void:
 		draw_rect(Rect2(x, top, bw, 2), c.lightened(0.35))
 		draw_rect(Rect2(x + bw - 2, top, 2, hh), c.darkened(0.3))
 		if slot > 34:
-			draw_string(f, Vector2(x - 6, top - 4), _short(float(values[i])), HORIZONTAL_ALIGNMENT_CENTER, bw + 12, 14, Color.WHITE)
+			draw_string(f, Vector2(x - 6, top - 4), _short(float(values[i])), HORIZONTAL_ALIGNMENT_CENTER, bw + 12, 16, Color.WHITE)
 		var lb: String = str(labels[i])
 		if slot > 26:
-			draw_string(f, Vector2(x - (slot - bw) / 2.0, r.position.y + r.size.y + 18), lb, HORIZONTAL_ALIGNMENT_CENTER, slot, 14, UI.OS_MUTED)
+			draw_string(f, Vector2(x - (slot - bw) / 2.0, r.position.y + r.size.y + 18), lb, HORIZONTAL_ALIGNMENT_CENTER, slot, 16, UI.OS_MUTED)
 
 
 func _draw_line(r: Rect2) -> void:
@@ -185,7 +185,7 @@ func _draw_line(r: Rect2) -> void:
 		draw_rect(Rect2(pts[i] - Vector2(4, 4), Vector2(8, 8)), UI.OS_LINE)
 		draw_rect(Rect2(pts[i] - Vector2(2, 2), Vector2(4, 4)), COLORS[1])
 		if i % step == 0:
-			draw_string(f, Vector2(pts[i].x - 40, r.position.y + r.size.y + 18), str(labels[i]), HORIZONTAL_ALIGNMENT_CENTER, 80, 14, UI.OS_MUTED)
+			draw_string(f, Vector2(pts[i].x - 40, r.position.y + r.size.y + 18), str(labels[i]), HORIZONTAL_ALIGNMENT_CENTER, 80, 16, UI.OS_MUTED)
 
 
 func _draw_pie(r: Rect2) -> void:

@@ -25,6 +25,7 @@ const TABLE: Dictionary = {
 	"aprendiz": [0, 2, "Um estagiário vai sentar do seu lado."],
 	"plantao": [0, 2, "Novo modo: Plantão noturno."],
 	"prova": [0, 1, "Para subir de cargo agora tem prova."],
+	"overflow": [1, 0, "Novo no seu PC: DadoOverflow, o fórum de SQL."],  # [leva B]
 }
 
 

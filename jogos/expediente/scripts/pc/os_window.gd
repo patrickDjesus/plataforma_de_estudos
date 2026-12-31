@@ -71,6 +71,7 @@ func setup(id: String, ttl: String, content: Control, col: Color, ic: Texture2D 
 	body.offset_bottom = -P * 3
 	for side in ["left", "right", "top", "bottom"]:
 		body.add_theme_constant_override("margin_" + side, 8)
+	body.clip_contents = true
 	add_child(body)
 	body.add_child(content)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL

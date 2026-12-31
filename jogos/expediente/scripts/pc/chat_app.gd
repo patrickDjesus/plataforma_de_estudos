@@ -21,7 +21,7 @@ func setup(p: PCScreen) -> void:
 	add_theme_constant_override("separation", 8)
 	var left: PanelContainer = PanelContainer.new()
 	left.add_theme_stylebox_override("panel", UI.px_box(UI.OS_BG2, UI.OS_DARK, UI.OS_LIGHT, UI.OS_LINE, 2, 4))
-	left.custom_minimum_size.x = 92
+	left.custom_minimum_size.x = 58
 	var ls: ScrollContainer = ScrollContainer.new()
 	ls.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	list_box = UI.vbox(4)
@@ -58,7 +58,7 @@ func _chan(id: String) -> Dictionary:
 	var b: Button = Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.toggle_mode = true
-	b.custom_minimum_size = Vector2(80, 44)
+	b.custom_minimum_size = Vector2(46, 44)
 	b.tooltip_text = nm
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	UI.px_style_button(b, Color("232a40"), 13)
@@ -68,8 +68,8 @@ func _chan(id: String) -> Dictionary:
 	var h: HBoxContainer = UI.hbox(4)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	h.offset_left = 6
-	h.offset_right = -4
+	h.offset_left = 4
+	h.offset_right = -2
 	if id == "geral":
 		var g: Label = UI.label("#", 22, Color("aab6d3"), Px.bold())
 		g.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -83,19 +83,14 @@ func _chan(id: String) -> Dictionary:
 		cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cc.add_child(av)
 		h.add_child(cc)
-	var nl: Label = UI.label(nm.replace("Dona ", "").replace("Seu ", "").replace("Sr. ", "").substr(0, 6), 13, UI.OS_TEXT, UI.pixelify())
-	nl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	nl.clip_text = true
-	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	h.add_child(nl)
 	var badge: Label = UI.label("", 13, Color.WHITE, Px.bold())
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_theme_stylebox_override("normal", UI.px_flat(Color("dc2626"), UI.OS_LINE, 2, 3))
 	badge.visible = false
-	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(badge)
+	badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	badge.offset_left = -14
+	badge.offset_top = -4
+	b.add_child(badge)
 	b.add_child(h)
 	list_box.add_child(b)
 	var ch: Dictionary = {"box": box, "unread": 0, "btn": b, "badge": badge, "name": nm}
@@ -172,7 +167,10 @@ func add(from_key: String, text: String, is_me: bool, minute: float, task: Dicti
 	if not is_me:
 		v.add_child(UI.px_label("%s  %s" % [G.person(from_key).get("name", "?"), UI.hhmm(minute)], 15, UI.OS_MUTED, true))
 	if not task.is_empty():
-		v.add_child(UI.px_label("PEDIDO: " + str(task.get("title", "")).to_upper(), 16, Color("fcd34d"), true, true))
+		var pl: Label = UI.px_label("Pedido: " + str(task.get("title", "")), 18, Color("fcd34d"), true)
+		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		pl.custom_minimum_size.x = 40
+		v.add_child(pl)
 	v.add_child(UI.px_wrap(text, 17))
 	if not task.is_empty():
 		var ob: Button = UI.px_button("Abrir pedido", Color("b45309"), func() -> void: open_task.emit(task), 15)
