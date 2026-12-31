@@ -1896,7 +1896,7 @@ class BuildingDraw:
 				"clock":
 					_clock(float(it["x"]), y)
 				"logo":
-					_logo(float(it["x"]), y)
+					pass  # desenhado por último, por cima de janela e quadro
 				"lamp":
 					var lc: Color = it.get("c", Color("fff7d6"))
 					var on: bool = o.power and float(o.lights[i]) > 0.5
@@ -1905,6 +1905,9 @@ class BuildingDraw:
 					draw_rect(Rect2(float(it["x"]) - 9, ceil_y + 7, 18, 1), lc if on else Color("9aa0a8"))
 				_:
 					Scenery.wall_item(self, o, it, y)
+		for it in fl["items"]:
+			if str(it["t"]) == "logo":
+				_logo(float(it["x"]), y)
 		if i == o.player_floor and stickies > 0:
 			var dx: float = float(o.player_desk["x"]) + 2.0
 			for k in min(stickies, 6):
@@ -2054,6 +2057,7 @@ class BuildingDraw:
 		var col: Color = G.COMPANIES[office.company]["color"]
 		var txt: String = str(G.COMPANIES[office.company]["name"]).to_upper()
 		var w: float = Px.text_w(txt, Px.FS, true) + 10
+		x = clamp(x, w / 2.0 + 4.0, max(w / 2.0 + 4.0, office.W - office.LIFT_W - 70.0 - w / 2.0))
 		var r: Rect2 = Rect2(round(x - w / 2), y - 76, w, 13)
 		draw_rect(r.grow(1), col.darkened(0.5))
 		draw_rect(r, col.darkened(0.2))
