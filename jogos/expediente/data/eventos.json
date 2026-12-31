@@ -1,0 +1,618 @@
+[
+ {
+  "id": "chuva",
+  "fam": "leve",
+  "name": "Chuva forte",
+  "w": 9,
+  "cd": 3,
+  "at": [
+   540,
+   541
+  ],
+  "toast": "Chuva forte lá fora: metade dos clientes ficou em casa e tem gente chegando molhada.",
+  "fx": {
+   "weather": "chuva",
+   "crowd": 0.45,
+   "late": [
+    0.5,
+    10,
+    28
+   ],
+   "mood": -2
+  },
+  "intro": {
+   "who": "$any",
+   "say": "Que aguaceiro! Cheguei encharcado."
+  },
+  "task": {
+   "delay": 0,
+   "at_min": 620,
+   "lvl": 1,
+   "concept": "WHERE",
+   "title": "Quem a chuva atrasou",
+   "msg": "Quem chegou depois das 09:10 hoje por causa da chuva? pessoa_id e entrada.",
+   "sol": "SELECT pessoa_id, entrada FROM mundo.ponto WHERE dia = '{hoje}' AND entrada > '09:10'",
+   "hint": "mundo.ponto com dia = '{hoje}' e entrada > '09:10'.",
+   "who": "$rh"
+  }
+ },
+ {
+  "id": "tempestade",
+  "fam": "leve",
+  "name": "Tempestade",
+  "w": 3,
+  "cd": 8,
+  "at": [
+   540,
+   541
+  ],
+  "toast": "Tempestade com raio e trovão. Quase ninguém na rua.",
+  "fx": {
+   "weather": "tempestade",
+   "crowd": 0.2,
+   "late": [
+    0.7,
+    15,
+    35
+   ],
+   "mood": -4
+  }
+ },
+ {
+  "id": "calorao",
+  "fam": "leve",
+  "name": "Calorão",
+  "w": 6,
+  "cd": 5,
+  "at": [
+   600,
+   660
+  ],
+  "toast": "O ar-condicionado pifou. Todo mundo correndo pra copa atrás de picolé.",
+  "fx": {
+   "mood_rate": 1.35,
+   "gather": {
+    "act": "picole",
+    "place": "copa",
+    "dur": 12,
+    "item": "picolé",
+    "who": "team",
+    "spread": true
+   }
+  },
+  "intro": {
+   "who": "$any",
+   "say": "Tá um forno aqui! Alguém viu o técnico?"
+  },
+  "task": {
+   "delay": 40,
+   "lvl": 1,
+   "concept": "COUNT",
+   "title": "Picolés",
+   "msg": "Quantos picolés saíram da copa hoje? Vou pedir reembolso.",
+   "sol": "SELECT COUNT(*) FROM mundo.copa WHERE item = 'picolé'",
+   "hint": "COUNT(*) em mundo.copa com item = 'picolé'.",
+   "who": "$boss"
+  }
+ },
+ {
+  "id": "pizza",
+  "fam": "leve",
+  "name": "Pizza grátis",
+  "w": 6,
+  "cd": 6,
+  "at": [
+   715,
+   735
+  ],
+  "toast": "Pizza grátis na copa! O prédio inteiro foi pra lá.",
+  "fx": {
+   "gather": {
+    "act": "pizza",
+    "place": "copa",
+    "dur": 22,
+    "item": "pizza",
+    "who": "team"
+   },
+   "mood": 5
+  },
+  "intro": {
+   "who": "$festeiro",
+   "say": "PIZZA NA COPA! Corre!"
+  },
+  "task": {
+   "delay": 30,
+   "lvl": 1,
+   "concept": "GROUP BY",
+   "title": "Fatias",
+   "msg": "Quantas fatias de pizza cada um pegou? pessoa_id e fatias. Tá em mundo.copa.",
+   "sol": "SELECT pessoa_id, COUNT(*) AS fatias FROM mundo.copa WHERE item = 'pizza' GROUP BY pessoa_id",
+   "hint": "WHERE item = 'pizza' e GROUP BY pessoa_id.",
+   "who": "$festeiro"
+  }
+ },
+ {
+  "id": "incendio",
+  "fam": "leve",
+  "name": "Simulado de incêndio",
+  "w": 4,
+  "cd": 10,
+  "at": [
+   630,
+   900
+  ],
+  "toast": "Simulado de incêndio! Todo mundo desce pra rua.",
+  "when": {
+   "size": [
+    "media",
+    "grande"
+   ]
+  },
+  "fx": {
+   "gather": {
+    "act": "evacuar",
+    "place": "rua",
+    "dur": 14,
+    "who": "team",
+    "stagger": true
+   },
+   "alarm": true,
+   "pc_off": 3
+  },
+  "intro": {
+   "who": "$boss",
+   "say": "Simulado! Larga tudo e desce pela escada."
+  },
+  "task": {
+   "delay": 25,
+   "lvl": 1,
+   "concept": "GROUP BY",
+   "title": "Relatório do simulado",
+   "msg": "Pro relatório do simulado: quantas pessoas desceram de cada andar? andar e quantidade (acao = 'evacuou' em mundo.eventos).",
+   "sol": "SELECT andar, COUNT(*) AS pessoas FROM mundo.eventos WHERE acao = 'evacuou' GROUP BY andar",
+   "hint": "WHERE acao = 'evacuou' e GROUP BY andar.",
+   "who": "$boss"
+  }
+ },
+ {
+  "id": "sujos",
+  "fam": "leve",
+  "name": "Importação bagunçada",
+  "w": 6,
+  "cd": 5,
+  "at": [
+   600,
+   840
+  ],
+  "toast": "Uma planilha nova entrou no banco com espaço sobrando nos textos.",
+  "intro": {
+   "who": "$any",
+   "say": "Importei uma planilha... acho que veio meio torta."
+  },
+  "task": {
+   "gen": "sujo",
+   "delay": 5,
+   "lvl": 1,
+   "pay": 1.25
+  }
+ },
+ {
+  "id": "futuro",
+  "fam": "leve",
+  "name": "Datas do futuro",
+  "w": 5,
+  "cd": 6,
+  "at": [
+   600,
+   900
+  ],
+  "toast": "O sistema gravou umas datas do futuro. O chefe quer saber quais.",
+  "task": {
+   "gen": "futuro",
+   "delay": 3,
+   "lvl": 2,
+   "pay": 1.25
+  }
+ },
+ {
+  "id": "ceo",
+  "fam": "leve",
+  "name": "Visita do CEO",
+  "w": 4,
+  "cd": 10,
+  "at": [
+   620,
+   840
+  ],
+  "toast": "O CEO do grupo está visitando os andares com o chefe. Fique no PC com cara de ocupado.",
+  "when": {
+   "size": [
+    "media",
+    "grande"
+   ]
+  },
+  "fx": {
+   "guest": {
+    "key": "ceo",
+    "name": "Dr. Augusto Prado",
+    "role": "CEO do grupo",
+    "dur": 40
+   },
+   "mods": {
+    "pay": 1.1
+   }
+  },
+  "task": {
+   "gen": "empresa",
+   "delay": 20,
+   "pay": 2.0,
+   "title_prefix": "Pergunta do CEO: ",
+   "who": "$boss"
+  },
+  "chain": [
+   {
+    "id": "convite",
+    "in": 1,
+    "if": "ceo_ok"
+   }
+  ]
+ },
+ {
+  "id": "cafeteira",
+  "fam": "leve",
+  "name": "Cafeteira quebrou",
+  "w": 5,
+  "cd": 6,
+  "at": [
+   630,
+   840
+  ],
+  "toast": "A cafeteira quebrou. Humor geral caindo.",
+  "fx": {
+   "mood": -4,
+   "no_coffee": true
+  },
+  "intro": {
+   "who": "$cafeinado",
+   "say": "A CAFETEIRA MORREU. Isso é uma emergência."
+  },
+  "task": {
+   "delay": 10,
+   "lvl": 1,
+   "concept": "WHERE",
+   "title": "Últimos cafés",
+   "msg": "Quantos cafés saíram antes da cafeteira quebrar às {hora_ev}? Quero saber o tamanho do prejuízo.",
+   "sol": "SELECT COUNT(*) FROM mundo.copa WHERE item = 'café' AND hora < '{hora_ev}'",
+   "hint": "COUNT(*) com item = 'café' e hora < '{hora_ev}'.",
+   "who": "$cafeinado"
+  }
+ },
+ {
+  "id": "cobrado2x",
+  "fam": "leve",
+  "name": "Cliente cobrado duas vezes",
+  "w": 5,
+  "cd": 5,
+  "at": [
+   660,
+   900
+  ],
+  "toast": "Um cliente voltou dizendo que foi cobrado duas vezes.",
+  "when": {
+   "customers": true
+  },
+  "fx": {
+   "dup_sale": true
+  },
+  "task": {
+   "delay": 4,
+   "lvl": 1,
+   "concept": "WHERE",
+   "title": "Cobrado duas vezes",
+   "msg": "O cliente {cliente} diz que pagou duas vezes. Me lista as compras dele hoje: hora, produto e valor.",
+   "sol": "SELECT hora, produto, valor FROM mundo.vendas_hoje WHERE cliente = '{cliente}'",
+   "hint": "WHERE cliente = '{cliente}' em mundo.vendas_hoje.",
+   "who": "$boss"
+  }
+ },
+ {
+  "id": "sexta",
+  "fam": "calendario",
+  "name": "Sexta casual",
+  "w": 0,
+  "cd": 0,
+  "at": [
+   541,
+   542
+  ],
+  "toast": "Sexta casual! Roupa leve, música na copa e chefe de bom humor.",
+  "fx": {
+   "mood": 6,
+   "mood_rate": 0.8,
+   "decor": "casual"
+  }
+ },
+ {
+  "id": "aniversario",
+  "fam": "calendario",
+  "name": "Aniversário",
+  "w": 0,
+  "cd": 0,
+  "at": [
+   900,
+   930
+  ],
+  "toast": "Hoje é aniversário de {pessoa}! Bolo na copa às {hora_ev}.",
+  "fx": {
+   "decor": "aniversario",
+   "gather": {
+    "act": "bolo",
+    "place": "copa",
+    "dur": 15,
+    "item": "bolo",
+    "who": "team",
+    "sing": true
+   },
+   "mood": 5
+  },
+  "task": {
+   "delay": -60,
+   "lvl": 2,
+   "concept": "strftime",
+   "title": "Aniversariantes",
+   "msg": "Tô organizando os bolos do mês: quem faz aniversário no mês {mes}? nome e aniversario.",
+   "sol": "SELECT nome, aniversario FROM mundo.pessoas WHERE substr(aniversario, 1, 2) = '{mes}'",
+   "hint": "substr(aniversario, 1, 2) = '{mes}'.",
+   "who": "$festeiro"
+  }
+ },
+ {
+  "id": "fechamento",
+  "fam": "calendario",
+  "name": "Fechamento do mês",
+  "w": 0,
+  "cd": 0,
+  "at": [
+   600,
+   620
+  ],
+  "toast": "Fechamento do mês: mais pedidos hoje, pagando 15% a mais.",
+  "fx": {
+   "mods": {
+    "pay": 1.15
+   },
+   "extra_tasks": 2
+  }
+ },
+ {
+  "id": "blackfriday",
+  "fam": "calendario",
+  "name": "Black Friday",
+  "w": 0,
+  "cd": 0,
+  "at": [
+   541,
+   542
+  ],
+  "toast": "Black Friday! Fila na porta e vendas o dia inteiro.",
+  "when": {
+   "customers": true
+  },
+  "fx": {
+   "crowd": 2.6,
+   "decor": "blackfriday",
+   "mods": {
+    "pay": 1.2
+   },
+   "mood_rate": 1.2
+  },
+  "task": {
+   "delay": 180,
+   "lvl": 2,
+   "concept": "GROUP BY",
+   "title": "Painel da Black Friday",
+   "msg": "Painel ao vivo: vendas e total em reais por hora cheia (só os 2 dígitos da hora), em ordem de hora.",
+   "sol": "SELECT substr(hora, 1, 2) AS h, COUNT(*) AS vendas, SUM(valor) AS total FROM mundo.vendas_hoje GROUP BY h ORDER BY h",
+   "hint": "substr(hora, 1, 2), COUNT(*) e SUM(valor), GROUP BY e ORDER BY h.",
+   "who": "$boss",
+   "ordered": true
+  }
+ },
+ {
+  "id": "apagou",
+  "fam": "crise",
+  "name": "Estagiário apagou dados",
+  "w": 6,
+  "cd": 8,
+  "at": [
+   630,
+   870
+  ],
+  "toast": "Alguém rodou um DELETE sem WHERE. Tem backup, mas falta descobrir o que sumiu.",
+  "intro": {
+   "who": "$estagiario",
+   "say": "Eu... rodei um DELETE sem WHERE. Era teste!"
+  },
+  "fx": {
+   "mood": -6
+  },
+  "task": {
+   "gen": "apagou",
+   "delay": 2,
+   "lvl": 3,
+   "pay": 1.6,
+   "rep": 6,
+   "prazo": 60
+  },
+  "chain": [
+   {
+    "id": "mentoria",
+    "in": 1
+   }
+  ]
+ },
+ {
+  "id": "servidor",
+  "fam": "crise",
+  "name": "Servidor caiu",
+  "w": 5,
+  "cd": 8,
+  "at": [
+   640,
+   900
+  ],
+  "toast": "O servidor caiu! O pessoal de dados correu pro andar dos servidores.",
+  "when": {
+   "prop": [
+    "server"
+   ]
+  },
+  "fx": {
+   "alarm": true,
+   "gather": {
+    "act": "servidor",
+    "place": "servidores",
+    "dur": 22,
+    "who": "tech"
+   },
+   "mood": -5
+  },
+  "intro": {
+   "who": "$boss",
+   "say": "Caiu tudo! Quem é de dados, pro andar dos servidores!"
+  },
+  "task": {
+   "delay": 24,
+   "lvl": 2,
+   "concept": "WHERE",
+   "title": "Quem subiu pro servidor",
+   "msg": "Pro relatório do incidente: quem foi pro andar {andar_ev} pelo elevador depois das {hora_ev}? pessoa_id e hora.",
+   "sol": "SELECT pessoa_id, hora FROM mundo.elevador WHERE para_andar = {andar_ev} AND hora >= '{hora_ev}'",
+   "hint": "mundo.elevador com para_andar = {andar_ev} e hora >= '{hora_ev}'.",
+   "who": "$boss",
+   "pay": 1.6,
+   "rep": 6,
+   "prazo": 45
+  }
+ },
+ {
+  "id": "apagao",
+  "fam": "crise",
+  "name": "Falta de luz",
+  "w": 5,
+  "cd": 8,
+  "at": [
+   660,
+   900
+  ],
+  "toast": "Acabou a luz! O PC desligou por 20 minutos. Prazos esticaram.",
+  "fx": {
+   "power_off": 20,
+   "gather": {
+    "act": "janela",
+    "place": "janela",
+    "dur": 20,
+    "who": "team"
+   },
+   "mood": -3
+  },
+  "intro": {
+   "who": "$any",
+   "say": "Ih, caiu a luz!"
+  }
+ },
+ {
+  "id": "auditoria",
+  "fam": "crise",
+  "name": "Auditoria",
+  "w": 4,
+  "cd": 10,
+  "at": [
+   620,
+   800
+  ],
+  "toast": "Auditoria externa hoje. Entregar de primeira vale reputação em dobro.",
+  "fx": {
+   "guest": {
+    "key": "auditor",
+    "name": "Sra. Vera Matos",
+    "role": "Auditora externa",
+    "dur": 90
+   },
+   "audit": true
+  },
+  "task": {
+   "gen": "orfaos",
+   "delay": 15,
+   "lvl": 3,
+   "pay": 1.6,
+   "rep": 8,
+   "prazo": 60
+  },
+  "chain": [
+   {
+    "id": "auditoria_volta",
+    "in": 1
+   }
+  ]
+ },
+ {
+  "id": "mentoria",
+  "fam": "cadeia",
+  "name": "Mentoria",
+  "w": 0,
+  "cd": 0,
+  "at": [
+   600,
+   700
+  ],
+  "toast": "O estagiário de ontem quer aprender com você.",
+  "intro": {
+   "who": "$estagiario",
+   "say": "Depois de ontem... me ensina a conferir antes de rodar?"
+  },
+  "task": {
+   "gen": "empresa",
+   "kind": "fix",
+   "delay": 5,
+   "favor": true,
+   "title_prefix": "Me ajuda? ",
+   "who": "$estagiario"
+  }
+ },
+ {
+  "id": "convite",
+  "fam": "cadeia",
+  "name": "Convite da diretoria",
+  "w": 0,
+  "cd": 0,
+  "at": [
+   620,
+   700
+  ],
+  "toast": "A diretoria gostou de ontem e mandou um pedido especial.",
+  "task": {
+   "gen": "empresa",
+   "up": 1,
+   "delay": 3,
+   "pay": 2.0,
+   "title_prefix": "Diretoria: ",
+   "who": "$boss"
+  }
+ },
+ {
+  "id": "auditoria_volta",
+  "fam": "cadeia",
+  "name": "Relatório da auditoria",
+  "w": 0,
+  "cd": 0,
+  "at": [
+   600,
+   640
+  ],
+  "toast": "Saiu o relatório da auditoria de ontem.",
+  "fx": {
+   "audit_report": true
+  }
+ }
+]

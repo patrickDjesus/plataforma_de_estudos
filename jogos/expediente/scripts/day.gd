@@ -342,6 +342,9 @@ func enter_pc() -> void:
 		snooze_visitor()  # [leva I] dá para entrar no PC com alguém esperando
 	if in_pc or over or talking or chatting:
 		return
+	if float(mods.get("pc_off_until", 0.0)) > minute:  # [leva C] falta de luz / simulado
+		_toast("O computador está desligado agora. Volta às %s." % UI.hhmm(float(mods["pc_off_until"])), Color("f59e0b"))
+		return
 	if not visiting.is_empty() and visiting.get("arrived", false):
 		snoozed = true
 		_toast("%s continua te esperando na mesa." % G.person(visiting["from"])["name"], UI.AMBER)

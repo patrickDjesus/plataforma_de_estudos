@@ -9,6 +9,7 @@ const TABLE: Dictionary = {
 	"pedidos": [0, 0, ""],
 	"formatos_rapidos": [1, 0, "Pedidos novos: prever o resultado, montar a consulta e completar lacunas."],
 	"manual": [1, 0, "Novo no seu PC: Manual de SQL."],
+	"predio": [1, 0, "O prédio também é um banco: veja o app Prédio no seu PC."],  # [leva C]
 	"misterio": [2, 0, "Às vezes alguma coisa some no escritório. Dá para descobrir com SQL."],
 	"email": [3, 0, "Novo no seu PC: E-mail."],
 	"historia": [3, 0, "Tem história rolando nesta empresa. Fique de olho no e-mail."],
