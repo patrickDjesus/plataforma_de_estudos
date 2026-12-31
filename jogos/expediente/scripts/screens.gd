@@ -24,75 +24,233 @@ static func _base() -> Control:
 	return root
 
 
+const GAME_NAME: String = "Trampo"
+
+
 static func title(on_play: Callable, on_quit: Callable, on_quality: Callable, on_continue: Callable = Callable(), on_back_to: Callable = Callable()) -> Control:
-	# [leva I] título limpo: Continuar (dia salvo), Voltar ao trabalho, Procurar emprego, Ajustes, Sair
-	var root: Control = _base()
+	# Título: logo com a caneca, menu em lista (setas + Enter ou mouse), cartão do dia à direita
+	# (ScreensExtra.attach_title) e faixa de números embaixo.
+	var root: Control = Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.theme = UI.make_theme()
 	root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var card: PanelContainer = UI.px_panel(Color(0.04, 0.05, 0.08, 0.86), Vector2(30, 22))
-	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
-	card.grow_vertical = Control.GROW_DIRECTION_BOTH
-	card.offset_left = 70
-	card.custom_minimum_size.x = 640
-	root.add_child(card)
-	var v: VBoxContainer = UI.vbox(12)
-	card.add_child(v)
-	v.add_child(UI.px_caps("Simulador de dev de dados", 16, Color("6ee7b7")))
-	var t: Label = UI.label("Expediente", 112, Color.WHITE, G.font_title)
-	t.add_theme_color_override("font_shadow_color", UI.INK)
-	t.add_theme_constant_override("shadow_offset_x", 6)
-	t.add_theme_constant_override("shadow_offset_y", 6)
-	v.add_child(t)
-	v.add_child(UI.wrap_label("Atenda quem chega na sua mesa e resolva pedidos com SQL de verdade. Da padaria do bairro à multinacional.", 20, Color("cbd5e1")))
-	var sp: Control = Control.new()
-	sp.custom_minimum_size.y = 6
-	v.add_child(sp)
+	var side: ColorRect = ColorRect.new()
+	side.color = Color(0.03, 0.04, 0.08, 0.86)
+	side.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	side.offset_right = 690
+	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(side)
+	var edge: TextureRect = _veil(Vector2(0, 0.5), Vector2(1, 0.5), Color(0.03, 0.04, 0.08, 0.86), Color(0.03, 0.04, 0.08, 0.0))
+	edge.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	edge.offset_left = 690
+	edge.offset_right = 990
+	root.add_child(edge)
+	root.add_child(_veil(Vector2(0.5, 1), Vector2(0.5, 0.55), Color(0.02, 0.03, 0.06, 0.85), Color(0.02, 0.03, 0.06, 0.0)))
+	var col: VBoxContainer = UI.vbox(0)
+	col.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	col.offset_left = 80
+	col.offset_top = 56
+	col.offset_bottom = -90
+	col.custom_minimum_size.x = 560
+	root.add_child(col)
+	# logo
+	var logo: HBoxContainer = UI.hbox(18)
+	var mug: Mug = Mug.new()
+	mug.custom_minimum_size = Vector2(118, 132)
+	mug.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	logo.add_child(mug)
+	var lv: VBoxContainer = UI.vbox(0)
+	lv.alignment = BoxContainer.ALIGNMENT_CENTER
+	var word: HBoxContainer = UI.hbox(0)
+	word.name = "Logo"
+	for part in [["TRAMPO", Color.WHITE]]:
+		var t: Label = UI.label(str(part[0]), 104, part[1], G.font_title)
+		t.add_theme_color_override("font_shadow_color", Color("7c2d12"))
+		t.add_theme_constant_override("shadow_offset_x", 0)
+		t.add_theme_constant_override("shadow_offset_y", 8)
+		word.add_child(t)
+	lv.add_child(word)
+	lv.add_child(UI.px_caps("simulador de dev de dados", 15, Color("6ee7b7")))
+	logo.add_child(lv)
+	col.add_child(logo)
+	col.add_child(UI.label("Um expediente de SQL de verdade, da padaria à multinacional.", 18, Color("cbd5e1")))
+	var gap: Control = Control.new()
+	gap.custom_minimum_size.y = 26
+	col.add_child(gap)
+	# menu
+	var menu: VBoxContainer = UI.vbox(4)
+	menu.name = "TitleMenu"
+	col.add_child(menu)
 	var saved: Dictionary = DaySave.read()
-	if not saved.is_empty() and on_continue.is_valid():
-		var cb: Button = UI.px_button("Continuar o dia", Color("10b981"), on_continue, 26)
-		cb.custom_minimum_size = Vector2(420, 64)
-		cb.name = "ContinueBtn"
-		v.add_child(cb)
-		v.add_child(UI.px_label(DaySave.summary(saved), 16, Color("a7f3d0")))
 	var last: String = str(G.save["history"][0]["e"]) if (G.save["history"] as Array).size() > 0 else ""
+	if not saved.is_empty() and on_continue.is_valid():
+		var cb: Button = menu_item("Continuar o dia", DaySave.summary(saved), on_continue, true)
+		cb.name = "ContinueBtn"
+		menu.add_child(cb)
 	if saved.is_empty() and last != "" and G.COMPANIES.has(last) and on_back_to.is_valid():
-		var bb: Button = UI.px_button("Voltar ao trabalho: " + str(G.COMPANIES[last]["name"]), Color(G.COMPANIES[last]["color"]).darkened(0.15), func() -> void: on_back_to.call(last), 24)
-		bb.custom_minimum_size = Vector2(420, 62)
-		v.add_child(bb)
-	var play: Button = UI.px_button("Procurar emprego", Color("10b981") if saved.is_empty() and last == "" else Color("334155"), on_play, 24 if last == "" and saved.is_empty() else 20)
-	play.custom_minimum_size = Vector2(420, 58 if last == "" and saved.is_empty() else 50)
+		menu.add_child(menu_item("Voltar ao trabalho", str(G.COMPANIES[last]["name"]), func() -> void: on_back_to.call(last), true))
+	var first: bool = menu.get_child_count() == 0
+	var play: Button = menu_item("Procurar emprego", "12 empresas, da pequena à grande", on_play, first)
 	play.name = "PlayBtn"
-	v.add_child(play)
-	var row: HBoxContainer = UI.hbox(10)
-	var gq: Button = UI.px_button("Gráficos: " + G.QUALITY_NAMES[G.quality()], Color("1e293b"), Callable(), 16)
-	gq.pressed.connect(func() -> void:
-		Sfx.play("click")
-		G.save["settings"]["quality"] = (G.quality() + 1) % 3
-		G.write_save()
-		gq.text = "Gráficos: " + G.QUALITY_NAMES[G.quality()]
-		on_quality.call())
-	row.add_child(gq)
-	row.add_child(UI.px_button("Ajustes", Color("1e293b"), func() -> void: _settings_overlay(root), 16))
-	row.add_child(UI.px_button("Seu visual", Color("1e293b"), func() -> void: root.add_child(CharacterCreator.make(Callable())), 16))  # [leva D] criador de personagem
-	row.add_child(UI.px_button("Sair", Color("1e293b"), on_quit, 16))
-	v.add_child(row)
+	menu.add_child(play)
+	menu.add_child(menu_item("Seu visual", "", func() -> void: root.add_child(CharacterCreator.make(Callable()))))
+	menu.add_child(menu_item("Ajustes", "", func() -> void: _settings_overlay(root)))
+	menu.add_child(menu_item("Sair", "", on_quit))
+	# foco no primeiro item (setas e Enter funcionam)
+	root.ready.connect(func() -> void:
+		if menu.get_child_count() > 0:
+			(menu.get_child(0) as Button).grab_focus())
+	# faixa de baixo: números + créditos
 	var s: Dictionary = G.save
+	var strip: HBoxContainer = UI.hbox(30)
+	strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	strip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	strip.offset_left = 80
+	strip.offset_right = -70
+	strip.offset_bottom = -22
 	if int(s["days"]) > 0:
-		var st: HBoxContainer = UI.hbox(26)
-		st.add_child(_stat(G.money_str(float(s["money"])), "na conta"))
-		st.add_child(_stat(str(int(s["days"])), "dias trabalhados"))
-		st.add_child(_stat("%dh%02d" % [int(s["minutes"]) / 60, int(s["minutes"]) % 60], "de SQL"))
-		var sk: int = UxPrefs.streak()
-		if sk > 0:
-			st.add_child(_stat(str(sk), "dias seguidos"))
-		st.add_child(_stat("%d/%d" % [UxPrefs.concepts_seen(), UxPrefs.concepts_total()], "comandos"))
-		v.add_child(st)
-	var foot: Label = UI.label("Pessoas e prédios desenhados pelo próprio jogo · Fontes: Google Fonts (OFL) · Feito com Godot", 13, Color(1, 1, 1, 0.45))
-	foot.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	foot.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	foot.offset_left = 74
-	foot.offset_bottom = -18
-	root.add_child(foot)
+		strip.add_child(_stat(G.money_str(float(s["money"])), "na conta"))
+		strip.add_child(_stat(str(int(s["days"])), "dias trabalhados"))
+		strip.add_child(_stat("%dh%02d" % [int(s["minutes"]) / 60, int(s["minutes"]) % 60], "de SQL"))
+		strip.add_child(_stat("%d/%d" % [UxPrefs.concepts_seen(), UxPrefs.concepts_total()], "comandos"))
+	strip.add_child(UI.spacer())
+	var foot: Label = UI.label("Gente e prédios desenhados pelo jogo · Feito com Godot", 13, Color(1, 1, 1, 0.4))
+	foot.size_flags_vertical = Control.SIZE_SHRINK_END
+	strip.add_child(foot)
+	root.add_child(strip)
 	return root
+
+
+static func _veil(from: Vector2, to: Vector2, a: Color, b: Color) -> TextureRect:
+	var g: Gradient = Gradient.new()
+	g.set_color(0, a)
+	g.set_color(1, b)
+	var gt: GradientTexture2D = GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = from
+	gt.fill_to = to
+	var tr: TextureRect = TextureRect.new()
+	tr.texture = gt
+	tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
+
+
+## Item do menu do título: texto grande, linha pequena embaixo, seta e barra amarela quando
+## está selecionado (mouse ou setas). `big` = item principal (maior).
+static func menu_item(text: String, sub: String, cb: Callable, big: bool = false) -> Button:
+	var b: Button = Button.new()
+	b.focus_mode = Control.FOCUS_ALL
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.custom_minimum_size = Vector2(520, 76 if big else (62 if sub != "" else 50))
+	b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	var hot: StyleBoxFlat = StyleBoxFlat.new()
+	hot.bg_color = Color(1, 1, 1, 0.07)
+	hot.border_color = Color("fbbf24")
+	hot.border_width_left = 6
+	b.add_theme_stylebox_override("hover", hot)
+	b.add_theme_stylebox_override("focus", hot)
+	b.add_theme_stylebox_override("pressed", hot)
+	var h: HBoxContainer = UI.hbox(14)
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 22
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var arrow: Label = UI.px_label(">", 26 if big else 20, Color("fbbf24"), false, Px.bold())
+	arrow.custom_minimum_size.x = 18
+	arrow.modulate.a = 0.0
+	arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(arrow)
+	var tv: VBoxContainer = UI.vbox(0)
+	tv.alignment = BoxContainer.ALIGNMENT_CENTER
+	tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tl: Label = UI.label(text, 34 if big else 24, Color("e2e8f0"), G.font_title)
+	tl.add_theme_color_override("font_shadow_color", UI.INK)
+	tl.add_theme_constant_override("shadow_offset_y", 3)
+	tv.add_child(tl)
+	if sub != "":
+		tv.add_child(UI.label(sub, 14, Color("94a3b8")))
+	h.add_child(tv)
+	for c in [h, tv]:
+		for n in (c as Node).get_children():
+			if n is Control:
+				(n as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var on: Callable = func(v: bool) -> void:
+		arrow.modulate.a = 1.0 if v else 0.0
+		tl.add_theme_color_override("font_color", Color("fde68a") if v else Color("e2e8f0"))
+		var tw: Tween = b.create_tween()
+		tw.tween_property(h, "position:x", 30.0 if v else 22.0, 0.08)
+	b.focus_entered.connect(func() -> void:
+		on.call(true)
+		Sfx.play("hover") if Sfx.has("hover") else null)
+	b.focus_exited.connect(func() -> void: on.call(false))
+	b.mouse_entered.connect(func() -> void: b.grab_focus())
+	if cb.is_valid():
+		b.pressed.connect(func() -> void:
+			Sfx.play("click")
+			cb.call())
+	return b
+
+
+## Caneca de café em pixel com vapor que sobe (logo).
+class Mug:
+	extends Control
+	var t: float = 0.0
+
+	func _process(d: float) -> void:
+		t += d
+		queue_redraw()
+
+	func _px(x: int, y: int, w: int, h: int, c: Color) -> void:
+		var p: float = 6.0
+		draw_rect(Rect2(x * p, y * p, w * p, h * p), c)
+
+	func _draw() -> void:
+		var ink: Color = Color("0b0f17")
+		var cup: Color = Color("f8fafc")
+		var sh: Color = Color("cbd5e1")
+		# vapor: 3 fios que sobem e balançam
+		for i in 3:
+			for k in 5:
+				var ph: float = fmod(t * 0.7 + k * 0.2 + i * 0.33, 1.0)
+				var y: int = int(7 - ph * 7)
+				var x: int = 5 + i * 3 + int(round(sin(t * 2.5 + k * 0.9 + i) * 1.0))
+				_px(x, y, 1, 1, Color(1, 1, 1, sin(ph * PI) * 0.8))
+		# alça (C do lado direito)
+		_px(15, 11, 4, 1, ink)
+		_px(18, 11, 1, 7, ink)
+		_px(15, 17, 4, 1, ink)
+		_px(16, 12, 2, 5, cup)
+		_px(16, 13, 1, 3, ink)
+		# corpo com cantos de baixo arredondados
+		_px(2, 8, 14, 1, ink)
+		_px(1, 9, 1, 10, ink)
+		_px(16, 9, 1, 10, ink)
+		_px(2, 19, 1, 1, ink)
+		_px(15, 19, 1, 1, ink)
+		_px(3, 20, 12, 1, ink)
+		_px(2, 9, 14, 10, cup)
+		_px(3, 19, 12, 1, sh)
+		_px(13, 10, 2, 9, sh)
+		_px(3, 10, 1, 7, Color(1, 1, 1))
+		# boca da caneca com o café
+		_px(2, 9, 14, 2, Color("78350f"))
+		_px(3, 9, 5, 1, Color("b45309"))
+		# coração de chantilly não: um "<>" de código
+		_px(6, 13, 1, 1, Color("f59e0b"))
+		_px(5, 14, 1, 1, Color("f59e0b"))
+		_px(6, 15, 1, 1, Color("f59e0b"))
+		_px(10, 13, 1, 1, Color("f59e0b"))
+		_px(11, 14, 1, 1, Color("f59e0b"))
+		_px(10, 15, 1, 1, Color("f59e0b"))
+		_px(8, 13, 1, 3, Color("f59e0b"))
+		# pires
+		_px(0, 21, 19, 1, ink)
+		_px(0, 20, 1, 1, ink)
+		_px(18, 20, 1, 1, ink)
+		_px(1, 20, 2, 1, Color("94a3b8"))
+		_px(15, 20, 3, 1, Color("94a3b8"))
 
 
 static func _settings_overlay(root: Control) -> void:

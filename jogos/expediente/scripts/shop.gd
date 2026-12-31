@@ -19,7 +19,7 @@ const GADGETS: Array = [
 	{"id": "livro_sql", "n": "Livro de SQL de bolso", "d": "1 dica Ideia grátis por dia.", "p": 350},
 ]
 const DESK: Array = [
-	{"id": "mesa_caneca", "n": "Caneca do Expediente", "d": "Fica na mesa de casa.", "p": 40},
+	{"id": "mesa_caneca", "n": "Caneca do Trampo", "d": "Fica na mesa de casa.", "p": 40},
 	{"id": "mesa_cacto", "n": "Cacto de mesa", "d": "Fica na mesa de casa.", "p": 55},
 	{"id": "mesa_luminaria", "n": "Luminária de mesa", "d": "Luz quente no PC de casa.", "p": 120},
 	{"id": "mesa_quadro", "n": "Quadro da cidade", "d": "Vai na parede de casa.", "p": 180},

@@ -18,11 +18,41 @@ static func s() -> Dictionary:
 	return G.save["settings"]
 
 
+static func is_fullscreen(w: Window) -> bool:
+	return w != null and (w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN or w.mode == Window.MODE_FULLSCREEN)
+
+
+## Tela cheia de verdade (a "não exclusiva" do Windows deixa a barra de tarefas por cima e corta o pé
+## do jogo). Em janela, cabe na área livre da tela (sem a barra de tarefas) e fica no meio.
+static func set_fullscreen(w: Window, on: bool) -> void:
+	if w == null or DisplayServer.get_name().begins_with("headless"):
+		return
+	if on:
+		w.mode = Window.MODE_EXCLUSIVE_FULLSCREEN
+		return
+	if w.mode != Window.MODE_WINDOWED:
+		w.mode = Window.MODE_WINDOWED
+	var scr: int = w.current_screen
+	var area: Rect2i = DisplayServer.screen_get_usable_rect(scr)
+	var want: Vector2i = Vector2i(1600, 900)
+	var k: float = minf(1.0, minf(float(area.size.x) * 0.94 / want.x, float(area.size.y - 40) * 0.94 / want.y))
+	var sz: Vector2i = Vector2i(int(want.x * k), int(want.y * k))
+	w.size = sz
+	w.position = area.position + (area.size - sz) / 2 + Vector2i(0, 12)
+
+
+static func toggle_fullscreen(w: Window) -> void:
+	var on: bool = not is_fullscreen(w)
+	s()["fullscreen"] = on
+	G.write_save()
+	set_fullscreen(w, on)
+
+
 ## Aplica tela cheia, vsync e limite de quadros guardados.
 static func apply_display(w: Window) -> void:
 	var st: Dictionary = s()
-	if st.has("fullscreen") and w != null and not DisplayServer.get_name().begins_with("headless"):
-		w.mode = Window.MODE_FULLSCREEN if bool(st["fullscreen"]) else Window.MODE_WINDOWED
+	if w != null and not DisplayServer.get_name().begins_with("headless"):
+		set_fullscreen(w, bool(st.get("fullscreen", false)))
 	if not DisplayServer.get_name().begins_with("headless"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if bool(st.get("vsync", true)) else DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = int(st.get("fps", 0))
@@ -140,13 +170,12 @@ static func _page_jogo(v: VBoxContainer, day: Day) -> void:
 
 static func _page_tela(v: VBoxContainer, day: Day, anchor: Control) -> void:
 	var c: VBoxContainer = _card(v, "Janela")
-	_switch(c, "Tela cheia", "", func() -> bool:
+	_switch(c, "Tela cheia", "F11 ou Alt+Enter também trocam", func() -> bool:
 		var w: Window = anchor.get_window()
-		return w != null and w.mode == Window.MODE_FULLSCREEN, func(on: bool) -> void:
+		return is_fullscreen(w), func(on: bool) -> void:
 		s()["fullscreen"] = on
 		var w: Window = anchor.get_window()
-		if w:
-			w.mode = Window.MODE_FULLSCREEN if on else Window.MODE_WINDOWED)
+		set_fullscreen(w, on))
 	_toggle(c, "Sincronia vertical", "Tira os rasgos da imagem; desligue se sentir atraso", "vsync", true, func() -> void: apply_display(null))
 	_choice(c, "Limite de quadros", "Menos quadros = PC mais frio", ["30", "60", "120", "Livre"], maxi(0, FPS.find(int(s().get("fps", 0)))),
 		func(i: int) -> void:

@@ -17,6 +17,14 @@ func _exit_tree() -> void:  # [leva D] espera os bonecos montados em segundo pla
 	BodyGen.drain()
 
 
+## F11 ou Alt+Enter: tela cheia em qualquer tela.
+func _input(ev: InputEvent) -> void:
+	var k: InputEventKey = ev as InputEventKey
+	if k and k.pressed and not k.echo and (k.keycode == KEY_F11 or (k.keycode == KEY_ENTER and k.alt_pressed)):
+		UxSettings.toggle_fullscreen(get_window())
+		get_viewport().set_input_as_handled()
+
+
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--test="):
@@ -25,6 +33,7 @@ func _ready() -> void:
 			shot_dir = a.substr(8)
 	Sfx.set_volume(float(G.save["settings"].get("volume", 0.8)))
 	UxSettings.apply_display(get_window())
+	get_window().title = Screens.GAME_NAME
 	ui_layer = CanvasLayer.new()
 	ui_layer.layer = 5
 	add_child(ui_layer)

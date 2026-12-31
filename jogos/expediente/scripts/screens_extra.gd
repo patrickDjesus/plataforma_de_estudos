@@ -65,14 +65,16 @@ static func attach_title(screen: Control, main: Node) -> void:
 	else:
 		dv.add_child(UI.wrap_label("Abre depois do seu primeiro expediente.", 15, UI.MUTED))
 	v.add_child(dc)
-	var row: HBoxContainer = UI.hbox(10)
-	var mb: Button = UI.action("Modos de jogo", Color("7c3aed"), func() -> void: _go(main, board(main)), false, 17)
-	mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(mb)
-	var cb: Button = UI.action("Carreira", Color("0f766e"), func() -> void: _go(main, career(main)), false, 17)
-	cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(cb)
-	v.add_child(row)
+	# Modos e Carreira entram no menu do título (antes de "Seu visual")
+	var menu: Node = screen.find_child("TitleMenu", true, false)
+	if menu:
+		var at: int = menu.get_node("PlayBtn").get_index() + 1 if menu.has_node("PlayBtn") else menu.get_child_count()
+		var mb: Button = Screens.menu_item("Modos de jogo", "Desafio, Plantão, Contra o relógio", func() -> void: _go(main, board(main)))
+		menu.add_child(mb)
+		menu.move_child(mb, at)
+		var cb: Button = Screens.menu_item("Carreira", "Conquistas, ficha e álbum", func() -> void: _go(main, career(main)))
+		menu.add_child(cb)
+		menu.move_child(cb, at + 1)
 	v.add_child(UI.label("%d/%d conquistas · %d cartas no álbum" % [Achievements.unlocked_count(), Achievements.list().size(), Album.count_tier(1)], 13, UI.MUTED))
 	screen.add_child(p)
 
