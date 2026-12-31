@@ -10,6 +10,10 @@ var test_mode: String = ""
 var shot_dir: String = ""
 
 
+func _exit_tree() -> void:  # [leva D] espera os bonecos montados em segundo plano antes de fechar
+	BodyGen.drain()
+
+
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--test="):

@@ -88,6 +88,8 @@ static var faces: Dictionary = {}
 static var season_override: String = ""
 ## testes: monta a folha de ações no fio principal (sem segundo plano)
 static var sync_build: bool = false
+## tarefas de segundo plano ainda não esperadas (só o fio principal mexe)
+static var _tasks: Array = []
 
 
 ## Pessoa do jogo pelo id (G.person dá mulher, idade e cargo). Clientes da rua: id "cliente_N".
@@ -107,16 +109,17 @@ static func _info(key: String) -> Dictionary:
 
 ## Monta folhas em segundo plano (clientes que ainda vão aparecer).
 static func warm(keys: Array) -> void:
+	_prune()
 	for k in keys:
 		if _cache.has(_ck(k)):
 			continue
 		var lk: Dictionary = look_for(k, _info(k))
 		var ck: String = _ck(k)
-		WorkerThreadPool.add_task(func() -> void:
+		_tasks.append(WorkerThreadPool.add_task(func() -> void:
 			var img: Image = build_image(lk)
 			_mx.lock()
 			_ready_imgs[ck] = img
-			_mx.unlock())
+			_mx.unlock()))
 
 
 static func is_ready(key: String) -> bool:
@@ -197,7 +200,8 @@ static func acts_tex(key: String) -> Texture2D:
 			var tx: ImageTexture = ImageTexture.create_from_image(ims)
 			_acts[ck] = tx
 			return tx
-		WorkerThreadPool.add_task(func() -> void:
+		_prune()
+		_tasks.append(WorkerThreadPool.add_task(func() -> void:
 			var im: Image = null
 			if FileAccess.file_exists(path):
 				im = Image.load_from_file(path)
@@ -208,8 +212,27 @@ static func acts_tex(key: String) -> Texture2D:
 					im.save_png(path)
 			_mx.lock()
 			_acts_img[ck] = im
-			_mx.unlock(), false, "corpo " + key)
+			_mx.unlock(), false, "corpo " + key))
 	return null
+
+
+## Libera as tarefas que já acabaram (o Godot pede que toda tarefa seja esperada).
+static func _prune() -> void:
+	var left: Array = []
+	for i in _tasks.size():
+		var id: int = int(_tasks[i])
+		if WorkerThreadPool.is_task_completed(id):
+			WorkerThreadPool.wait_for_task_completion(id)
+		else:
+			left.append(id)
+	_tasks = left
+
+
+## Espera todas as tarefas de segundo plano (chamar antes de fechar o jogo).
+static func drain() -> void:
+	for i in _tasks.size():
+		WorkerThreadPool.wait_for_task_completion(int(_tasks[i]))
+	_tasks.clear()
 
 
 ## Meta das duas folhas: linha, quadros, largura, fps, sentado, folha e âncoras por quadro
