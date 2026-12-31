@@ -95,6 +95,20 @@ func tone(t0: float, dur: float, f: float, amp: float, o: Dictionary = {}) -> vo
 	var y: float = 0.0
 	var det_k: float = pow(2.0, det / 1200.0)
 	var vib_k: float = pow(2.0, vib / 12.0) - 1.0
+	# quedas exponenciais feitas por multiplicação (exp por amostra é caro)
+	var dk_m: float = exp(-dk * inv)
+	var dk_v: float = 1.0
+	var fm_m: float = exp(-fmd * inv)
+	var fm_v: float = fmi
+	var b1_m: float = exp(-28.0 * inv)
+	var b2_m: float = exp(-9.0 * inv)
+	var b1_v: float = bell
+	var b2_v: float = bell * 0.4
+	var lp_m: float = exp(-lpk * inv)
+	var lp_v: float = lpe
+	var al0: float = 1.0 - exp(-TAU * minf(lp, 10000.0) * inv)
+	var slide_on: bool = slide != 0.0
+	var tw: float = TAU * inv
 	for k in ns:
 		var t: float = k * inv
 		var e: float
@@ -106,49 +120,52 @@ func tone(t0: float, dur: float, f: float, amp: float, o: Dictionary = {}) -> vo
 			else:
 				e = s
 			if dk > 0.0 and t > a:
-				e *= exp(-(t - a) * dk)
+				dk_v *= dk_m
+				e *= dk_v
 		else:
 			var q: float = 1.0 - (t - dur) / r
 			e = lg * q * q
 		var ff: float = f
-		if slide != 0.0:
+		if slide_on:
 			ff = f * pow(2.0, slide * minf(t / slt, 1.0) / 12.0)
 		if vib > 0.0 and t > vibd:
 			ff *= 1.0 + vib_k * sin(TAU * vibf * t) * minf(1.0, (t - vibd) * 4.0)
 		ph += ff * inv
 		ph -= floorf(ph)
 		var v: float = 0.0
-		match w:
-			SINE:
-				v = sin(TAU * ph)
-			TRI:
-				v = 4.0 * absf(ph - 0.5) - 1.0
-			SAW:
-				v = 2.0 * ph - 1.0
-			SQ:
-				v = 1.0 if ph < duty else -1.0
-			FM:
-				mph += ff * fmr * inv
-				mph -= floorf(mph)
-				var idx: float = fmi * (exp(-t * fmd) if fmd > 0.0 else 1.0)
-				v = sin(TAU * ph + idx * sin(TAU * mph))
+		if w == SINE:
+			v = sin(TAU * ph)
+		elif w == FM:
+			mph += ff * fmr * inv
+			mph -= floorf(mph)
+			v = sin(TAU * ph + fm_v * sin(TAU * mph))
+			fm_v *= fm_m
+		elif w == SAW:
+			v = 2.0 * ph - 1.0
+		elif w == TRI:
+			v = 4.0 * absf(ph - 0.5) - 1.0
+		else:
+			v = 1.0 if ph < duty else -1.0
 		if det != 0.0:
 			ph2 += ff * det_k * inv
 			ph2 -= floorf(ph2)
-			match w:
-				SAW:
-					v = (v + 2.0 * ph2 - 1.0) * 0.6
-				SQ:
-					v = (v + (1.0 if ph2 < duty else -1.0)) * 0.6
-				TRI:
-					v = (v + 4.0 * absf(ph2 - 0.5) - 1.0) * 0.6
-				_:
-					v = (v + sin(TAU * ph2)) * 0.6
-		if bell > 0.0:
-			v += sin(TAU * ph * 14.0) * bell * exp(-t * 28.0) + sin(TAU * ph * 3.0) * bell * 0.4 * exp(-t * 9.0)
+			if w == SAW:
+				v = (v + 2.0 * ph2 - 1.0) * 0.6
+			elif w == SQ:
+				v = (v + (1.0 if ph2 < duty else -1.0)) * 0.6
+			elif w == TRI:
+				v = (v + 4.0 * absf(ph2 - 0.5) - 1.0) * 0.6
+			else:
+				v = (v + sin(TAU * ph2)) * 0.6
+		if b1_v > 0.0005:
+			v += sin(TAU * ph * 14.0) * b1_v + sin(TAU * ph * 3.0) * b2_v
+			b1_v *= b1_m
+			b2_v *= b2_m
 		if lp > 0.0:
-			var fc: float = lp + lpe * exp(-t * lpk)
-			var al: float = 1.0 - exp(-TAU * minf(fc, 10000.0) * inv)
+			var al: float = al0
+			if lpe > 0.0:
+				al = minf(1.0, tw * (lp + lp_v))
+				lp_v *= lp_m
 			y += al * (v - y)
 			v = y
 		v *= e
@@ -363,34 +380,51 @@ func lowpass(fc: float) -> void:
 					arr[i] = y
 
 
-## Reverb pequeno (Schroeder: 4 pentes + 2 passa-tudo), mistura `mix`. Em loop roda duas voltas.
+## Reverb pequeno (Schroeder: 4 pentes no mono + 2 passa-tudo por canal), mistura `mix`.
+## Em loop, os pentes "esquentam" com os últimos 2 s antes de gravar (a cauda volta para o começo).
 func reverb(mix: float, size: float = 1.0, damp: float = 0.35) -> void:
 	var combs: Array = [1116, 1188, 1277, 1356]
-	var alls: Array = [556, 441]
 	var sc: float = float(rate) / 44100.0 * size
+	var mono: PackedFloat32Array = PackedFloat32Array()
+	mono.resize(n)
+	if stereo:
+		for i in n:
+			mono[i] = (L[i] + R[i]) * 0.5
+	else:
+		for i in n:
+			mono[i] = L[i]
+	var wet: PackedFloat32Array = PackedFloat32Array()
+	wet.resize(n)
+	wet.fill(0.0)
+	var warm: int = mini(n, int(2.0 * rate)) if wrap else 0
+	var keep: float = 1.0 - damp
+	for c in combs:
+		var ln: int = maxi(8, int(int(c) * sc))
+		var line: PackedFloat32Array = PackedFloat32Array()
+		line.resize(ln)
+		line.fill(0.0)
+		var j: int = 0
+		var fs: float = 0.0
+		for i in range(n - warm, n):
+			var o0: float = line[j]
+			fs = o0 * keep + fs * damp
+			line[j] = mono[i] + fs * 0.8
+			j += 1
+			if j >= ln:
+				j = 0
+		for i in n:
+			var o2: float = line[j]
+			fs = o2 * keep + fs * damp
+			line[j] = mono[i] + fs * 0.8
+			j += 1
+			if j >= ln:
+				j = 0
+			wet[i] += o2 * 0.25
 	for ch in (2 if stereo else 1):
-		var src: PackedFloat32Array = L if ch == 0 else R
-		var out: PackedFloat32Array = PackedFloat32Array()
-		out.resize(n)
-		out.fill(0.0)
-		var spread: int = 0 if ch == 0 else 23
-		for c in combs:
-			var ln: int = maxi(8, int((int(c) + spread) * sc))
-			var line: PackedFloat32Array = PackedFloat32Array()
-			line.resize(ln)
-			line.fill(0.0)
-			var j: int = 0
-			var fs: float = 0.0
-			for pass_i in (2 if wrap else 1):
-				for i in n:
-					var o2: float = line[j]
-					fs = o2 * (1.0 - damp) + fs * damp
-					line[j] = src[i] + fs * 0.8
-					j = (j + 1) % ln
-					if pass_i == (1 if wrap else 0):
-						out[i] += o2 * 0.25
-		for c2 in alls:
-			var ln2: int = maxi(8, int((int(c2) + spread) * sc))
+		var dst: PackedFloat32Array = L if ch == 0 else R
+		var out: PackedFloat32Array = wet.duplicate()
+		for c2 in ([556, 441] if ch == 0 else [579, 464]):
+			var ln2: int = maxi(8, int(int(c2) * sc))
 			var line2: PackedFloat32Array = PackedFloat32Array()
 			line2.resize(ln2)
 			line2.fill(0.0)
@@ -400,9 +434,11 @@ func reverb(mix: float, size: float = 1.0, damp: float = 0.35) -> void:
 				var x: float = out[i]
 				line2[j2] = x + bo * 0.5
 				out[i] = bo - x * 0.5
-				j2 = (j2 + 1) % ln2
+				j2 += 1
+				if j2 >= ln2:
+					j2 = 0
 		for i in n:
-			src[i] += out[i] * mix
+			dst[i] += out[i] * mix
 
 
 func gain(k: float) -> void:

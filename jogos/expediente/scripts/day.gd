@@ -416,6 +416,8 @@ func _process(delta: float) -> void:
 	if dialog.visible and _typing_full != "":
 		_typing_t += delta * 55.0
 		var n: int = min(_typing_full.length(), int(_typing_t))
+		if n > dialog_text.text.length() and n > 0:  # [leva H] voz de "bichinho" de quem fala
+			Sfx.voice(chat_id if chatting else str(visiting.get("from", "")), _typing_full[n - 1])
 		dialog_text.text = _typing_full.substr(0, n)
 		if n >= _typing_full.length():
 			_typing_full = ""
