@@ -368,6 +368,9 @@ func toggle_pause() -> void:
 func enter_pc() -> void:
 	if in_pc or over or talking or chatting:
 		return
+	if float(mods.get("pc_off_until", 0.0)) > minute:  # [leva C] falta de luz / simulado
+		_toast("O computador está desligado agora. Volta às %s." % UI.hhmm(float(mods["pc_off_until"])), Color("f59e0b"))
+		return
 	if not office.player_seated():
 		office.sit_player(func() -> void:
 			if not in_pc and not talking and not paused and not over:

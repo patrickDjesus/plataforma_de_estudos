@@ -6,6 +6,8 @@ extends Node
 signal monitor_clicked
 signal talk_requested(id: String)
 signal customer_bought(item: String)  # cliente da rua comprou algo (para o banco vivo)
+signal lift_used(pid: String, from_floor: int, to_floor: int)  # [leva C] alguém entrou no elevador
+signal wandered(pid: String, floor_i: int)  # [leva C] colega de mesa extra foi até a copa/sofá
 var fx: Node2D  # camada livre por cima do prédio para eventos/clima/decoração (z 40)
 
 const FH: float = 104.0  # altura de um andar (px)
@@ -641,7 +643,7 @@ func nearest_npc() -> String:
 		if id == "player":
 			continue
 		var q: Pawn = people[id]
-		if q.floor_i != player.floor_i or _riding(q) or q.busy:
+		if q.floor_i != player.floor_i or _riding(q) or q.busy or not q.visible:  # [leva C] fora do prédio/banheiro
 			continue
 		if abs(q.position.y - player.position.y) > 2.0:
 			continue
@@ -771,6 +773,7 @@ func _trip(p: Pawn, my: int, floor_i: int, x: float) -> void:
 			return
 		var req: Dictionary = {"p": p, "from": p.floor_i, "to": floor_i, "state": "wait"}
 		lift_reqs.append(req)
+		lift_used.emit("player" if p == player else p.who, p.floor_i, floor_i)  # [leva C]
 		while req["state"] == "wait":
 			await get_tree().process_frame
 			if not is_instance_valid(p) or int(p.get_meta("trip")) != my:
@@ -853,6 +856,7 @@ func visit(key: String, on_arrive: Callable) -> void:
 		on_arrive.call()
 		return
 	var p: Pawn = people[key]
+	_ensure_in(p, key)  # [leva C] estava fora do prédio (chega pela rua) ou no banheiro
 	visitor = p
 	visitor_id = key
 	var tx: float = float(player_desk["x"]) + 46.0
@@ -914,6 +918,10 @@ func phone_ping(on: bool) -> void:
 # ---------------------------------------------------------------- vida no prédio
 
 func _life(delta: float) -> void:
+	_agenda_t -= delta
+	if _agenda_t <= 0.0:
+		_agenda_t = 0.25
+		_agenda_step()
 	wander_t -= delta
 	if wander_t <= 0.0:
 		wander_t = randf_range(2.0, 5.0)
@@ -933,8 +941,8 @@ func _life(delta: float) -> void:
 				_wander(p, id, int(s["floor"]), float(s["x"]) + randf_range(-10, 10))
 	cust_t -= delta
 	if cust_t <= 0.0:
-		cust_t = randf_range(5.0, 11.0)
-		if customers.size() < 3:
+		cust_t = randf_range(5.0, 11.0) / max(0.15, crowd)
+		if customers.size() < (3 if crowd <= 1.0 else 6):
 			_customer()
 
 
@@ -944,6 +952,7 @@ func _wander(p: Pawn, id: String, floor_i: int, x: float) -> void:
 		await get_tree().process_frame
 	if int(p.get_meta("trip")) != my:
 		return
+	wandered.emit(id, floor_i)  # [leva C]
 	var other: Pawn = null
 	for q in people.values():
 		if q != p and q != player and q.floor_i == floor_i and not q.sitting and abs(q.position.x - p.position.x) < 30.0:
@@ -963,6 +972,188 @@ func _wander(p: Pawn, id: String, floor_i: int, x: float) -> void:
 		if int(p.get_meta("trip")) != my:
 			return
 	_send_home(p, id)
+
+
+# ---------------------------------------------------------------- [leva C] agenda dos colegas
+## O WorldSim monta a rotina (Agenda) de cada colega do time e entrega aqui com o lugar já resolvido
+## ({at, act, floor, x, dir, place, talk}). O prédio só executa: anda, senta, sai, entra pela rua.
+var agenda: Dictionary = {}  # pid -> passos
+var agenda_cur: Dictionary = {}  # pid -> índice do passo em execução (-1 = refazer)
+var present: Dictionary = {}  # pid -> está dentro do prédio
+var crowd: float = 1.0  # multiplica os clientes da rua (chuva < 1, black friday > 1)
+var _agenda_t: float = 0.0
+var away_draw: Node2D
+const STREET_X: float = -175.0
+
+
+func set_agenda(pid: String, steps: Array) -> void:
+	var p: Pawn = people.get(pid)
+	if p == null or steps.is_empty():
+		return
+	agenda[pid] = steps
+	if away_draw == null:
+		away_draw = AwayDraw.new()
+		away_draw.office = self
+		away_draw.z_index = 4
+		world.add_child(away_draw)
+	var i: int = Agenda.index_at(steps, minute)
+	var act: String = str(steps[i]["act"])
+	if act == "fora" or act == "sair":
+		_hide(p, pid)
+		agenda_cur[pid] = i
+	elif act == "chegar" or act == "mesa":
+		present[pid] = true
+		agenda_cur[pid] = i
+	else:
+		present[pid] = true
+		agenda_cur[pid] = -1
+
+
+func is_present(pid: String) -> bool:
+	return people.has(pid) and bool(present.get(pid, true))
+
+
+## Passo da rotina em vigor agora ({} se a pessoa não tem rotina).
+func agenda_now(pid: String) -> Dictionary:
+	if not agenda.has(pid):
+		return {}
+	var st: Array = agenda[pid]
+	return st[Agenda.index_at(st, minute)]
+
+
+## true se a pessoa está fora do prédio (ou saindo/almoçando na rua): pedido dela chega pelo chat.
+func away(pid: String) -> bool:
+	if not people.has(pid):
+		return false
+	if not is_present(pid):
+		return true
+	var st: Dictionary = agenda_now(pid)
+	if st.is_empty():
+		return false
+	return str(st["act"]) in ["fora", "sair"] or str(st.get("place", "")) == "rua"
+
+
+func _agenda_step() -> void:
+	for pid in agenda:
+		var p: Pawn = people.get(pid)
+		if p == null or not is_instance_valid(p):
+			continue
+		if p == visitor or p == talking_to:
+			agenda_cur[pid] = -1
+			continue
+		var steps: Array = agenda[pid]
+		var i: int = Agenda.index_at(steps, minute)
+		if i == int(agenda_cur.get(pid, -1)):
+			continue
+		agenda_cur[pid] = i
+		_agenda_do(p, pid, steps[i])
+
+
+func _agenda_do(p: Pawn, pid: String, st: Dictionary) -> void:
+	var act: String = str(st["act"])
+	p.talk_on = false
+	if act == "fora" or act == "sair" or str(st.get("place", "")) == "rua":
+		_leave_building(p, pid)
+		return
+	_ensure_in(p, pid)
+	match act:
+		"chegar", "mesa":
+			var h: Dictionary = homes.get(pid, {})
+			if p.sitting and not h.is_empty() and p.floor_i == int(h["floor"]) and abs(p.position.x - float(h["x"])) < 1.0:
+				return
+			_send_home(p, pid)
+		"banheiro":
+			var my: int = _go(p, p.floor_i, W - LIFT_W - 30.0)
+			_after_trip(p, my, func() -> void: p.visible = false)
+		_:
+			var my2: int = _go(p, int(st.get("floor", p.floor_i)), float(st.get("x", p.position.x)))
+			var talk_on: bool = bool(st.get("talk", false))
+			var dir: int = int(st.get("dir", 0))
+			_after_trip(p, my2, func() -> void:
+				if dir != 0:
+					p.face(dir)
+				p.talk_on = talk_on)
+
+
+## Garante que a pessoa está visível dentro do prédio (volta do banheiro ou chega pela rua).
+func _ensure_in(p: Pawn, pid: String) -> void:
+	if not is_present(pid):
+		_enter(p, pid)
+	elif not p.visible:
+		p.visible = true
+
+
+func _enter(p: Pawn, pid: String) -> void:
+	_cancel(p)
+	present[pid] = true
+	p.visible = true
+	p.sitting = false
+	p.talk_on = false
+	p.floor_i = 0
+	p.z_index = 6
+	p.position = Vector2(STREET_X, fy(0))
+
+
+func _hide(p: Pawn, pid: String) -> void:
+	_cancel(p)
+	p.visible = false
+	p.sitting = false
+	p.talk_on = false
+	present[pid] = false
+	p.floor_i = 0
+	p.position = Vector2(STREET_X, fy(0))
+
+
+func _leave_building(p: Pawn, pid: String) -> void:
+	if not is_present(pid):
+		return
+	p.visible = true
+	var my: int = _go(p, 0, -12.0)
+	_walk_out(p, pid, my)
+
+
+func _walk_out(p: Pawn, pid: String, my: int) -> void:
+	while is_instance_valid(p) and int(p.get_meta("trip")) == my and int(p.get_meta("done", -1)) != my:
+		await get_tree().process_frame
+	if not is_instance_valid(p) or int(p.get_meta("trip")) != my:
+		return
+	p.walk_to(STREET_X)
+	while is_instance_valid(p) and int(p.get_meta("trip")) == my and p.target_x != INF:
+		await get_tree().process_frame
+	if is_instance_valid(p) and int(p.get_meta("trip")) == my:
+		_hide(p, pid)
+
+
+## Visitante do dia (CEO, auditora): entra pela rua e segue os passos dados (já com andar e x).
+func add_guest(key: String, steps: Array) -> Pawn:
+	if people.has(key):
+		return people[key]
+	var p: Pawn = _pawn(key, 0, STREET_X)
+	p.visible = false
+	present[key] = false
+	set_agenda(key, steps)
+	return p
+
+
+## Um lugar livre perto de um móvel (para café, almoço, reunião). Devolve {floor, x}.
+func spot(kinds: Array, prefer_floor: int = -1, spread: float = 14.0) -> Dictionary:
+	var best: int = -1
+	if prefer_floor >= 0:
+		for it in floors[prefer_floor]["items"]:
+			if str(it["t"]) == "prop" and kinds.has(str(it.get("s", ""))):
+				best = prefer_floor
+	if best < 0:
+		for i in n_floors:
+			for it in floors[i]["items"]:
+				if str(it["t"]) == "prop" and kinds.has(str(it.get("s", ""))):
+					best = i
+					break
+			if best >= 0:
+				break
+	if best < 0:
+		return {}
+	return {"floor": best, "x": clampf(prop_x(best, kinds) + randf_range(-spread, spread), 14.0, W - LIFT_W - 14.0)}
+
 
 
 func _customer() -> void:
@@ -1560,3 +1751,33 @@ class HintDraw:
 			draw_string(Px.bold(), Vector2(x + 2, r.position.y + 9), k, HORIZONTAL_ALIGNMENT_LEFT, -1, Px.FS, Color("111827"))
 			x += 13
 		draw_string(Px.font(), Vector2(x, r.position.y + 9), label, HORIZONTAL_ALIGNMENT_LEFT, -1, Px.FS, Color("fde68a"))
+
+
+## [leva C] mesa de quem não está: cadeira vazia com a caneca em cima da mesa.
+class AwayDraw:
+	extends Node2D
+	var office: Office
+
+	func _process(_d: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		var o: Office = office
+		for pid in o.agenda:
+			var h: Dictionary = o.homes.get(pid, {})
+			if h.is_empty() or str(h["kind"]) != "desk":
+				continue
+			var p: Pawn = o.people.get(pid)
+			if p == null or (p.sitting and p.visible):
+				continue
+			var dir: int = int(h["dir"])
+			var x: float = round(float(h["x"]) + (3.0 if dir > 0 else -8.0))
+			var y: float = o.fy(int(h["floor"])) - 31.0
+			draw_rect(Rect2(x - 1, y - 1, 7, 7), Color("1b1f2a"))
+			draw_rect(Rect2(x, y, 5, 5), Color("f8fafc"))
+			draw_rect(Rect2(x, y + 1, 5, 1), Color(G.person(pid).get("color", Color("ef4444"))))
+			draw_rect(Rect2(x + 5, y + 1, 2, 3), Color("1b1f2a"))
+			# vapor quando acabou de sair
+			if p.visible:
+				var t: float = Time.get_ticks_msec() / 400.0
+				draw_rect(Rect2(x + 2 + round(sin(t)), y - 4, 1, 2), Color(1, 1, 1, 0.6))

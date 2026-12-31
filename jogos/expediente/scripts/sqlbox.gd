@@ -77,6 +77,18 @@ func _load_schema() -> void:
 		db.call("query", "SELECT COUNT(*) AS n FROM %s" % t)
 		var n: int = int(db.get("query_result")[0]["n"])
 		tables.append({"name": t, "cols": cols, "rows": n})
+	# [leva C] tabelas do prédio (banco "mundo" anexado pelo WorldSim): entram como "mundo.x"
+	db.call("query", "SELECT name FROM pragma_database_list WHERE name = 'mundo'")
+	if (db.get("query_result") as Array).size() > 0:
+		db.call("query", "SELECT name FROM mundo.sqlite_master WHERE type = 'table' ORDER BY rowid")
+		for row in (db.get("query_result") as Array).duplicate():
+			var wt: String = str(row["name"])
+			db.call("query", "PRAGMA mundo.table_info(%s)" % wt)
+			var wcols: Array = []
+			for c in db.get("query_result"):
+				wcols.append({"name": str(c["name"]), "type": str(c["type"])})
+			db.call("query", "SELECT COUNT(*) AS n FROM mundo.%s" % wt)
+			tables.append({"name": "mundo." + wt, "cols": wcols, "rows": int(db.get("query_result")[0]["n"]), "world": true})
 
 
 static func clean(sql: String) -> String:
