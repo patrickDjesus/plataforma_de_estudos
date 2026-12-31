@@ -441,6 +441,10 @@ func _task_card(t: Dictionary) -> Control:
 	var st: StyleBoxFlat = UI._flat(Color(1, 1, 1, 0.1 if sel else 0.04), 12)
 	st.border_color = Color(G.comp()["color"], 0.9) if sel else Color(1, 1, 1, 0.06)
 	st.set_border_width_all(2 if sel else 1)
+	if t.get("golden", false):  # [leva J] pedido dourado
+		st.border_color = Color("facc15")
+		st.set_border_width_all(3)
+		st.bg_color = Color(0.98, 0.8, 0.08, 0.12)
 	b.add_theme_stylebox_override("normal", st)
 	var sh: StyleBoxFlat = st.duplicate()
 	sh.bg_color = Color(1, 1, 1, 0.12)

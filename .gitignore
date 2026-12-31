@@ -3,3 +3,4 @@ dist
 dist-artifact
 artifact/app.*
 build/
+.claude/worktrees/

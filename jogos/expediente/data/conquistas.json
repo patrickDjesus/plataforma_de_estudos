@@ -1,0 +1,952 @@
+[
+ {
+  "id": "primeira_entrega",
+  "nome": "Primeiro dia útil",
+  "desc": "Entregue seu primeiro pedido.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "entregas",
+  "meta": 1
+ },
+ {
+  "id": "entregas_10",
+  "nome": "Pegando o jeito",
+  "desc": "Entregue 10 pedidos.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "entregas",
+  "meta": 10
+ },
+ {
+  "id": "entregas_50",
+  "nome": "Mão na massa",
+  "desc": "Entregue 50 pedidos.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "entregas",
+  "meta": 50
+ },
+ {
+  "id": "entregas_150",
+  "nome": "Máquina de consultas",
+  "desc": "Entregue 150 pedidos.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "entregas",
+  "meta": 150
+ },
+ {
+  "id": "entregas_400",
+  "nome": "Lenda do SELECT",
+  "desc": "Entregue 400 pedidos.",
+  "raridade": "platina",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "entregas",
+  "meta": 400
+ },
+ {
+  "id": "primeira_10",
+  "nome": "De primeira!",
+  "desc": "10 entregas certas na primeira tentativa.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "de_primeira",
+  "meta": 10
+ },
+ {
+  "id": "primeira_50",
+  "nome": "Mira certeira",
+  "desc": "50 entregas de primeira.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "de_primeira",
+  "meta": 50
+ },
+ {
+  "id": "primeira_150",
+  "nome": "Não erra nunca",
+  "desc": "150 entregas de primeira.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "de_primeira",
+  "meta": 150
+ },
+ {
+  "id": "sem_dica_25",
+  "nome": "Eu me viro",
+  "desc": "25 entregas sem pedir dica.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "livro",
+  "conta": "sem_dica",
+  "meta": 25
+ },
+ {
+  "id": "limpo_30",
+  "nome": "Sem rodinhas",
+  "desc": "30 entregas de primeira e sem dica.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "livro",
+  "conta": "primeira_sem_dica",
+  "meta": 30
+ },
+ {
+  "id": "limpo_100",
+  "nome": "Faixa preta",
+  "desc": "100 entregas de primeira e sem dica.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "livro",
+  "conta": "primeira_sem_dica",
+  "meta": 100
+ },
+ {
+  "id": "combo_5",
+  "nome": "Embalado",
+  "desc": "5 entregas de primeira seguidas no mesmo dia.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "fogo",
+  "conta": "max:combo",
+  "meta": 5
+ },
+ {
+  "id": "dia_8",
+  "nome": "Dia cheio",
+  "desc": "8 entregas num dia só.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "max:entregas_dia",
+  "meta": 8
+ },
+ {
+  "id": "ninja_join",
+  "nome": "Ninja do JOIN",
+  "desc": "10 JOINs de primeira.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "conc1:JOIN",
+  "meta": 10
+ },
+ {
+  "id": "left_join",
+  "nome": "Ninguém fica de fora",
+  "desc": "5 LEFT JOINs entregues.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "conc:LEFT JOIN",
+  "meta": 5
+ },
+ {
+  "id": "group_by",
+  "nome": "Agrupador",
+  "desc": "10 pedidos de GROUP BY.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "conc:GROUP BY",
+  "meta": 10
+ },
+ {
+  "id": "having",
+  "nome": "Filtro de grupo",
+  "desc": "5 pedidos de HAVING.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "conc:HAVING",
+  "meta": 5
+ },
+ {
+  "id": "janela",
+  "nome": "Vista da janela",
+  "desc": "Entregue uma função de janela (ROW_NUMBER, RANK, LAG...).",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "janelas",
+  "meta": 1
+ },
+ {
+  "id": "cte",
+  "nome": "Rascunho organizado",
+  "desc": "5 pedidos com CTE.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "conc:CTE",
+  "meta": 5
+ },
+ {
+  "id": "recursiva",
+  "nome": "Volta e meia",
+  "desc": "Entregue uma CTE recursiva.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "conc:recursiva",
+  "meta": 1
+ },
+ {
+  "id": "datas",
+  "nome": "Calendário vivo",
+  "desc": "5 pedidos com datas.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "tempo",
+  "conta": "conc:datas",
+  "meta": 5
+ },
+ {
+  "id": "subconsulta",
+  "nome": "Consulta dentro de consulta",
+  "desc": "3 subconsultas entregues.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "sql",
+  "conta": "conc:subconsulta",
+  "meta": 3
+ },
+ {
+  "id": "nivel4",
+  "nome": "Gente grande",
+  "desc": "Entregue um pedido de nível 4.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "lvl4",
+  "meta": 1
+ },
+ {
+  "id": "nivel5",
+  "nome": "Topo da escada",
+  "desc": "Entregue um pedido de nível 5.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "lvl5",
+  "meta": 1
+ },
+ {
+  "id": "consertos_5",
+  "nome": "Bombeiro de SQL",
+  "desc": "Conserte 5 SQLs quebrados.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "raio",
+  "conta": "fix",
+  "meta": 5
+ },
+ {
+  "id": "rapida",
+  "nome": "Relâmpago",
+  "desc": "Entregue certo em menos de 60 segundos depois de chegar.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "raio",
+  "conta": "rapida",
+  "meta": 1
+ },
+ {
+  "id": "rapida_10",
+  "nome": "Dedos rápidos",
+  "desc": "10 entregas em menos de 60 segundos.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "raio",
+  "conta": "rapida",
+  "meta": 10
+ },
+ {
+  "id": "dias_1",
+  "nome": "Bateu o ponto",
+  "desc": "Termine seu primeiro expediente.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "dias",
+  "meta": 1
+ },
+ {
+  "id": "dias_10",
+  "nome": "Casa de café",
+  "desc": "10 expedientes completos.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "dias",
+  "meta": 10
+ },
+ {
+  "id": "dias_30",
+  "nome": "Funcionário do mês",
+  "desc": "30 expedientes completos.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "dias",
+  "meta": 30
+ },
+ {
+  "id": "dias_100",
+  "nome": "Veterano",
+  "desc": "100 expedientes completos.",
+  "raridade": "platina",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "dias",
+  "meta": 100
+ },
+ {
+  "id": "nota_s",
+  "nome": "Lendário",
+  "desc": "Tire nota S num dia.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "dias_S",
+  "meta": 1
+ },
+ {
+  "id": "nota_s5",
+  "nome": "Coleção de S",
+  "desc": "Tire nota S em 5 dias.",
+  "raridade": "platina",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "dias_S",
+  "meta": 5
+ },
+ {
+  "id": "nota_a5",
+  "nome": "Consistente",
+  "desc": "Tire A ou S em 5 dias.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "dias_A",
+  "meta": 5
+ },
+ {
+  "id": "perfeito",
+  "nome": "Dia perfeito",
+  "desc": "Entregue tudo de primeira num dia (3+ pedidos).",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "dias_perfeitos",
+  "meta": 1
+ },
+ {
+  "id": "sem_dica_dia",
+  "nome": "Sozinho no mundo",
+  "desc": "Um dia inteiro sem pedir nenhuma dica.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "livro",
+  "conta": "dias_sem_dica",
+  "meta": 1
+ },
+ {
+  "id": "nota_d",
+  "nome": "Amanhã é outro dia",
+  "desc": "Tire nota D. Acontece.",
+  "raridade": "bronze",
+  "secreta": true,
+  "icone": "segredo",
+  "conta": "dias_D",
+  "meta": 1
+ },
+ {
+  "id": "promo_1",
+  "nome": "Crachá novo",
+  "desc": "Seja promovido pela primeira vez.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "promocoes",
+  "meta": 1
+ },
+ {
+  "id": "pleno",
+  "nome": "Pleno",
+  "desc": "Chegue a Pleno em alguma empresa.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "$cargo_max",
+  "meta": 2
+ },
+ {
+  "id": "senior",
+  "nome": "Sênior",
+  "desc": "Chegue a Sênior em alguma empresa.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "$cargo_max",
+  "meta": 3
+ },
+ {
+  "id": "coordenador",
+  "nome": "Quem manda aqui",
+  "desc": "Chegue a Coordenador.",
+  "raridade": "platina",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "$cargo_max",
+  "meta": 4
+ },
+ {
+  "id": "empresas_3",
+  "nome": "Currículo variado",
+  "desc": "Trabalhe em 3 empresas.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "$empresas",
+  "meta": 3
+ },
+ {
+  "id": "empresas_6",
+  "nome": "Conhece a cidade",
+  "desc": "Trabalhe em 6 empresas.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "$empresas",
+  "meta": 6
+ },
+ {
+  "id": "empresas_12",
+  "nome": "Rodou todas",
+  "desc": "Trabalhe nas 12 empresas.",
+  "raridade": "platina",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "$empresas",
+  "meta": 12
+ },
+ {
+  "id": "portes",
+  "nome": "Do bairro ao mundo",
+  "desc": "Trabalhe numa pequena, numa média e numa grande.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "predio",
+  "conta": "$portes",
+  "meta": 3
+ },
+ {
+  "id": "dinheiro_1k",
+  "nome": "Primeiro mil",
+  "desc": "Junte R$ 1.000.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "dinheiro",
+  "conta": "$dinheiro",
+  "meta": 1000
+ },
+ {
+  "id": "dinheiro_10k",
+  "nome": "Poupança gorda",
+  "desc": "Junte R$ 10.000.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "dinheiro",
+  "conta": "$dinheiro",
+  "meta": 10000
+ },
+ {
+  "id": "horas_10",
+  "nome": "Dez horas de SQL",
+  "desc": "Some 10 horas de expediente.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "tempo",
+  "conta": "$horas",
+  "meta": 10
+ },
+ {
+  "id": "conversas_10",
+  "nome": "Bom de papo",
+  "desc": "Converse 10 vezes com colegas.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "gente",
+  "conta": "conversas",
+  "meta": 10
+ },
+ {
+  "id": "conversas_50",
+  "nome": "Querido do andar",
+  "desc": "Converse 50 vezes com colegas.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "gente",
+  "conta": "conversas",
+  "meta": 50
+ },
+ {
+  "id": "presente",
+  "nome": "Lembrancinha",
+  "desc": "Dê um presente a um colega.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "gente",
+  "conta": "presentes",
+  "meta": 1
+ },
+ {
+  "id": "presentes_10",
+  "nome": "Papai Noel",
+  "desc": "Dê 10 presentes.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "gente",
+  "conta": "presentes",
+  "meta": 10
+ },
+ {
+  "id": "cafes_5",
+  "nome": "Cafeinado",
+  "desc": "Tome 5 cafés com colegas.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "cafe",
+  "conta": "cafes",
+  "meta": 5
+ },
+ {
+  "id": "almoco",
+  "nome": "Marmita em grupo",
+  "desc": "Almoce com um colega.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "gente",
+  "conta": "almocos",
+  "meta": 1
+ },
+ {
+  "id": "amigo",
+  "nome": "Amizade de firma",
+  "desc": "Chegue a Amigo com alguém.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "gente",
+  "conta": "$amigos",
+  "meta": 1
+ },
+ {
+  "id": "amigos_5",
+  "nome": "Todo mundo te conhece",
+  "desc": "Chegue a Amigo com 5 pessoas.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "gente",
+  "conta": "$amigos",
+  "meta": 5
+ },
+ {
+  "id": "confianca",
+  "nome": "Braço direito",
+  "desc": "Chegue a Confiança com alguém.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "gente",
+  "conta": "$confianca",
+  "meta": 1
+ },
+ {
+  "id": "favores_5",
+  "nome": "Sempre ajuda",
+  "desc": "Faça 5 favores pessoais.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "gente",
+  "conta": "favores",
+  "meta": 5
+ },
+ {
+  "id": "fofoca",
+  "nome": "Rádio corredor",
+  "desc": "Ouça uma fofoca.",
+  "raridade": "bronze",
+  "secreta": true,
+  "icone": "segredo",
+  "conta": "fofocas",
+  "meta": 1
+ },
+ {
+  "id": "delegar",
+  "nome": "Chefia",
+  "desc": "Passe um pedido para um colega.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "gente",
+  "conta": "delegados",
+  "meta": 1
+ },
+ {
+  "id": "sequencia_3",
+  "nome": "Hábito",
+  "desc": "3 dias seguidos jogando.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "fogo",
+  "conta": "$streak_best",
+  "meta": 3
+ },
+ {
+  "id": "sequencia_7",
+  "nome": "Semana em chamas",
+  "desc": "7 dias seguidos jogando.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "fogo",
+  "conta": "$streak_best",
+  "meta": 7
+ },
+ {
+  "id": "sequencia_30",
+  "nome": "Chama eterna",
+  "desc": "30 dias seguidos jogando.",
+  "raridade": "platina",
+  "secreta": false,
+  "icone": "fogo",
+  "conta": "$streak_best",
+  "meta": 30
+ },
+ {
+  "id": "desafio_1",
+  "nome": "Desafiado",
+  "desc": "Faça um Desafio do dia.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "ev:desafio",
+  "meta": 1
+ },
+ {
+  "id": "desafio_7",
+  "nome": "Todo dia um",
+  "desc": "Faça 7 Desafios do dia.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "ev:desafio",
+  "meta": 7
+ },
+ {
+  "id": "desafio_seq5",
+  "nome": "Ritual",
+  "desc": "5 Desafios do dia seguidos.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "fogo",
+  "conta": "$streak_desafio",
+  "meta": 5
+ },
+ {
+  "id": "relogio_1",
+  "nome": "Corrida",
+  "desc": "Termine um Contra o relógio.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "tempo",
+  "conta": "ev:relogio",
+  "meta": 1
+ },
+ {
+  "id": "relogio_5min",
+  "nome": "Contra o tempo",
+  "desc": "Termine o Contra o relógio em menos de 5 minutos.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "tempo",
+  "conta": "relogio_rapido",
+  "meta": 1
+ },
+ {
+  "id": "relogio_3min",
+  "nome": "Speedrun",
+  "desc": "Termine o Contra o relógio em menos de 3 minutos.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "tempo",
+  "conta": "relogio_voador",
+  "meta": 1
+ },
+ {
+  "id": "plantao_1",
+  "nome": "Plantonista",
+  "desc": "Sobreviva a um Plantão noturno.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "lua",
+  "conta": "ev:plantao",
+  "meta": 1
+ },
+ {
+  "id": "plantao_limpo",
+  "nome": "Noite tranquila",
+  "desc": "Termine um Plantão sem perder nenhuma vida.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "lua",
+  "conta": "plantao_limpo",
+  "meta": 1
+ },
+ {
+  "id": "plantao_combo",
+  "nome": "Apagando incêndios",
+  "desc": "Combo de 5 incidentes no Plantão.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "fogo",
+  "conta": "max:plantao_combo",
+  "meta": 5
+ },
+ {
+  "id": "dourado_1",
+  "nome": "Pedido dourado",
+  "desc": "Entregue um pedido dourado.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "ev:dourado",
+  "meta": 1
+ },
+ {
+  "id": "dourado_5",
+  "nome": "Mão de Midas",
+  "desc": "Entregue 5 pedidos dourados.",
+  "raridade": "platina",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "ev:dourado",
+  "meta": 5
+ },
+ {
+  "id": "retrabalho_1",
+  "nome": "Segunda chance",
+  "desc": "Resolva uma revisão da pilha de retrabalho.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "livro",
+  "conta": "retrabalho_ok",
+  "meta": 1
+ },
+ {
+  "id": "retrabalho_limpo",
+  "nome": "Pilha zerada",
+  "desc": "Tire um pedido da pilha de vez (3 revisões certas).",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "livro",
+  "conta": "retrabalho_limpo",
+  "meta": 1
+ },
+ {
+  "id": "album_10",
+  "nome": "Colecionador",
+  "desc": "10 cartas no álbum.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "carta",
+  "conta": "$album",
+  "meta": 10
+ },
+ {
+  "id": "album_25",
+  "nome": "Fichário cheio",
+  "desc": "25 cartas no álbum.",
+  "raridade": "prata",
+  "secreta": false,
+  "icone": "carta",
+  "conta": "$album",
+  "meta": 25
+ },
+ {
+  "id": "album_ouro",
+  "nome": "Carta de ouro",
+  "desc": "Uma carta com moldura Ouro.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "carta",
+  "conta": "$album_ouro",
+  "meta": 1
+ },
+ {
+  "id": "album_holo",
+  "nome": "Holográfica",
+  "desc": "Uma carta com moldura Holo.",
+  "raridade": "platina",
+  "secreta": false,
+  "icone": "carta",
+  "conta": "$album_holo",
+  "meta": 1
+ },
+ {
+  "id": "misterio",
+  "nome": "Detetive de escritório",
+  "desc": "Resolva um mistério do escritório.",
+  "raridade": "ouro",
+  "secreta": true,
+  "icone": "lupa",
+  "conta": "ev:misterio_resolvido",
+  "meta": 1
+ },
+ {
+  "id": "historia_cap",
+  "nome": "Anteriormente...",
+  "desc": "Termine um capítulo da história.",
+  "raridade": "prata",
+  "secreta": true,
+  "icone": "livro",
+  "conta": "ev:historia_capitulo",
+  "meta": 1
+ },
+ {
+  "id": "historia_fim",
+  "nome": "Fim da temporada",
+  "desc": "Chegue a um final da história.",
+  "raridade": "platina",
+  "secreta": true,
+  "icone": "livro",
+  "conta": "ev:historia_final",
+  "meta": 1
+ },
+ {
+  "id": "evento_5",
+  "nome": "Nada é rotina",
+  "desc": "Viva 5 acontecimentos no escritório.",
+  "raridade": "prata",
+  "secreta": true,
+  "icone": "raio",
+  "conta": "ev:evento",
+  "meta": 5
+ },
+ {
+  "id": "emails_10",
+  "nome": "Caixa de entrada",
+  "desc": "Receba 10 e-mails.",
+  "raridade": "bronze",
+  "secreta": false,
+  "icone": "carta",
+  "conta": "ev:mail",
+  "meta": 10
+ },
+ {
+  "id": "freela",
+  "nome": "Bico noturno",
+  "desc": "Entregue um freela.",
+  "raridade": "prata",
+  "secreta": true,
+  "icone": "dinheiro",
+  "conta": "ev:freela",
+  "meta": 1
+ },
+ {
+  "id": "madrugada",
+  "nome": "Coruja",
+  "desc": "Entregue um pedido entre meia-noite e 5 da manhã.",
+  "raridade": "prata",
+  "secreta": true,
+  "icone": "lua",
+  "conta": "madrugada",
+  "meta": 1
+ },
+ {
+  "id": "domingo",
+  "nome": "Domingo é folga",
+  "desc": "Entregue um pedido num domingo de verdade.",
+  "raridade": "bronze",
+  "secreta": true,
+  "icone": "segredo",
+  "conta": "domingo",
+  "meta": 1
+ },
+ {
+  "id": "reveillon",
+  "nome": "Virada com SQL",
+  "desc": "Entregue um pedido no último ou no primeiro dia do ano.",
+  "raridade": "ouro",
+  "secreta": true,
+  "icone": "estrela",
+  "conta": "reveillon",
+  "meta": 1
+ },
+ {
+  "id": "persistente",
+  "nome": "Persistente",
+  "desc": "Acerte um pedido depois de 4 tentativas.",
+  "raridade": "bronze",
+  "secreta": true,
+  "icone": "segredo",
+  "conta": "persistente",
+  "meta": 1
+ },
+ {
+  "id": "romance",
+  "nome": "Romance em SQL",
+  "desc": "Entregue um SQL com mais de 500 caracteres.",
+  "raridade": "prata",
+  "secreta": true,
+  "icone": "livro",
+  "conta": "sql_longa",
+  "meta": 1
+ },
+ {
+  "id": "menos_mais",
+  "nome": "Menos é mais",
+  "desc": "Entregue certo um SQL com menos de 40 caracteres.",
+  "raridade": "bronze",
+  "secreta": true,
+  "icone": "segredo",
+  "conta": "sql_curta",
+  "meta": 1
+ },
+ {
+  "id": "atrasado",
+  "nome": "Antes tarde do que nunca",
+  "desc": "Entregue um pedido atrasado.",
+  "raridade": "bronze",
+  "secreta": true,
+  "icone": "tempo",
+  "conta": "atrasadas",
+  "meta": 1
+ },
+ {
+  "id": "colecao_20",
+  "nome": "Estante de troféus",
+  "desc": "Ganhe 20 conquistas.",
+  "raridade": "ouro",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "$conquistas",
+  "meta": 20
+ },
+ {
+  "id": "colecao_50",
+  "nome": "Sala de troféus",
+  "desc": "Ganhe 50 conquistas.",
+  "raridade": "platina",
+  "secreta": false,
+  "icone": "estrela",
+  "conta": "$conquistas",
+  "meta": 50
+ }
+]
