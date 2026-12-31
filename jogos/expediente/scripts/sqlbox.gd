@@ -77,6 +77,9 @@ func _load_schema() -> void:
 		db.call("query", "SELECT COUNT(*) AS n FROM %s" % t)
 		var n: int = int(db.get("query_result")[0]["n"])
 		tables.append({"name": t, "cols": cols, "rows": n})
+		_remember_name(t)  # [leva A] nomes para sugerir no erro ("preço? não seria preco?")
+		for c in cols:
+			_remember_name(str(c["name"]))
 
 
 static func clean(sql: String) -> String:
@@ -192,6 +195,7 @@ func run(sql: String, cap: int = 5000) -> Dictionary:
 	s = RegEx.create_from_string("(?i)'now'").sub(s, "'" + today + "'", true)
 	s = _cap_recursive(s)
 	var t0: int = Time.get_ticks_usec()
+	_last_sql = s  # [leva A] o tradutor de erro olha o SQL
 	var ok: bool = db.call("query", "SELECT * FROM (\n" + s + "\n) LIMIT %d" % (cap + 1))
 	var ms: float = (Time.get_ticks_usec() - t0) / 1000.0
 	if not ok:
@@ -224,6 +228,9 @@ func _guess_cols(s: String) -> Array:
 
 
 static func translate_error(e: String) -> String:
+	var smart: String = _smart_error(e)  # [leva A]
+	if smart != "":
+		return smart
 	var m: RegExMatch
 	var re: RegEx = RegEx.new()
 	re.compile("no such column: (.+)")
@@ -364,3 +371,223 @@ static func _same_cols_other_order(gr: Array, wr: Array, dec: int) -> bool:
 	cg.sort()
 	cw.sort()
 	return cg == cw
+
+
+# ================================================================ [leva A] erro traduzido, conferência por coluna, laboratório
+
+static var _names: Dictionary = {}
+static var _last_sql: String = ""
+const _KW_FIX: Array = ["SELECT", "FROM", "WHERE", "GROUP", "ORDER", "HAVING", "LIMIT", "JOIN", "LEFT", "INNER", "DISTINCT",
+	"COUNT", "BETWEEN", "LIKE", "NULL", "DESC", "CASE", "WHEN", "THEN", "ELSE", "END", "WITH", "UNION", "OVER", "PARTITION", "ROUND", "AVG", "SUM"]
+
+
+static func _remember_name(n: String) -> void:
+	_names[n] = true
+
+
+static func edit_distance(a: String, b: String) -> int:
+	# distância com troca de vizinhas valendo 1 (FORM -> FROM)
+	var x: String = a.to_lower()
+	var y: String = b.to_lower()
+	var n: int = x.length()
+	var m: int = y.length()
+	var d: Array = []
+	for i in n + 1:
+		var row: Array = []
+		row.resize(m + 1)
+		row.fill(0)
+		row[0] = i
+		d.append(row)
+	for j in m + 1:
+		d[0][j] = j
+	for i in range(1, n + 1):
+		for j in range(1, m + 1):
+			var c: int = 0 if x[i - 1] == y[j - 1] else 1
+			var v: int = mini(mini(int(d[i - 1][j]) + 1, int(d[i][j - 1]) + 1), int(d[i - 1][j - 1]) + c)
+			if i > 1 and j > 1 and x[i - 1] == y[j - 2] and x[i - 2] == y[j - 1]:
+				v = mini(v, int(d[i - 2][j - 2]) + 1)
+			d[i][j] = v
+	return int(d[n][m])
+
+
+## Nome conhecido mais parecido (tabela, coluna ou palavra do SQL). "" se nenhum perto.
+static func closest(word: String, pool: Array) -> String:
+	var best: String = ""
+	var bd: int = 99
+	var fw: String = fold(word)
+	for p in pool:
+		var ps: String = str(p)
+		if ps.to_lower() == word.to_lower():
+			continue
+		var d: int = edit_distance(fw, fold(ps))
+		if fold(ps) == fw:
+			d = 0
+		if d < bd:
+			bd = d
+			best = ps
+	var lim: int = 1 if word.length() <= 4 else 2
+	return best if bd <= lim else ""
+
+
+static func _smart_error(e: String) -> String:
+	var re: RegEx = RegEx.create_from_string("near \"([^\"]+)\": syntax error")
+	var m: RegExMatch = re.search(e)
+	if m:
+		var w: String = m.get_string(1)
+		var kw: String = closest(w, _KW_FIX)
+		if kw != "" and w.to_upper() != kw:
+			return "%s? Não seria %s? Confira a escrita das palavras do SQL." % [w, kw]
+		var plain_sql: String = RegEx.create_from_string("'(?:[^']|'')*'").sub(str(scan(_last_sql)["code"]), "''", true)
+		for wm in RegEx.create_from_string("[A-Za-z_]{4,}").search_all(plain_sql):
+			var ww: String = wm.get_string()
+			if _names.has(ww) or _KW_FIX.has(ww.to_upper()) or Concepts.KEYWORDS.has(ww.to_upper()):
+				continue
+			var k2: String = closest(ww, _KW_FIX)
+			if k2 != "" and edit_distance(ww, k2) <= (1 if ww.length() < 6 else 2):
+				return "%s? Não seria %s? Confira a escrita das palavras do SQL." % [ww, k2]
+		var low: String = _last_sql.to_lower()
+		if w.to_upper() == "FROM" and RegEx.create_from_string(",\\s*from\\b").search(low):
+			return "Tem uma vírgula sobrando antes do FROM. A última coluna não leva vírgula."
+		if w.to_upper() in ["WHERE", "GROUP", "ORDER", "LIMIT", "HAVING"] and _last_sql != "":
+			var order: Array = ["where", "group", "having", "order", "limit"]
+			var pos: Array = []
+			for o in order:
+				pos.append(low.find(o + " ") if low.find(o + " ") >= 0 else (low.find(o + "\n")))
+			var last: int = -1
+			for i in pos.size():
+				if int(pos[i]) >= 0:
+					if int(pos[i]) < last:
+						return "A ordem das partes está trocada. É sempre: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT."
+					last = int(pos[i])
+		if w == ")":
+			return "Tem um parêntese a mais ou uma vírgula faltando perto do ). Confira os parênteses."
+		if w.begins_with("'") or w.begins_with("\""):
+			return "Erro perto de %s. Faltou uma vírgula ou um operador (=, >) antes desse texto?" % w
+	re = RegEx.create_from_string("no such column: (.+)")
+	m = re.search(e)
+	if m:
+		var col: String = m.get_string(1).strip_edges()
+		var bare: String = col.get_slice(".", col.get_slice_count(".") - 1)
+		var sug: String = closest(bare, _names.keys())
+		if sug != "":
+			return "A coluna %s não existe. Não seria %s?" % [col, sug]
+		if _last_sql.find("\"") >= 0:
+			return "A coluna %s não existe. Texto vai entre aspas simples: '%s'." % [col, bare]
+	re = RegEx.create_from_string("no such table: (.+)")
+	m = re.search(e)
+	if m:
+		var tb: String = m.get_string(1).strip_edges()
+		var sug2: String = closest(tb, _names.keys())
+		if sug2 != "":
+			return "A tabela %s não existe. Não seria %s?" % [tb, sug2]
+	re = RegEx.create_from_string("no such function: (.+)")
+	m = re.search(e)
+	if m:
+		var fn: String = m.get_string(1).strip_edges()
+		var sug3: String = closest(fn, _KW_FIX + ["MIN", "MAX", "COALESCE", "STRFTIME", "DATE", "JULIANDAY", "LOWER", "UPPER", "LENGTH", "SUBSTR", "CAST"])
+		if sug3 != "":
+			return "A função %s não existe. Não seria %s?" % [fn, sug3]
+	if e.find("a GROUP BY clause is required before HAVING") >= 0:
+		return "HAVING só funciona depois de um GROUP BY. Para filtrar linhas, use WHERE."
+	return ""
+
+
+## Formato do resultado de um SQL (para "esperado: N linhas, M colunas").
+func shape(sql_text: String) -> Dictionary:
+	var r: Dictionary = run(sql_text)
+	if not r.get("ok", false):
+		return {"ok": false, "rows": 0, "cols": 0, "names": []}
+	return {"ok": true, "rows": (r["rows"] as Array).size(), "cols": (r["cols"] as Array).size(), "names": r["cols"]}
+
+
+## Conferência por coluna e por linha. col_ok[i] = a coluna i bate; extra_rows = índices das linhas dele que não eram para vir.
+static func compare_detail(got: Dictionary, want: Dictionary, tol: float = 0.0) -> Dictionary:
+	var out: Dictionary = {"col_ok": [], "extra_rows": [], "missing": 0, "want_rows": 0, "want_cols": 0, "names": []}
+	if not want.get("ok", false):
+		return out
+	var wr: Array = want["rows"]
+	out["want_rows"] = wr.size()
+	out["want_cols"] = (want["cols"] as Array).size()
+	out["names"] = want["cols"]
+	if not got.get("ok", false):
+		return out
+	var dec: int = 1 if tol > 0.0 else 2
+	var gr: Array = got["rows"]
+	var gc: int = (got["cols"] as Array).size()
+	var wc: int = (want["cols"] as Array).size()
+	var col_ok: Array = []
+	for i in gc:
+		if i >= wc:
+			col_ok.append(false)
+			continue
+		var x: Array = []
+		var y: Array = []
+		for r in gr:
+			x.append(_cell(r[i], dec))
+		for r in wr:
+			y.append(_cell(r[i], dec))
+		if gr.size() != wr.size():
+			var sx: Dictionary = {}
+			var sy: Dictionary = {}
+			for v in x:
+				sx[v] = true
+			for v in y:
+				sy[v] = true
+			col_ok.append(sx.keys().all(func(k: Variant) -> bool: return sy.has(k)) and sy.keys().all(func(k: Variant) -> bool: return sx.has(k)))
+		else:
+			x.sort()
+			y.sort()
+			col_ok.append(x == y)
+	out["col_ok"] = col_ok
+	if gc == wc:
+		var pool: Dictionary = {}
+		for r in wr:
+			var k: String = _norm([r], false, dec)[0]
+			pool[k] = int(pool.get(k, 0)) + 1
+		var extra: Array = []
+		for i in gr.size():
+			var k2: String = _norm([gr[i]], false, dec)[0]
+			if int(pool.get(k2, 0)) > 0:
+				pool[k2] = int(pool[k2]) - 1
+			else:
+				extra.append(i)
+		var miss: int = 0
+		for k3 in pool:
+			miss += int(pool[k3])
+		out["extra_rows"] = extra
+		out["missing"] = miss
+	return out
+
+
+## Laboratório: banco em memória onde pode tudo (CREATE, INSERT, UPDATE...).
+func open_script(script_text: String) -> bool:
+	db = ClassDB.instantiate("SQLite")
+	if db == null:
+		return false
+	db.set("path", ":memory:")
+	db.set("verbosity_level", 0)
+	if not db.call("open_db"):
+		return false
+	db.call("query", script_text)
+	_load_schema()
+	return true
+
+
+## Roda qualquer comando no laboratório. Devolve igual ao run() e mais "changed" (linhas mexidas).
+func run_any(sql_text: String) -> Dictionary:
+	var sc: Dictionary = scan(sql_text)
+	var s: String = clean(str(sc["code"]))
+	if s == "":
+		return {"ok": false, "err": "Escreva um comando primeiro.", "cols": [], "rows": []}
+	var low: String = s.to_lower()
+	if low.begins_with("select") or low.begins_with("with"):
+		return run(s)
+	if RegEx.create_from_string("\\b(attach|detach|pragma|vacuum)\\b").search(low):
+		return {"ok": false, "err": "Esse comando não vale no laboratório.", "cols": [], "rows": []}
+	var ok: bool = db.call("query", s)
+	if not ok:
+		return {"ok": false, "err": translate_error(str(db.get("error_message"))), "cols": [], "rows": []}
+	db.call("query", "SELECT changes() AS n")
+	var n: int = int((db.get("query_result") as Array)[0]["n"])
+	_load_schema()
+	return {"ok": true, "cols": [], "rows": [], "err": "", "changed": n, "msg": "Feito. %d linha%s mexida%s." % [n, "" if n == 1 else "s", "" if n == 1 else "s"]}

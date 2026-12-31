@@ -102,7 +102,7 @@ static func _cut(toks: Array, a: int, b: int) -> Array:
 	return nt
 
 
-static func _set(toks: Array, i: int, txt: String) -> Array:
+static func _put(toks: Array, i: int, txt: String) -> Array:
 	var nt: Array = toks.duplicate(true)
 	nt[i]["t"] = txt
 	return nt
@@ -164,9 +164,9 @@ static func all(sol: String) -> Array:
 			"JOIN":
 				var p: String = _u(toks, pv)
 				if p == "INNER":
-					_mk(out, toks, _set(toks, pv, "LEFT"), i, "inner_left", "usou LEFT JOIN no lugar de JOIN: vieram linhas sem par, com NULL.", "join")
+					_mk(out, toks, _put(toks, pv, "LEFT"), i, "inner_left", "usou LEFT JOIN no lugar de JOIN: vieram linhas sem par, com NULL.", "join")
 				elif not p in ["LEFT", "OUTER", "CROSS", "RIGHT", "FULL"]:
-					_mk(out, toks, _set(toks, i, "LEFT JOIN"), i, "inner_left", "usou LEFT JOIN no lugar de JOIN: vieram linhas sem par, com NULL.", "join")
+					_mk(out, toks, _put(toks, i, "LEFT JOIN"), i, "inner_left", "usou LEFT JOIN no lugar de JOIN: vieram linhas sem par, com NULL.", "join")
 			"ON":
 				var e: int = clause_end(toks, i, STOPS + ["JOIN", "LEFT", "INNER", "WHERE", "CROSS"])
 				var nt: Array = _cut(toks, nx, e)
@@ -184,7 +184,7 @@ static func all(sol: String) -> Array:
 				_drop_conds(out, toks, i, e)
 			">", ">=", "<", "<=":
 				var sw: Dictionary = {">": ">=", ">=": ">", "<": "<=", "<=": "<"}
-				_mk(out, toks, _set(toks, i, str(sw[u])), i, "cmp", "trocou %s por %s: a ponta entrou ou saiu." % [u, sw[u]], "where")
+				_mk(out, toks, _put(toks, i, str(sw[u])), i, "cmp", "trocou %s por %s: a ponta entrou ou saiu." % [u, sw[u]], "where")
 			"BETWEEN":
 				in_between = true
 			"AND", "OR":
@@ -192,7 +192,7 @@ static func all(sol: String) -> Array:
 					in_between = false
 				else:
 					var other: String = "OR" if u == "AND" else "AND"
-					_mk(out, toks, _set(toks, i, other), i, "and_or", "usou %s no lugar de %s." % [other, u], "and_or")
+					_mk(out, toks, _put(toks, i, other), i, "and_or", "usou %s no lugar de %s." % [other, u], "and_or")
 			"COUNT":
 				if toks[nx]["t"] == "(":
 					var c: int = close_of(toks, nx)
@@ -212,7 +212,7 @@ static func all(sol: String) -> Array:
 				if _u(toks, nx) == "DISTINCT":
 					_mk(out, toks, _cut(toks, nx, _nx(toks, nx)), i, "drop_distinct", "esqueceu o DISTINCT: vieram repetidos.", "distinct")
 				elif int(t["d"]) == 0 and _u(toks, pv) != "UNION" and _u(toks, pv) != "ALL":
-					_mk(out, toks, _set(toks, i, "SELECT DISTINCT"), i, "add_distinct", "pôs DISTINCT: linhas iguais viraram uma só.", "distinct")
+					_mk(out, toks, _put(toks, i, "SELECT DISTINCT"), i, "add_distinct", "pôs DISTINCT: linhas iguais viraram uma só.", "distinct")
 			"ORDER":
 				if _u(toks, nx) == "BY":
 					var a: int = _nx(toks, nx)
@@ -224,9 +224,9 @@ static func all(sol: String) -> Array:
 					if _u(toks, last) == "DESC":
 						_mk(out, toks, _cut(toks, last, last + 1), i, "asc_desc", "inverteu a ordem: DESC virou crescente.", "order_by")
 					elif _u(toks, last) == "ASC":
-						_mk(out, toks, _set(toks, last, "DESC"), i, "asc_desc", "inverteu a ordem: crescente virou DESC.", "order_by")
+						_mk(out, toks, _put(toks, last, "DESC"), i, "asc_desc", "inverteu a ordem: crescente virou DESC.", "order_by")
 					else:
-						_mk(out, toks, _set(toks, last, str(toks[last]["t"]) + " DESC"), i, "asc_desc", "inverteu a ordem: crescente virou DESC.", "order_by")
+						_mk(out, toks, _put(toks, last, str(toks[last]["t"]) + " DESC"), i, "asc_desc", "inverteu a ordem: crescente virou DESC.", "order_by")
 					if not inside_over and int(t["d"]) == 0:
 						_mk(out, toks, _cut(toks, i, e), i, "drop_order", "esqueceu o ORDER BY: a ordem veio bagunçada.", "order_by")
 			"GROUP":
@@ -272,9 +272,9 @@ static func all(sol: String) -> Array:
 					_mk(out, toks, _cut(toks, i, e), i, "drop_partition", "esqueceu o PARTITION BY: a janela olhou a tabela toda.", "row_number")
 			"IS":
 				if _u(toks, nx) == "NULL":
-					_mk(out, toks, _cut(_set(toks, i, "="), i + 1, nx), i, "eq_null", "usou = NULL: isso nunca acha nada (o certo é IS NULL).", "is_null")
+					_mk(out, toks, _cut(_put(toks, i, "="), i + 1, nx), i, "eq_null", "usou = NULL: isso nunca acha nada (o certo é IS NULL).", "is_null")
 				elif _u(toks, nx) == "NOT" and _u(toks, _nx(toks, nx)) == "NULL":
-					_mk(out, toks, _cut(_set(toks, i, "<>"), i + 1, _nx(toks, nx)), i, "eq_null", "usou <> NULL: isso nunca acha nada (o certo é IS NOT NULL).", "is_null")
+					_mk(out, toks, _cut(_put(toks, i, "<>"), i + 1, _nx(toks, nx)), i, "eq_null", "usou <> NULL: isso nunca acha nada (o certo é IS NOT NULL).", "is_null")
 			"COALESCE", "IFNULL", "ROUND":
 				if toks[nx]["t"] == "(":
 					var c: int = close_of(toks, nx)
@@ -290,10 +290,10 @@ static func all(sol: String) -> Array:
 			"LIKE":
 				if nx < n and toks[nx]["k"] == "s":
 					var lit: String = str(toks[nx]["t"]).replace("%", "")
-					_mk(out, toks, _set(_set(toks, i, "="), nx, lit), i, "like_eq", "usou = no lugar de LIKE: só acha o texto exato.", "like")
+					_mk(out, toks, _put(_put(toks, i, "="), nx, lit), i, "like_eq", "usou = no lugar de LIKE: só acha o texto exato.", "like")
 			_:
 				if t["k"] == "n" and str(t["t"]).ends_with(".0") and sol.find("/") >= 0:
-					_mk(out, toks, _set(toks, i, str(t["t"]).trim_suffix(".0")), i, "int_div", "fez divisão inteira: inteiro / inteiro corta a vírgula.", "cast")
+					_mk(out, toks, _put(toks, i, str(t["t"]).trim_suffix(".0")), i, "int_div", "fez divisão inteira: inteiro / inteiro corta a vírgula.", "cast")
 	return out
 
 
@@ -321,7 +321,7 @@ static func _agg_swap(out: Array, toks: Array, i: int, u: String) -> void:
 		"MIN": "usou MAX no lugar de MIN.",
 		"MAX": "usou MIN no lugar de MAX.",
 	}
-	_mk(out, toks, _set(toks, i, str(sw[u])), i, "agg_swap", str(wh[u]), "agg")
+	_mk(out, toks, _put(toks, i, str(sw[u])), i, "agg_swap", str(wh[u]), "agg")
 
 
 static func _drop_conds(out: Array, toks: Array, w: int, e: int) -> void:
