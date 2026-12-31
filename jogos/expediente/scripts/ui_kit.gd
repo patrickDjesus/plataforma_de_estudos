@@ -255,6 +255,7 @@ static func avatar(key: String, size: int = 44) -> Control:
 		at.atlas = sh["tex"]
 		var w: float = float(a["w"])
 		at.region = Rect2(float(a["row"]) * 0.0 + w * 0.18, float(a["row"]) * float(m["ch"]) + 2.0, w * 0.64, w * 0.64)
+		at = BodyGen.face_atlas("player" if key == "me" else key, at)  # [leva D] expressão no retrato
 		var tr: TextureRect = TextureRect.new()
 		tr.texture = at
 		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -264,6 +265,7 @@ static func avatar(key: String, size: int = 44) -> Control:
 		tr.offset_top = size * 0.06
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(tr)
+		Emotes.live_avatar(tr, "player" if key == "me" else key)  # [leva D] retrato acompanha a expressão
 		return p
 	var l: Label = label(str(info.get("name", "?")).replace("Dona ", "").replace("Seu ", "").replace("Sr. ", "").substr(0, 1), int(size * 0.45), Color.WHITE, G.font_bold)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

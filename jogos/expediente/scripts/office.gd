@@ -909,6 +909,8 @@ func set_stickies(titles: Array) -> void:
 func phone_ping(on: bool) -> void:
 	if player and on:
 		player.say("CHAT!", 2.5)
+		if not player.sitting:
+			player.act("celular", 1.6)  # [leva D]
 
 
 # ---------------------------------------------------------------- vida no prédio
@@ -951,6 +953,9 @@ func _wander(p: Pawn, id: String, floor_i: int, x: float) -> void:
 	if other:
 		p.face(1 if other.position.x > p.position.x else -1)
 		p.talk_on = true
+		Pawn.pair(p, other, 8.0)  # [leva D] conversa em dupla (vez de falar/ouvir, risada)
+	elif randf() < 0.5:
+		p.act(["cafe", "celular", "telefone", "espreguicar"][randi() % 4], 6.0)  # [leva D]
 	else:
 		p.face(1 if randf() < 0.5 else -1)
 	await get_tree().create_timer(randf_range(5.0, 11.0)).timeout
@@ -984,6 +989,8 @@ func _customer() -> void:
 	p.set_meta("trip", 0)
 	world.add_child(p)
 	customers.append(p)
+	if randf() < 0.18:
+		p.act("caixa" if randf() < 0.6 else "bandeja", 90.0)  # [leva D] cliente carregando sacola/caixa
 	if not enters:
 		p.walk_to(W + 160.0 if from_left else -160.0)
 		await p.arrived
@@ -995,6 +1002,7 @@ func _customer() -> void:
 		await p.arrived
 		p.face(1)
 		p.talk_on = true
+		p.act("apontar", 1.8)  # [leva D] aponta o balcão
 		if company == "padaria" and randf() < 0.5:
 			p.say(["PÃO!", "5 PÃES", "UM CAFÉ"][randi() % 3], 1.8)
 		customer_bought.emit(id)

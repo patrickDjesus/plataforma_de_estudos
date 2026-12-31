@@ -151,5 +151,4 @@ static func wear(top: String, topc: String) -> void:
 	lk["topc"] = topc
 	G.save["player_look"] = lk
 	G.write_save()
-	BodyGen._cache.erase("player")
-	BodyGen._looks.erase("player")
+	BodyGen.forget("player")

@@ -72,6 +72,7 @@ static func title(on_play: Callable, on_quit: Callable, on_quality: Callable, on
 		on_quality.call())
 	row.add_child(gq)
 	row.add_child(UI.px_button("Ajustes", Color("1e293b"), func() -> void: _settings_overlay(root), 16))
+	row.add_child(UI.px_button("Seu visual", Color("1e293b"), func() -> void: root.add_child(CharacterCreator.make(Callable())), 16))  # [leva D] criador de personagem
 	row.add_child(UI.px_button("Sair", Color("1e293b"), on_quit, 16))
 	v.add_child(row)
 	var s: Dictionary = G.save
