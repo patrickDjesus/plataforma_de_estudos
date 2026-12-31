@@ -440,14 +440,33 @@ static func px_button(text: String, c: Color, cb: Callable = Callable(), size: i
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	b.text = text + (("   " + key) if key != "" else "")
-	b.add_theme_stylebox_override("normal", px_frame(c, 3, Vector2(12, 5)))
-	b.add_theme_stylebox_override("hover", px_frame(c.lightened(0.14), 3, Vector2(12, 5)))
-	var pr: StyleBoxTexture = px_frame(c.darkened(0.12), 3, Vector2(12, 5)).duplicate()
+	b.text = text
+	# Tecla do atalho: tecla clara pequena com borda e texto pretos, presa à direita do botão.
+	var kc: PanelContainer = null
+	var extra: float = 0.0
+	if key != "":
+		var ks: int = max(11, int(round(size * 0.62)))
+		kc = keycap(key, ks)
+		kc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var kw: float = Px.bold().get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(ks)).x + 14.0
+		extra = kw + 12.0
+		kc.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+		kc.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		kc.grow_vertical = Control.GROW_DIRECTION_BOTH
+		kc.offset_right = -12
+		kc.offset_left = -12 - kw
+		b.add_child(kc)
+	var sn: StyleBoxTexture = _with_right(px_frame(c, 3, Vector2(12, 5)), extra)
+	b.add_theme_stylebox_override("normal", sn)
+	b.add_theme_stylebox_override("hover", _with_right(px_frame(c.lightened(0.14), 3, Vector2(12, 5)), extra))
+	var pr: StyleBoxTexture = _with_right(px_frame(c.darkened(0.12), 3, Vector2(12, 5)), extra, true)
 	pr.content_margin_top += 2
 	pr.content_margin_bottom -= 2
 	b.add_theme_stylebox_override("pressed", pr)
-	b.add_theme_stylebox_override("disabled", px_frame(Color(c.darkened(0.45), 0.9), 3, Vector2(12, 5)))
+	b.add_theme_stylebox_override("disabled", _with_right(px_frame(Color(c.darkened(0.45), 0.9), 3, Vector2(12, 5)), extra))
+	if kc != null:
+		b.button_down.connect(func() -> void: kc.position.y += 2)
+		b.button_up.connect(func() -> void: kc.position.y -= 2)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_font_override("font", G.font_bold)
 	b.add_theme_font_size_override("font_size", fs(size))
@@ -464,6 +483,14 @@ static func px_button(text: String, c: Color, cb: Callable = Callable(), size: i
 			Sfx.play("click")
 			cb.call())
 	return b
+
+
+static func _with_right(sb: StyleBoxTexture, extra: float, always_copy: bool = false) -> StyleBoxTexture:
+	if extra <= 0.0 and not always_copy:
+		return sb
+	var d: StyleBoxTexture = sb.duplicate()
+	d.content_margin_right += extra
+	return d
 
 
 ## Tecla desenhada (para mostrar atalhos sem texto de desenvolvedor).

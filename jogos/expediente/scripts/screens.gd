@@ -105,7 +105,7 @@ static func _settings_overlay(root: Control) -> void:
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cover.add_child(cc)
 	var p: PanelContainer = UI.px_panel(Color(0.06, 0.08, 0.12, 0.98), Vector2(18, 14))
-	p.custom_minimum_size = Vector2(760, 560)
+	p.custom_minimum_size = Vector2(980, 640)
 	cc.add_child(p)
 	var v: VBoxContainer = UI.vbox(12)
 	p.add_child(v)

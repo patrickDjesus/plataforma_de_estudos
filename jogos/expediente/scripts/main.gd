@@ -24,6 +24,7 @@ func _ready() -> void:
 		if a.begins_with("--shots="):
 			shot_dir = a.substr(8)
 	Sfx.set_volume(float(G.save["settings"].get("volume", 0.8)))
+	UxSettings.apply_display(get_window())
 	ui_layer = CanvasLayer.new()
 	ui_layer.layer = 5
 	add_child(ui_layer)

@@ -196,7 +196,7 @@ func _pawn_screen(pid: String) -> Vector2:
 # ---------------------------------------------------------------- aba "Som" da pausa
 
 func pause_tabs() -> Array:
-	return [{"title": "Som", "build": _sound_tab}]
+	return []  # o som agora fica em Ajustes > Som
 
 
 func _sound_tab() -> Control:

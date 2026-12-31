@@ -1137,7 +1137,10 @@ func _topics_menu(pid: String) -> void:
 		if lv < int(tp[3]):
 			opts.append({"t": "%s  (precisa %s)" % [tp[1], Talk.LEVELS[int(tp[3])]], "id": "x", "off": true})
 		else:
-			opts.append({"t": tp[1] + ("  · novo" if left > 0 else "  · já sabe"), "id": "topico", "tp": tp})
+			if left > 0:
+				opts.append({"t": tp[1] + "  · novo", "id": "topico", "tp": tp})
+			else:
+				opts.append({"t": tp[1] + "  · já sabe", "id": "x", "off": true})
 	opts.append({"t": "Voltar", "id": "voltar"})
 	_social_show("Sobre o que você quer conversar?", opts)
 
@@ -1159,8 +1162,7 @@ func _talk_topic(pid: String, tp: Array) -> void:
 			_toast("Ficha de %s: %s" % [pd["name"], fx[f][0]], Color("a78bfa"))
 			_social_show(str(fx[f][1]))
 			return
-	# já sabe tudo desse assunto: conversa rende pouco
-	_gain(pid, 0.5)
+	# já sabe tudo desse assunto: não rende nada (o menu já tranca esses assuntos)
 	_social_show(["Já te contei isso, lembra? Mas tudo bem, adoro falar disso.", "Você já sabe, né. Repete que eu gosto.", "Hmm, a gente já falou disso. Me pergunta outra coisa!"][randi() % 3])
 
 
@@ -1193,6 +1195,70 @@ func _debate(pid: String) -> void:
 		{"t": str(d[1]), "id": "debate_r", "i": i, "side": 0},
 		{"t": str(d[2]), "id": "debate_r", "i": i, "side": 1},
 		{"t": "Sei lá, tanto faz", "id": "debate_r", "i": i, "side": -1}])
+
+
+## Ficha do colega: quadro com um cartão por assunto; o que você ainda não sabe aparece trancado
+## com a pergunta que revela. Cresce no lugar, não vira uma frase cada vez maior.
+func _show_ficha(pid: String) -> void:
+	var pd: Dictionary = G.person(pid)
+	var known: Array = _know(pid)
+	var fx: Dictionary = Persona.facts(pd)
+	var total: int = 0
+	var got: int = 0
+	for tp in Persona.TOPICS:
+		for f in tp[2]:
+			total += 1
+			if known.has(f):
+				got += 1
+	var head: String = "Você ainda não sabe nada de %s. Puxe assunto!" % pd["name"] if got == 0 else \
+		"Ficha de %s %s: você sabe %d de %d coisas." % [pd["name"], pd.get("surname", ""), got, total]
+	_social_show(head, [{"t": "Conversar sobre...", "id": "topicos"}, {"t": "Voltar", "id": "voltar"}])
+	var grid: GridContainer = GridContainer.new()
+	grid.name = "Ficha"
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	var lv: int = Talk.level(G.aff(pid))
+	for tp in Persona.TOPICS:
+		var card: PanelContainer = UI.px_panel(Color("111827"), Vector2(10, 6))
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var v: VBoxContainer = UI.vbox(2)
+		card.add_child(v)
+		var n_ok: int = 0
+		for f in tp[2]:
+			if known.has(f):
+				n_ok += 1
+		var hr: HBoxContainer = UI.hbox(6)
+		hr.add_child(UI.px_caps(str({"origem": "Origem", "hobby": "Fora daqui", "comida": "Comida", "musica": "Música", "futebol": "Futebol", "familia": "Família", "manias": "Manias", "sonho": "Sonho"}.get(tp[0], tp[0])), 12, UI.GOLD if n_ok == (tp[2] as Array).size() else UI.MUTED))
+		hr.add_child(UI.spacer())
+		hr.add_child(UI.px_num("%d/%d" % [n_ok, (tp[2] as Array).size()], 12, UI.MUTED))
+		v.add_child(hr)
+		for f in tp[2]:
+			if known.has(f) and fx.has(f):
+				v.add_child(UI.label(str(fx[f][0]), 15, Color.WHITE))
+		var miss: int = (tp[2] as Array).size() - n_ok
+		if miss > 0:
+			var locked: bool = lv < int(tp[3])
+			var hint: String = ("Precisa de mais afinidade" if locked else "Pergunte \"%s\"" % str(tp[1]))
+			v.add_child(UI.label(("???  " if n_ok == 0 else "+%d  " % miss) + hint, 13, Color("64748b")))
+		grid.add_child(card)
+	# debates respondidos
+	var deb: Array = []
+	for f in known:
+		if str(f).begins_with("deb:"):
+			var parts: PackedStringArray = str(f).split(":")
+			var d: Array = Persona.DEBATES[int(parts[1])]
+			deb.append("%s %s" % [d[0], d[1 + int(parts[2])]])
+	if not deb.is_empty():
+		var card2: PanelContainer = UI.px_panel(Color("111827"), Vector2(10, 6))
+		card2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var v2: VBoxContainer = UI.vbox(2)
+		card2.add_child(v2)
+		v2.add_child(UI.px_caps("Opiniões", 12, UI.GOLD))
+		for t in deb.slice(-3):
+			v2.add_child(UI.label(str(t), 14, Color.WHITE))
+		grid.add_child(card2)
+	dialog_opts.add_child(grid)
 
 
 func _ficha_text(pid: String) -> String:
@@ -1262,7 +1328,7 @@ func _social_key(k: InputEventKey) -> void:
 		n = k.keycode - KEY_1
 	elif k.keycode >= KEY_KP_1 and k.keycode <= KEY_KP_9:
 		n = k.keycode - KEY_KP_1
-	if n >= 0 and n < dialog_opts.get_child_count():
+	if n >= 0 and n < dialog_opts.get_child_count() and dialog_opts.get_child(n) is Button:
 		var b: Button = dialog_opts.get_child(n)
 		if not b.disabled:
 			b.pressed.emit()
@@ -1414,7 +1480,7 @@ func _social_pick(o: Dictionary) -> void:
 				_gain(pid, 1.0)
 				_social_show(["Hm, interessante. Cada um com seu jeito.", "Justo! Eu sou bem diferente, mas justo.", "Ha! Não esperava essa resposta."][randi() % 3])
 		"ficha":
-			_social_show(_ficha_text(pid))
+			_show_ficha(pid)
 		"papo":
 			_spend_time(10.0)
 			if _used("talk:" + pid):

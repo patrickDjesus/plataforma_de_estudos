@@ -115,6 +115,25 @@ func set_volume(v: float) -> void:
 	AudioServer.set_bus_mute(m, v <= 0.01)
 
 
+## Opção dos Ajustes (liga/desliga).
+func opt(k: String, def: bool) -> bool:
+	return bool(G.save.get("settings", {}).get(k, def))
+
+
+var _bg_muted: bool = false
+
+
+## Jogo em segundo plano: silencia tudo se a opção estiver ligada.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if opt("snd_bg_mute", false):
+			_bg_muted = true
+			AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and _bg_muted:
+		_bg_muted = false
+		AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), volume <= 0.01)
+
+
 ## Já tem o som pronto?
 func has(name: String) -> bool:
 	return streams.has(name) and not (streams[name] as Array).is_empty()
@@ -161,6 +180,8 @@ func _free_player(name: String) -> AudioStreamPlayer:
 
 ## Clique de teclado mecânico (limite de 25 por segundo).
 func key(code: int) -> void:
+	if not opt("snd_keys", true):
+		return
 	var now: int = Time.get_ticks_msec()
 	if now - _key_ms < 40:
 		return
@@ -312,6 +333,8 @@ func voice_ping(pid: String) -> void:
 
 ## Abaixa a música um pouco (alguém falando, vinheta tocando).
 func duck(db: float, secs: float) -> void:
+	if not opt("snd_duck", true):
+		return
 	_duck_target = minf(_duck_target, db)
 	_duck_hold = maxf(_duck_hold, secs)
 

@@ -68,6 +68,8 @@ func _screen() -> Vector2:
 
 ## Tremida por "trauma": soma, decai sozinha, teto de 6 px.
 func shake(amount: float = 0.4) -> void:
+	if not bool(G.save.get("settings", {}).get("shake", true)):
+		return
 	trauma = clampf(trauma + amount, 0.0, 1.0)
 	if _shaken.is_empty():
 		for n in get_tree().root.find_children("*", "CanvasLayer", true, false):
@@ -128,6 +130,8 @@ func pop_text(text: String, pos: Vector2, color: Color = Color.WHITE) -> void:
 
 ## Clarão de tela inteira.
 func flash(color: Color = Color(1, 1, 1, 0.5), secs: float = 0.15) -> void:
+	if not bool(G.save.get("settings", {}).get("flash", true)):
+		return
 	var r: ColorRect = ColorRect.new()
 	r.color = color
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
