@@ -1,12 +1,13 @@
 class_name AudioWorker
 extends RefCounted
-## Fila de geração de áudio numa thread do WorkerThreadPool (uma tarefa por vez, em ordem de prioridade).
+## Fila de geração de áudio numa thread própria (uma tarefa por vez, em ordem de prioridade).
 ## A thread principal chama poll() a cada quadro e recebe os resultados prontos.
 
 var _m: Mutex = Mutex.new()
 var _queue: Array = []  # [prio, seq, key, Callable]
 var _done: Array = []  # [key, resultado]
-var _task: int = -1
+var _thread: Thread = null
+var _sem: Semaphore = Semaphore.new()
 var _seq: int = 0
 var abort: bool = false
 var running_key: String = ""
@@ -41,33 +42,31 @@ func pending() -> int:
 func _kick() -> void:
 	if abort:
 		return
-	if _task != -1 and not WorkerThreadPool.is_task_completed(_task):
-		return
-	if _task != -1:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-	_m.lock()
-	var empty: bool = _queue.is_empty()
-	_m.unlock()
-	if not empty:
-		_task = WorkerThreadPool.add_task(_run, false, "audio")
+	if _thread == null:
+		_thread = Thread.new()
+		_thread.start(_run)
+	_sem.post()
 
 
 func _run() -> void:
-	while not abort:
-		_m.lock()
-		if _queue.is_empty():
+	while true:
+		_sem.wait()
+		while not abort:
+			_m.lock()
+			if _queue.is_empty():
+				running_key = ""
+				_m.unlock()
+				break
+			var it: Array = _queue.pop_front()
+			running_key = str(it[2])
+			_m.unlock()
+			var r: Variant = (it[3] as Callable).call()
+			_m.lock()
+			_done.append([str(it[2]), r])
 			running_key = ""
 			_m.unlock()
+		if abort:
 			return
-		var it: Array = _queue.pop_front()
-		running_key = str(it[2])
-		_m.unlock()
-		var r: Variant = (it[3] as Callable).call()
-		_m.lock()
-		_done.append([str(it[2]), r])
-		running_key = ""
-		_m.unlock()
 
 
 ## Resultados prontos desde a última chamada (e religa a thread se a fila ainda tem coisa).
@@ -76,12 +75,13 @@ func poll() -> Array:
 	var d: Array = _done
 	_done = []
 	_m.unlock()
-	_kick()
 	return d
 
 
 func stop() -> void:
 	abort = true
-	if _task != -1:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
+	if _thread != null:
+		_sem.post()
+		if _thread.is_started():
+			_thread.wait_to_finish()
+		_thread = null

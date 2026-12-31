@@ -44,7 +44,6 @@ func _ready() -> void:
 	add_child(sting_player)
 	day_seed = _seed_today()
 	_request("titulo", 90)
-	_request("manha", 60)
 	for s in STING_NAMES:
 		var sc: String = s
 		worker.push("sting:" + s, func() -> Variant: return _render_sting(sc), 40)
@@ -161,14 +160,16 @@ func _on_day_started(d: Day) -> void:
 	auto = true
 	_auto_slot = ""
 	_on_minute(int(d.minute))
-	for nm in ["almoco", "tarde", "fim"]:
-		_request(nm, 20)
 
 
 func _on_minute(m: int) -> void:
 	if not auto:
 		return
 	var slot: String = mood_for_minute(m)
+	# o próximo clima começa a ser gerado 25 min antes
+	var nxt: String = mood_for_minute(m + 25)
+	if nxt != slot:
+		_request(nxt, 30)
 	if slot != _auto_slot:
 		_auto_slot = slot
 		set_mood(slot)
