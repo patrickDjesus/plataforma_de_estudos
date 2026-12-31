@@ -337,11 +337,11 @@ func _on_go(id: String) -> void:
 			_on_place("pc")
 		_:
 			if scene is Street:
-				scene.player.position.x = float(scene.spot(id).get("x", scene.player.position.x))
+				scene.player.position.x = float(scene.place_spot(id).get("x", scene.player.position.x))
 				_on_place(id)
 			else:
 				show_street(-1.0, 70.0)
-				var sx: float = float(scene.spot(id).get("x", 70.0))
+				var sx: float = float(scene.place_spot(id).get("x", 70.0))
 				scene.player.position.x = sx
 				scene.cam.position.x = sx
 				_on_place(id)

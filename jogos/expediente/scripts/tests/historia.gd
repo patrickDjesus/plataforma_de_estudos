@@ -12,6 +12,8 @@ func run(m: Node, arg: String) -> void:
 	main = m
 	var co: String = arg if arg != "" else "padaria"
 	G.company = co
+	G.save["settings"]["no_cards"] = true  # [integração] carta do dia pausa o dia
+	G.save["settings"]["no_social_pop"] = true
 	G.save["days"] = 6
 	var car: Dictionary = G.career(co)
 	car["days"] = 1
@@ -57,14 +59,14 @@ func _one_day(co: String, n: int) -> void:
 					trap = str(raw["trap"])
 			day.pc.editor.text = trap
 			day.pc.deliver()
-			print("HIST pegadinha ", t["id"], ": ", day.pc.feedback_l.text)
+			print("HIST pegadinha ", t["id"], ": ", _last_say(day.pc))
 			await main._wait(10)
 			await main._shot("h%d_b_pegadinha" % n)
 			first = false
 		day.pc.editor.text = str(t["sol"])
 		day.pc.run_query()
 		day.pc.deliver()
-		print("HIST entrega ", t["id"], " kind=", t["kind"], " status=", t["status"], " pago=", t["paid"], " | ", day.pc.feedback_l.text)
+		print("HIST entrega ", t["id"], " kind=", t["kind"], " status=", t["status"], " pago=", t["paid"], " | ", _last_say(day.pc))
 		await main._wait(15)
 		if first:
 			await main._shot("h%d_c_entrega" % n)
@@ -126,3 +128,10 @@ func _one_day(co: String, n: int) -> void:
 	await main._shot("h%d_f_relatorio" % n)
 	for sec in G.last_day.get("extra", []):
 		print("HIST relatorio [", sec["title"], "] ", sec["lines"])
+
+
+## [integração] No PC novo a devolução vai para o fio do pedido.
+func _last_say(pc: PCScreen) -> String:
+	var th: Array = pc.cur.get("thread", []) if not pc.cur.is_empty() else []
+	return str((th.back() as Dictionary).get("say", "")) if not th.is_empty() else ""
+

@@ -28,6 +28,8 @@ var _opts: Array = []
 
 ## Dá para abrir agora? (sem conversa/visita aberta, sem pausa, dia rolando)
 static func can_open(d: Day) -> bool:
+	if bool(G.save.get("settings", {}).get("no_social_pop", false)):  # só nos testes que pulam o relógio
+		return false
 	return d != null and is_instance_valid(d) and not d.over and not d.talking and not d.chatting and not d.paused and (current == null or not is_instance_valid(current))
 
 

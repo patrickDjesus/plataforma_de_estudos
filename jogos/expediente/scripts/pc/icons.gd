@@ -123,6 +123,62 @@ const ICONS: Dictionary = {
 		".kkkkkkkkkk.",
 		"............",
 	],
+	"laboratorio": [
+		"....kkkk....",
+		"....kwgk....",
+		"....kwgk....",
+		"....kwgk....",
+		"...kwwggk...",
+		"..kwlllllk..",
+		".kwllllllgk.",
+		".klllwllllk.",
+		"kllllllwlllk",
+		"kLllllllllLk",
+		"kLLLLLLLLLLk",
+		".kkkkkkkkkk.",
+	],
+	"raio_x": [
+		".kkkkk......",
+		"kbbbbbk.....",
+		"kbwbwbbk....",
+		"kbbwbbbk....",
+		"kbwbwbbk....",
+		"kbbbbbbk....",
+		".kbbbbbk....",
+		"..kkkkkkk...",
+		"......kddk..",
+		".......kddk.",
+		"........kddk",
+		".........kk.",
+	],
+	"conceitos": [
+		"..kkk.......",
+		".kyyyk......",
+		".kyyyk..kkk.",
+		"..kkkkkkpppk",
+		"...k...kpppk",
+		"....k...kkk.",
+		".....k..k...",
+		"....kkk.k...",
+		"...klllkk...",
+		"...klllk....",
+		"....kkk.....",
+		"............",
+	],
+	"predio": [
+		"...kkkkkk...",
+		"...kddddk...",
+		".kkkkkkkkkk.",
+		".kggggggggkk",
+		".kgygggyggkk",
+		".kggggggggkk",
+		".kgygggyggkk",
+		".kggggggggkk",
+		".kgygkkgygkk",
+		".kgggkngggkk",
+		".kgggkngggkk",
+		"kkkkkkkkkkkk",
+	],
 	"app": [
 		"kkkkkkkkkkkk",
 		"kyyyyyyyykwk",
@@ -205,8 +261,8 @@ static func get_icon(id: String, s: int = 2) -> Texture2D:
 static func for_app(id: String, s: int = 2) -> Texture2D:
 	if ICONS.has(id):
 		return get_icon(id, s)
-	if id in ["laboratorio", "lab"]:
-		return get_icon("editor", s)
-	if id in ["mapa", "conceitos", "raio_x"]:
-		return get_icon("estrela", s)
+	if id == "lab":
+		return get_icon("laboratorio", s)
+	if id in ["mapa", "raio-x", "raiox"]:
+		return get_icon("conceitos" if id == "mapa" else "raio_x", s)
 	return get_icon("app", s)

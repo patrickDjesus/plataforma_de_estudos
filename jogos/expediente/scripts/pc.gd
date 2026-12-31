@@ -395,7 +395,9 @@ func _rebuild_taskbar_apps() -> void:
 	for id in app_order:
 		i += 1
 		var aid: String = id
-		var b: Button = UI.os_button(str(apps[id]["short"]), Color("232a40"), func() -> void: _task_click(aid), 15, PcIcons.for_app(id, 2))
+		# [integração] com muitos apps só os 4 principais levam nome; o resto vira ícone com dica
+		var named: bool = app_order.size() <= 7 or id in ["pedidos", "editor", "banco", "chat"]
+		var b: Button = UI.os_button(str(apps[id]["short"]) if named else "", Color("232a40"), func() -> void: _task_click(aid), 15, PcIcons.for_app(id, 2))
 		b.tooltip_text = "%s  (Ctrl+%d)" % [apps[id]["title"], i] if i <= 9 else str(apps[id]["title"])
 		b.toggle_mode = true
 		var badge: Label = UI.label("", 13, Color.WHITE, Px.bold())

@@ -5,6 +5,8 @@ extends RefCounted
 func run(main: Node, arg: String) -> void:
 	G.company = arg if arg != "" and G.COMPANIES.has(arg) else "padaria"
 	G.save["settings"]["all_unlocked"] = true
+	G.save["settings"]["no_cards"] = true  # [integração] carta do dia e chamados pausam o dia
+	G.save["settings"]["no_social_pop"] = true  # [integração] carta do dia e chamados pausam o dia
 	# coisas para os apps não nascerem vazios
 	Inbox.mail(G.comp()["boss"], "Bem-vindo ao time", "Qualquer dúvida, me chama no chat. Segue uma consulta que o pessoal usa.", {"sql": "SELECT * FROM " + "produtos LIMIT 10", "tag": "RH", "key": "teste_bv"})
 	Inbox.mail(G.comp()["boss"], "Escolha a reunião", "Prefere a reunião de manhã ou de tarde?", {"choices": [{"id": "manha", "label": "De manhã"}, {"id": "tarde", "label": "De tarde"}], "key": "teste_ch"})

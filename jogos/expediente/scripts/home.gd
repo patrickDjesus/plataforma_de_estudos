@@ -73,7 +73,7 @@ func scene_step(delta: float) -> void:
 		else:
 			pet["mode"] = "walk"
 			pet["tx"] = randf_range(40.0, Wr - 30.0)
-	var sp: Dictionary = spot("pet")
+	var sp: Dictionary = place_spot("pet")
 	if not sp.is_empty():
 		sp["x"] = pet["x"]
 

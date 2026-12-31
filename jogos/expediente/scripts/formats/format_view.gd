@@ -118,7 +118,7 @@ static func _extras(p: PCScreen) -> void:
 	var exp_l2: Label = vb.get_node("Exp")
 	var kind: String = str(cur.get("kind", "write"))
 	exp_l2.text = "" if kind == "prever" else Check.expected_line(cur, p.day.sql)
-	exp_l2.visible = exp_l2.text != ""
+	exp_l2.visible = false  # [integração] o painel de Pedidos já mostra o esperado
 	var st: Label = vb.get_node("Step")
 	st.text = str(cur.get("step_txt", ""))
 	st.visible = st.text != ""
@@ -145,7 +145,7 @@ static func _extras(p: PCScreen) -> void:
 	for tag in Concepts.tags_of(cur).slice(0, 1 if add.size() > 0 else 2):
 		add.append([Concepts.cname(str(tag)), Mastery.COLORS[Mastery.state(str(tag))]])
 	for a in add:
-		seals2.add_child(UI.px_chip(str(a[0]), a[1]))
+		seals2.add_child(UI.px_chip(str(a[0]), a[1], 13))
 	seals2.visible = not add.is_empty()
 
 

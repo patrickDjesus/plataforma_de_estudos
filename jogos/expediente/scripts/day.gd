@@ -149,8 +149,17 @@ func add_task(task: Dictionary, at: float, via: String = "") -> Dictionary:
 	return task
 
 
+## [integração] Nos modos (Plantão, Contra o relógio, Desafio) o dia é só os pedidos do modo:
+## nada de evento, história, prédio, colega pedindo ajuda, rival, prova, vida de fora ou tutorial.
+const MODE_SKIP: Array = ["events_director", "story_day", "world_sim", "social_help", "social_rival",
+	"social_pupil", "social_scenes", "vida", "ux_tutorial"]
+
+
 func _load_systems() -> void:
+	var in_mode: bool = Modes.active_id() != ""
 	for s in Bus.scripts_in("res://scripts/sys"):
+		if in_mode and str((s as Script).resource_path.get_file().get_basename()) in MODE_SKIP:
+			continue
 		var o: Variant = (s as Script).new()
 		if o is DaySystem:
 			var ds: DaySystem = o

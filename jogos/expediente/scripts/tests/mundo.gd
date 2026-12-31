@@ -29,6 +29,7 @@ func run(m: Node, arg: String) -> void:
 	var co: String = arg if arg != "" else "padaria"
 	G.save["settings"]["all_unlocked"] = true
 	G.save["settings"]["no_cards"] = true
+	G.save["settings"]["no_social_pop"] = true
 	G.save["settings"]["speed"] = 2
 	G.company = co
 	var car: Dictionary = G.career(co)

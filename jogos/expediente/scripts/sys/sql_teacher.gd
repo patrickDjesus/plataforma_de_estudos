@@ -154,6 +154,8 @@ func on_end(pre: Dictionary) -> void:
 # ---------------------------------------------------------------- prova de promoção
 
 func _maybe_exam() -> void:
+	if Modes.active_id() != "":  # [integração] a prova é só em dia normal
+		return
 	var car: Dictionary = G.career(G.company)
 	if not Unlocks.has("prova") or not car.get("exam_ready", false):
 		return
@@ -203,7 +205,7 @@ func pc_apps() -> Array:
 	if Unlocks.has("manual"):
 		out.append({"id": "manual", "title": "Manual", "build": func() -> Control: return ManualApp.make(day)})
 	if Unlocks.has("mapa"):
-		out.append({"id": "mapa", "title": "Mapa", "build": func() -> Control: return ConceptMap.make(day)})
+		out.append({"id": "conceitos", "title": "Conceitos", "build": func() -> Control: return ConceptMap.make(day)})
 	if Unlocks.has("laboratorio"):
 		out.append({"id": "laboratorio", "title": "Lab", "build": func() -> Control: return LabApp.make(day)})
 	if Unlocks.has("raio_x"):

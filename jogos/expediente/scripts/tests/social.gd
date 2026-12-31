@@ -20,6 +20,7 @@ func run(main: Node, arg: String) -> void:
 	var co: String = arg if arg != "" else "padaria"
 	G.company = co
 	G.save["settings"]["all_unlocked"] = true
+	G.save["settings"]["no_cards"] = true  # [integração] carta do dia e chamados pausam o dia
 	var team: Array = (G.comp()["team"] as Array).filter(func(x: String) -> bool: return not bool(G.person(x).get("remote", false)))
 	var boss: String = str(G.comp()["boss"])
 	var buddy: String = ""

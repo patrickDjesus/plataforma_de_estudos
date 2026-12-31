@@ -53,6 +53,8 @@ func _wait_screen(frames: int = 400) -> void:
 func run(m: Node, _arg: String) -> void:
 	main = m
 	G.save["settings"]["all_unlocked"] = true
+	G.save["settings"]["no_cards"] = true  # [integração] carta do dia e chamados pausam o dia
+	G.save["settings"]["no_social_pop"] = true  # [integração] carta do dia e chamados pausam o dia
 	G.save["settings"]["speed"] = 2
 	G.company = "padaria"
 	# ------------------------------------------------ título

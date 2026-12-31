@@ -108,10 +108,10 @@ func _show_cards() -> void:
 	v.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	v.grow_vertical = Control.GROW_DIRECTION_BOTH
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	var t: Label = UI.label("CARTA DO DIA", 14, UI.MUTED, G.font_bold)
+	var t: Label = UI.px_caps("Carta do dia", 18, Color("fde68a"))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var t2: Label = UI.label("Escolha uma para hoje (ou pule)", 26, Color.WHITE, G.font_bold)
+	var t2: Label = UI.px_label("Escolha uma para hoje", 30, Color.WHITE)
 	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t2)
 	var h: HBoxContainer = UI.hbox(18)
@@ -119,20 +119,25 @@ func _show_cards() -> void:
 	var i: int = 0
 	for c in cs:
 		var cc: Dictionary = c
-		var p: PanelContainer = UI.panel(Color(0.09, 0.1, 0.15, 0.98), 16)
-		p.custom_minimum_size = Vector2(250, 230)
+		var p: PanelContainer = PanelContainer.new()  # [integração] carta no pixel do jogo
+		p.add_theme_stylebox_override("panel", UI.px_box(Color("1e2236"), Color("3b4562"), Color("0b0d16"), UI.OS_LINE, 3, 16))
+		p.custom_minimum_size = Vector2(270, 250)
 		var pv: VBoxContainer = UI.vbox(10)
-		pv.add_child(UI.label("%d" % (i + 1), 13, UI.MUTED, G.font_mono_bold))
-		pv.add_child(UI.wrap_label(str(cc["name"]), 22, Color("fde68a"), G.font_bold))
-		var tx: Label = UI.wrap_label(str(cc["text"]), 15, UI.TEXT)
+		var num: PanelContainer = UI.px_chip("%d" % (i + 1), Color("a78bfa"), 14)
+		num.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		pv.add_child(num)
+		pv.add_child(UI.px_wrap(str(cc["name"]), 24, Color("fde68a"), true))
+		var tx: Label = UI.px_wrap(str(cc["text"]), 18, Color("e2e8f0"))
 		tx.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		pv.add_child(tx)
-		pv.add_child(UI.action("Escolher", Color("7c3aed"), func() -> void: _pick_card(str(cc["id"])), false, 16))
+		var pick: Button = UI.px_button("Escolher", Color("7c3aed"), func() -> void: _pick_card(str(cc["id"])), 18, str(i + 1))
+		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pv.add_child(pick)
 		p.add_child(pv)
 		h.add_child(p)
 		i += 1
 	v.add_child(h)
-	var skip: Button = UI.ghost("Pular  (Esc)", func() -> void: _pick_card(""), 16)
+	var skip: Button = UI.px_button("Pular", Color("2a3350"), func() -> void: _pick_card(""), 18, "Esc")
 	skip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(skip)
 	cover.add_child(v)

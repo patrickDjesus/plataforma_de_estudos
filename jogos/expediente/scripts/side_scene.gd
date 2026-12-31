@@ -136,7 +136,7 @@ func add_spot(id: String, x: float, w: float, label: String) -> void:
 	spots.append({"id": id, "x": x, "w": w, "label": label})
 
 
-func spot(id: String) -> Dictionary:
+func place_spot(id: String) -> Dictionary:
 	for s in spots:
 		if str(s["id"]) == id:
 			return s
@@ -145,7 +145,7 @@ func spot(id: String) -> Dictionary:
 
 ## Leva o jogador andando até o lugar e chama cb ao chegar.
 func walk_to_spot(id: String, cb: Callable = Callable()) -> void:
-	var s: Dictionary = spot(id)
+	var s: Dictionary = place_spot(id)
 	if s.is_empty():
 		if cb.is_valid():
 			cb.call()
@@ -524,7 +524,7 @@ class HintTag:
 		var s: SideScene = scene
 		if s.near_id == "" or not s.control or s.frozen or s.player == null:
 			return
-		var sp: Dictionary = s.spot(s.near_id)
+		var sp: Dictionary = s.place_spot(s.near_id)
 		if sp.is_empty():
 			return
 		var txt: String = "E  " + str(sp["label"]).to_upper()

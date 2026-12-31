@@ -130,6 +130,8 @@ func _open(main: Node, day: Day, t: Dictionary, shot: String) -> void:
 func telas(main: Node) -> void:
 	G.company = "padaria"
 	G.save["settings"]["all_unlocked"] = true
+	G.save["settings"]["no_cards"] = true  # [integração] carta do dia e chamados pausam o dia
+	G.save["settings"]["no_social_pop"] = true  # [integração] carta do dia e chamados pausam o dia
 	G.save["days"] = 4
 	G.save.erase("mastery")
 	for id in ["select", "where", "order_by", "agg", "limit", "group_by", "like"]:
@@ -238,8 +240,8 @@ func telas(main: Node) -> void:
 		pc.editor.text = str(cg["given"])
 		pc.deliver()
 		await main._wait(25)
-		print("DEVOLUÇÃO: ", pc.feedback_l.text)
-		ok(pc.feedback_l.text.find("quem") >= 0, "devolução nomeia o erro")
+		print("DEVOLUÇÃO: ", _last_say(pc))
+		ok(_last_say(pc).find("quem") >= 0, "devolução nomeia o erro")
 		await main._shot("A11_colega_devolvido")
 	# 1º JOIN
 	await _open(main, day, jt, "A12_join_fichas")
@@ -267,14 +269,14 @@ func telas(main: Node) -> void:
 	pc.run_query()
 	pc.deliver()
 	await main._wait(20)
-	print("DEVOLUÇÃO doces: ", pc.feedback_l.text)
-	ok(pc.feedback_l.text.find("'Doces'") >= 0, "devolução com os dados")
+	print("DEVOLUÇÃO doces: ", _last_say(pc))
+	ok(_last_say(pc).find("'Doces'") >= 0, "devolução com os dados")
 	await main._shot("A18_devolucao_dados")
 	# apps
 	pc.open_app("manual")
 	var man: ManualApp = null
-	for i in pc.right_tabs.get_tab_count():
-		var c: Control = pc.right_tabs.get_tab_control(i)
+	for aid in pc.apps:
+		var c: Variant = pc.apps[aid].get("control")
 		if c is ManualApp:
 			man = c
 	ok(man != null, "app Manual")
@@ -397,3 +399,10 @@ func memory() -> void:
 	ok(Mastery.site_map().has("where"), "mapa do site")
 	Mastery.today_override = ""
 	G.save["mastery"] = keep
+
+
+## [integração] No PC novo a devolução vai para o fio do pedido.
+func _last_say(pc: PCScreen) -> String:
+	var th: Array = pc.cur.get("thread", []) if not pc.cur.is_empty() else []
+	return str((th.back() as Dictionary).get("say", "")) if not th.is_empty() else ""
+
