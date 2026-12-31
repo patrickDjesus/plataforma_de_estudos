@@ -239,13 +239,13 @@ static func avatar(key: String, size: int = 44) -> Control:
 	s.border_color = Color(info.get("color", Color.GRAY)).lightened(0.2)
 	s.set_border_width_all(2)
 	p.add_theme_stylebox_override("panel", s)
-	var look: String = str(info.get("look", key))
-	if Pawn.has_sprite(look):
-		# retrato: cabeça do boneco em pixel
-		var m: Dictionary = Pawn.meta()[look]
+	if key != "":
+		# retrato: cabeça do boneco em pixel (o mesmo que anda no prédio)
+		var sh: Dictionary = BodyGen.for_person("player" if key == "me" else key)
+		var m: Dictionary = sh["meta"]
 		var a: Dictionary = m["anims"]["idle"]
 		var at: AtlasTexture = AtlasTexture.new()
-		at.atlas = load("res://sprites/%s.png" % look)
+		at.atlas = sh["tex"]
 		var w: float = float(a["w"])
 		at.region = Rect2(float(a["row"]) * 0.0 + w * 0.18, float(a["row"]) * float(m["ch"]) + 2.0, w * 0.64, w * 0.64)
 		var tr: TextureRect = TextureRect.new()

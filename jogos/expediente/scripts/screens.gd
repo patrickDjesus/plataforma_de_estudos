@@ -32,7 +32,7 @@ static func title(on_play: Callable, on_quit: Callable, on_quality: Callable) ->
 	v.offset_left = 90
 	v.custom_minimum_size.x = 620
 	root.add_child(v)
-	v.add_child(UI.label("SIMULADOR DE DEV DE DADOS  ·  VERSÃO 3 (CORRIDA DE VERDADE, COLEGAS ÚNICOS)", 18, Color("6ee7b7"), G.font_bold))
+	v.add_child(UI.label("SIMULADOR DE DEV DE DADOS  ·  VERSÃO 4 (CADA PESSOA MONTADA NA HORA)", 18, Color("6ee7b7"), G.font_bold))
 	var t: Label = UI.label("Expediente", 124, Color.WHITE, G.font_title)
 	t.add_theme_constant_override("outline_size", 0)
 	v.add_child(t)

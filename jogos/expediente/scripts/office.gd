@@ -10,6 +10,8 @@ const FH: float = 104.0  # altura de um andar (px)
 const LIFT_W: float = 40.0
 const WALL: float = 8.0
 const SEAT_DX: float = 17.0  # pessoa sentada fica 17 px do centro do desenho da mesa
+const CLIENTS: int = 24  # clientes da rua diferentes por dia (gerados em segundo plano)
+var day_tag: int = 0
 
 var company: String = ""
 var W: float = 400.0
@@ -70,6 +72,12 @@ func _ready() -> void:
 
 func build(c: String) -> void:
 	company = c
+	# clientes do dia: gente nova a cada dia jogado, montada em segundo plano
+	day_tag = randi() % 100000
+	var cl: Array = []
+	for i in CLIENTS:
+		cl.append("cliente_%d_%d" % [day_tag, i])
+	BodyGen.warm(cl)
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.layer = -1
 	add_child(layer)
@@ -426,7 +434,7 @@ func _sprite(name: String, x: float, y: float, z: int, flip: bool = false) -> Sp
 
 func _pawn(id: String, floor_i: int, x: float) -> Pawn:
 	var p: Pawn = Pawn.new()
-	p.setup(id, "player" if id == "player" else str(G.person(id).get("look", id)))
+	p.setup(id)
 	p.position = Vector2(round(x), fy(floor_i))
 	p.floor_i = floor_i
 	p.z_index = 6
@@ -914,7 +922,15 @@ func _wander(p: Pawn, id: String, floor_i: int, x: float) -> void:
 
 
 func _customer() -> void:
-	var id: String = "x%02d" % (12 + randi() % 12)
+	# cliente da rua: gente nova montada pelo gerador (só quem já ficou pronto em segundo plano)
+	var pool: Array = []
+	for i in CLIENTS:
+		var ck: String = "cliente_%d_%d" % [day_tag, i]
+		if BodyGen.is_ready(ck):
+			pool.append(ck)
+	if pool.is_empty():
+		return
+	var id: String = pool[randi() % pool.size()]
 	var p: Pawn = Pawn.new()
 	p.setup(id)
 	var enters: bool = randf() < 0.6

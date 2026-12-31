@@ -1,13 +1,11 @@
 class_name Pawn
 extends Node2D
-## Boneco em pixel: lê a folha de sprites (sprites/<id>.png) e anima andar, parado, falar, acenar, digitar.
+## Boneco em pixel: folha montada na hora pelo BodyGen (peças sorteadas pelo id) e anima andar, parado, falar, acenar, digitar.
 
 signal arrived
 
 const SEAT_DX: float = 17.0
 const FPS: Dictionary = {"run": 15.0, "walk": 12.0, "idle": 5.0, "talk": 9.0, "wave": 11.0, "type": 10.0, "sit": 1.0}
-static var _meta: Dictionary = {}
-static var _tex: Dictionary = {}
 
 var id: String = ""
 var spr: Sprite2D
@@ -28,28 +26,18 @@ var _bubble_t: float = 0.0
 var shadow: bool = true
 
 
-static func meta() -> Dictionary:
-	if _meta.is_empty():
-		_meta = JSON.parse_string(FileAccess.get_file_as_string("res://sprites/sheets.json"))
-	return _meta
-
-
-static func has_sprite(pid: String) -> bool:
-	return meta().has(pid)
-
-
 var who: String = ""  # id da pessoa (o sprite pode ser outro: "look")
 var running: bool = false
+var m_sheet: Dictionary = {}  # folha montada pelo BodyGen
 
 
 func setup(pid: String, look: String = "") -> Pawn:
 	who = pid
-	var sp: String = look if look != "" else pid
-	id = sp if has_sprite(sp) else "x00"
-	if not _tex.has(id):
-		_tex[id] = load("res://sprites/%s.png" % id)
+	id = pid
+	var sh: Dictionary = BodyGen.for_person(pid)
+	m_sheet = sh["meta"]
 	spr = Sprite2D.new()
-	spr.texture = _tex[id]
+	spr.texture = sh["tex"]
 	spr.region_enabled = true
 	spr.centered = false
 	add_child(spr)
@@ -69,7 +57,7 @@ func play(a: String) -> void:
 
 
 func _has(a: String) -> bool:
-	var m: Dictionary = meta().get(id, {})
+	var m: Dictionary = m_sheet
 	return not m.is_empty() and (m["anims"] as Dictionary).has(a)
 
 
@@ -81,7 +69,7 @@ func face(dir: int) -> void:
 
 
 func _apply() -> void:
-	var m: Dictionary = meta()[id]
+	var m: Dictionary = m_sheet
 	var a: Dictionary = m["anims"].get(anim, m["anims"]["idle"])
 	var n: int = int(a["n"])
 	var f: int = frame % n
