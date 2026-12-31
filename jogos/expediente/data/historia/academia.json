@@ -1,0 +1,132 @@
+{
+ "title": "Carteirinha emprestada",
+ "who": "marcela",
+ "chapters": [
+  {
+   "id": "ac1",
+   "title": "Aluno que saiu e voltou",
+   "open": {
+    "from": "paty",
+    "subj": "Catraca estranha",
+    "text": "A catraca está liberando gente que já cancelou. Me ajuda a achar quem."
+   },
+   "recap": "Um ex-aluno, o Rafael Nunes, passou na catraca 12 vezes em dezembro.",
+   "teaser": {
+    "from": "osvaldo",
+    "text": "Cancelou em julho e entra todo dia? Amanhã eu quero hora e unidade."
+   },
+   "tasks": [
+    {
+     "id": "ac_h01",
+     "kind": "clue",
+     "from": "paty",
+     "lvl": 2,
+     "at": 600,
+     "title": "Quem saiu e entra",
+     "msg": "Quais ex-alunos (saiu_em preenchido) fizeram check-in depois de sair? Nome e quantos check-ins.",
+     "sol": "SELECT a.nome, COUNT(*) AS n FROM checkins c JOIN alunos a ON a.id = c.aluno_id WHERE a.saiu_em IS NOT NULL AND c.em > a.saiu_em GROUP BY a.nome",
+     "hint": "JOIN alunos, WHERE a.saiu_em IS NOT NULL AND c.em > a.saiu_em, GROUP BY a.nome com COUNT(*).",
+     "concept": "JOIN",
+     "trap": "SELECT a.nome, COUNT(*) AS n FROM checkins c JOIN alunos a ON a.id = c.aluno_id WHERE a.saiu_em IS NOT NULL GROUP BY a.nome",
+     "find": [
+      "Rafael Nunes",
+      12
+     ],
+     "max_rows": 6,
+     "ok_say": "Doze vezes! Cancelou e continua vindo."
+    }
+   ],
+   "patch": "INSERT INTO checkins (id, aluno_id, unidade_id, em) VALUES (7871, 2, 2, '2026-12-10 06:10'), (7872, 2, 2, '2026-12-11 06:11'), (7873, 2, 2, '2026-12-12 06:12'), (7874, 2, 2, '2026-12-13 06:13'), (7875, 2, 2, '2026-12-14 06:14'), (7876, 2, 2, '2026-12-15 06:15'), (7877, 2, 2, '2026-12-16 06:16'), (7878, 2, 2, '2026-12-17 06:17'), (7879, 2, 2, '2026-12-18 06:18'), (7880, 2, 2, '2026-12-19 06:19'), (7881, 2, 2, '2026-12-20 06:20'), (7882, 2, 2, '2026-12-21 06:21');",
+   "min_days": 1,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "A Paty colou um aviso na catraca: \"carteirinha é pessoal\"."
+  },
+  {
+   "id": "ac2",
+   "title": "Seis da manhã",
+   "open": {
+    "from": "osvaldo",
+    "subj": "Horário dos check-ins",
+    "text": "Quero ver os check-ins do aluno 2 em dezembro: dia, hora e unidade."
+   },
+   "recap": "Os check-ins eram às 6h na unidade Marista: o irmão do Rafael usava a carteirinha dele.",
+   "teaser": {
+    "from": "marcela",
+    "text": "O irmão dele usa a carteirinha. Resolvido. Agora é decidir como a gente fica."
+   },
+   "tasks": [
+    {
+     "id": "ac_h02",
+     "kind": "clue",
+     "from": "osvaldo",
+     "lvl": 2,
+     "at": 650,
+     "title": "Onde e quando",
+     "msg": "Check-ins do aluno 2 a partir de 2026-12-01: em e o nome da unidade.",
+     "sol": "SELECT c.em, u.nome FROM checkins c JOIN unidades u ON u.id = c.unidade_id WHERE c.aluno_id = 2 AND c.em >= '2026-12-01'",
+     "hint": "JOIN unidades u ON u.id = c.unidade_id, WHERE c.aluno_id = 2 AND c.em >= '2026-12-01'.",
+     "concept": "JOIN",
+     "trap": "SELECT c.em, u.nome FROM checkins c JOIN unidades u ON u.id = c.unidade_id WHERE c.aluno_id = 2 AND c.em = '2026-12-01'",
+     "find": [
+      "Marista",
+      "2026-12-21 06:21"
+     ],
+     "max_rows": 12,
+     "ok_say": "Marista, seis da manhã. O Rafael mora no Oeste..."
+    }
+   ],
+   "patch": "",
+   "min_days": 2,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "Tem um rapaz parecido com o Rafael treinando na Marista.",
+   "choice": {
+    "who": "marcela",
+    "ask": "O irmão do Rafael usava a carteirinha dele. O que a gente faz?",
+    "opts": [
+     {
+      "id": "bloqueia",
+      "t": "Bloquear a carteirinha",
+      "reply": "Bloqueada. E a catraca agora pede a digital.",
+      "set": {
+       "bloqueia": true
+      },
+      "aff": {
+       "osvaldo": 4
+      }
+     },
+     {
+      "id": "plano",
+      "t": "Oferecer um plano para o irmão",
+      "reply": "Gostei! Cliente novo em vez de briga.",
+      "set": {},
+      "aff": {
+       "marcela": 5,
+       "paty": 2
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "finals": [
+  {
+   "id": "A",
+   "if": {
+    "bloqueia": true
+   },
+   "title": "Digital na catraca",
+   "text": "A catraca pede digital agora. Carteirinha emprestada virou coisa do passado.",
+   "from": "marcela"
+  },
+  {
+   "id": "B",
+   "if": {},
+   "title": "Cliente novo",
+   "text": "O irmão do Rafael assinou o plano anual. A Marcela usou o caso no treinamento da recepção.",
+   "from": "marcela"
+  }
+ ],
+ "company": "academia"
+}

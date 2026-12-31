@@ -1,0 +1,411 @@
+{
+ "title": "Carga 7714",
+ "who": "kenji",
+ "chapters": [
+  {
+   "id": "at1",
+   "title": "Entregue antes de sair",
+   "open": {
+    "from": "kenji",
+    "subj": "Uma data estranha",
+    "text": "O auditor de Londres achou um envio entregue antes de despachado. Quero entender isso hoje."
+   },
+   "recap": "Um envio de 182 mil para o Uruguai, a carga 7714, foi entregue três dias antes de sair.",
+   "teaser": {
+    "from": "helena",
+    "text": "Carga 7714. Amanhã eu puxo o histórico inteiro dela com você."
+   },
+   "tasks": [
+    {
+     "id": "at_h01",
+     "kind": "clue",
+     "from": "kenji",
+     "lvl": 2,
+     "at": 600,
+     "title": "Antes de sair",
+     "msg": "Tem envio entregue antes de ser despachado? Me mostra o id e as duas datas.",
+     "sol": "SELECT id, despachado_em, entregue_em FROM envios WHERE julianday(entregue_em) < julianday(despachado_em)",
+     "hint": "Datas são texto: compare com julianday(entregue_em) < julianday(despachado_em). Subtrair texto não funciona.",
+     "concept": "datas",
+     "trap": "SELECT id, despachado_em, entregue_em FROM envios WHERE entregue_em - despachado_em < 0",
+     "find": [
+      7714
+     ],
+     "max_rows": 3,
+     "ok_say": "Sete, sete, um, quatro. Guarde esse número."
+    },
+    {
+     "id": "at_h02",
+     "kind": "write",
+     "from": "helena",
+     "lvl": 2,
+     "at": 730,
+     "title": "Atraso por filial",
+     "msg": "Atraso médio em dias por filial, só dos envios entregues: filial_id e a média com 1 casa decimal.",
+     "sol": "SELECT filial_id, ROUND(AVG(julianday(entregue_em) - julianday(despachado_em)), 1) AS dias FROM envios WHERE status = 'entregue' GROUP BY filial_id",
+     "hint": "AVG(julianday(entregue_em) - julianday(despachado_em)) com WHERE status = 'entregue' e GROUP BY filial_id; ROUND(..., 1).",
+     "concept": "datas",
+     "trap": "SELECT filial_id, ROUND(AVG(entregue_em - despachado_em), 1) AS dias FROM envios WHERE status = 'entregue' GROUP BY filial_id",
+     "ok_say": "Londres com média menor que todo mundo. Rápida demais para ser verdade.",
+     "ordered": false,
+     "order_keys": null
+    }
+   ],
+   "patch": "INSERT INTO paises (id, nome, continente) VALUES (15, 'Uruguai', 'América do Sul');\nINSERT INTO clientes (id, empresa, pais_id, segmento) VALUES (161, 'Ômega Dados', 9, 'Tecnologia');\nINSERT INTO envios (id, cliente_id, filial_id, destino_pais_id, despachado_em, entregue_em, peso_kg, valor, status) VALUES (7714, 161, 13, 15, '2026-12-18', '2026-12-15', 420.0, 182000.0, 'entregue');",
+   "min_days": 1,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Sr. Kenji passou duas vezes perto da sua mesa hoje.",
+   "choice": {
+    "who": "kenji",
+    "ask": "Erro de digitação ou coisa pior?",
+    "opts": [
+     {
+      "id": "erro",
+      "t": "Pode ser digitação. Vou conferir",
+      "reply": "Confira. Eu odeio alarme falso, mas odeio mais surpresa.",
+      "set": {},
+      "aff": {
+       "kenji": 2
+      }
+     },
+     {
+      "id": "pior",
+      "t": "Isso não é erro. Vou investigar",
+      "reply": "Com cuidado. E sem falar disso no café.",
+      "set": {
+       "sigilo": true
+      },
+      "aff": {
+       "kenji": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "at2",
+   "title": "O buraco no histórico",
+   "open": {
+    "from": "helena",
+    "subj": "Histórico da 7714",
+    "text": "Puxei as ocorrências da 7714 e a ordem não faz sentido. Me ajuda com uma janela."
+   },
+   "recap": "O histórico da 7714 tem um buraco de 4 dias antes da entrega e um \"Reetiquetado\" depois de entregue.",
+   "teaser": {
+    "from": "marcos",
+    "text": "Reetiquetado depois de entregue? Alguém mexeu na mão. Amanhã a gente acha quem."
+   },
+   "tasks": [
+    {
+     "id": "at_h03",
+     "kind": "clue",
+     "from": "helena",
+     "lvl": 3,
+     "at": 620,
+     "title": "O maior buraco",
+     "msg": "Ocorrências do envio 7714 em ordem de data, com os dias desde a ocorrência anterior (LAG). Qual veio depois do maior buraco?",
+     "sol": "SELECT tipo, registrada_em, julianday(registrada_em) - julianday(LAG(registrada_em) OVER (ORDER BY registrada_em)) AS dias FROM ocorrencias WHERE envio_id = 7714",
+     "hint": "LAG(registrada_em) OVER (ORDER BY registrada_em) traz a data anterior. Ordene pela DATA, não pelo id: os ids foram gravados fora de ordem.",
+     "concept": "janela",
+     "trap": "SELECT tipo, registrada_em, julianday(registrada_em) - julianday(LAG(registrada_em) OVER (ORDER BY id)) AS dias FROM ocorrencias WHERE envio_id = 7714",
+     "find": [
+      "Entregue",
+      4
+     ],
+     "max_rows": 6,
+     "ok_say": "Quatro dias sem nada e depois \"Entregue\". E um reetiquetado no fim."
+    }
+   ],
+   "patch": "INSERT INTO ocorrencias (id, envio_id, tipo, registrada_em) VALUES (9001, 7714, 'Coleta', '2026-12-08'), (9002, 7714, 'Reetiquetado', '2026-12-18'), (9003, 7714, 'Em trânsito', '2026-12-09'), (9004, 7714, 'Retido na alfândega', '2026-12-10'), (9005, 7714, 'Entregue', '2026-12-15'), (9006, 7714, 'Liberado', '2026-12-11');",
+   "min_days": 2,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "A Helena desenhou a linha do tempo da 7714 no quadro branco.",
+   "choice": {
+    "who": "helena",
+    "ask": "Quem a gente procura primeiro?",
+    "opts": [
+     {
+      "id": "julia",
+      "t": "Perguntar à Júlia, ela cuida dos registros",
+      "reply": "A Júlia vai adorar. Ela odeia dado torto.",
+      "set": {},
+      "aff": {
+       "julia": 4
+      }
+     },
+     {
+      "id": "log",
+      "t": "Ir direto na tabela de registros",
+      "reply": "Direto ao ponto. Gosto disso.",
+      "set": {},
+      "aff": {
+       "helena": 3
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "at3",
+   "title": "O chefe que não existe",
+   "open": {
+    "from": "marcos",
+    "subj": "Quem registrou",
+    "text": "Liberaram a tabela registros: diz quem gravou cada ocorrência. Bora ver quem reetiquetou a 7714."
+   },
+   "recap": "Quem reetiquetou a 7714 foi o Vítor Saldanha, e o chefe dele, o 999, não existe na folha.",
+   "teaser": {
+    "from": "helena",
+    "text": "Um chefe fantasma. Amanhã a gente monta a equipe inteira dele."
+   },
+   "tasks": [
+    {
+     "id": "at_h04",
+     "kind": "clue",
+     "from": "marcos",
+     "lvl": 2,
+     "at": 590,
+     "title": "Quem reetiquetou",
+     "msg": "Quem registrou a ocorrência 'Reetiquetado' do envio 7714? Quero só o id do funcionário.",
+     "sol": "SELECT r.funcionario_id FROM registros r JOIN ocorrencias o ON o.id = r.ocorrencia_id WHERE o.envio_id = 7714 AND o.tipo = 'Reetiquetado'",
+     "hint": "JOIN registros r com ocorrencias o ON o.id = r.ocorrencia_id. Filtre envio_id = 7714 e tipo = 'Reetiquetado'.",
+     "concept": "JOIN",
+     "trap": "SELECT r.funcionario_id FROM registros r JOIN ocorrencias o ON o.envio_id = r.ocorrencia_id WHERE o.envio_id = 7714 AND o.tipo = 'Reetiquetado'",
+     "find": [
+      186
+     ],
+     "max_rows": 1,
+     "ok_say": "Funcionário 186. Nunca ouvi falar."
+    },
+    {
+     "id": "at_h05",
+     "kind": "clue",
+     "from": "helena",
+     "lvl": 3,
+     "at": 720,
+     "title": "Chefe fantasma",
+     "msg": "Liste quem tem um gerente_id que não existe na folha: id, nome e gerente_id.",
+     "sol": "SELECT f.id, f.nome, f.gerente_id FROM funcionarios f LEFT JOIN funcionarios g ON g.id = f.gerente_id WHERE f.gerente_id IS NOT NULL AND g.id IS NULL",
+     "hint": "Self join com LEFT JOIN: funcionarios f LEFT JOIN funcionarios g ON g.id = f.gerente_id. Quem não tem par fica com g.id IS NULL.",
+     "concept": "self join",
+     "trap": "SELECT f.id, f.nome, f.gerente_id FROM funcionarios f JOIN funcionarios g ON g.id = f.gerente_id WHERE f.gerente_id IS NOT NULL AND g.id IS NULL",
+     "find": [
+      "Vítor Saldanha",
+      999
+     ],
+     "max_rows": 3,
+     "ok_say": "Gerente 999. Não existe ninguém com esse id."
+    }
+   ],
+   "patch": "INSERT INTO funcionarios (id, nome, cargo, filial_id, gerente_id, salario, admitido_em) VALUES (186, 'Vítor Saldanha', 'Analista de cargas', 13, 999, 9800.0, '2026-11-02'), (188, 'Nelson Prado', 'Assistente de cargas', 13, 186, 6100.0, '2026-11-20'), (187, 'Priya Kapoor', 'Analista', 13, 188, 8900.0, '2021-04-12');\nCREATE TABLE registros (ocorrencia_id INTEGER, funcionario_id INTEGER);\nINSERT INTO registros (ocorrencia_id, funcionario_id) VALUES (1, 35), (4, 165), (7, 174), (10, 142), (13, 71), (16, 77), (19, 73), (22, 82), (25, 26), (28, 176), (31, 123), (34, 85), (37, 127), (40, 183), (43, 109), (46, 108), (49, 38), (52, 75), (55, 65), (58, 88), (61, 99), (64, 74), (67, 100), (70, 169), (73, 169), (76, 140), (79, 46), (82, 49), (85, 149), (88, 178), (91, 177), (94, 78), (97, 50), (100, 10), (103, 174), (106, 25), (109, 39), (112, 160), (115, 94), (118, 15), (121, 29), (124, 78), (127, 60), (130, 105), (133, 111), (136, 157), (139, 120), (142, 163), (145, 32), (148, 172), (151, 183), (154, 36), (157, 156), (160, 158), (163, 171), (166, 170), (169, 101), (172, 54), (175, 32), (178, 132), (181, 139), (184, 180), (187, 57), (190, 77), (193, 123), (196, 167), (199, 63), (202, 132), (205, 80), (208, 136), (211, 73), (214, 34), (217, 39), (220, 30), (223, 79), (226, 79), (229, 38), (232, 15), (235, 49), (238, 113), (241, 37), (244, 183), (247, 142), (250, 158), (253, 31), (256, 116), (259, 130), (262, 183), (265, 51), (268, 144), (271, 106), (274, 124), (277, 87), (280, 132), (283, 125), (286, 119), (289, 114), (292, 160), (295, 32), (298, 73), (301, 129), (304, 108), (307, 68), (310, 123), (313, 165), (316, 133), (319, 25), (322, 153), (325, 44), (328, 133), (331, 76), (334, 154), (337, 120), (340, 12), (343, 111), (346, 116), (349, 13), (352, 96), (355, 153), (358, 102), (361, 128), (364, 75), (367, 99), (370, 85), (373, 143), (376, 56), (379, 18), (382, 168), (385, 151), (388, 128), (391, 73), (394, 32), (397, 107), (400, 33), (403, 16), (406, 57), (409, 87), (412, 14), (415, 8), (418, 158), (421, 137), (424, 80), (427, 141), (430, 99), (433, 72), (436, 37), (439, 16), (442, 45), (445, 58), (448, 8), (451, 66), (454, 72), (457, 136), (460, 75), (463, 54), (466, 71), (469, 61), (472, 162), (475, 182), (478, 92), (481, 82), (484, 102), (487, 16), (490, 151), (493, 160), (496, 48), (499, 138), (502, 173), (505, 58), (508, 101), (511, 133), (514, 106), (517, 70), (520, 107), (523, 147), (526, 149), (529, 88), (532, 132), (535, 164), (538, 16), (541, 71), (544, 172), (547, 117), (550, 128), (553, 94), (556, 30), (559, 75), (562, 34), (565, 41), (568, 59), (571, 21), (574, 185), (577, 44), (580, 62), (583, 74), (586, 132), (589, 122), (592, 40), (595, 147), (598, 105), (601, 21), (604, 35), (607, 73), (610, 102), (613, 146), (616, 116), (619, 115), (622, 40), (625, 121), (628, 64), (631, 31), (634, 45), (637, 52), (640, 45), (643, 12), (646, 179), (649, 64), (652, 173), (655, 176), (658, 98), (661, 160), (664, 176), (667, 150), (670, 19), (673, 155), (676, 112), (679, 127), (682, 76), (685, 128), (688, 90), (691, 27), (694, 101), (697, 23), (700, 182), (703, 172), (706, 173), (709, 146), (712, 32), (715, 25), (718, 117), (721, 37), (724, 21), (727, 173), (730, 51), (733, 25), (9001, 44), (9002, 186), (9003, 61), (9004, 61), (9005, 188), (9006, 61);",
+   "min_days": 3,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "Ninguém em Londres conhece um tal de Vítor.",
+   "choice": {
+    "who": "helena",
+    "ask": "Conto isso pro Sr. Kenji já?",
+    "opts": [
+     {
+      "id": "espera",
+      "t": "Ainda não: falta saber quem mais",
+      "reply": "Concordo. Se avisar agora, eles somem.",
+      "set": {},
+      "aff": {
+       "helena": 3
+      }
+     },
+     {
+      "id": "conta",
+      "t": "Conta, mas pede sigilo",
+      "reply": "Feito. Ele ficou branco. Agora é com a gente.",
+      "set": {
+       "kenji_sabe": true
+      },
+      "aff": {
+       "kenji": 3
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "at4",
+   "title": "A equipe fantasma",
+   "open": {
+    "from": "julia",
+    "subj": "A árvore do 999",
+    "text": "Se o 999 é fantasma, quem está embaixo dele? Precisa descer a árvore inteira."
+   },
+   "recap": "A equipe fantasma tem três nomes. Um deles é a Priya, de Londres.",
+   "teaser": {
+    "from": "kenji",
+    "text": "Amanhã eu quero o tamanho do desvio, cliente por cliente. E quero na minha mesa."
+   },
+   "tasks": [
+    {
+     "id": "at_h06",
+     "kind": "clue",
+     "from": "julia",
+     "lvl": 4,
+     "at": 600,
+     "title": "Descendo a árvore",
+     "msg": "Quem está abaixo do gerente 999, em qualquer nível? id, nome e o nível (1 = direto).",
+     "sol": "WITH RECURSIVE equipe(id, nome, nivel) AS (SELECT id, nome, 1 FROM funcionarios WHERE gerente_id = 999 UNION ALL SELECT f.id, f.nome, e.nivel + 1 FROM funcionarios f JOIN equipe e ON f.gerente_id = e.id) SELECT id, nome, nivel FROM equipe",
+     "hint": "WITH RECURSIVE: comece com quem tem gerente_id = 999 e, no UNION ALL, junte funcionarios f ON f.gerente_id = e.id.",
+     "concept": "CTE recursiva",
+     "trap": "SELECT id, nome, 1 AS nivel FROM funcionarios WHERE gerente_id = 999",
+     "find": [
+      "Nelson Prado",
+      "Priya Kapoor"
+     ],
+     "max_rows": 5,
+     "ok_say": "A Priya?! Ela trabalha aqui há cinco anos."
+    }
+   ],
+   "patch": "",
+   "min_days": 4,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "A Priya mandou bom dia no chat como se nada tivesse acontecido.",
+   "choice": {
+    "who": "kenji",
+    "ask": "O nome da Priya está na equipe fantasma. O que você faz?",
+    "opts": [
+     {
+      "id": "priya",
+      "t": "Avisar a Priya pelo chat",
+      "reply": "Ela respondeu em dez segundos: \"Esse login não sou eu. Eu estava de férias.\"",
+      "set": {
+       "avisou_priya": true
+      },
+      "aff": {
+       "priya": 10
+      },
+      "recap": "Você avisou a Priya. Ela jura que o login não é dela."
+     },
+     {
+      "id": "kenji",
+      "t": "Levar tudo ao Sr. Kenji",
+      "reply": "Fez certo. A partir de agora, ninguém de Londres sabe de nada.",
+      "set": {
+       "levou_kenji": true
+      },
+      "aff": {
+       "kenji": 6
+      },
+      "recap": "Você levou tudo ao Sr. Kenji, em sigilo."
+     },
+     {
+      "id": "cliente",
+      "t": "Cruzar com o cliente antes",
+      "reply": "Ômega Dados... esse nome não me é estranho.",
+      "set": {
+       "cruzou": true
+      },
+      "aff": {
+       "helena": 3
+      },
+      "recap": "Você foi atrás do cliente: Ômega Dados."
+     }
+    ]
+   }
+  },
+  {
+   "id": "at5",
+   "title": "O desvio",
+   "open": {
+    "from": "kenji",
+    "subj": "Relatório do desvio",
+    "text": "Preciso saber quem recebeu as cargas mexidas pela equipe fantasma, em ordem de valor."
+   },
+   "recap": "O ranking do desvio está pronto: a Ômega Dados no topo.",
+   "teaser": {
+    "from": "kenji",
+    "text": "Obrigado. Você acaba de ganhar um nome nesta empresa."
+   },
+   "tasks": [
+    {
+     "id": "at_h07",
+     "kind": "write",
+     "from": "kenji",
+     "lvl": 4,
+     "at": 620,
+     "title": "Ranking do desvio",
+     "msg": "Para cada cliente com envio que teve ocorrência registrada pela equipe fantasma (186, 187, 188): empresa, valor total e a posição no ranking (RANK, maior primeiro).",
+     "sol": "WITH f AS (SELECT DISTINCT o.envio_id FROM ocorrencias o JOIN registros r ON r.ocorrencia_id = o.id WHERE r.funcionario_id IN (186, 187, 188)) SELECT c.empresa, SUM(e.valor) AS total, RANK() OVER (ORDER BY SUM(e.valor) DESC) AS pos FROM envios e JOIN f ON f.envio_id = e.id JOIN clientes c ON c.id = e.cliente_id GROUP BY c.empresa ORDER BY pos",
+     "hint": "CTE com os envios (DISTINCT!) que têm ocorrência registrada por 186, 187 ou 188. Depois JOIN envios e clientes, GROUP BY empresa e RANK() OVER (ORDER BY SUM(e.valor) DESC).",
+     "concept": "RANK",
+     "trap": "WITH f AS (SELECT o.envio_id FROM ocorrencias o JOIN registros r ON r.ocorrencia_id = o.id WHERE r.funcionario_id IN (186, 187, 188)) SELECT c.empresa, SUM(e.valor) AS total, RANK() OVER (ORDER BY SUM(e.valor) DESC) AS pos FROM envios e JOIN f ON f.envio_id = e.id JOIN clientes c ON c.id = e.cliente_id GROUP BY c.empresa ORDER BY pos",
+     "ok_say": "Ômega Dados. Essa empresa vai ouvir falar de nós.",
+     "ordered": true,
+     "order_keys": [
+      2
+     ]
+    }
+   ],
+   "patch": "INSERT INTO envios (id, cliente_id, filial_id, destino_pais_id, despachado_em, entregue_em, peso_kg, valor, status) VALUES (7715, 161, 13, 15, '2026-12-19', '2026-12-16', 300.0, 96000.0, 'entregue'), (7716, 161, 13, 9, '2026-12-20', '2026-12-17', 150.0, 41000.0, 'entregue'), (7717, 20, 13, 15, '2026-12-20', '2026-12-18', 80.0, 23500.0, 'entregue'), (7718, 45, 13, 15, '2026-12-21', '2026-12-19', 60.0, 17250.0, 'entregue'), (7719, 20, 13, 9, '2026-12-22', '2026-12-20', 40.0, 12800.0, 'entregue');\nINSERT INTO ocorrencias (id, envio_id, tipo, registrada_em) VALUES (9010, 7715, 'Reetiquetado', '2026-12-19'), (9011, 7716, 'Reetiquetado', '2026-12-20'), (9012, 7717, 'Reetiquetado', '2026-12-20'), (9013, 7718, 'Reetiquetado', '2026-12-21'), (9014, 7719, 'Reetiquetado', '2026-12-22');\nINSERT INTO registros (ocorrencia_id, funcionario_id) VALUES (9010, 186), (9011, 188), (9012, 187), (9013, 186), (9014, 188);",
+   "min_days": 5,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "A sala do Sr. Kenji ficou de porta fechada a tarde inteira.",
+   "choice": {
+    "who": "kenji",
+    "ask": "Relatório pronto. Assina com o seu nome?",
+    "opts": [
+     {
+      "id": "assina",
+      "t": "Assino. Fui eu que achei",
+      "reply": "Coragem. Gosto disso.",
+      "set": {
+       "assinou": true
+      },
+      "aff": {
+       "kenji": 5
+      }
+     },
+     {
+      "id": "time",
+      "t": "Assina o time todo",
+      "reply": "Time. A Helena vai gostar de ouvir isso.",
+      "set": {},
+      "aff": {
+       "helena": 5,
+       "marcos": 3
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "finals": [
+  {
+   "id": "A",
+   "if": {
+    "avisou_priya": true
+   },
+   "title": "A Priya era inocente",
+   "text": "O login da Priya foi usado enquanto ela estava de férias. Ela virou sua aliada em Londres.",
+   "from": "helena"
+  },
+  {
+   "id": "B",
+   "if": {
+    "levou_kenji": true
+   },
+   "title": "Nome na diretoria",
+   "text": "O Sr. Kenji abriu uma auditoria e agora te chama pelo nome nas reuniões. A equipe fantasma sumiu da folha.",
+   "from": "kenji"
+  },
+  {
+   "id": "C",
+   "if": {},
+   "title": "Ômega Dados",
+   "text": "A Ômega Dados some do mapa, mas o nome dela aparece em bancos de outras empresas. Isso não acabou.",
+   "from": "kenji"
+  }
+ ],
+ "company": "atlas"
+}

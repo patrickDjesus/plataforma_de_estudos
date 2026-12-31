@@ -174,8 +174,13 @@ func show_task(t: Dictionary, keep_scroll: bool = false) -> void:
 		chips.add_child(UI.px_chip("Consertar", UI.AMBER))
 	elif kind == "finish":
 		chips.add_child(UI.px_chip("Terminar", Color("a78bfa")))
+	elif kind == "clue":  # [leva G] pedido de investigação da história
+		var mr: int = int(t.get("max_rows", 5))
+		chips.add_child(UI.px_chip("Investigação · até %d linha%s" % [mr, "" if mr == 1 else "s"], Color("f472b6")))
 	elif kind != "write":
 		chips.add_child(UI.px_chip(kind, Color("2dd4bf")))
+	if t.get("story", false) and kind != "clue":  # [leva G]
+		chips.add_child(UI.px_chip("História", Color("f472b6")))
 	chips.add_child(UI.px_chip("Nível %d" % int(t.get("lvl", 1)), G.comp()["color"]))
 	match str(t["status"]):
 		"entregue":

@@ -1,0 +1,132 @@
+{
+ "title": "Devolução em série",
+ "who": "nanda",
+ "chapters": [
+  {
+   "id": "mo1",
+   "title": "A recordista",
+   "open": {
+    "from": "mel",
+    "subj": "Devolução demais",
+    "text": "Uma cliente devolve tudo que compra. Me ajuda a achar quem é."
+   },
+   "recap": "A cliente 321 devolveu seis compras em dezembro.",
+   "teaser": {
+    "from": "rose",
+    "text": "Seis devoluções da mesma pessoa? Amanhã eu quero ver o que ela devolve."
+   },
+   "tasks": [
+    {
+     "id": "mo_h01",
+     "kind": "clue",
+     "from": "mel",
+     "lvl": 2,
+     "at": 600,
+     "title": "Quem mais devolve",
+     "msg": "Quais clientes têm mais de 4 devoluções? cliente_id e quantas.",
+     "sol": "SELECT p.cliente_id, COUNT(*) AS n FROM devolucoes d JOIN pedidos p ON p.id = d.pedido_id GROUP BY p.cliente_id HAVING COUNT(*) > 4",
+     "hint": "JOIN pedidos (pedido_id), GROUP BY p.cliente_id e HAVING COUNT(*) > 4.",
+     "concept": "HAVING",
+     "trap": "SELECT p.cliente_id, COUNT(*) AS n FROM devolucoes d JOIN pedidos p ON p.id = d.pedido_id GROUP BY p.cliente_id HAVING COUNT(*) > 2",
+     "find": [
+      321,
+      6
+     ],
+     "max_rows": 2,
+     "ok_say": "Cliente 321, seis devoluções. Recorde da loja."
+    }
+   ],
+   "patch": "INSERT INTO clientes (id, nome, uf, criado_em) VALUES (321, 'Bel Festeira', 'SP', '2026-11-30');\nINSERT INTO pedidos (id, cliente_id, feito_em, status, cupom) VALUES (1101, 321, '2026-12-05 10:00', 'entregue', NULL), (1102, 321, '2026-12-08 10:00', 'entregue', NULL), (1103, 321, '2026-12-11 10:00', 'entregue', NULL), (1104, 321, '2026-12-14 10:00', 'entregue', NULL), (1105, 321, '2026-12-17 10:00', 'entregue', NULL), (1106, 321, '2026-12-20 10:00', 'entregue', NULL);\nINSERT INTO itens (pedido_id, produto_id, qtd, preco_pago) VALUES (1101, 33, 1, 259.9), (1102, 34, 1, 259.9), (1103, 35, 1, 259.9), (1104, 36, 1, 259.9), (1105, 33, 1, 259.9), (1106, 34, 1, 259.9);\nINSERT INTO devolucoes (id, pedido_id, produto_id, motivo, em) VALUES (501, 1101, 33, 'Não gostei', '2026-12-07'), (502, 1102, 34, 'Não gostei', '2026-12-10'), (503, 1103, 35, 'Não gostei', '2026-12-13'), (504, 1104, 36, 'Não gostei', '2026-12-16'), (505, 1105, 33, 'Não gostei', '2026-12-19'), (506, 1106, 34, 'Não gostei', '2026-12-22');",
+   "min_days": 1,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "A Mel apelidou a cliente 321 de \"a recordista\"."
+  },
+  {
+   "id": "mo2",
+   "title": "Vestido de festa",
+   "open": {
+    "from": "rose",
+    "subj": "O que ela devolve",
+    "text": "Quero ver o que a 321 devolveu: produto e data, em ordem."
+   },
+   "recap": "A cliente comprava vestido longo antes de cada festa e devolvia dois dias depois.",
+   "teaser": {
+    "from": "nanda",
+    "text": "Ela usa e devolve. E se isso for uma ideia de negócio?"
+   },
+   "tasks": [
+    {
+     "id": "mo_h02",
+     "kind": "clue",
+     "from": "rose",
+     "lvl": 2,
+     "at": 640,
+     "title": "Sempre o mesmo",
+     "msg": "Produtos que a cliente 321 devolveu: nome do produto, tamanho e data da devolução.",
+     "sol": "SELECT pr.nome, pr.tamanho, d.em FROM devolucoes d JOIN pedidos p ON p.id = d.pedido_id JOIN produtos pr ON pr.id = d.produto_id WHERE p.cliente_id = 321",
+     "hint": "Dois JOINs: devolucoes com pedidos (para o cliente) e com produtos (para o nome).",
+     "concept": "JOIN",
+     "trap": "SELECT pr.nome, pr.tamanho, d.em FROM devolucoes d JOIN pedidos p ON p.id = d.pedido_id JOIN produtos pr ON pr.id = p.id WHERE p.cliente_id = 321",
+     "find": [
+      "Vestido longo floral"
+     ],
+     "max_rows": 6,
+     "ok_say": "Vestido longo, toda vez. Ela usa na festa e devolve!"
+    }
+   ],
+   "patch": "",
+   "min_days": 2,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Gui já desenhou três versões de anúncio de vestido.",
+   "choice": {
+    "who": "nanda",
+    "ask": "Ela usa o vestido na festa e devolve. O que a gente faz?",
+    "opts": [
+     {
+      "id": "trava",
+      "t": "Devolução só com etiqueta",
+      "reply": "Etiqueta presa e lacre. Simples e resolve.",
+      "set": {
+       "trava": true
+      },
+      "aff": {
+       "rose": 3,
+       "henrique": 3
+      }
+     },
+     {
+      "id": "aluguel",
+      "t": "Criar aluguel de vestido de festa",
+      "reply": "Aluguel! O Gui vai amar fazer a campanha.",
+      "set": {},
+      "aff": {
+       "nanda": 5,
+       "gui": 4
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "finals": [
+  {
+   "id": "A",
+   "if": {
+    "trava": true
+   },
+   "title": "Etiqueta e lacre",
+   "text": "Vestido agora vem com lacre. As devoluções caíram pela metade.",
+   "from": "nanda"
+  },
+  {
+   "id": "B",
+   "if": {},
+   "title": "Veste Bem Festa",
+   "text": "Nasceu o aluguel de vestidos. A cliente 321 virou a primeira assinante.",
+   "from": "nanda"
+  }
+ ],
+ "company": "moda"
+}

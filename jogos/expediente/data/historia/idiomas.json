@@ -1,0 +1,132 @@
+{
+ "title": "A turma sem professor",
+ "who": "otavio",
+ "chapters": [
+  {
+   "id": "id1",
+   "title": "Professor 99",
+   "open": {
+    "from": "sueli",
+    "subj": "Turma esquisita",
+    "text": "Tem uma turma no sistema que eu nunca abri. E o professor dela não aparece na lista."
+   },
+   "recap": "A turma 25, de Francês Conversação, aponta para um professor 99 que não existe.",
+   "teaser": {
+    "from": "otavio",
+    "text": "Turma que eu não abri, com aluno pagando? Amanhã eu quero números."
+   },
+   "tasks": [
+    {
+     "id": "id_h01",
+     "kind": "clue",
+     "from": "sueli",
+     "lvl": 2,
+     "at": 600,
+     "title": "Turma órfã",
+     "msg": "Quais turmas têm professor_id que não existe na tabela professores? id da turma, idioma e professor_id.",
+     "sol": "SELECT t.id, t.idioma, t.professor_id FROM turmas t LEFT JOIN professores p ON p.id = t.professor_id WHERE p.id IS NULL",
+     "hint": "LEFT JOIN professores p ON p.id = t.professor_id e WHERE p.id IS NULL acha quem não tem par.",
+     "concept": "LEFT JOIN",
+     "trap": "SELECT t.id, t.idioma, t.professor_id FROM turmas t JOIN professores p ON p.id = t.professor_id WHERE p.id IS NULL",
+     "find": [
+      25,
+      99
+     ],
+     "max_rows": 2,
+     "ok_say": "Turma 25, professor 99. Isso não existe!"
+    }
+   ],
+   "patch": "INSERT INTO turmas (id, idioma, nivel, professor_id, dia_semana, hora) VALUES (25, 'Francês', 'Conversação', 99, 'sábado', '10:00');\nINSERT INTO matriculas (id, aluno_id, turma_id, inicio, status, nota1, nota2) VALUES (333, 255, 25, '2026-09-01', 'ativa', 7.0, NULL), (334, 256, 25, '2026-09-01', 'ativa', 8.0, NULL), (335, 257, 25, '2026-09-01', 'ativa', 9.0, NULL), (336, 258, 25, '2026-09-01', 'ativa', 7.0, NULL), (337, 259, 25, '2026-09-01', 'ativa', 8.0, NULL), (338, 260, 25, '2026-09-01', 'ativa', 9.0, NULL), (339, 261, 25, '2026-09-01', 'ativa', 7.0, NULL), (340, 262, 25, '2026-09-01', 'ativa', 8.0, NULL);\nINSERT INTO presencas (aluno_id, turma_id, data, presente) VALUES (255, 25, '2026-12-05', 1), (255, 25, '2026-12-12', 1), (256, 25, '2026-12-05', 1), (256, 25, '2026-12-12', 1), (257, 25, '2026-12-05', 1), (257, 25, '2026-12-12', 1), (258, 25, '2026-12-05', 1), (258, 25, '2026-12-12', 1), (259, 25, '2026-12-05', 1), (259, 25, '2026-12-12', 1), (260, 25, '2026-12-05', 1), (260, 25, '2026-12-12', 1), (261, 25, '2026-12-05', 1), (261, 25, '2026-12-12', 1), (262, 25, '2026-12-05', 1), (262, 25, '2026-12-12', 1);",
+   "min_days": 1,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "Tem gente falando francês no corredor aos sábados."
+  },
+  {
+   "id": "id2",
+   "title": "Sábado em francês",
+   "open": {
+    "from": "otavio",
+    "subj": "Turma 25",
+    "text": "Quantos alunos ativos a turma 25 tem e quantas presenças em dezembro?"
+   },
+   "recap": "A turma 25 era do Prof. Ramón, que dava francês aos sábados por fora, com oito alunos.",
+   "teaser": {
+    "from": "ramon",
+    "text": "Perdón! Eu só queria ajudar os alunos. Mas agora é com o Otávio."
+   },
+   "tasks": [
+    {
+     "id": "id_h02",
+     "kind": "clue",
+     "from": "otavio",
+     "lvl": 2,
+     "at": 640,
+     "title": "Quantos e quantas",
+     "msg": "Turma 25: quantos alunos com matrícula ativa e quantas presenças (presente = 1) em dezembro? Duas consultas, mostre a das presenças.",
+     "sol": "SELECT COUNT(*) AS presencas FROM presencas WHERE turma_id = 25 AND presente = 1 AND data >= '2026-12-01'",
+     "hint": "COUNT(*) em presencas com turma_id = 25 AND presente = 1 AND data >= '2026-12-01'.",
+     "concept": "COUNT",
+     "trap": "SELECT COUNT(*) AS presencas FROM presencas WHERE presente = 1 AND data >= '2026-12-01'",
+     "find": [
+      16
+     ],
+     "max_rows": 1,
+     "ok_say": "Dezesseis presenças. O Ramón dava aula de francês aos sábados!"
+    }
+   ],
+   "patch": "",
+   "min_days": 2,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Prof. Ramón trouxe croissant para a sala dos professores.",
+   "choice": {
+    "who": "otavio",
+    "ask": "O Ramón dava francês escondido. O que eu faço?",
+    "opts": [
+     {
+      "id": "contrata",
+      "t": "Oficializar: o Ramón vira professor de francês",
+      "reply": "Vamos cadastrar ele direito. Professor 99 nunca mais.",
+      "set": {
+       "oficial": true
+      },
+      "aff": {
+       "ramon": 10,
+       "otavio": 2
+      }
+     },
+     {
+      "id": "fecha",
+      "t": "Fechar a turma e passar os alunos para a Claire",
+      "reply": "Certo. A Claire vai gostar dos alunos novos.",
+      "set": {},
+      "aff": {
+       "otavio": 3,
+       "sueli": 2
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "finals": [
+  {
+   "id": "A",
+   "if": {
+    "oficial": true
+   },
+   "title": "Bonjour, Ramón",
+   "text": "O Ramón agora tem cadastro e turma de francês oficial. Os alunos fizeram festa.",
+   "from": "otavio"
+  },
+  {
+   "id": "B",
+   "if": {},
+   "title": "Turma fechada",
+   "text": "A turma 25 fechou e os alunos foram para a Claire. O Ramón voltou só para o espanhol.",
+   "from": "otavio"
+  }
+ ],
+ "company": "idiomas"
+}

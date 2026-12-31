@@ -1487,7 +1487,8 @@ func visit(key: String, on_arrive: Callable) -> void:
 			return
 		p.face(-1)
 		p.waving = 1.2
-		on_arrive.call())
+		if on_arrive.is_valid():  # [leva G] o dia pode ter fechado no caminho
+			on_arrive.call())
 
 
 func visitor_waiting() -> bool:

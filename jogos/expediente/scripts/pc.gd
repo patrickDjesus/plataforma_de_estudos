@@ -630,6 +630,15 @@ func _make_bank() -> Control:
 	return bank_tabs
 
 
+## [leva G] Remonta a lista de tabelas e o mapa (o banco do dia mudou: patch de história/evento).
+func refresh_schema() -> void:
+	if schema_tree == null:
+		return
+	_fill_schema()
+	if db_map != null:
+		db_map.setup(day.sql.tables, G.comp()["color"])
+
+
 func _fill_schema() -> void:
 	schema_tree.clear()
 	var root: TreeItem = schema_tree.create_item()

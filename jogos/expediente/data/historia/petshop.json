@@ -1,0 +1,131 @@
+{
+ "title": "A tosa fantasma",
+ "who": "gisele",
+ "chapters": [
+  {
+   "id": "ps1",
+   "title": "Banho de graça",
+   "open": {
+    "from": "gisele",
+    "subj": "Agenda estranha",
+    "text": "Tem banho e tosa na agenda sem preço. Ou alguém esqueceu, ou alguém não quis cobrar."
+   },
+   "recap": "Quatro banhos e tosas de graça, sempre no mesmo pet: o 73.",
+   "teaser": {
+    "from": "lu",
+    "text": "Pet 73... eu acho que sei quem é. Amanhã eu te conto."
+   },
+   "tasks": [
+    {
+     "id": "ps_h01",
+     "kind": "clue",
+     "from": "gisele",
+     "lvl": 1,
+     "at": 610,
+     "title": "Preço zero",
+     "msg": "Quais agendamentos têm preço 0? Data, serviço e pet_id.",
+     "sol": "SELECT data, servico, pet_id FROM agendamentos WHERE preco = 0",
+     "hint": "WHERE preco = 0 (número não leva aspas).",
+     "concept": "WHERE",
+     "trap": "SELECT data, servico, pet_id FROM agendamentos WHERE preco < 60",
+     "find": [
+      73
+     ],
+     "max_rows": 4,
+     "ok_say": "Sempre o pet 73. Toda semana, no dia de menos movimento."
+    }
+   ],
+   "patch": "INSERT INTO tutores (id, nome, telefone, bairro) VALUES (46, 'Cauê Ribeiro', '(81) 98700-1122', 'Boa Viagem');\nINSERT INTO pets (id, tutor_id, nome, especie, porte, nascimento) VALUES (73, 46, 'Thor', 'cachorro', 'grande', '2021-02-10');\nINSERT INTO agendamentos (id, pet_id, servico, data, preco, compareceu) VALUES (231, 73, 'Banho e tosa', '2026-12-02', 0.0, 1), (232, 73, 'Banho e tosa', '2026-12-09', 0.0, 1), (233, 73, 'Banho e tosa', '2026-12-16', 0.0, 1), (234, 73, 'Banho e tosa', '2026-12-23', 0.0, 1);",
+   "min_days": 1,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Cauê chegou hoje com pelo de cachorro grande no uniforme."
+  },
+  {
+   "id": "ps2",
+   "title": "O Thor",
+   "open": {
+    "from": "lu",
+    "subj": "O pet 73",
+    "text": "O pet 73 tem nome e tutor. Puxa pra mim de quem ele é."
+   },
+   "recap": "O pet 73 é o Thor, cachorro do próprio Cauê, o tosador.",
+   "teaser": {
+    "from": "gisele",
+    "text": "Resolvido. Agora o Thor tem ficha, e a gente tem regra."
+   },
+   "tasks": [
+    {
+     "id": "ps_h02",
+     "kind": "clue",
+     "from": "lu",
+     "lvl": 2,
+     "at": 640,
+     "title": "De quem é o Thor",
+     "msg": "De quem é o pet 73? Nome do pet e nome do tutor.",
+     "sol": "SELECT p.nome, t.nome FROM pets p JOIN tutores t ON t.id = p.tutor_id WHERE p.id = 73",
+     "hint": "JOIN tutores t ON t.id = p.tutor_id e WHERE p.id = 73.",
+     "concept": "JOIN",
+     "trap": "SELECT p.nome, t.nome FROM pets p JOIN tutores t ON t.id = p.id WHERE p.id = 73",
+     "find": [
+      "Thor",
+      "Cauê Ribeiro"
+     ],
+     "max_rows": 1,
+     "ok_say": "É o cachorro do Cauê! Ele dava banho no Thor no horário vago."
+    }
+   ],
+   "patch": "",
+   "min_days": 2,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Thor agora tem foto no mural da loja.",
+   "choice": {
+    "who": "gisele",
+    "ask": "O Cauê tosava o próprio cachorro de graça. E agora?",
+    "opts": [
+     {
+      "id": "desconto",
+      "t": "Cobrar com desconto de funcionário",
+      "reply": "Metade do preço. Justo para todo mundo.",
+      "set": {
+       "desconto": true
+      },
+      "aff": {
+       "gisele": 3,
+       "caue": 2
+      }
+     },
+     {
+      "id": "gratis",
+      "t": "Liberar 1 banho por mês de graça",
+      "reply": "Benefício oficial, então. O Cauê quase chorou.",
+      "set": {},
+      "aff": {
+       "caue": 8
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "finals": [
+  {
+   "id": "A",
+   "if": {
+    "desconto": true
+   },
+   "title": "Desconto da casa",
+   "text": "Funcionário paga metade. O Thor continua o cachorro mais cheiroso do bairro.",
+   "from": "gisele"
+  },
+  {
+   "id": "B",
+   "if": {},
+   "title": "Benefício do mês",
+   "text": "Todo funcionário ganhou um banho por mês para o próprio pet. O Cauê virou seu fã.",
+   "from": "gisele"
+  }
+ ],
+ "company": "petshop"
+}

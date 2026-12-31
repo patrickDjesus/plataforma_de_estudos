@@ -1,0 +1,489 @@
+{
+ "title": "O caderninho sumido",
+ "who": "lucia",
+ "chapters": [
+  {
+   "id": "pd1",
+   "title": "O caixa não fecha",
+   "open": {
+    "from": "lucia",
+    "subj": "O caixa não fecha",
+    "text": "Meu bem, faz duas semanas que o caixa não bate. Achei a palavra \"fiado\" no sistema e o meu caderninho de fiado sumiu."
+   },
+   "recap": "Você achou vendas no fiado. Dez delas com a padaria fechada.",
+   "teaser": {
+    "from": "lucia",
+    "text": "Venda com a padaria fechada... Quem tem a chave à noite? Amanhã a gente vê."
+   },
+   "tasks": [
+    {
+     "id": "pd_h01",
+     "kind": "write",
+     "from": "lucia",
+     "lvl": 1,
+     "at": 570,
+     "title": "O tal do fiado",
+     "msg": "Me mostra data, hora e quantidade das vendas pagas no 'fiado'. Quero ver isso com meus olhos.",
+     "sol": "SELECT data, hora, qtd FROM vendas WHERE pagamento = 'fiado'",
+     "hint": "Filtre a coluna pagamento: WHERE pagamento = 'fiado' (texto entre aspas simples).",
+     "concept": "WHERE",
+     "trap": "SELECT data, hora, qtd FROM vendas WHERE pagamento = 'dinheiro'",
+     "ok_say": "Fiado no sistema e nada no caderno. Tem coisa aí.",
+     "ordered": false,
+     "order_keys": null
+    },
+    {
+     "id": "pd_h02",
+     "kind": "clue",
+     "from": "lucia",
+     "lvl": 1,
+     "at": 680,
+     "title": "Depois de fechar",
+     "msg": "A padaria fecha às 20h. Quantas vendas no fiado foram depois das 20:00?",
+     "sol": "SELECT COUNT(*) FROM vendas WHERE pagamento = 'fiado' AND hora >= '20:00'",
+     "hint": "COUNT(*) com duas condições: pagamento = 'fiado' AND hora >= '20:00'. Hora é texto: use aspas.",
+     "concept": "COUNT",
+     "trap": "SELECT COUNT(*) FROM vendas WHERE pagamento = 'fiado'",
+     "find": [
+      10
+     ],
+     "max_rows": 1,
+     "ok_say": "Dez! Com a porta fechada. Alguém tem a chave."
+    }
+   ],
+   "patch": "INSERT INTO vendas (id, data, hora, produto_id, qtd, pagamento) VALUES (901, '2026-12-14', '20:25', 16, 6, 'fiado'), (902, '2026-12-15', '20:40', 14, 1, 'fiado'), (903, '2026-12-16', '10:12', 1, 20, 'fiado'), (904, '2026-12-17', '21:05', 12, 1, 'fiado'), (905, '2026-12-18', '20:30', 16, 8, 'fiado'), (906, '2026-12-20', '21:15', 14, 1, 'fiado'), (907, '2026-12-21', '20:50', 23, 3, 'fiado'), (908, '2026-12-22', '15:30', 9, 4, 'fiado'), (909, '2026-12-23', '21:20', 16, 10, 'fiado'), (910, '2026-12-24', '21:10', 23, 4, 'fiado'), (911, '2026-12-26', '20:35', 23, 2, 'fiado'), (912, '2026-12-28', '21:40', 23, 3, 'fiado');",
+   "min_days": 1,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "A Dona Lúcia revirou a gaveta do caixa atrás do caderninho.",
+   "choice": {
+    "who": "lucia",
+    "ask": "Venda com a padaria fechada. Por onde a gente começa?",
+    "opts": [
+     {
+      "id": "jorge",
+      "t": "Perguntar ao Seu Jorge, ele abre cedo",
+      "reply": "Boa. O Jorge sabe tudo que entra e sai do forno.",
+      "set": {
+       "pergunta_jorge": true
+      },
+      "aff": {
+       "jorge": 3
+      },
+      "recap": "Você pediu ajuda ao Seu Jorge."
+     },
+     {
+      "id": "numeros",
+      "t": "Olhar o que foi vendido no fiado",
+      "reply": "Isso, vai nos números. Eu confio neles mais que em gente.",
+      "set": {},
+      "aff": {
+       "lucia": 3
+      },
+      "recap": "Você decidiu seguir os números do fiado."
+     }
+    ]
+   }
+  },
+  {
+   "id": "pd2",
+   "title": "Roscas que somem",
+   "open": {
+    "from": "jorge",
+    "subj": "Minhas roscas",
+    "text": "Faço rosca de coco todo dia e de manhã a bandeja está quase vazia. Não fecha com o que vendemos."
+   },
+   "recap": "O Seu Jorge contou roscas vendidas no fiado de madrugada. A última foi dia 28, às 21h40.",
+   "teaser": {
+    "from": "carla",
+    "text": "Fiquei sabendo que vocês estão investigando. Amanhã eu te conto uma coisa."
+   },
+   "tasks": [
+    {
+     "id": "pd_h03",
+     "kind": "clue",
+     "from": "jorge",
+     "lvl": 1,
+     "at": 590,
+     "title": "A última rosca",
+     "msg": "Quando foi a última rosca de coco (produto 23) vendida no fiado? Me mostra data e hora, no máximo 3 linhas, da mais nova pra mais velha.",
+     "sol": "SELECT data, hora, qtd FROM vendas WHERE produto_id = 23 AND pagamento = 'fiado' ORDER BY data DESC, hora DESC LIMIT 3",
+     "hint": "Filtre produto_id = 23 e o fiado, depois ORDER BY data DESC, hora DESC e LIMIT 3.",
+     "concept": "ORDER BY",
+     "trap": "SELECT data, hora, qtd FROM vendas WHERE produto_id = 23 AND pagamento = 'fiado' ORDER BY data LIMIT 3",
+     "find": [
+      "2026-12-28",
+      "21:40"
+     ],
+     "max_rows": 3,
+     "ok_say": "Dia 28, quase dez da noite. Eu tava dormindo!"
+    },
+    {
+     "id": "pd_h04",
+     "kind": "write",
+     "from": "jorge",
+     "lvl": 1,
+     "at": 720,
+     "title": "Quantas roscas",
+     "msg": "Somando tudo, quantas roscas de coco saíram no fiado? Quero o número de roscas, não de vendas.",
+     "sol": "SELECT SUM(qtd) AS roscas FROM vendas WHERE produto_id = 23 AND pagamento = 'fiado'",
+     "hint": "Cada venda tem qtd. SUM(qtd) soma as roscas; COUNT(*) contaria só as vendas.",
+     "concept": "SUM",
+     "trap": "SELECT COUNT(*) AS roscas FROM vendas WHERE produto_id = 23 AND pagamento = 'fiado'",
+     "ok_say": "Doze roscas no fiado. Doze! Isso é uma fornada.",
+     "ordered": false,
+     "order_keys": null
+    }
+   ],
+   "patch": "",
+   "min_days": 1,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Seu Jorge agora conta as roscas duas vezes antes de ir embora.",
+   "choice": {
+    "who": "jorge",
+    "ask": "Conto pra Dona Lúcia agora ou espera?",
+    "opts": [
+     {
+      "id": "conta",
+      "t": "Conta já, Seu Jorge",
+      "reply": "Contei. Ela ficou pálida. Agora é achar quem.",
+      "set": {
+       "contou_cedo": true
+      },
+      "aff": {
+       "jorge": 2,
+       "lucia": 2
+      }
+     },
+     {
+      "id": "espera",
+      "t": "Espera, ainda não sabemos quem",
+      "reply": "Tá certo. Sem nome, vira fofoca. E fofoca aqui voa.",
+      "set": {},
+      "aff": {
+       "jorge": 4
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "pd3",
+   "title": "Quem fica até tarde",
+   "open": {
+    "from": "carla",
+    "subj": "Ponto eletrônico",
+    "text": "Instalaram o ponto eletrônico há duas semanas. Tá tudo lá, quem entra e quem sai."
+   },
+   "recap": "O ponto mostrou o Diego, da tarde, saindo às 21h55 nas noites do fiado.",
+   "teaser": {
+    "from": "lucia",
+    "text": "O Diego é meu sobrinho. Amanhã eu preciso que você me mostre tudo."
+   },
+   "tasks": [
+    {
+     "id": "pd_h05",
+     "kind": "write",
+     "from": "jorge",
+     "lvl": 1,
+     "at": 580,
+     "title": "Quem sai tarde",
+     "msg": "Do ponto, me mostra id do funcionário, data e saída de quem saiu depois das 20:30.",
+     "sol": "SELECT funcionario_id, data, saida FROM ponto WHERE saida > '20:30'",
+     "hint": "A tabela é ponto. WHERE saida > '20:30' (hora é texto, com aspas).",
+     "concept": "WHERE",
+     "trap": "SELECT funcionario_id, data, saida FROM ponto WHERE saida > '20:00'",
+     "ok_say": "Dois ids aparecem: o 3 e o 6. A Carla é a 3...",
+     "ordered": false,
+     "order_keys": null
+    },
+    {
+     "id": "pd_h06",
+     "kind": "clue",
+     "from": "lucia",
+     "lvl": 1,
+     "at": 700,
+     "title": "Dia 28, 21h40",
+     "msg": "A última venda no fiado foi dia 28 às 21h40. Quem ainda estava aqui depois das 21:00 nesse dia, pelo nome (uma linha)?",
+     "sol": "SELECT nome FROM funcionarios WHERE id = 6",
+     "hint": "Dois passos: no ponto, filtre data = '2026-12-28' AND saida > '21:00' para achar o id; depois SELECT nome FROM funcionarios WHERE id = esse id.",
+     "concept": "WHERE",
+     "trap": "SELECT nome FROM funcionarios WHERE id IN (SELECT funcionario_id FROM ponto WHERE data = '2026-12-28' AND saida > '20:30')",
+     "find": [
+      "Diego Alves"
+     ],
+     "max_rows": 1,
+     "ok_say": "O Diego... meu sobrinho."
+    }
+   ],
+   "patch": "CREATE TABLE ponto (funcionario_id INTEGER, data TEXT, entrada TEXT, saida TEXT);\nINSERT INTO ponto (funcionario_id, data, entrada, saida) VALUES (1, '2026-12-14', '06:00', '15:00'), (2, '2026-12-14', '04:30', '13:00'), (3, '2026-12-14', '05:30', '14:00'), (4, '2026-12-14', '13:00', '20:05'), (5, '2026-12-14', '05:30', '14:00'), (6, '2026-12-14', '13:00', '21:55'), (7, '2026-12-14', '13:00', '20:10'), (8, '2026-12-14', '13:00', '19:30'), (1, '2026-12-15', '06:00', '15:00'), (2, '2026-12-15', '04:30', '13:00'), (3, '2026-12-15', '05:30', '14:00'), (4, '2026-12-15', '13:00', '20:05'), (5, '2026-12-15', '05:30', '14:00'), (6, '2026-12-15', '13:00', '21:55'), (7, '2026-12-15', '13:00', '20:10'), (8, '2026-12-15', '13:00', '19:30'), (1, '2026-12-16', '06:00', '15:00'), (2, '2026-12-16', '04:30', '13:00'), (3, '2026-12-16', '05:30', '14:00'), (4, '2026-12-16', '13:00', '20:05'), (5, '2026-12-16', '05:30', '14:00'), (6, '2026-12-16', '13:00', '20:05'), (7, '2026-12-16', '13:00', '20:10'), (8, '2026-12-16', '13:00', '19:30'), (1, '2026-12-17', '06:00', '15:00'), (2, '2026-12-17', '04:30', '13:00'), (3, '2026-12-17', '05:30', '14:00'), (4, '2026-12-17', '13:00', '20:05'), (5, '2026-12-17', '05:30', '14:00'), (6, '2026-12-17', '13:00', '21:55'), (7, '2026-12-17', '13:00', '20:10'), (8, '2026-12-17', '13:00', '19:30'), (1, '2026-12-18', '06:00', '15:00'), (2, '2026-12-18', '04:30', '13:00'), (3, '2026-12-18', '05:30', '14:00'), (4, '2026-12-18', '13:00', '20:05'), (5, '2026-12-18', '05:30', '14:00'), (6, '2026-12-18', '13:00', '21:55'), (7, '2026-12-18', '13:00', '20:10'), (8, '2026-12-18', '13:00', '19:30'), (1, '2026-12-19', '06:00', '15:00'), (2, '2026-12-19', '04:30', '13:00'), (3, '2026-12-19', '05:30', '14:00'), (4, '2026-12-19', '13:00', '20:05'), (5, '2026-12-19', '05:30', '14:00'), (6, '2026-12-19', '13:00', '20:05'), (7, '2026-12-19', '13:00', '20:10'), (8, '2026-12-19', '13:00', '19:30'), (1, '2026-12-20', '06:00', '15:00'), (2, '2026-12-20', '04:30', '13:00'), (3, '2026-12-20', '05:30', '14:00'), (4, '2026-12-20', '13:00', '20:05'), (5, '2026-12-20', '05:30', '14:00'), (6, '2026-12-20', '13:00', '21:55'), (7, '2026-12-20', '13:00', '20:10'), (8, '2026-12-20', '13:00', '19:30'), (1, '2026-12-21', '06:00', '15:00'), (2, '2026-12-21', '04:30', '13:00'), (3, '2026-12-21', '05:30', '14:00'), (4, '2026-12-21', '13:00', '20:05'), (5, '2026-12-21', '05:30', '14:00'), (6, '2026-12-21', '13:00', '21:55'), (7, '2026-12-21', '13:00', '20:10'), (8, '2026-12-21', '13:00', '19:30'), (1, '2026-12-22', '06:00', '15:00'), (2, '2026-12-22', '04:30', '13:00'), (3, '2026-12-22', '05:30', '20:45'), (4, '2026-12-22', '13:00', '20:05'), (5, '2026-12-22', '05:30', '14:00'), (6, '2026-12-22', '13:00', '20:05'), (7, '2026-12-22', '13:00', '20:10'), (8, '2026-12-22', '13:00', '19:30'), (1, '2026-12-23', '06:00', '15:00'), (2, '2026-12-23', '04:30', '13:00'), (3, '2026-12-23', '05:30', '14:00'), (4, '2026-12-23', '13:00', '20:05'), (5, '2026-12-23', '05:30', '14:00'), (6, '2026-12-23', '13:00', '21:55'), (7, '2026-12-23', '13:00', '20:10'), (8, '2026-12-23', '13:00', '19:30'), (1, '2026-12-24', '06:00', '15:00'), (2, '2026-12-24', '04:30', '13:00'), (3, '2026-12-24', '05:30', '14:00'), (4, '2026-12-24', '13:00', '20:05'), (5, '2026-12-24', '05:30', '14:00'), (6, '2026-12-24', '13:00', '21:55'), (7, '2026-12-24', '13:00', '20:10'), (8, '2026-12-24', '13:00', '19:30'), (1, '2026-12-25', '06:00', '15:00'), (2, '2026-12-25', '04:30', '13:00'), (3, '2026-12-25', '05:30', '14:00'), (4, '2026-12-25', '13:00', '20:05'), (5, '2026-12-25', '05:30', '14:00'), (6, '2026-12-25', '13:00', '20:05'), (7, '2026-12-25', '13:00', '20:10'), (8, '2026-12-25', '13:00', '19:30'), (1, '2026-12-26', '06:00', '15:00'), (2, '2026-12-26', '04:30', '13:00'), (3, '2026-12-26', '05:30', '14:00'), (4, '2026-12-26', '13:00', '20:05'), (5, '2026-12-26', '05:30', '14:00'), (6, '2026-12-26', '13:00', '21:55'), (7, '2026-12-26', '13:00', '20:10'), (8, '2026-12-26', '13:00', '19:30'), (1, '2026-12-27', '06:00', '15:00'), (2, '2026-12-27', '04:30', '13:00'), (3, '2026-12-27', '05:30', '14:00'), (4, '2026-12-27', '13:00', '20:05'), (5, '2026-12-27', '05:30', '14:00'), (6, '2026-12-27', '13:00', '20:05'), (7, '2026-12-27', '13:00', '20:10'), (8, '2026-12-27', '13:00', '19:30'), (1, '2026-12-28', '06:00', '15:00'), (2, '2026-12-28', '04:30', '13:00'), (3, '2026-12-28', '05:30', '20:45'), (4, '2026-12-28', '13:00', '20:05'), (5, '2026-12-28', '05:30', '14:00'), (6, '2026-12-28', '13:00', '21:55'), (7, '2026-12-28', '13:00', '20:10'), (8, '2026-12-28', '13:00', '19:30');",
+   "min_days": 2,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "A Carla está mais quieta que o normal no caixa.",
+   "choice": {
+    "who": "lucia",
+    "ask": "A Carla também ficou até tarde. Foi ela ou o Diego?",
+    "opts": [
+     {
+      "id": "carla",
+      "t": "Foi a Carla, ela também ficou",
+      "reply": "Vou falar com ela. Que tristeza.",
+      "set": {
+       "acusou_carla": true
+      },
+      "aff": {
+       "carla": -25,
+       "lucia": -3
+      },
+      "recap": "Você apontou a Carla, mesmo com os números indicando o Diego."
+     },
+     {
+      "id": "diego",
+      "t": "Os números apontam o Diego",
+      "reply": "Eu sei. Só não queria que fosse ele.",
+      "set": {
+       "suspeita_diego": true
+      },
+      "aff": {
+       "lucia": 5
+      },
+      "recap": "Os números apontaram o Diego, sobrinho da Dona Lúcia."
+     },
+     {
+      "id": "ouvir",
+      "t": "Ouvir a Carla antes",
+      "reply": "A Carla diz que ficou fazendo inventário a pedido do Jorge. Confere.",
+      "set": {
+       "ouviu_carla": true
+      },
+      "aff": {
+       "carla": 8
+      },
+      "need_aff": {
+       "carla": 40
+      },
+      "recap": "A Carla explicou: ficou até tarde no inventário. O ponto aponta o Diego."
+     }
+    ]
+   }
+  },
+  {
+   "id": "pd4",
+   "title": "O telefone repetido",
+   "open": {
+    "from": "lucia",
+    "subj": "Encomendas sem pagar",
+    "text": "Tem encomenda que ninguém pagou e o caderninho sumiu justo agora. Olha as encomendas pra mim."
+   },
+   "recap": "Um telefone com 7 encomendas sem pagar: o celular do Diego.",
+   "teaser": {
+    "from": "lucia",
+    "text": "Amanhã o contador vem. Preciso de tudo em números, bem certinho."
+   },
+   "tasks": [
+    {
+     "id": "pd_h07",
+     "kind": "clue",
+     "from": "lucia",
+     "lvl": 2,
+     "at": 590,
+     "title": "Telefone repetido",
+     "msg": "Tem algum telefone com mais de 5 encomendas sem pagar (pago = 0)? Me mostra o telefone e quantas.",
+     "sol": "SELECT telefone, COUNT(*) AS n FROM encomendas WHERE pago = 0 GROUP BY telefone HAVING COUNT(*) > 5",
+     "hint": "WHERE pago = 0, GROUP BY telefone e HAVING COUNT(*) > 5 (HAVING filtra os grupos).",
+     "concept": "HAVING",
+     "trap": "SELECT telefone, COUNT(*) AS n FROM encomendas GROUP BY telefone HAVING COUNT(*) > 3",
+     "find": [
+      "(31) 98877-1406",
+      7
+     ],
+     "max_rows": 2,
+     "ok_say": "Sete encomendas fiado no mesmo número."
+    },
+    {
+     "id": "pd_h08",
+     "kind": "clue",
+     "from": "carla",
+     "lvl": 1,
+     "at": 720,
+     "title": "De quem é o número",
+     "msg": "De quem é o telefone (31) 98877-1406? A tabela telefones liga o número ao id do funcionário.",
+     "sol": "SELECT funcionario_id FROM telefones WHERE telefone = '(31) 98877-1406'",
+     "hint": "Copie o número igualzinho, com parênteses e traço: WHERE telefone = '(31) 98877-1406'.",
+     "concept": "WHERE",
+     "trap": "SELECT funcionario_id FROM telefones WHERE telefone = '98877-1406'",
+     "find": [
+      6
+     ],
+     "max_rows": 1,
+     "ok_say": "Id 6. É o Diego, não tem mais dúvida."
+    }
+   ],
+   "patch": "INSERT INTO encomendas (id, cliente, telefone, produto_id, qtd, data_entrega, pago) VALUES (101, 'Turma do futebol', '(31) 98877-1406', 23, 6, '2026-12-21', 0), (102, 'Léo da rua de cima', '(31) 98877-1406', 14, 2, '2026-12-23', 0), (103, 'Turma do futebol', '(31) 98877-1406', 16, 40, '2026-12-24', 0), (104, 'Vizinha do 12', '(31) 98877-1406', 12, 1, '2026-12-24', 0), (105, 'Turma do futebol', '(31) 98877-1406', 23, 5, '2026-12-26', 0), (106, 'Léo da rua de cima', '(31) 98877-1406', 23, 4, '2026-12-28', 0), (107, 'Primo Juca', '(31) 98877-1406', 14, 1, '2026-12-28', 0);\nCREATE TABLE telefones (funcionario_id INTEGER, telefone TEXT);\nINSERT INTO telefones (funcionario_id, telefone) VALUES (1, '(31) 99120-4471'), (2, '(31) 98410-2290'), (3, '(31) 99731-5502'), (4, '(31) 97215-0083'), (5, '(31) 99018-6634'), (6, '(31) 98877-1406'), (7, '(31) 98222-1190'), (8, '(31) 97650-3318');",
+   "min_days": 3,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Diego não apareceu no turno da tarde hoje.",
+   "choice": {
+    "who": "lucia",
+    "ask": "É o Diego. O que eu faço com o meu sobrinho?",
+    "opts": [
+     {
+      "id": "expor",
+      "t": "Mostrar os números pra família toda",
+      "reply": "Números não mentem. Vou chamar a família no domingo.",
+      "set": {
+       "expor": true
+      },
+      "aff": {
+       "lucia": 4
+      }
+     },
+     {
+      "id": "chance",
+      "t": "Dar uma chance: ele paga trabalhando",
+      "reply": "Você tem coração bom. Vou conversar com ele primeiro.",
+      "set": {
+       "chance": true
+      },
+      "aff": {
+       "lucia": 2,
+       "jorge": 2
+      }
+     },
+     {
+      "id": "desculpas",
+      "t": "Pedir desculpas à Carla primeiro",
+      "reply": "Isso. Eu também devo desculpas a ela.",
+      "set": {
+       "desculpas": true
+      },
+      "aff": {
+       "carla": 30,
+       "lucia": 3
+      },
+      "need": {
+       "acusou_carla": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "id": "pd5",
+   "title": "Relatório pro contador",
+   "open": {
+    "from": "lucia",
+    "subj": "O contador chegou",
+    "text": "O contador quer o tamanho do buraco. Preciso de dois números e acabou essa novela."
+   },
+   "recap": "O relatório do fiado ficou pronto para o contador.",
+   "teaser": {
+    "from": "lucia",
+    "text": "Caso encerrado. Obrigada por cuidar da minha padaria como se fosse sua."
+   },
+   "tasks": [
+    {
+     "id": "pd_h09",
+     "kind": "write",
+     "from": "lucia",
+     "lvl": 2,
+     "at": 600,
+     "title": "Quem deve",
+     "msg": "Quantas encomendas sem pagar cada cliente tem? Cliente e quantidade.",
+     "sol": "SELECT cliente, COUNT(*) AS n FROM encomendas WHERE pago = 0 GROUP BY cliente",
+     "hint": "WHERE pago = 0 antes do GROUP BY cliente; COUNT(*) conta por cliente.",
+     "concept": "GROUP BY",
+     "trap": "SELECT cliente, COUNT(*) AS n FROM encomendas GROUP BY cliente",
+     "ok_say": "O contador vai gostar. Tá tudo aqui.",
+     "ordered": false,
+     "order_keys": null
+    },
+    {
+     "id": "pd_h10",
+     "kind": "clue",
+     "from": "lucia",
+     "lvl": 2,
+     "at": 760,
+     "title": "O que mais saiu",
+     "msg": "No fiado, qual produto saiu mais em unidades? Produto e total, só os 3 maiores.",
+     "sol": "SELECT produto_id, SUM(qtd) AS total FROM vendas WHERE pagamento = 'fiado' GROUP BY produto_id ORDER BY total DESC LIMIT 3",
+     "hint": "GROUP BY produto_id com SUM(qtd), ORDER BY total DESC e LIMIT 3.",
+     "concept": "GROUP BY",
+     "trap": "SELECT produto_id, COUNT(*) AS total FROM vendas WHERE pagamento = 'fiado' GROUP BY produto_id ORDER BY total DESC LIMIT 3",
+     "find": [
+      16,
+      24
+     ],
+     "max_rows": 3,
+     "ok_say": "Brigadeiro! Vinte e quatro. O moleque é formiga."
+    }
+   ],
+   "patch": "",
+   "min_days": 4,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O contador elogiou a planilha. Ninguém sabe que foi SQL.",
+   "choice": {
+    "who": "lucia",
+    "ask": "Relatório pronto. Como a gente fecha isso?",
+    "opts": [
+     {
+      "id": "tudo",
+      "t": "Entregar o relatório com tudo",
+      "reply": "Tudo às claras. É assim que se toca um negócio.",
+      "set": {
+       "fecha_tudo": true
+      },
+      "aff": {
+       "lucia": 5
+      }
+     },
+     {
+      "id": "entregador",
+      "t": "Propor que o Diego vire entregador",
+      "reply": "Entregador... com a moto do Beto. Ele ia gostar. Vou pensar.",
+      "set": {
+       "fecha_chance": true
+      },
+      "aff": {
+       "lucia": 3,
+       "jorge": 3
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "finals": [
+  {
+   "id": "C",
+   "if": {
+    "acusou_carla": true,
+    "desculpas": false
+   },
+   "title": "Caderno fechado",
+   "text": "A Carla pediu as contas. A Dona Lúcia sabe que errou junto com você e ficou mais fria.",
+   "from": "lucia"
+  },
+  {
+   "id": "A",
+   "if": {
+    "fecha_tudo": true
+   },
+   "title": "A chave da padaria",
+   "text": "A Dona Lúcia te deu uma cópia da chave e um caderno novo: \"Agora o fiado é no sistema, e você cuida.\"",
+   "from": "lucia"
+  },
+  {
+   "id": "B",
+   "if": {},
+   "title": "Diego, o entregador",
+   "text": "O Diego paga o que deve fazendo entregas. A Dona Lúcia diz que ele nunca trabalhou tão bem.",
+   "from": "lucia"
+  }
+ ],
+ "company": "padaria"
+}

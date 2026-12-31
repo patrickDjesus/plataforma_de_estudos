@@ -1,0 +1,132 @@
+{
+ "title": "Serviço de graça",
+ "who": "valdir",
+ "chapters": [
+  {
+   "id": "of1",
+   "title": "Ordem de zero real",
+   "open": {
+    "from": "katia",
+    "subj": "Ordens estranhas",
+    "text": "Fechando o mês, achei ordem fechada que não cobrou nada. Me ajuda a ver."
+   },
+   "recap": "A Kátia achou quatro ordens fechadas de graça, todas com o Tião.",
+   "teaser": {
+    "from": "neide",
+    "text": "Zero real, quatro vezes no mesmo mês? Amanhã eu quero saber de quem é esse carro."
+   },
+   "tasks": [
+    {
+     "id": "of_h01",
+     "kind": "clue",
+     "from": "katia",
+     "lvl": 1,
+     "at": 600,
+     "title": "Zero real",
+     "msg": "Quais ordens foram fechadas (status = 'fechada') com valor 0? id, mecânico e veiculo_id.",
+     "sol": "SELECT id, mecanico, veiculo_id FROM ordens WHERE status = 'fechada' AND valor = 0",
+     "hint": "Duas condições com AND: status = 'fechada' AND valor = 0.",
+     "concept": "AND",
+     "trap": "SELECT id, mecanico, veiculo_id FROM ordens WHERE valor = 0",
+     "find": [
+      "Tião",
+      63
+     ],
+     "max_rows": 4,
+     "ok_say": "Quatro de graça, sempre o mesmo carro. E sempre o Tião."
+    }
+   ],
+   "patch": "INSERT INTO clientes (id, nome, telefone, bairro) VALUES (43, 'Marlene Prates', '(31) 99812-4400', 'Eldorado');\nINSERT INTO veiculos (id, cliente_id, placa, modelo, ano) VALUES (63, 43, 'MRL1A23', 'Fiat Uno', 2004);\nINSERT INTO ordens (id, veiculo_id, servico_id, mecanico, aberta_em, fechada_em, status, valor) VALUES (191, 63, 1, 'Tião', '2026-12-03', '2026-12-03', 'fechada', 0.0), (192, 63, 2, 'Tião', '2026-12-09', '2026-12-09', 'fechada', 0.0), (193, 63, 5, 'Tião', '2026-12-15', '2026-12-15', 'fechada', 0.0), (194, 63, 3, 'Tião', '2026-12-22', '2026-12-22', 'fechada', 0.0);",
+   "min_days": 1,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Tião anda assobiando mais alto que o normal."
+  },
+  {
+   "id": "of2",
+   "title": "De quem é o Uno",
+   "open": {
+    "from": "neide",
+    "subj": "O carro 63",
+    "text": "O veículo 63 apareceu em todas as ordens de graça. Quero o nome do dono."
+   },
+   "recap": "O Uno é da Dona Marlene, sogra do Seu Valdir. O Tião consertava escondido para agradar o patrão.",
+   "teaser": {
+    "from": "valdir",
+    "text": "Família é família, mas oficina é oficina. Obrigado por me contar."
+   },
+   "tasks": [
+    {
+     "id": "of_h02",
+     "kind": "clue",
+     "from": "neide",
+     "lvl": 2,
+     "at": 620,
+     "title": "O dono do Uno",
+     "msg": "De quem é o veículo 63? Nome do cliente, placa e modelo.",
+     "sol": "SELECT c.nome, v.placa, v.modelo FROM veiculos v JOIN clientes c ON c.id = v.cliente_id WHERE v.id = 63",
+     "hint": "JOIN clientes c ON c.id = v.cliente_id e WHERE v.id = 63.",
+     "concept": "JOIN",
+     "trap": "SELECT c.nome, v.placa, v.modelo FROM veiculos v JOIN clientes c ON c.id = v.id WHERE v.id = 63",
+     "find": [
+      "Marlene Prates"
+     ],
+     "max_rows": 1,
+     "ok_say": "Marlene Prates... é a sogra do Seu Valdir!"
+    }
+   ],
+   "patch": "",
+   "min_days": 2,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "A Dona Marlene trouxe um bolo para a oficina.",
+   "choice": {
+    "who": "valdir",
+    "ask": "Era a minha sogra. Cobro dela ou não?",
+    "opts": [
+     {
+      "id": "cobra",
+      "t": "Cobrar, com desconto de família",
+      "reply": "Com desconto. Ela vai reclamar, mas paga.",
+      "set": {
+       "cobra": true
+      },
+      "aff": {
+       "valdir": 4,
+       "neide": 3
+      }
+     },
+     {
+      "id": "cortesia",
+      "t": "Deixar de graça, mas registrar como cortesia",
+      "reply": "Cortesia registrada. Pelo menos agora ninguém some com número.",
+      "set": {},
+      "aff": {
+       "valdir": 3,
+       "katia": 3
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "finals": [
+  {
+   "id": "A",
+   "if": {
+    "cobra": true
+   },
+   "title": "Conta paga",
+   "text": "A sogra pagou com desconto e o Tião levou um elogio por ser honesto no fim.",
+   "from": "valdir"
+  },
+  {
+   "id": "B",
+   "if": {},
+   "title": "Cortesia da casa",
+   "text": "Agora existe um serviço \"cortesia\" no sistema. A Kátia nunca mais achou ordem de zero real.",
+   "from": "valdir"
+  }
+ ],
+ "company": "oficina"
+}
