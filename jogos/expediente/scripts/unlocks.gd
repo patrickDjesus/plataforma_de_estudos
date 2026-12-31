@@ -25,6 +25,10 @@ const TABLE: Dictionary = {
 	"aprendiz": [0, 2, "Um estagiário vai sentar do seu lado."],
 	"plantao": [0, 2, "Novo modo: Plantão noturno."],
 	"prova": [0, 1, "Para subir de cargo agora tem prova."],
+	# [leva F] social
+	"me_salva": [1, 0, "Às vezes um colega vai pedir socorro com o SQL dele."],
+	"arbitro": [2, 0, ""],
+	"rival": [0, 1, "Tem alguém do seu cargo de olho na mesma promoção."],
 }
 
 

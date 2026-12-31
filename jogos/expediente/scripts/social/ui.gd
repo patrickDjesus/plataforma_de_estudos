@@ -4,6 +4,7 @@ extends RefCounted
 ## e som quando sobe de nível) e opções com a tecla desenhada. Usado pela janela de conversa do Day
 ## (engates "# [leva F]") e pela SocialModal.
 
+static var _heads: Dictionary = {}  # chave da folha -> Rect2 da cabeça no quadro "idle" 0
 static var last_aff: Dictionary = {}  # pid -> afinidade da última vez que os corações apareceram
 static var next_expr: Dictionary = {}  # pid -> expressão pedida para a próxima fala
 
@@ -108,6 +109,7 @@ class Portrait extends Control:
 	var col: Color = Color.GRAY
 	var bob: float = 0.0
 	var shake_t: float = 0.0
+	var head: Rect2 = Rect2()
 
 	func setup(p: String, e: String, talk_secs: float) -> void:
 		pid = p
@@ -119,6 +121,7 @@ class Portrait extends Control:
 		col = Color(G.person(p).get("color", Color.GRAY)) if p != "me" else Color("60a5fa")
 		if e == "bravo":
 			shake_t = 0.5
+		head = SocialUI.head_rect(p, tex, meta)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _process(delta: float) -> void:
@@ -147,8 +150,7 @@ class Portrait extends Control:
 			var anim: String = "talk" if talk_left > 0.0 else "idle"
 			var a: Dictionary = meta["anims"].get(anim, meta["anims"]["idle"])
 			var fr: int = int(t * (9.0 if anim == "talk" else 3.0)) % int(a["n"])
-			var w: float = float(a["w"])
-			var src: Rect2 = Rect2(fr * float(meta["cw"]) + w * 0.14, float(a["row"]) * float(meta["ch"]) + 1.0, w * 0.72, w * 0.72)
+			var src: Rect2 = Rect2(fr * float(meta["cw"]) + head.position.x, float(a["row"]) * float(meta["ch"]) + head.position.y, head.size.x, head.size.y)
 			var off: Vector2 = Vector2.ZERO
 			if expr == "feliz":
 				off.y = -abs(sin(t * 7.0)) * 3.0 if t < 1.2 else 0.0
@@ -156,7 +158,7 @@ class Portrait extends Control:
 				off.x = sin(t * 60.0) * 3.0
 			if expr == "triste":
 				off.y = 3.0
-			var dst: Rect2 = Rect2(bg.position + off + Vector2(0, bg.size.y * 0.06), bg.size)
+			var dst: Rect2 = Rect2(bg.position + off + Vector2(0, bg.size.y * 0.08), bg.size)
 			draw_texture_rect_region(tex, dst, src)
 		# brilho de vidro no canto
 		draw_rect(Rect2(bg.position.x + px, bg.position.y + px, px * 2, px), Color(1, 1, 1, 0.25))
@@ -165,6 +167,41 @@ class Portrait extends Control:
 			var k: float = 3.0
 			var base: Vector2 = Vector2(s.x - 9.0 * k - 2.0, -2.0 + sin(t * 4.0) * 2.0)
 			SocialUI.draw_px(self, SocialUI.ICONS[expr], base, k, SocialUI.ICON_COL[expr], true)
+
+
+## Quadrado da cabeça e ombros no quadro (relativo ao canto do quadro), achado pelos pixels do "idle".
+static func head_rect(key: String, tex: Texture2D, meta: Dictionary) -> Rect2:
+	var ck: String = G.company + ":" + key
+	if _heads.has(ck):
+		return _heads[ck]
+	var a: Dictionary = meta["anims"]["idle"]
+	var w: int = int(a["w"])
+	var h: int = int(a["h"])
+	var fallback: Rect2 = Rect2(w * 0.18, 2.0, w * 0.64, w * 0.64)
+	var img: Image = tex.get_image()
+	if img == null:
+		return fallback
+	var oy: int = int(a["row"]) * int(meta["ch"])
+	var top: int = -1
+	var x0: int = w
+	var x1: int = -1
+	for y in range(0, h):
+		for x in range(0, w):
+			if img.get_pixel(x, oy + y).a > 0.5:
+				if top < 0:
+					top = y
+				if y - top < 14:
+					x0 = min(x0, x)
+					x1 = max(x1, x)
+		if top >= 0 and y - top >= 14:
+			break
+	if top < 0:
+		return fallback
+	var side: float = max(22.0, float(x1 - x0 + 1) + 8.0)
+	var cx: float = (x0 + x1 + 1) / 2.0
+	var r: Rect2 = Rect2(cx - side / 2.0, max(0.0, top - 3.0), side, side)
+	_heads[ck] = r
+	return r
 
 
 static func draw_px(ci: CanvasItem, pat: Array, at: Vector2, k: float, c: Color, outline: bool = false) -> void:
