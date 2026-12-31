@@ -10,7 +10,7 @@ var fx: Node2D  # camada livre por cima do prédio para eventos/clima/decoraçã
 
 const FH: float = 104.0  # altura de um andar (px)
 const LIFT_W: float = 40.0
-const WALL: float = 8.0
+var WALL: float = 8.0  # largura das paredes de fora (cresce com o porte: 8/12/16)
 const SEAT_DX: float = 17.0  # pessoa sentada fica 17 px do centro do desenho da mesa
 const CLIENTS: int = 24  # clientes da rua diferentes por dia (gerados em segundo plano)
 var day_tag: int = 0
@@ -71,22 +71,74 @@ func pawn_of(pid: String) -> Pawn:
 	return people.get(pid, null)
 
 
-# ---- interface visual para os sistemas (esboços; leva K/D preenchem o desenho)
+# ---- interface visual para os sistemas (leva K: luz, clima, datas)
 var weather: String = "sol"  # sol, nublado, chuva, tempestade
 var power: bool = true
-var decor: String = ""  # natal, junina, aniversario, blackfriday, reveillon...
+var decor: String = ""  # natal, junina, aniversario, blackfriday, reveillon, halloween
+var weather_auto: bool = true  # clima sorteado do dia (até alguém chamar set_weather)
+var size_id: String = "pequena"
+var clock_s: float = 0.0  # segundos reais desde a montagem (animações)
+var lightning: float = 0.0  # 1 = clarão do relâmpago, cai até 0
+var lights: Array = []  # 0..1 por andar (1 = acesas)
+var lights_off_t: float = -1.0  # segundos desde que o expediente acabou (apaga andar por andar)
+var outside: Color = Color(1, 1, 1)  # cor do ambiente na rua (recalculada a cada quadro)
+var screens: Array = []  # monitores: {floor, x, dir, rect, seed, player, who_pawn}
+var tvs: Array = []  # TVs de parede: {floor, x, y, title}
+var tv_text: String = ""
+var tv_value: String = ""
+var delivered_scores: Array = []  # notas (0..1) das entregas certas do dia: o quadro branco cresce
+var monitor_flash: Dictionary = {"ok": true, "t": -10.0}
+var pillar_xs: Array = []
+var anim_props: Array = []  # [{s: Sprite2D, n: int, ph: float, fps: float}]
+var shade: ShadeDraw
+var screen_fx: ScreenFx
+var street: StreetDraw
+var back_fx: BackFx
+var weather_fx: WeatherDraw
+var decor_fx: DecorDraw
+var pillars: PillarDraw
+var _occupied: Dictionary = {}  # andar -> [[x0, x1], ...] ocupado no chão
+var _shell_t: float = 0.0
+var _shell_min: int = -1
+static var _anim_n: Dictionary = {}
 
 
 func set_weather(kind: String) -> void:
-	weather = kind
+	weather = kind if kind in ["sol", "nublado", "chuva", "tempestade"] else "sol"
+	weather_auto = false
+	_shell_min = -1
 
 
 func set_power(on: bool) -> void:
+	if power == on:
+		return
 	power = on
+	_shell_min = -1
+	Sfx.play("click", 0.6 if not on else 1.2)
 
 
 func set_decor(kind: String) -> void:
-	decor = kind
+	decor = kind if kind in DecorDraw.KINDS else ""
+	_shell_min = -1
+
+
+## Relâmpago na hora (eventos de tempestade).
+func strike() -> void:
+	if weather_fx:
+		weather_fx.strike()
+
+
+## Apaga os andares um por um, de cima para baixo (fim do expediente).
+func lights_off() -> void:
+	if lights_off_t < 0.0:
+		lights_off_t = 0.0
+
+
+## Quantas entregas certas hoje (o quadro branco mostra).
+func set_stats(ok_count: int) -> void:
+	while delivered_scores.size() < ok_count:
+		delivered_scores.append(1.0)
+	_shell_min = -1
 
 
 ## Balão de fala sobre uma pessoa.
@@ -145,8 +197,16 @@ func build(c: String) -> void:
 	vp.add_child(world)
 	cam = Camera2D.new()
 	world.add_child(cam)
+	# [leva K] porte define a parede de fora; clima e data do dia
+	size_id = str(G.COMPANIES.get(c, {}).get("size_id", "pequena"))
+	WALL = {"pequena": 8.0, "media": 12.0, "grande": 16.0}.get(size_id, 8.0)
+	weather = WeatherDraw.roll(c)
+	decor = DecorDraw.auto_kind()
 	floors = _layout(c)
 	n_floors = floors.size()
+	lights.clear()
+	for i in n_floors:
+		lights.append(1.0)
 	for i in n_floors:
 		# luminária não fica embaixo da placa do andar
 		var lw: float = Px.text_w(("%d " % i if i > 0 else "T ") + str(floors[i]["name"]).to_upper())
@@ -157,6 +217,35 @@ func build(c: String) -> void:
 	shell = BuildingDraw.new()
 	shell.office = self
 	world.add_child(shell)
+	back_fx = BackFx.new()
+	back_fx.office = self
+	back_fx.z_index = 1
+	world.add_child(back_fx)
+	street = StreetDraw.new()
+	street.office = self
+	street.z_index = 1
+	world.add_child(street)
+	decor_fx = DecorDraw.new()
+	decor_fx.office = self
+	decor_fx.z_index = 4
+	world.add_child(decor_fx)
+	shade = ShadeDraw.new()
+	shade.office = self
+	shade.z_index = 5
+	world.add_child(shade)
+	screen_fx = ScreenFx.new()
+	screen_fx.office = self
+	screen_fx.z_index = 5
+	world.add_child(screen_fx)
+	pillars = PillarDraw.new()
+	pillars.office = self
+	pillars.shade = shade
+	pillars.z_index = 20
+	world.add_child(pillars)
+	weather_fx = WeatherDraw.new()
+	weather_fx.office = self
+	weather_fx.z_index = 45
+	world.add_child(weather_fx)
 	glow = GlowDraw.new()
 	glow.office = self
 	glow.z_index = 40
@@ -180,6 +269,13 @@ func build(c: String) -> void:
 	fx.z_index = 40
 	world.add_child(fx)
 	_place_things()
+	_place_pillars()
+	shade.tints.resize(n_floors)
+	shade.tints.fill(Color(1, 1, 1))
+	Bus.delivered.connect(_on_delivered)
+	Bus.day_started.connect(_on_day_started)
+	Bus.day_ending.connect(func(_d: Day, _r: Dictionary) -> void: lights_off())
+	_tv_default()
 	get_viewport().size_changed.connect(_resize)
 	_resize()
 	apply_quality()
@@ -210,6 +306,8 @@ func apply_quality() -> void:
 		glow.visible = q >= 1
 	if sky:
 		sky.clouds = q >= 1
+	if pillars:
+		pillars.visible = q >= 1
 
 
 # ---------------------------------------------------------------- plantas dos prédios
@@ -222,6 +320,46 @@ func _layout(c: String) -> Array:
 	var cd: Dictionary = G.COMPANIES.get(c, {})
 	if not (cd.get("floors", []) as Array).is_empty():
 		return _generic(cd)
+	var fl: Array = _handmade(c)
+	_dress_handmade(fl)
+	return fl
+
+
+## [leva K] tipo de andar e cenografia nas três empresas desenhadas à mão
+func _dress_handmade(fl: Array) -> void:
+	var by_name: Dictionary = {"Padaria": "frente", "Escritório": "dados", "Recepção": "frente", "Vendas e suporte": "escritorio",
+		"Dados": "dados", "Gerência e copa": "copa", "Saguão": "frente", "Servidores": "servidores", "Copa": "copa",
+		"Finanças": "escritorio", "Reuniões": "reuniao", "Diretoria": "diretoria"}
+	for i in fl.size():
+		var f: Dictionary = fl[i]
+		var nm: String = str(f["name"])
+		f["kind"] = by_name.get(nm, "escritorio")
+		var items: Array = f["items"]
+		match nm:
+			"Padaria":
+				pass
+			"Gerência e copa":
+				items.append({"t": "tv", "x": 135})
+				items.append({"t": "mural", "x": 410})
+			"Copa":
+				items.append({"t": "tv", "x": 145})
+				items.append({"t": "mural", "x": 450})
+			"Reuniões":
+				items.append({"t": "glass", "x": 196})
+				items.append({"t": "tv", "x": 205})
+			"Diretoria":
+				items.append({"t": "frame", "x": 155})
+				items.append({"t": "portrait", "x": 215})
+				items.append({"t": "prop", "s": "globe", "x": 245})
+			"Saguão":
+				items.append({"t": "frame", "x": 60})
+			"Recepção":
+				items.append({"t": "frame", "x": 400})
+			"Servidores":
+				items.append({"t": "prop", "s": "server", "x": 275})
+
+
+func _handmade(c: String) -> Array:
 	match c:
 		"padaria":
 			W = 400.0
@@ -282,13 +420,27 @@ func _layout(c: String) -> Array:
 			for k in 3:
 				var nm: String = ["Operações", "Operações Américas", "Operações Europa"][k]
 				var wc: Color = [Color("e3ecf1"), Color("eceae1"), Color("e6e3ee")][k]
-				fl.append(_f(nm, wc, wc.darkened(0.08), Color("5b6472"), [
-					{"t": "desk", "who": "x", "x": 50, "dir": 1, "v": 0}, {"t": "desk", "who": "x", "x": 130, "dir": 1, "v": 0},
-					{"t": "desk", "who": "x", "x": 210, "dir": 1, "v": 0}, {"t": "desk", "who": "x", "x": 290, "dir": 1, "v": 0},
-					{"t": "desk", "who": "x", "x": 370, "dir": 1, "v": 0}, {"t": "prop", "s": "plant_mid", "x": 445},
-					{"t": "win", "x": 90, "w": 40}, {"t": "win", "x": 250, "w": 40}, {"t": "board", "x": 410},
-					{"t": "lamp", "x": 90}, {"t": "lamp", "x": 250}, {"t": "lamp", "x": 410},
-				], "carpet"))
+				var its: Array = []
+				match k:
+					0:
+						its = [{"t": "desk", "who": "x", "x": 50, "dir": 1, "v": 0}, {"t": "desk", "who": "x", "x": 130, "dir": 1, "v": 0},
+							{"t": "desk", "who": "x", "x": 210, "dir": 1, "v": 0}, {"t": "desk", "who": "x", "x": 290, "dir": 1, "v": 0},
+							{"t": "desk", "who": "x", "x": 370, "dir": 1, "v": 0}, {"t": "prop", "s": "plant_mid", "x": 445},
+							{"t": "win", "x": 90, "w": 40}, {"t": "win", "x": 250, "w": 40}, {"t": "board", "x": 410}]
+					1:
+						# ilhas: mesas frente a frente
+						its = [{"t": "desk", "who": "x", "x": 70, "dir": 1, "v": 1}, {"t": "desk", "who": "x", "x": 130, "dir": -1, "v": 1},
+							{"t": "desk", "who": "x", "x": 225, "dir": 1, "v": 1}, {"t": "desk", "who": "x", "x": 285, "dir": -1, "v": 1},
+							{"t": "prop", "s": "cabinet", "x": 345}, {"t": "prop", "s": "printer", "x": 380}, {"t": "prop", "s": "plant_big", "x": 440},
+							{"t": "win", "x": 178, "w": 56}, {"t": "clock", "x": 362}, {"t": "poster", "x": 40, "c": Color("10b981")}]
+					_:
+						# fila curta e sala de vidro
+						its = [{"t": "desk", "who": "x", "x": 55, "dir": 1, "v": 2}, {"t": "desk", "who": "x", "x": 140, "dir": 1, "v": 2},
+							{"t": "desk", "who": "x", "x": 225, "dir": 1, "v": 2}, {"t": "glass", "x": 290},
+							{"t": "prop", "s": "meeting", "x": 380}, {"t": "board", "x": 380}, {"t": "win", "x": 100, "w": 40},
+							{"t": "frame", "x": 185}]
+				its += [{"t": "lamp", "x": 90 + k * 12}, {"t": "lamp", "x": 250 - k * 10}, {"t": "lamp", "x": 410}]
+				fl.append(_f(nm, wc, wc.darkened(0.08), Color("5b6472"), its, ["carpet", "wood", "carpet"][k]))
 			fl.append(_f("Servidores", Color("2c3340"), Color("232934"), Color("3d4552"), [
 				{"t": "prop", "s": "server", "x": 50}, {"t": "prop", "s": "server", "x": 95}, {"t": "prop", "s": "server", "x": 140},
 				{"t": "prop", "s": "server", "x": 185}, {"t": "prop", "s": "server", "x": 230}, {"t": "desk", "who": "x", "x": 320, "dir": 1, "v": 0},
@@ -336,6 +488,22 @@ const KIND_COLORS: Dictionary = {
 }
 
 
+## [leva K] objetos que só uma empresa tem, por tipo de andar
+const SIGNATURE: Dictionary = {
+	"oficina": {"frente": ["tires", "toolbox"], "oficina": ["car_lift", "tires", "toolbox"]},
+	"petshop": {"frente": ["cat", "shelf"], "oficina": ["bathtub", "cabinet"]},
+	"burger": {"cozinha": ["grill", "fridge"], "frente": ["vending"]},
+	"academia": {"oficina": ["treadmill", "treadmill", "dumbbells"], "frente": ["cooler"]},
+	"idiomas": {"reuniao": ["globe"], "diretoria": ["globe"], "frente": ["shelf"]},
+	"moda": {"frente": ["mannequin", "clothes_rack", "mannequin"], "deposito": ["clothes_rack"]},
+	"banco": {"frente": ["atm", "atm"], "diretoria": ["safe"]},
+	"hotel": {"frente": ["luggage", "plant_big"], "cozinha": ["stove", "fridge"]},
+	"stream": {"copa": ["pingpong", "arcade"], "reuniao": ["sofa"]},
+}
+const SHOP_COUNTER: Array = ["padaria", "burger", "petshop"]  # balcão com vitrine; o resto usa recepção
+const TALL: Array = ["shelf", "vending", "server", "fridge", "rack_pallet", "tree", "plant_big", "cooler", "mannequin", "arcade", "luggage", "oven", "car_lift", "clothes_rack"]
+
+
 func _generic(cd: Dictionary) -> Array:
 	var size: String = str(cd.get("size_id", "pequena"))
 	W = {"pequena": 420.0, "media": 500.0, "grande": 540.0}.get(size, 460.0)
@@ -349,28 +517,53 @@ func _generic(cd: Dictionary) -> Array:
 		if not by_floor.has(pf):
 			by_floor[pf] = []
 		by_floor[pf].append(pid)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = hash(str(cd["id"]))
+	var cid: String = str(cd["id"])
+	var sig: Dictionary = SIGNATURE.get(cid, {})
 	var out: Array = []
 	var usable: float = W - LIFT_W - 30.0
+	var prev_wall: Array = []
+	var kind_seen: Dictionary = {}
 	for i in fl.size():
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = hash(cid) + i * 977
 		var kind: String = str(fl[i].get("kind", "escritorio"))
+		var nth: int = int(kind_seen.get(kind, 0))  # andares do mesmo tipo não se repetem
+		kind_seen[kind] = nth + 1
 		var col: Array = KIND_COLORS.get(kind, KIND_COLORS["escritorio"])
 		var items: Array = []
+		var walls: Array = []  # objetos de parede pedidos: [tipo, largura, extra]
 		var who: Array = (by_floor.get(i, []) as Array).duplicate()
 		if i == player_floor:
 			who.push_front("player")
-		var v: int = rng.randi() % 3
+		var v: int = (rng.randi() + nth) % 3
+		var extra: Array = (sig.get(kind, []) as Array).duplicate()
 		match kind:
 			"frente", "cozinha", "oficina", "deposito":
 				if i == 0:
 					items.append({"t": "door"})
-				var front: Array = {"frente": ["counter", "shelf", "plant_mid", "boxes"], "cozinha": ["counter", "oven", "bread", "shelf"],
-					"oficina": ["boxes", "cabinet", "shelf", "boxes"], "deposito": ["shelf", "boxes", "cabinet", "boxes"]}[kind]
+				var front: Array = []
+				match kind:
+					"frente":
+						front = ["counter" if SHOP_COUNTER.has(cid) else "bell_counter", "plant_mid"]
+						front += extra if not extra.is_empty() else ["shelf", "boxes"]
+					"cozinha":
+						front = ["stove", "counter" if cid != "hotel" else "kitchenette"]
+						front += extra if not extra.is_empty() else ["oven", "fridge"]
+					"oficina":
+						front = extra if not extra.is_empty() else ["toolbox", "tires", "cabinet"]
+						front = front.duplicate()
+						front.append("boxes" if cid != "academia" else "plant_big")
+					"deposito":
+						front = ["rack_pallet", "forklift", "boxes"]
+						front += extra
 				var x0: float = 110.0 if i == 0 else 40.0
-				var step: float = (usable - x0) / 5.0
+				var n_slots: int = max(5, front.size() + 1)
+				var step: float = (usable - x0) / float(n_slots)
+				var xs: Array = []
 				for k in front.size():
-					items.append({"t": "prop", "s": front[k], "x": x0 + step * (k + 0.5)})
+					var px: float = x0 + step * (k + 0.5)
+					xs.append(px)
+					items.append({"t": "prop", "s": front[k], "x": px})
 				var sx: float = x0 + step * 0.5 + 18.0
 				for pid in who:
 					if pid == "player":
@@ -380,60 +573,245 @@ func _generic(cd: Dictionary) -> Array:
 						sx += step * 1.6
 				if i == 0:
 					items.append({"t": "logo", "x": x0 + step * 2.0})
-				items.append({"t": "win", "x": 60.0 if i == 0 else x0 + step * 3.5, "w": 44})
+				match kind:
+					"cozinha":
+						items.append({"t": "hood", "x": xs[0]})
+						walls.append(["pans", 46])
+						walls.append(["menu", 46])
+					"oficina":
+						walls.append(["pegboard", 62])
+						walls.append(["poster", 22])
+					"deposito":
+						walls.append(["rolldoor", 56])
+						walls.append(["clock", 14])
+					"frente":
+						if SHOP_COUNTER.has(cid):
+							walls.append(["menu", 46])
+						else:
+							walls.append(["frame", 34])
+				walls.append(["win", 48 if i == 0 else 44])
 			"copa":
-				items += [{"t": "prop", "s": "coffee", "x": 50}, {"t": "prop", "s": "cooler", "x": 92}, {"t": "prop", "s": "vending", "x": 135},
-					{"t": "prop", "s": "meeting", "x": usable * 0.55}, {"t": "prop", "s": "sofa", "x": usable * 0.86},
-					{"t": "win", "x": usable * 0.55, "w": 64}, {"t": "poster", "x": usable * 0.86, "c": cd["color"]}]
+				var cp: Array = ["coffee", "kitchenette", "fridge"] if nth % 2 == 0 else ["fridge", "kitchenette", "coffee", "cooler"]
+				var x: float = 40.0
+				for s2 in cp:
+					var pw: float = _prop_w(s2)
+					items.append({"t": "prop", "s": s2, "x": x + pw / 2.0 - 6.0})
+					x += pw - 6.0
+				var rest: Array = extra if not extra.is_empty() else ["vending"]
+				items.append({"t": "prop", "s": "meeting", "x": usable * 0.6})
+				x = max(x + 20.0, usable * 0.6 - 90.0)
+				for s3 in rest:
+					if x < usable * 0.6 - 60.0 - _prop_w(s3) / 2.0:
+						items.append({"t": "prop", "s": s3, "x": x + _prop_w(s3) / 2.0})
+						x += _prop_w(s3)
+				items.append({"t": "prop", "s": "sofa", "x": usable * 0.9})
 				for pid in who:
-					items.append({"t": "stand", "who": pid, "x": usable * 0.7, "dir": -1})
+					items.append({"t": "stand", "who": pid, "x": usable * 0.75, "dir": -1})
+				items.append({"t": "tv", "x": usable * 0.6})
+				walls.append(["mural", 46])
+				walls.append(["win", 56])
 			"reuniao":
-				items += [{"t": "prop", "s": "meeting", "x": usable * 0.28}, {"t": "prop", "s": "meeting", "x": usable * 0.72},
-					{"t": "prop", "s": "plant_big", "x": usable * 0.5}, {"t": "board", "x": usable * 0.28}, {"t": "board", "x": usable * 0.72}]
+				# sala de vidro de um lado; o outro muda a cada andar do tipo
+				var g1: float = usable * (0.48 if nth % 2 == 0 else 0.52)
+				items.append({"t": "prop", "s": "meeting", "x": usable * 0.25})
+				items.append({"t": "glass", "x": g1})
+				items.append({"t": "prop", "s": "meeting", "x": usable * 0.76})
+				items.append({"t": "tv", "x": usable * 0.25})
+				items.append({"t": "board", "x": usable * 0.76})
+				var rp: Array = extra if not extra.is_empty() else ["plant_big"]
+				items.append({"t": "prop", "s": rp[0], "x": g1 - 30.0})
 				for pid in who:
-					items.append({"t": "stand", "who": pid, "x": usable * 0.5 + 24.0, "dir": -1})
+					items.append({"t": "stand", "who": pid, "x": usable * 0.5 + 34.0, "dir": -1})
+				walls.append(["clock", 14])
 			"servidores":
-				for k in 5:
-					items.append({"t": "prop", "s": "server", "x": 50.0 + 45.0 * k})
-				items.append({"t": "prop", "s": "cabinet", "x": usable - 30.0})
-				var sxx: float = 300.0
+				var ns: int = 5 if nth % 2 == 0 else 4
+				var sx2: float = 46.0
+				for k in ns:
+					items.append({"t": "prop", "s": "server", "x": sx2})
+					sx2 += 40.0 + (8.0 if k == 1 and nth % 2 == 1 else 0.0)
+				items.append({"t": "prop", "s": "cabinet", "x": usable - 26.0})
+				var sxx: float = sx2 + 60.0
 				for pid in who:
 					items.append({"t": "desk", "who": pid, "x": sxx, "dir": 1, "v": 0})
 					sxx += 70.0
+				walls.append(["poster", 22])
 			_:
-				# escritório, dados, diretoria: mesas em fila
-				var n_desk: int = 4 if kind != "diretoria" else 2
-				n_desk = max(n_desk, who.size())
-				var gap: float = (usable - 40.0) / float(n_desk)
-				for k in n_desk:
-					var x: float = 40.0 + gap * (k + 0.35)
-					var w2: String = str(who[k]) if k < who.size() else "x"
-					items.append({"t": "desk", "who": w2, "x": x, "dir": 1, "v": 2 if kind == "diretoria" else v})
-				items.append({"t": "prop", "s": ["plant_big", "printer", "cabinet", "plant_mid"][rng.randi() % 4], "x": usable + 8.0})
-				items.append({"t": "win", "x": 40.0 + gap * 0.85, "w": 40})
-				if n_desk > 2:
-					items.append({"t": "board", "x": 40.0 + gap * 1.85})
-				if kind == "diretoria":
-					items.append({"t": "prop", "s": "sofa", "x": usable - 40.0})
-				else:
-					items.append({"t": "clock", "x": 40.0 + gap * 2.85})
-		for lx in [usable * 0.2, usable * 0.55, usable * 0.85]:
+				_desk_floor(kind, who, rng, usable, v, nth, extra, items, walls)
+		# objetos de parede em lugares livres, sem empilhar com o andar de baixo
+		var placed: Array = _wall_slots(items, walls, usable, prev_wall, rng, cd)
+		prev_wall = placed
+		var lamp_dx: float = rng.randf_range(-10.0, 10.0)
+		for lx in [usable * 0.2 + lamp_dx, usable * 0.55 - lamp_dx, usable * 0.85]:
 			items.append({"t": "lamp", "x": lx, "c": Color("38bdf8")} if kind == "servidores" else {"t": "lamp", "x": lx})
 		var wall: Color = Color(col[0])
-		out.append(_f(str(fl[i].get("name", kind.capitalize())), wall, Color(col[1]), Color(col[2]), items, col[3]))
+		var wall2: Color = Color(col[1])
+		if nth % 2 == 1:
+			# mesmo tipo, outro tom
+			wall = wall.lerp(Color(cd["color"]), 0.06).darkened(0.03)
+			wall2 = wall2.lerp(Color(cd["color"]), 0.08)
+		var f: Dictionary = _f(str(fl[i].get("name", kind.capitalize())), wall, wall2, Color(col[2]), items, col[3] if nth % 2 == 0 else ["carpet", "wood", "tile"][(hash(cid) + i) % 3])
+		f["kind"] = kind
+		out.append(f)
 	return out
+
+
+## mesas de escritório/dados/diretoria em 4 moldes: fila, ilhas, ilha + sala de vidro, open space
+func _desk_floor(kind: String, who: Array, rng: RandomNumberGenerator, usable: float, v: int, nth: int, extra: Array, items: Array, walls: Array) -> void:
+	var n: int = max(4 if kind != "diretoria" else 2, who.size())
+	var tpl: int = (rng.randi() + nth) % 4
+	if kind == "diretoria":
+		tpl = 4
+	if tpl == 1 and int(ceil(n / 2.0)) * 130.0 > usable - 30.0:
+		tpl = 0
+	if tpl == 2 and max(2, who.size()) * 86.0 + 160.0 > usable:
+		tpl = 3
+	if tpl == 3 and n * 86.0 + 80.0 > usable:
+		tpl = 0
+	var kw: Array = [0]  # quem já sentou (Array: a lambda não muda variável de fora)
+	var take: Callable = func() -> String:
+		var w: String = str(who[kw[0]]) if int(kw[0]) < who.size() else "x"
+		kw[0] = int(kw[0]) + 1
+		return w
+	match tpl:
+		1:
+			var pairs: int = int(ceil(n / 2.0))
+			var span: float = (usable - 40.0) / float(pairs)
+			for p in pairs:
+				var px: float = 40.0 + span * p + span * 0.5 - 30.0
+				items.append({"t": "desk", "who": take.call(), "x": px, "dir": 1, "v": v})
+				items.append({"t": "desk", "who": take.call(), "x": px + 60.0, "dir": -1, "v": v})
+			walls.append(["win", 48])
+			walls.append(["board" if kind == "dados" else "poster", 48 if kind == "dados" else 22])
+			walls.append(["clock", 14])
+		2:
+			var nd: int = max(2, who.size())
+			for k in nd:
+				items.append({"t": "desk", "who": take.call(), "x": 46.0 + k * 86.0, "dir": 1, "v": v})
+			var gx: float = 46.0 + nd * 86.0 - 10.0
+			items.append({"t": "glass", "x": gx})
+			items.append({"t": "prop", "s": "meeting", "x": min(usable - 30.0, gx + 90.0)})
+			walls.append(["win", 40])
+			walls.append(["board", 48])
+		3:
+			for k in n:
+				items.append({"t": "desk", "who": take.call(), "x": 46.0 + k * 86.0, "dir": 1, "v": v})
+			var ox: float = 46.0 + n * 86.0
+			items.append({"t": "prop", "s": "sofa", "x": min(usable - 30.0, ox + 26.0)})
+			items.append({"t": "prop", "s": "plant_big" if nth % 2 == 0 else "plant_mid", "x": min(usable - 2.0, ox + 76.0)})
+			walls.append(["win", 56])
+			walls.append(["poster", 22])
+			walls.append(["frame", 34])
+		4:
+			# diretoria: duas mesas largas, estante, sofá, quadros
+			items.append({"t": "desk", "who": take.call(), "x": 70.0, "dir": 1, "v": 2})
+			items.append({"t": "prop", "s": "shelf", "x": 150.0})
+			items.append({"t": "desk", "who": take.call(), "x": 260.0, "dir": 1, "v": 2})
+			while int(kw[0]) < who.size():
+				items.append({"t": "stand", "who": take.call(), "x": 330.0, "dir": -1})
+			var dx: float = usable - 40.0
+			items.append({"t": "prop", "s": "sofa", "x": dx})
+			if not extra.is_empty():
+				items.append({"t": "prop", "s": extra[0], "x": dx - 50.0})
+			else:
+				items.append({"t": "prop", "s": "plant_big", "x": dx - 50.0})
+			walls.append(["frame", 34])
+			walls.append(["portrait", 20])
+			walls.append(["win", 64])
+		_:
+			var gap: float = (usable - 40.0) / float(n)
+			for k in n:
+				items.append({"t": "desk", "who": take.call(), "x": 40.0 + gap * (k + 0.35), "dir": 1, "v": v})
+			walls.append(["win", 40])
+			walls.append(["board" if kind == "dados" else "poster", 48 if kind == "dados" else 22])
+			walls.append(["clock", 14])
+	if tpl != 4:
+		items.append({"t": "prop", "s": ["plant_big", "printer", "cabinet", "plant_mid"][(rng.randi() + nth) % 4], "x": usable + 8.0})
+	while int(kw[0]) < who.size():
+		items.append({"t": "stand", "who": take.call(), "x": usable * 0.5, "dir": -1})
+
+
+func _prop_w(s: String) -> float:
+	var tex: Texture2D = load("res://sprites/prop_%s.png" % s)
+	if tex == null:
+		return 40.0
+	return float(tex.get_width()) / float(_frames_of(s))
+
+
+static func _frames_of(s: String) -> int:
+	if _anim_n.is_empty():
+		var path: String = "res://sprites/props.json"
+		if FileAccess.file_exists(path):
+			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if d is Dictionary:
+				_anim_n = d
+		if _anim_n.is_empty():
+			_anim_n = {"_": 1}
+	return int(_anim_n.get(s, 1))
+
+
+## Escolhe onde vão os objetos de parede: longe de móveis altos, de outro objeto e do que ficou
+## no mesmo x no andar de baixo (relógio nunca empilhado).
+func _wall_slots(items: Array, walls: Array, usable: float, prev: Array, rng: RandomNumberGenerator, cd: Dictionary) -> Array:
+	var busy: Array = []
+	for it in items:
+		var t: String = str(it["t"])
+		if t == "prop" and TALL.has(str(it["s"])):
+			var hw: float = _prop_w(str(it["s"])) / 2.0 - 6.0
+			busy.append([float(it["x"]) - hw, float(it["x"]) + hw])
+		elif t in ["glass", "tv", "hood", "board", "win", "logo", "menu", "mural"]:
+			busy.append([float(it["x"]) - 28.0, float(it["x"]) + 28.0])
+	var placed: Array = []
+	for w in walls:
+		var kind: String = str(w[0])
+		var hw2: float = float(w[1]) / 2.0 + 4.0
+		var best: float = -1.0
+		var best_score: float = -INF
+		var x: float = 24.0 + hw2
+		while x < usable - hw2:
+			var ok: bool = true
+			for b in busy:
+				if x + hw2 > float(b[0]) and x - hw2 < float(b[1]):
+					ok = false
+					break
+			if ok:
+				var score: float = rng.randf() * 30.0
+				for px in prev:
+					if abs(float(px) - x) < 36.0:
+						score -= 100.0
+				if score > best_score:
+					best_score = score
+					best = x
+			x += 6.0
+		if best < 0.0:
+			continue
+		busy.append([best - hw2, best + hw2])
+		placed.append(best)
+		match kind:
+			"win":
+				items.append({"t": "win", "x": best, "w": float(w[1])})
+			"poster":
+				items.append({"t": "poster", "x": best, "c": cd.get("color", Color("3b82f6"))})
+			_:
+				items.append({"t": kind, "x": best})
+	return placed
 
 
 func _place_things() -> void:
 	var x_i: int = 0
+	screens.clear()
+	tvs.clear()
+	_occupied.clear()
 	for i in n_floors:
 		var fl: Dictionary = floors[i]
 		var y: float = fy(i)
+		var occ: Array = []
 		for it in fl["items"]:
 			match str(it["t"]):
 				"prop":
-					_sprite("prop_" + str(it["s"]), float(it["x"]), y, 3)
-					if str(it["s"]) in ["coffee", "cooler", "vending", "sofa"]:
+					var sp: Sprite2D = _sprite("prop_" + str(it["s"]), float(it["x"]), y, 3)
+					var pw: float = sp.texture.get_width() / float(max(1, sp.hframes))
+					occ.append([float(it["x"]) - pw / 2.0 + 6.0, float(it["x"]) + pw / 2.0 - 6.0])
+					if str(it["s"]) in ["coffee", "cooler", "vending", "sofa", "kitchenette", "fridge", "pingpong", "arcade"]:
 						hangouts.append({"floor": i, "x": float(it["x"])})
 					if str(it["s"]) == "meeting":
 						hangouts.append({"floor": i, "x": float(it["x"]) - 30})
@@ -442,8 +820,9 @@ func _place_things() -> void:
 					var who: String = str(it["who"])
 					var dir: int = int(it["dir"])
 					var x: float = float(it["x"])
-					_sprite("prop_desk%d" % int(it["v"]), x - SEAT_DX * dir, y, 3, dir < 0)
+					var ds: Sprite2D = _sprite("prop_desk%d" % int(it["v"]), x - SEAT_DX * dir, y, 3, dir < 0)
 					_sprite("prop_chair", x - SEAT_DX * dir, y, 4, dir < 0)
+					occ.append([x - 30.0 if dir > 0 else x - 10.0, x + 30.0 if dir > 0 else x + 30.0])
 					if who == "x":
 						who = "x%02d" % (x_i % 24)
 						x_i += 1
@@ -455,12 +834,135 @@ func _place_things() -> void:
 					p.sit_down(x, dir, who != "player")
 					if who == "player":
 						player = p
+					# [leva K] tela do monitor (para o código rolando e o brilho)
+					var sw: float = 15.0 if int(it["v"]) == 2 else 13.0
+					var left: float = ds.position.x
+					var sx: float = left + 80.0 if dir > 0 else left + 20.0 - sw
+					screens.append({"floor": i, "x": x, "dir": dir, "rect": Rect2(sx, ds.position.y + 34.0, sw, 10.0),
+						"seed": abs(hash(who)) % 9973, "player": who == "player", "who_pawn": p})
 				"stand":
 					var who2: String = str(it["who"])
 					homes[who2] = {"floor": i, "x": float(it["x"]), "dir": int(it["dir"]), "kind": "stand"}
 					var p2: Pawn = _pawn(who2, i, float(it["x"]))
 					p2.face(int(it["dir"]))
+					occ.append([float(it["x"]) - 8.0, float(it["x"]) + 8.0])
+				"tv":
+					tvs.append({"floor": i, "x": float(it["x"]), "y": y - 82.0, "title": "PAINEL"})
+					occ.append([float(it["x"]) - 4.0, float(it["x"]) + 4.0])
+				"glass":
+					occ.append([float(it["x"]) - 2.0, float(it["x"]) + 30.0])
+		_occupied[i] = occ
 	lift_y = fy(player_floor)
+
+
+## [leva K] pilares na frente: x iguais em todos os andares, longe de quem senta ou fica em pé
+func _place_pillars() -> void:
+	pillar_xs.clear()
+	var iw: float = W - LIFT_W
+	if size_id == "pequena":
+		return  # prédio pequeno: sem pilar na frente
+	for want in ([iw * 0.34, iw * 0.68] if size_id == "grande" else [iw * 0.5]):
+		var best: float = want
+		var best_d: float = -1.0
+		for dx in range(-50, 51, 2):
+			var x: float = want + dx
+			var near: float = 999.0
+			for h in homes.values():
+				near = min(near, abs(float(h["x"]) - x))
+			for i in n_floors:
+				for it in floors[i]["items"]:
+					if str(it["t"]) in ["win", "tv", "glass", "board", "logo", "menu", "mural", "frame", "pegboard", "rolldoor", "portrait", "hood", "pans", "poster", "clock"]:
+						near = min(near, abs(float(it["x"]) - x) - 18.0)
+			var score: float = min(near, 40.0) - abs(dx) * 0.05
+			if score > best_d:
+				best_d = score
+				best = x
+		pillar_xs.append(round(best))
+
+
+## x livre perto de `prefer` no chão do andar (para árvore de Natal, balões, abóbora...)
+func free_x(i: int, half: float, prefer: float) -> float:
+	var occ: Array = _occupied.get(i, [])
+	for d in range(0, 200, 4):
+		for sgn in [1, -1]:
+			var x: float = prefer + d * sgn
+			if x - half < 6.0 or x + half > W - LIFT_W - 30.0:
+				continue
+			var ok: bool = true
+			for b in occ:
+				if x + half > float(b[0]) and x - half < float(b[1]):
+					ok = false
+					break
+			if ok:
+				return x
+	return -1.0
+
+
+## x livre na parede (faixa de decoração), longe de janela, quadro, logo e móvel alto
+func free_wall_x(i: int, half: float, prefer: float) -> float:
+	var busy: Array = []
+	for it in floors[i]["items"]:
+		var t: String = str(it["t"])
+		if not it.has("x"):
+			continue
+		if t == "prop":
+			if TALL.has(str(it["s"])):
+				var hw: float = _prop_w(str(it["s"])) / 2.0 - 4.0
+				busy.append([float(it["x"]) - hw, float(it["x"]) + hw])
+		elif t == "logo":
+			var lw: float = Px.text_w(str(G.COMPANIES[company]["name"]).to_upper(), Px.FS, true) / 2.0 + 10.0
+			busy.append([float(it["x"]) - lw, float(it["x"]) + lw])
+		elif t in ["win", "board", "tv", "menu", "mural", "frame", "pegboard", "rolldoor", "portrait", "hood", "pans", "poster", "glass"]:
+			var w: float = float(it.get("w", 48.0)) / 2.0 + 6.0
+			busy.append([float(it["x"]) - w, float(it["x"]) + w])
+	var lim: float = label_left(i) - 4.0
+	for d in range(0, 300, 4):
+		for sgn in [1, -1]:
+			var x: float = prefer + d * sgn
+			if x - half < 6.0 or x + half > lim:
+				continue
+			var ok: bool = true
+			for b in busy:
+				if x + half > float(b[0]) and x - half < float(b[1]):
+					ok = false
+					break
+			if ok:
+				return x
+	return -1.0
+
+
+## x onde começa a placa do andar (decoração no teto para antes dela)
+func label_left(i: int) -> float:
+	var label: String = ("%d " % i if i > 0 else "T ") + str(floors[i]["name"]).to_upper()
+	return round(W - LIFT_W - Px.text_w(label) - 12.0) - 8.0
+
+
+func copa_floor() -> int:
+	for i in n_floors:
+		if str(floors[i].get("kind", "")) == "copa":
+			return i
+	return -1
+
+
+## x do ar-condicionado no teto: longe das luminárias e da placa do andar
+func ac_x(i: int) -> float:
+	var iw: float = W - LIFT_W
+	var lamps: Array = []
+	for it in floors[i]["items"]:
+		if str(it["t"]) == "lamp":
+			lamps.append(float(it["x"]))
+	for c in [iw * 0.38, iw * 0.72, iw * 0.1 + 20.0, iw * 0.5]:
+		var ok: bool = true
+		for lx in lamps:
+			if abs(float(lx) - float(c)) < 30.0:
+				ok = false
+		if ok:
+			return round(float(c))
+	return round(iw * 0.1 + 20.0)
+
+
+func street_lamps() -> Array:
+	return [-120.0, -330.0, W + 130.0, W + 340.0]
 
 
 func _sprite(name: String, x: float, y: float, z: int, flip: bool = false) -> Sprite2D:
@@ -468,7 +970,13 @@ func _sprite(name: String, x: float, y: float, z: int, flip: bool = false) -> Sp
 	s.texture = load("res://sprites/%s.png" % name)
 	s.centered = false
 	s.flip_h = flip
-	var w: float = s.texture.get_width()
+	# [leva K] móvel animado: folha em tira com N quadros (sprites/props.json)
+	var n: int = _frames_of(name.trim_prefix("prop_"))
+	if n > 1:
+		s.hframes = n
+		s.frame = abs(hash(int(x) * 31 + int(y))) % n
+		anim_props.append({"s": s, "n": n, "ph": randf() * n, "fps": 6.0 if not name.ends_with("plant_big") and not name.ends_with("plant_mid") else 2.2})
+	var w: float = s.texture.get_width() / float(n)
 	var h: float = s.texture.get_height()
 	s.position = Vector2(round(x - w / 2.0), round(y - h + 3.0))
 	s.z_index = z
@@ -495,8 +1003,11 @@ func set_time(m: float) -> void:
 
 
 func daylight() -> float:
-	## 1 = dia claro, 0.25 = anoitecendo
-	return clamp(1.0 - (minute - 1010.0) / 90.0, 0.25, 1.0)
+	## 1 = dia claro, 0.12 = noite fechada
+	var d: float = clamp(1.0 - (minute - 1010.0) / 110.0, 0.12, 1.0)
+	if weather == "chuva" or weather == "tempestade":
+		d = min(d, 0.82)
+	return d
 
 
 func sky_colors() -> Array:
@@ -507,16 +1018,126 @@ func sky_colors() -> Array:
 		[960.0, Color("5b8fd6"), Color("f0dcb6")],
 		[1035.0, Color("50609f"), Color("f6a66e")],
 		[1090.0, Color("26285e"), Color("d9705a")],
+		[1150.0, Color("181c48"), Color("4a3a6e")],
+		[1260.0, Color("121838"), Color("2a2350")],
 	]
+	var out: Array = [keys[-1][1], keys[-1][2]]
 	if minute <= float(keys[0][0]):
-		return [keys[0][1], keys[0][2]]
-	for i in keys.size() - 1:
-		var a: Array = keys[i]
-		var b: Array = keys[i + 1]
-		if minute <= float(b[0]):
-			var t: float = (minute - float(a[0])) / (float(b[0]) - float(a[0]))
-			return [(a[1] as Color).lerp(b[1], t), (a[2] as Color).lerp(b[2], t)]
-	return [keys[-1][1], keys[-1][2]]
+		out = [keys[0][1], keys[0][2]]
+	else:
+		for i in keys.size() - 1:
+			var a: Array = keys[i]
+			var b: Array = keys[i + 1]
+			if minute <= float(b[0]):
+				var t: float = (minute - float(a[0])) / (float(b[0]) - float(a[0]))
+				out = [(a[1] as Color).lerp(b[1], t), (a[2] as Color).lerp(b[2], t)]
+				break
+	# [leva K] nublado/chuva: céu acinzentado e mais escuro
+	var grey: float = {"nublado": 0.45, "chuva": 0.7, "tempestade": 0.85}.get(weather, 0.0)
+	if grey > 0.0:
+		var g0: Color = Color("8592a6").darkened(0.15 + 0.25 * (1.0 - daylight()))
+		var g1: Color = Color("aab4c2").darkened(0.1 + 0.4 * (1.0 - daylight()))
+		if weather == "tempestade":
+			g0 = g0.darkened(0.25)
+			g1 = g1.darkened(0.2)
+		out = [(out[0] as Color).lerp(g0, grey), (out[1] as Color).lerp(g1, grey)]
+	if lightning > 0.0:
+		out = [(out[0] as Color).lerp(Color("dfe6ff"), lightning * 0.6), (out[1] as Color).lerp(Color("eef2ff"), lightning * 0.5)]
+	return out
+
+
+# ---------------------------------------------------------------- [leva K] luz, telas, quadro e TV
+
+func _world_step(delta: float) -> void:
+	clock_s += delta
+	outside = WorldLight.outside_tint(self)
+	for a in anim_props:
+		var sp: Sprite2D = a["s"]
+		if not is_instance_valid(sp):
+			continue
+		var f: int = int(clock_s * float(a["fps"]) + float(a["ph"])) % int(a["n"])
+		if not power and sp.texture.resource_path.ends_with("server.png"):
+			f = 0
+		sp.frame = f
+	# 18h: apaga de cima para baixo; a mesa do jogador fica com um resto de luz
+	if lights_off_t >= 0.0:
+		var prev: float = lights_off_t
+		lights_off_t += delta
+		for i in n_floors:
+			var order: int = n_floors - 1 - i
+			var at: float = 0.5 + order * 0.45
+			if prev < at and lights_off_t >= at:
+				Sfx.play("click", 0.7)
+			var k: float = clamp((lights_off_t - at) / 0.25, 0.0, 1.0)
+			lights[i] = lerp(1.0, 0.3 if i == player_floor else 0.0, k)
+	elif not power:
+		for i in n_floors:
+			lights[i] = move_toward(float(lights[i]), 0.0, delta * 6.0)
+	else:
+		for i in n_floors:
+			lights[i] = move_toward(float(lights[i]), 1.0, delta * 3.0)
+	# quadro do prédio redesenha 4x por segundo ou quando o minuto muda
+	_shell_t -= delta
+	if _shell_t <= 0.0 or int(minute) != _shell_min:
+		_shell_t = 0.25
+		_shell_min = int(minute)
+		shell.queue_redraw()
+
+
+func _on_delivered(_t: Dictionary, res: Dictionary) -> void:
+	var ok: bool = bool(res.get("ok", false))
+	monitor_flash = {"ok": ok, "t": clock_s}
+	if ok:
+		var sc: float = 1.0
+		var cmp: Variant = res.get("cmp", {})
+		if cmp is Dictionary and (cmp as Dictionary).has("score"):
+			sc = float(cmp["score"])
+		delivered_scores.append(clamp(sc, 0.2, 1.0))
+		_shell_min = -1
+
+
+func _tv_default() -> void:
+	var nm: String = str(G.COMPANIES.get(company, {}).get("name", "")).to_upper()
+	tv_value = Life.label().split(",")[0].to_upper() if Engine.get_main_loop() != null else ""
+	tv_text = nm + "  BOM DIA"
+
+
+## TV da copa: conta tirada do banco do dia (1ª tabela com coluna de número).
+func _on_day_started(day: Day) -> void:
+	if day == null or day.sql == null:
+		return
+	for tb in day.sql.tables:
+		var tname: String = str(tb["name"])
+		if tname.begins_with("sqlite_"):
+			continue
+		for c in tb["cols"]:
+			var cn: String = str(c["name"])
+			var ty: String = str(c["type"]).to_upper()
+			if cn == "id" or cn.ends_with("_id") or not (ty.contains("INT") or ty.contains("REAL") or ty.contains("NUM") or ty.contains("DEC") or ty.contains("FLOAT")):
+				continue
+			var rows: Array = day.sql.select("SELECT SUM(%s) AS s FROM %s" % [cn, tname])
+			if rows.is_empty() or rows[0].get("s") == null:
+				continue
+			var v: float = float(rows[0]["s"])
+			tv_value = _fmt_num(v)
+			tv_text = "SELECT SUM(%s) FROM %s = %s" % [cn, tname, tv_value]
+			for tv in tvs:
+				tv["title"] = tname.to_upper().substr(0, 9)
+			return
+
+
+static func _fmt_num(v: float) -> String:
+	var neg: bool = v < 0.0
+	var n: int = int(round(abs(v)))
+	var s: String = str(n)
+	var out: String = ""
+	while s.length() > 3:
+		out = "." + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	out = s + out
+	if abs(v - round(v)) > 0.001 and abs(v) < 1000.0:
+		out = ("%.2f" % abs(v)).replace(".", ",")
+	return ("-" if neg else "") + out
 
 
 # ---------------------------------------------------------------- câmera
@@ -541,14 +1162,14 @@ func _process(delta: float) -> void:
 		cam_target = Vector2(W / 2.0 + sin(menu_t * 0.21) * 30.0, bottom - vs.y / 2.0 - span * k)
 		if span <= 0.0:
 			cam_target.y = (top + bottom) / 2.0
-	elif player:
+	elif player and cam_mode != "shot":  # [leva K] "shot": câmera parada (teste de cenário)
 		var spare: float = max(0.0, (W + 120.0 - vs.x) / 2.0)
 		cam_target = Vector2(clamp(player.position.x, W / 2.0 - spare, W / 2.0 + spare), player.position.y - 40.0)
 	cam.position = cam.position.lerp(cam_target, clamp(delta * 3.5, 0.0, 1.0))
 	if cam.position.distance_to(cam_target) < 0.4:
 		cam.position = cam_target
 	sky.queue_redraw()
-	shell.queue_redraw()
+	_world_step(delta)  # [leva K]
 	cabin.queue_redraw()
 	hint.queue_redraw()
 	if frozen:
@@ -904,6 +1525,7 @@ func _send_home(p: Pawn, id: String) -> void:
 func set_stickies(titles: Array) -> void:
 	if shell:
 		shell.stickies = titles.size()
+		_shell_min = -1
 
 
 func phone_ping(on: bool) -> void:
@@ -1015,16 +1637,9 @@ func _customer() -> void:
 
 
 func _cars_step(delta: float) -> void:
-	car_t -= delta
-	if car_t <= 0.0 and G.quality() >= 1:
-		car_t = randf_range(2.5, 7.0)
-		var right: bool = randf() < 0.5
-		var cols: Array = [Color("ef4444"), Color("f59e0b"), Color("3b82f6"), Color("e5e7eb"), Color("10b981"), Color("1f2937"), Color("a855f7")]
-		cars.append({"x": -420.0 if right else W + 420.0, "v": randf_range(55, 85) * (1 if right else -1), "c": cols[randi() % cols.size()],
-			"lane": 0 if right else 1, "bus": randf() < 0.15})
-	for c in cars:
-		c["x"] = float(c["x"]) + float(c["v"]) * delta
-	cars = cars.filter(func(c: Dictionary) -> bool: return float(c["x"]) > -460.0 and float(c["x"]) < W + 460.0)
+	# [leva K] trânsito com semáforo, ônibus e motos (scripts/world/street.gd)
+	if street:
+		street.step(delta)
 
 
 # ---------------------------------------------------------------- desenho: céu
@@ -1056,7 +1671,7 @@ class SkyLayer:
 		var cs: Array = office.sky_colors()
 		var top: Color = cs[0]
 		var bot: Color = cs[1]
-		var horizon: float = round(-cp.y + vs.y / 2.0)  # y do chão na tela
+		var horizon: float = round(-cp.y * office.cam.zoom.y + vs.y / 2.0)  # y do chão na tela
 		var sky_top: float = horizon - 700.0
 		var bands: int = 28
 		if sky_top > 0:
@@ -1067,28 +1682,108 @@ class SkyLayer:
 			var y1: float = sky_top + (horizon - sky_top) * float(i + 1) / bands
 			draw_rect(Rect2(0, floor(y0), vs.x, ceil(y1 - y0) + 1), top.lerp(bot, t * t))
 		draw_rect(Rect2(0, horizon, vs.x, vs.y), bot)
+		var o: Office = office
+		var m: float = o.minute
+		var t: float = o.clock_s
+		var nt: float = WorldLight.night(o)
+		var wet: bool = o.weather == "chuva" or o.weather == "tempestade"
+		var cover: float = {"nublado": 0.6, "chuva": 1.0, "tempestade": 1.0}.get(o.weather, 0.0)
+		# estrelas e lua (noite sem chuva)
+		if nt > 0.35 and not wet:
+			var sa: float = clamp((nt - 0.35) / 0.4, 0.0, 1.0) * (1.0 - cover * 0.7)
+			for k in 48:
+				var h: int = abs(hash(k * 7919))
+				var stx: float = fposmod(float(h % 2000) - cp.x * 0.05, vs.x)
+				var sty: float = sky_top + float((h / 2000) % 520)
+				if sty > horizon - 120.0:
+					continue
+				var tw: float = 0.55 + 0.45 * sin(t * (1.0 + float(h % 5)) + float(k))
+				draw_rect(Rect2(round(stx), round(sty), 1, 1), Color(1, 1, 0.92, sa * tw))
+				if h % 11 == 0:
+					draw_rect(Rect2(round(stx) - 1, round(sty), 3, 1), Color(1, 1, 0.92, sa * tw * 0.4))
+			var mx: float = round(vs.x * 0.78 - cp.x * 0.02)
+			var my: float = round(horizon - 340.0 + (1.0 - nt) * 60.0)
+			_disc(Vector2(mx, my), 13, Color(1, 0.98, 0.85, 0.08 * sa))
+			_disc(Vector2(mx, my), 9, Color("f4f1dc"))
+			_disc(Vector2(mx + 4, my - 2), 8, top.lerp(Color("1c2150"), 0.3))  # lua crescente
+			draw_rect(Rect2(mx - 6, my + 1, 2, 2), Color("d8d2b4"))
 		# sol
-		var m: float = office.minute
 		var k: float = clamp((m - 480.0) / 640.0, 0.0, 1.0)
 		var sx: float = round(vs.x * (0.12 + 0.76 * k))
 		var sy: float = round(horizon - 60.0 - 330.0 * sin(k * PI))
 		var sun: Color = Color("fff3c4").lerp(Color("ffa35c"), clamp((m - 960.0) / 120.0, 0.0, 1.0))
-		_disc(Vector2(sx, sy), 15, Color(sun, 0.18))
-		_disc(Vector2(sx, sy), 12, Color(sun, 0.3))
-		_disc(Vector2(sx, sy), 9, sun)
-		# nuvens
+		var sun_a: float = (1.0 - cover) * clamp((1100.0 - m) / 40.0, 0.0, 1.0)
+		if sun_a > 0.01:
+			_disc(Vector2(sx, sy), 15, Color(sun, 0.18 * sun_a))
+			_disc(Vector2(sx, sy), 12, Color(sun, 0.3 * sun_a))
+			_disc(Vector2(sx, sy), 9, Color(sun, sun_a))
+		# relâmpago
+		if o.weather_fx and o.weather_fx.bolt_show > 0.0:
+			_bolt(vs, horizon, o.weather_fx.bolt_seed)
+		# fogos de Réveillon
+		if o.decor == "reveillon":
+			DecorDraw.fireworks(self, o, vs, horizon, cp)
+		# avião piscando à noite / passarinhos de dia
+		if nt > 0.4 and clouds:
+			var ax: float = fposmod(t * 9.0, vs.x + 200.0) - 100.0
+			var ay: float = round(sky_top + 180.0)
+			draw_rect(Rect2(round(ax), ay, 3, 1), Color(0.6, 0.6, 0.7, 0.6))
+			if int(t * 1.5) % 2 == 0:
+				draw_rect(Rect2(round(ax) + 3, ay - 1, 1, 1), Color("ef4444"))
+			else:
+				draw_rect(Rect2(round(ax) - 1, ay, 1, 1), Color(1, 1, 1))
+		elif nt < 0.2 and o.weather == "sol" and clouds:
+			for b in 3:
+				var bx: float = fposmod(t * 16.0 + b * 14.0, vs.x + 300.0) - 150.0
+				var by: float = round(horizon - 250.0 + b * 6.0 + sin(t + b) * 3.0)
+				var flap: int = int(t * 6.0 + b) % 2
+				var bc: Color = Color(0.2, 0.22, 0.3, 0.7)
+				draw_rect(Rect2(round(bx), by + flap, 1, 1), bc)
+				draw_rect(Rect2(round(bx) + 1, by + 1, 1, 1), bc)
+				draw_rect(Rect2(round(bx) + 2, by + flap, 1, 1), bc)
+		# nuvens: mais e mais cinzas com o tempo ruim
 		if clouds:
 			var tt: float = Time.get_ticks_msec() / 1000.0
-			for i in 8:
-				var cx: float = fposmod(i * 173.0 + tt * (2.0 + i % 3) - cp.x * 0.1, vs.x + 180.0) - 90.0
+			var nc: int = 8 + int(cover * 8.0)
+			var cc: Color = Color(1, 1, 1, 0.9).lerp(bot, 0.3)
+			if cover > 0.0:
+				cc = cc.lerp(Color("7d8797").darkened(0.4 * (1.0 - o.daylight())), cover * 0.8)
+				cc.a = 0.95
+			if nt > 0.5 and cover < 0.5:
+				cc = Color(cc.darkened(0.5), 0.5)
+			for i in nc:
+				var cx: float = fposmod(i * 173.0 + tt * (2.0 + i % 3) * (1.0 + cover) - cp.x * 0.1, vs.x + 180.0) - 90.0
 				var cy: float = sky_top + 90.0 + float(i * 89 % 420)
-				_cloud(Vector2(round(cx), round(cy)), 1.0 + (i % 3) * 0.35, Color(1, 1, 1, 0.9).lerp(bot, 0.3))
+				if i >= 8:
+					cy = sky_top + 60.0 + float((i * 53) % 200)
+				_cloud(Vector2(round(cx), round(cy)), 1.0 + (i % 3) * 0.35 + cover * 0.5, cc)
 		# prédios ao longe (parallax)
-		var day: float = office.daylight()
+		var day: float = o.daylight()
 		var far_c: Color = bot.lerp(Color("7d8db5"), 0.55).darkened(0.05 + (1.0 - day) * 0.5)
 		var near_c: Color = bot.lerp(Color("55648a"), 0.7).darkened(0.12 + (1.0 - day) * 0.55)
-		_city(_far, 0.25, horizon + 6.0, far_c, cp, vs, day, 0.5)
-		_city(_near, 0.5, horizon + 8.0, near_c, cp, vs, day, 0.8)
+		var lit: float = 0.5 if o.power else 0.15
+		_city(_far, 0.25, horizon + 6.0, far_c, cp, vs, day, lit)
+		_city(_near, 0.5, horizon + 8.0, near_c, cp, vs, day, lit * 1.6)
+		# neblina de manhã cedo e na chuva
+		var fog: float = clamp((570.0 - m) / 60.0, 0.0, 1.0) * 0.25 + (0.12 if wet else 0.0)
+		if fog > 0.0:
+			draw_rect(Rect2(0, horizon - 70.0, vs.x, 70.0), Color(1, 1, 1, fog * 0.6))
+			draw_rect(Rect2(0, horizon - 110.0, vs.x, 40.0), Color(1, 1, 1, fog * 0.3))
+
+	func _bolt(vs: Vector2, horizon: float, seed: int) -> void:
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = seed
+		var x: float = rng.randf_range(vs.x * 0.1, vs.x * 0.9)
+		var y: float = horizon - 520.0
+		while y < horizon - 40.0:
+			var nx: float = x + rng.randf_range(-10.0, 10.0)
+			var ny: float = y + rng.randf_range(10.0, 26.0)
+			draw_line(Vector2(round(x), round(y)), Vector2(round(nx), round(ny)), Color(1, 1, 1, 0.95), 1.0)
+			draw_line(Vector2(round(x) + 1, round(y)), Vector2(round(nx) + 1, round(ny)), Color(0.7, 0.8, 1.0, 0.5), 1.0)
+			if rng.randf() < 0.25:
+				draw_line(Vector2(round(nx), round(ny)), Vector2(round(nx + rng.randf_range(-20, 20)), round(ny + 18.0)), Color(0.85, 0.9, 1.0, 0.6), 1.0)
+			x = nx
+			y = ny
 
 	func _city(list: Array, k: float, base: float, c: Color, cp: Vector2, vs: Vector2, day: float, lit: float) -> void:
 		var off: float = round(-(cp.x - office.W / 2.0) * k + vs.x / 2.0 - office.W / 2.0)
@@ -1128,6 +1823,8 @@ class SkyLayer:
 
 class BuildingDraw:
 	extends Node2D
+	## Parte parada do prédio: rua, fachada, paredes, piso, objetos de parede. Redesenha poucas
+	## vezes por segundo (o que mexe a cada quadro fica no BackFx, StreetDraw, ScreenFx...).
 	var office: Office
 	var stickies: int = 0
 
@@ -1135,53 +1832,44 @@ class BuildingDraw:
 		var o: Office = office
 		var W: float = o.W
 		var day: float = o.daylight()
-		var outside: Color = Color(1, 1, 1).lerp(Color("8a8fb8"), 1.0 - day)
+		var outside: Color = o.outside
 		var top_y: float = o.fy(o.n_floors - 1) - o.FH + 12.0
+		var wet: bool = o.weather == "chuva" or o.weather == "tempestade"
+		var walk: Color = Color("b9b4aa") if not wet else Color("8f8b84")
+		var road: Color = Color("4a4f5c") if not wet else Color("3a3e49")
 		# chão de fora: calçada, meio-fio, rua, terra
-		draw_rect(Rect2(-900, -4, W + 1800, 9), Color("b9b4aa") * outside)
+		draw_rect(Rect2(-900, -4, W + 1800, 9), walk * outside)
 		for x in range(-900, int(W) + 900, 16):
-			draw_rect(Rect2(x, -4, 1, 9), Color("a39e94") * outside)
-		draw_rect(Rect2(-900, -4, W + 1800, 1), Color("d6d1c6") * outside)
+			draw_rect(Rect2(x, -4, 1, 9), walk.darkened(0.12) * outside)
+		draw_rect(Rect2(-900, -4, W + 1800, 1), walk.lightened(0.15) * outside)
 		draw_rect(Rect2(-900, 5, W + 1800, 3), Color("8d887f") * outside)
-		draw_rect(Rect2(-900, 8, W + 1800, 34), Color("4a4f5c") * outside)
+		draw_rect(Rect2(-900, 8, W + 1800, 34), road * outside)
 		for x in range(-900, int(W) + 900, 28):
 			draw_rect(Rect2(x, 24, 14, 2), Color("e8d27a") * outside)
+		if wet:
+			# asfalto molhado brilha
+			for x in range(-900, int(W) + 900, 37):
+				draw_rect(Rect2(x, 12 + (x / 37) % 3 * 9, 9, 1), Color(0.7, 0.75, 0.85, 0.25))
 		draw_rect(Rect2(-900, 42, W + 1800, 4), Color("8d887f") * outside)
 		draw_rect(Rect2(-900, 46, W + 1800, 400), Color("5a4636") * outside)
-		# fachada (as laterais do prédio)
-		var face: Color = _facade() * outside
-		draw_rect(Rect2(-o.WALL, top_y - 10, o.WALL, -top_y + 14), face)
-		draw_rect(Rect2(W, top_y - 10, o.WALL, -top_y + 14), face)
-		for y in range(int(top_y), 0, 6):
-			draw_rect(Rect2(-o.WALL, y, o.WALL, 1), face.darkened(0.12))
-			draw_rect(Rect2(W, y, o.WALL, 1), face.darkened(0.12))
-		draw_rect(Rect2(-o.WALL, top_y - 10, 1, -top_y + 14), face.lightened(0.2))
-		draw_rect(Rect2(W + o.WALL - 1, top_y - 10, 1, -top_y + 14), face.darkened(0.3))
+		# fachada por porte (tijolo, concreto, vidro)
+		Scenery.facade(self, o, top_y, outside)
 		for i in o.n_floors:
 			_floor(i)
 		_shaft(top_y)
 		_roof(top_y, outside)
 		_tree(-60.0, outside)
 		_tree(W + 70.0, outside)
-		_lamp_post(-120.0, outside, day)
-		_lamp_post(W + 130.0, outside, day)
-		_tree(-230.0, outside)
+		for lp in o.street_lamps():
+			_lamp_post(float(lp), outside, day)
+		_tree(-260.0, outside)
 		_tree(W + 250.0, outside)
-		_bench(-175.0, outside)
-		for c in o.cars:
-			_car(c, outside)
-
-	func _facade() -> Color:
-		match office.company:
-			"padaria":
-				return Color("c98a5a")
-			"loja":
-				return Color("8ea4c8")
-		return Color("7f8ea3")
+		_bus_stop(-175.0, outside)
 
 	func _floor(i: int) -> void:
 		var o: Office = office
 		var fl: Dictionary = o.floors[i]
+		var kind: String = str(fl.get("kind", ""))
 		var y: float = o.fy(i)
 		var W: float = o.W - o.LIFT_W
 		var ceil_y: float = y - o.FH + 12.0
@@ -1198,8 +1886,13 @@ class BuildingDraw:
 					draw_rect(Rect2(x, yy, 8, 1), wall2.darkened(0.08))
 		draw_rect(Rect2(0, y - 29, W, 2), wall2.darkened(0.18))
 		draw_rect(Rect2(0, y - 7, W, 3), wall2.darkened(0.35))
+		Scenery.wall_decor(self, o, i, y, kind)
+		# forro de placas
 		draw_rect(Rect2(0, ceil_y, W, 3), wall.darkened(0.3))
 		draw_rect(Rect2(0, ceil_y + 3, W, 2), wall.darkened(0.14))
+		for x in range(12, int(W), 24):
+			draw_rect(Rect2(x, ceil_y + 3, 1, 2), wall.darkened(0.25))
+		Scenery.details(self, o, i, y, kind)
 		for it in fl["items"]:
 			match str(it["t"]):
 				"win":
@@ -1211,10 +1904,18 @@ class BuildingDraw:
 				"clock":
 					_clock(float(it["x"]), y)
 				"logo":
-					_logo(float(it["x"]), y)
+					pass  # desenhado por último, por cima de janela e quadro
 				"lamp":
+					var lc: Color = it.get("c", Color("fff7d6"))
+					var on: bool = o.power and float(o.lights[i]) > 0.5
 					draw_rect(Rect2(float(it["x"]) - 10, ceil_y + 4, 20, 3), Color("d9dde3"))
-					draw_rect(Rect2(float(it["x"]) - 9, ceil_y + 7, 18, 1), it.get("c", Color("fff7d6")))
+					draw_rect(Rect2(float(it["x"]) - 10, ceil_y + 4, 20, 1), Color("eef1f4"))
+					draw_rect(Rect2(float(it["x"]) - 9, ceil_y + 7, 18, 1), lc if on else Color("9aa0a8"))
+				_:
+					Scenery.wall_item(self, o, it, y)
+		for it in fl["items"]:
+			if str(it["t"]) == "logo":
+				_logo(float(it["x"]), y)
 		if i == o.player_floor and stickies > 0:
 			var dx: float = float(o.player_desk["x"]) + 2.0
 			for k in min(stickies, 6):
@@ -1240,10 +1941,12 @@ class BuildingDraw:
 				for x in range(0, int(W), 3):
 					draw_rect(Rect2(x, y - 3 + (x * 7 / 3) % 7, 1, 1), f.darkened(0.12))
 		draw_rect(Rect2(0, y - 4, W, 1), f.lightened(0.22))
-		# laje
-		draw_rect(Rect2(-o.WALL, y + 5, o.W + o.WALL * 2, 7), Color("8f939c"))
-		draw_rect(Rect2(-o.WALL, y + 5, o.W + o.WALL * 2, 1), Color("b8bcc4"))
-		draw_rect(Rect2(-o.WALL, y + 11, o.W + o.WALL * 2, 1), Color("5c6069"))
+		Scenery.floor_decor(self, o, i, y, kind)
+		# laje (por fora: pega a cor da rua)
+		var slab: Color = Color("8f939c") * o.outside
+		draw_rect(Rect2(-o.WALL, y + 5, o.W + o.WALL * 2, 7), slab)
+		draw_rect(Rect2(-o.WALL, y + 5, o.W + o.WALL * 2, 1), Color("b8bcc4") * o.outside)
+		draw_rect(Rect2(-o.WALL, y + 11, o.W + o.WALL * 2, 1), Color("5c6069") * o.outside)
 		# placa do andar
 		var label: String = ("%d " % i if i > 0 else "T ") + str(fl["name"]).to_upper()
 		var lw: float = Px.text_w(label)
@@ -1255,29 +1958,54 @@ class BuildingDraw:
 		if i == 0:
 			# portas de vidro dos dois lados
 			for dx2 in [-o.WALL, o.W]:
-				draw_rect(Rect2(dx2, y - 64, o.WALL, 60), Color("9ec5dd"))
+				draw_rect(Rect2(dx2, y - 64, o.WALL, 60), Color("9ec5dd") * o.outside)
+				draw_rect(Rect2(dx2 + 1, y - 62, 1, 40), Color(1, 1, 1, 0.35))
 				draw_rect(Rect2(dx2, y - 66, o.WALL, 2), Color("374151"))
-				draw_rect(Rect2(dx2 + 3, y - 40, 2, 6), Color("374151"))
+				draw_rect(Rect2(dx2 + floor(o.WALL / 2.0) - 1, y - 40, 2, 6), Color("374151"))
 
 	func _window(x: float, y: float, w: float) -> void:
-		var cs: Array = office.sky_colors()
+		var o: Office = office
+		var cs: Array = o.sky_colors()
 		var r: Rect2 = Rect2(round(x - w / 2), y - 76, w, 36)
+		var nt: float = WorldLight.night(o)
 		draw_rect(r.grow(2), Color("3a3f48"))
 		for k in 6:
 			draw_rect(Rect2(r.position.x, r.position.y + floor(k * r.size.y / 6.0), r.size.x, ceil(r.size.y / 6.0) + 1), (cs[0] as Color).lerp(cs[1], k / 5.0))
-		# prediozinhos pela janela
-		var bc: Color = (cs[1] as Color).lerp(Color("55648a"), 0.6)
+		# prediozinhos pela janela (de noite, com janelas acesas)
+		var bc: Color = (cs[1] as Color).lerp(Color("55648a"), 0.6).darkened(nt * 0.45)
 		var bx: float = r.position.x
 		var n: int = int(x) * 7
 		while bx < r.end.x:
 			n = (n * 1103515245 + 12345) & 0x7fffffff
 			var bw: float = 5 + n % 9
 			var bh: float = 6 + (n / 13) % 16
-			draw_rect(Rect2(bx, r.end.y - bh, min(bw, r.end.x - bx), bh), bc)
+			var cw: float = min(bw, r.end.x - bx)
+			draw_rect(Rect2(bx, r.end.y - bh, cw, bh), bc)
+			if nt > 0.3:
+				var m2: int = n
+				var wy: float = r.end.y - bh + 2.0
+				while wy < r.end.y - 2.0:
+					var wx: float = bx + 1.0
+					while wx < bx + cw - 1.0:
+						m2 = (m2 * 1103515245 + 12345) & 0x7fffffff
+						if m2 % 100 < int(nt * 55.0) and o.power:
+							draw_rect(Rect2(wx, wy, 1, 1), Color("ffd98a"))
+						wx += 2.0
+					wy += 3.0
 			bx += bw + 1
+		if o.weather == "chuva" or o.weather == "tempestade":
+			draw_rect(r, Color(0.55, 0.62, 0.72, 0.25))
 		for k in 2:
 			var sx: float = r.position.x + 5 + k * 4
 			draw_line(Vector2(sx, r.end.y - 3), Vector2(sx + 12, r.position.y + 2), Color(1, 1, 1, 0.22 - k * 0.08))
+		# reflexo da luminária da sala no vidro, de noite
+		if nt > 0.4 and o.power:
+			draw_rect(Rect2(r.end.x - 9, r.position.y + 4, 3, 2), Color(1, 0.95, 0.77, 0.3 * nt))
+			draw_rect(Rect2(r.position.x + 3, r.position.y + 16, 2, 6), Color(1, 0.95, 0.77, 0.12 * nt))
+		# fim de tarde: sol baixo bate no vidro
+		var gold: float = clamp((o.minute - 990.0) / 50.0, 0.0, 1.0) * clamp((1085.0 - o.minute) / 30.0, 0.0, 1.0) * WorldLight.sun_amount(o)
+		if gold > 0.0:
+			draw_rect(Rect2(r.position.x, r.position.y, r.size.x, 4), Color(1, 0.62, 0.3, 0.35 * gold))
 		draw_rect(Rect2(r.position.x + floor(r.size.x / 2.0) - 1, r.position.y, 2, r.size.y), Color("3a3f48"))
 		draw_rect(Rect2(r.position.x, r.position.y + 12, r.size.x, 1), Color("3a3f48"))
 		draw_rect(Rect2(r.position.x - 4, r.end.y + 2, r.size.x + 8, 2), Color("e5e7eb"))
@@ -1292,32 +2020,52 @@ class BuildingDraw:
 		draw_rect(Rect2(r.position.x + 3, r.position.y + 17, 14, 2), Color(1, 1, 1, 0.8))
 		draw_rect(Rect2(r.position.x + 3, r.position.y + 21, 9, 1), Color(1, 1, 1, 0.6))
 
+	## Quadro branco: a cada entrega certa do dia aparece uma barra (altura = nota) e um risquinho.
 	func _board(x: float, y: float) -> void:
-		var r: Rect2 = Rect2(round(x - 24), y - 76, 48, 26)
+		var o: Office = office
+		var r: Rect2 = Rect2(round(x - 24), y - 78, 48, 28)
 		draw_rect(r.grow(1), Color("9ca3af"))
 		draw_rect(r, Color("f8fafc"))
-		var cols: Array = [Color("2563eb"), Color("dc2626"), Color("16a34a")]
-		for k in 4:
-			draw_rect(Rect2(r.position.x + 4, r.position.y + 4 + k * 5, 6 + (k * 13) % 18, 1), cols[k % 3])
-		for k in 5:
-			var h: float = 3 + (k * 7) % 13
-			draw_rect(Rect2(r.position.x + 28 + k * 3, r.end.y - 3 - h, 2, h), cols[(k + 1) % 3])
+		draw_string(Px.font(), Vector2(r.position.x + 3, r.position.y + 7), "HOJE", HORIZONTAL_ALIGNMENT_LEFT, -1, Px.FS, Color("2563eb"))
+		var sc: Array = o.delivered_scores
+		var n: int = sc.size()
+		# eixo
+		draw_rect(Rect2(r.position.x + 3, r.end.y - 3, 42, 1), Color("94a3b8"))
+		draw_rect(Rect2(r.position.x + 3, r.position.y + 9, 1, 16), Color("94a3b8"))
+		var cols: Array = [Color("16a34a"), Color("2563eb"), Color("f59e0b"), Color("dc2626")]
+		var shown: int = min(n, 10)
+		for k in shown:
+			var v: float = float(sc[n - shown + k])
+			var h: float = round(3.0 + v * 13.0)
+			draw_rect(Rect2(r.position.x + 6 + k * 4, r.end.y - 3 - h, 3, h), cols[k % 4])
+		if n == 0:
+			draw_rect(Rect2(r.position.x + 6, r.end.y - 5, 10, 1), Color("cbd5e1"))
+		# risquinhos (de 5 em 5)
+		for k in min(n, 15):
+			var g: int = k / 5
+			var p: int = k % 5
+			var tx: float = r.position.x + 24 + g * 8
+			if p < 4:
+				draw_rect(Rect2(tx + p * 1.5, r.position.y + 2, 1, 5), Color("111827"))
+			else:
+				draw_line(Vector2(tx - 1, r.position.y + 6), Vector2(tx + 6, r.position.y + 2), Color("dc2626"))
 		draw_rect(Rect2(r.position.x + 8, r.end.y + 1, 32, 2), Color("6b7280"))
+		draw_rect(Rect2(r.position.x + 30, r.end.y, 4, 1), Color("dc2626"))
 
 	func _clock(x: float, y: float) -> void:
 		var c: Vector2 = Vector2(round(x), y - 66)
-		_disc2(c, 6, Color("1f2937"))
-		_disc2(c, 5, Color("f8fafc"))
-		var m: float = office.minute
-		var a_h: float = fmod(m / 60.0, 12.0) / 12.0 * TAU
-		var a_m: float = fmod(m, 60.0) / 60.0 * TAU
-		draw_line(c, c + Vector2(sin(a_h), -cos(a_h)) * 3.0, Color("111827"))
-		draw_line(c, c + Vector2(sin(a_m), -cos(a_m)) * 4.5, Color("dc2626"))
+		_disc2(c, 7, Color("1f2937"))
+		_disc2(c, 6, Color("f8fafc"))
+		for k in 12:
+			var a: float = k / 12.0 * TAU
+			var p: Vector2 = c + Vector2(sin(a), -cos(a)) * 5.0
+			draw_rect(Rect2(round(p.x), round(p.y), 1, 1), Color("94a3b8") if k % 3 else Color("111827"))
 
 	func _logo(x: float, y: float) -> void:
 		var col: Color = G.COMPANIES[office.company]["color"]
 		var txt: String = str(G.COMPANIES[office.company]["name"]).to_upper()
 		var w: float = Px.text_w(txt, Px.FS, true) + 10
+		x = clamp(x, w / 2.0 + 4.0, max(w / 2.0 + 4.0, office.W - office.LIFT_W - 70.0 - w / 2.0))
 		var r: Rect2 = Rect2(round(x - w / 2), y - 76, w, 13)
 		draw_rect(r.grow(1), col.darkened(0.5))
 		draw_rect(r, col.darkened(0.2))
@@ -1328,22 +2076,27 @@ class BuildingDraw:
 		var o: Office = office
 		var x0: float = o.W - o.LIFT_W
 		draw_rect(Rect2(x0, top_y, o.LIFT_W, -top_y + 5), Color("262b35"))
-		draw_rect(Rect2(x0 + 3, top_y, 2, -top_y + 5), Color("3c4352"))
-		draw_rect(Rect2(x0 + o.LIFT_W - 5, top_y, 2, -top_y + 5), Color("3c4352"))
+		# trilhos com suportes
+		for rx in [x0 + 3, x0 + o.LIFT_W - 5]:
+			draw_rect(Rect2(rx, top_y, 2, -top_y + 5), Color("3c4352"))
+			for yy in range(int(top_y), 0, 14):
+				draw_rect(Rect2(rx - 1, yy, 4, 1), Color("4b5466"))
+		# poço com tijolinho escuro
+		for yy in range(int(top_y), 0, 6):
+			draw_rect(Rect2(x0 + 6, yy, o.LIFT_W - 12, 1), Color("2c323e"))
 		for i in o.n_floors:
 			var y: float = o.fy(i)
 			draw_rect(Rect2(x0 - 3, y - 66, 3, 62), Color("9ca3af"))
 			draw_rect(Rect2(x0 - 3, y - 69, o.LIFT_W + 3, 3), Color("9ca3af"))
-			var lit: bool = o.lift_target == i
-			draw_rect(Rect2(x0 + 12, y - 79, 14, 9), Color("111827"))
-			draw_string(Px.font(), Vector2(x0 + 14, y - 72), str(i) if i > 0 else "T", HORIZONTAL_ALIGNMENT_LEFT, -1, Px.FS, Color("fbbf24") if lit else Color("6b7280"))
+			draw_rect(Rect2(x0 - 3, y - 69, o.LIFT_W + 3, 1), Color("d1d5db"))
+			draw_rect(Rect2(x0 + 8, y - 80, 22, 10), Color("111827"))
+			draw_rect(Rect2(x0 + 8, y - 80, 22, 1), Color("374151"))
 			draw_rect(Rect2(x0 - 9, y - 42, 4, 8), Color("374151"))
-			draw_rect(Rect2(x0 - 8, y - 41, 2, 2), Color("f87171") if lit else Color("6b7280"))
-			draw_rect(Rect2(x0 - 8, y - 37, 2, 2), Color("6b7280"))
 
 	func _roof(top_y: float, outside: Color) -> void:
 		var o: Office = office
 		var W: float = o.W
+		Scenery.roof_extra(self, o, top_y, outside)
 		draw_rect(Rect2(-o.WALL - 2, top_y - 13, W + o.WALL * 2 + 4, 4), Color("6b7280") * outside)
 		draw_rect(Rect2(-o.WALL, top_y - 9, W + o.WALL * 2, 9), Color("8f939c") * outside)
 		draw_rect(Rect2(-o.WALL - 2, top_y - 13, W + o.WALL * 2 + 4, 1), Color("c0c4cb") * outside)
@@ -1354,9 +2107,7 @@ class BuildingDraw:
 			draw_rect(Rect2(34 + k * 8, top_y - 31, 4, 16), Color("6b7280") * outside)
 		draw_rect(Rect2(W - 80, top_y - 27, 26, 14), Color("cbd5e1") * outside)
 		draw_rect(Rect2(W - 76, top_y - 24, 8, 8), Color("475569") * outside)
-		var fan: int = int(Time.get_ticks_msec() / 90) % 2
-		draw_rect(Rect2(W - 75 + fan, top_y - 21, 6 - fan * 2, 2), Color("94a3b8") * outside)
-		# letreiro
+		# letreiro (aceso de noite pelo BackFx, com uma letra falhando)
 		var col: Color = G.COMPANIES[o.company]["color"]
 		var txt: String = str(G.COMPANIES[o.company]["name"]).to_upper()
 		var size: int = 16
@@ -1368,17 +2119,15 @@ class BuildingDraw:
 		draw_rect(Rect2(sx - 8, sy - 16, tw + 16, 22), Color("1f2937"))
 		draw_rect(Rect2(sx - 8, sy - 16, tw + 16, 1), Color("4b5563"))
 		draw_rect(Rect2(sx - 8, sy + 5, tw + 16, 1), Color("111827"))
-		var lit: float = 1.0 - o.daylight()
+		var night_on: bool = WorldLight.night(o) > 0.15 and o.power
 		draw_string(Px.bold(), Vector2(sx + 1, sy + 3), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col.darkened(0.55))
-		draw_string(Px.bold(), Vector2(sx, sy + 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col.lightened(0.15 + 0.3 * lit))
-		# antena com luz piscando
+		draw_string(Px.bold(), Vector2(sx, sy + 2), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col.darkened(0.35) if night_on else col.lightened(0.15) * outside)
+		# antena
 		if o.n_floors > 3:
 			var ax: float = W - 26
 			draw_rect(Rect2(ax, top_y - 75, 2, 62), Color("6b7280") * outside)
 			for k in 4:
 				draw_rect(Rect2(ax - 4 + k, top_y - 52 + k * 10, 10 - k * 2, 1), Color("6b7280") * outside)
-			var on: bool = int(Time.get_ticks_msec() / 600) % 2 == 0
-			draw_rect(Rect2(ax - 1, top_y - 78, 4, 3), Color("ef4444") if on else Color("7f1d1d"))
 
 	func _tree(x: float, outside: Color) -> void:
 		draw_rect(Rect2(x - 2, -28, 4, 24), Color("6b4a32") * outside)
@@ -1394,44 +2143,30 @@ class BuildingDraw:
 		_disc2(Vector2(x - 12, -36), 3, leaf.lightened(0.12))
 		draw_rect(Rect2(x - 8, -5, 16, 2), Color("5a4636") * outside)
 
-	func _bench(x: float, outside: Color) -> void:
-		draw_rect(Rect2(x - 14, -14, 28, 3), Color("8a5a35") * outside)
-		draw_rect(Rect2(x - 14, -20, 28, 2), Color("8a5a35") * outside)
-		draw_rect(Rect2(x - 12, -11, 2, 7), Color("374151") * outside)
-		draw_rect(Rect2(x + 10, -11, 2, 7), Color("374151") * outside)
+	func _bus_stop(x: float, outside: Color) -> void:
+		# abrigo do ponto de ônibus com banco e placa
+		var c: Color = Color("374151") * outside
+		draw_rect(Rect2(x - 22, -62, 44, 3), Scenery.brand(office) * outside)
+		draw_rect(Rect2(x - 22, -59, 44, 1), c)
+		draw_rect(Rect2(x - 21, -59, 2, 55), c)
+		draw_rect(Rect2(x + 19, -59, 2, 55), c)
+		draw_rect(Rect2(x - 19, -56, 38, 34), Color(0.75, 0.85, 0.95, 0.22))
+		draw_rect(Rect2(x - 15, -18, 30, 3), Color("8a5a35") * outside)
+		draw_rect(Rect2(x - 13, -15, 2, 11), c)
+		draw_rect(Rect2(x + 11, -15, 2, 11), c)
+		# placa
+		draw_rect(Rect2(x + 26, -70, 2, 66), c)
+		draw_rect(Rect2(x + 22, -78, 10, 9), Color("1d4ed8") * outside)
+		draw_rect(Rect2(x + 24, -76, 6, 1), Color("ffffff") * outside)
+		draw_rect(Rect2(x + 24, -73, 4, 1), Color("ffffff") * outside)
 
-	func _lamp_post(x: float, outside: Color, day: float) -> void:
+	func _lamp_post(x: float, outside: Color, _day: float) -> void:
+		var o: Office = office
+		var on: bool = WorldLight.night(o) > 0.15 and o.power
 		draw_rect(Rect2(x - 1, -72, 2, 68), Color("374151") * outside)
 		draw_rect(Rect2(x - 1, -72, 11, 2), Color("374151") * outside)
-		draw_rect(Rect2(x + 6, -70, 7, 3), Color("fde68a") if day < 0.85 else Color("9ca3af") * outside)
+		draw_rect(Rect2(x + 6, -70, 7, 3), Color("fde68a") if on else Color("9ca3af") * outside)
 		draw_rect(Rect2(x - 3, -6, 6, 2), Color("374151") * outside)
-
-	func _car(c: Dictionary, outside: Color) -> void:
-		var x: float = round(float(c["x"]))
-		var right: bool = float(c["v"]) > 0
-		var y: float = 22.0 if int(c["lane"]) == 1 else 37.0
-		var col: Color = (c["c"] as Color) * outside
-		var bus: bool = c["bus"]
-		var w: float = 62.0 if bus else 34.0
-		var h: float = 20.0 if bus else 9.0
-		draw_rect(Rect2(x - w / 2, y - 1, w, 2), Color(0, 0, 0, 0.25))
-		draw_rect(Rect2(x - w / 2, y - h - 4, w, h), col)
-		if bus:
-			for k in 5:
-				draw_rect(Rect2(x - w / 2 + 4 + k * 11, y - h - 1, 9, 7), Color("bfdbfe") * outside)
-		else:
-			draw_rect(Rect2(x - 10, y - h - 11, 20, 8), col)
-			draw_rect(Rect2(x - 8, y - h - 9, 7, 5), Color("bfdbfe") * outside)
-			draw_rect(Rect2(x + 1, y - h - 9, 7, 5), Color("bfdbfe") * outside)
-		draw_rect(Rect2(x - w / 2, y - h - 4, w, 1), col.lightened(0.3))
-		draw_rect(Rect2(x - w / 2, y - 6, w, 1), col.darkened(0.3))
-		var fx: float = x + (w / 2 - 2 if right else -w / 2)
-		draw_rect(Rect2(fx, y - h + 1, 2, 2), Color("fef08a"))
-		var bx: float = x + (-w / 2 if right else w / 2 - 2)
-		draw_rect(Rect2(bx, y - h + 1, 2, 2), Color("ef4444"))
-		for k in [-1, 1]:
-			_disc2(Vector2(x + k * (w / 2 - 7), y - 3), 3, Color("111827"))
-			draw_rect(Rect2(x + k * (w / 2 - 7) - 1, y - 4, 2, 2), Color("9ca3af"))
 
 	func _disc2(c: Vector2, r: float, col: Color) -> void:
 		for dy in range(-int(r), int(r) + 1):
@@ -1447,24 +2182,17 @@ class GlowDraw:
 		queue_redraw()
 
 	func _draw() -> void:
+		WorldLight.draw_glow(self, office)
+		# letreiro de neon: halo de noite
 		var o: Office = office
-		var night: float = 1.0 - o.daylight()
-		for i in o.n_floors:
-			var y: float = o.fy(i)
-			var ceil_y: float = y - o.FH + 12.0
-			for it in o.floors[i]["items"]:
-				if str(it["t"]) != "lamp":
-					continue
-				var x: float = float(it["x"])
-				var c: Color = it.get("c", Color("fff1c4"))
-				var a: float = 0.06 + night * 0.1
-				var pts: PackedVector2Array = PackedVector2Array([Vector2(x - 9, ceil_y + 8), Vector2(x + 9, ceil_y + 8), Vector2(x + 36, y - 4), Vector2(x - 36, y - 4)])
-				draw_polygon(pts, PackedColorArray([Color(c, a), Color(c, a), Color(c, 0.0), Color(c, 0.0)]))
-		if night > 0.2:
-			for x in [-120.0 + 9.0, o.W + 130.0 + 9.0]:
-				var pts2: PackedVector2Array = PackedVector2Array([Vector2(x - 3, -66), Vector2(x + 3, -66), Vector2(x + 28, -4), Vector2(x - 28, -4)])
-				var a2: float = 0.25 * night
-				draw_polygon(pts2, PackedColorArray([Color(1, 0.9, 0.6, a2), Color(1, 0.9, 0.6, a2), Color(1, 0.9, 0.6, 0), Color(1, 0.9, 0.6, 0)]))
+		var nt: float = WorldLight.night(o)
+		if nt > 0.15 and o.power:
+			var top_y: float = o.fy(o.n_floors - 1) - o.FH + 12.0
+			var col: Color = G.COMPANIES[o.company]["color"]
+			var tw: float = Px.text_w(str(G.COMPANIES[o.company]["name"]).to_upper(), 16, true)
+			var sx: float = round(o.W / 2.0 - tw / 2.0)
+			draw_rect(Rect2(sx - 10, top_y - 54, tw + 20, 26), Color(col, 0.10 * nt))
+			draw_rect(Rect2(sx - 4, top_y - 50, tw + 8, 18), Color(col, 0.12 * nt))
 
 
 class CabinDraw:
@@ -1476,14 +2204,41 @@ class CabinDraw:
 		var x0: float = o.W - o.LIFT_W + 2
 		var y: float = round(o.lift_y)
 		var top: float = o.fy(o.n_floors - 1) - o.FH + 12
+		var bottom: float = 0.0
+		var tint: Color = _tint(y)
+		# cabos e contrapeso (desce quando a cabine sobe)
 		draw_rect(Rect2(x0 + o.LIFT_W / 2 - 4, top, 1, y - 74 - top), Color("111827"))
 		draw_rect(Rect2(x0 + o.LIFT_W / 2 + 1, top, 1, y - 74 - top), Color("111827"))
-		draw_rect(Rect2(x0, y - 72, o.LIFT_W - 4, 76), Color("c7b28a"))
-		draw_rect(Rect2(x0 + 3, y - 69, o.LIFT_W - 10, 2), Color("fff7d6"))
+		var cw_y: float = round(top + (bottom - y) + 20.0)
+		cw_y = clamp(cw_y, top + 4.0, -30.0)
+		draw_rect(Rect2(x0 + o.LIFT_W - 9, top, 1, cw_y - top), Color("111827"))
+		draw_rect(Rect2(x0 + o.LIFT_W - 12, cw_y, 6, 26), Color("4b5563") * tint)
+		for k in 4:
+			draw_rect(Rect2(x0 + o.LIFT_W - 12, cw_y + 3 + k * 6, 6, 1), Color("374151") * tint)
+		# cabine: parede do fundo com painéis, espelho, corrimão, luz no teto
+		var wall: Color = Color("c7b28a") * tint
+		draw_rect(Rect2(x0, y - 72, o.LIFT_W - 4, 76), wall)
 		for k in 3:
-			draw_rect(Rect2(x0 + 5 + k * 11, y - 60, 1, 54), Color("b39c72"))
-		draw_rect(Rect2(x0, y - 20, o.LIFT_W - 4, 1), Color("a08a60"))
-		draw_rect(Rect2(x0, y - 4, o.LIFT_W - 4, 8), Color("6b7280"))
+			draw_rect(Rect2(x0 + 5 + k * 11, y - 64, 1, 58), Color("b39c72") * tint)
+		draw_rect(Rect2(x0 + 8, y - 60, 18, 26), Color("9fb3c4") * tint)
+		draw_rect(Rect2(x0 + 9, y - 58, 1, 10), Color(1, 1, 1, 0.45))
+		draw_rect(Rect2(x0 + 8, y - 60, 18, 1), Color("d4a537") * tint)
+		draw_rect(Rect2(x0 + 2, y - 30, o.LIFT_W - 8, 2), Color("d4a537") * tint)
+		var lit: Color = Color("fff7d6") if o.power else Color("4b4a44")
+		draw_rect(Rect2(x0 + 3, y - 70, o.LIFT_W - 10, 2), lit)
+		draw_rect(Rect2(x0, y - 20, o.LIFT_W - 4, 1), Color("a08a60") * tint)
+		draw_rect(Rect2(x0, y - 4, o.LIFT_W - 4, 8), Color("6b7280") * tint)
+		# painel de botões
+		draw_rect(Rect2(x0 + o.LIFT_W - 10, y - 46, 3, 10), Color("374151") * tint)
+		for k in 3:
+			draw_rect(Rect2(x0 + o.LIFT_W - 9, y - 45 + k * 3, 1, 1), Color("fbbf24") if o.power else Color("6b7280"))
+
+	func _tint(y: float) -> Color:
+		var o: Office = office
+		if o.shade == null or o.shade.tints.is_empty():
+			return Color(1, 1, 1)
+		var i: int = clampi(int(round(-y / o.FH)), 0, o.n_floors - 1)
+		return o.shade.tints[i]
 
 
 class CabinFront:
@@ -1497,7 +2252,10 @@ class CabinFront:
 		var o: Office = office
 		var x0: float = o.W - o.LIFT_W + 2
 		var y: float = round(o.lift_y)
-		var c: Color = Color("4b5563")
+		var tint: Color = Color(1, 1, 1)
+		if o.shade and not o.shade.tints.is_empty():
+			tint = o.shade.tints[clampi(int(round(-y / o.FH)), 0, o.n_floors - 1)]
+		var c: Color = Color("4b5563") * tint
 		draw_rect(Rect2(x0 - 1, y - 74, o.LIFT_W - 2, 3), c)
 		draw_rect(Rect2(x0 - 1, y + 3, o.LIFT_W - 2, 3), c)
 		draw_rect(Rect2(x0 - 1, y - 74, 2, 80), c)
@@ -1505,10 +2263,45 @@ class CabinFront:
 		var closed: float = 1.0 - o.lift_door
 		if closed > 0.02:
 			var half: float = round((o.LIFT_W - 6) / 2.0 * closed)
-			draw_rect(Rect2(x0 + 1, y - 71, half, 74), Color("a3abb7"))
-			draw_rect(Rect2(x0 + o.LIFT_W - 5 - half, y - 71, half, 74), Color("a3abb7"))
-			draw_rect(Rect2(x0 + half, y - 71, 1, 74), Color("6b7280"))
-			draw_rect(Rect2(x0 + o.LIFT_W - 5 - half, y - 71, 1, 74), Color("d1d5db"))
+			var door: Color = Color("a3abb7") * tint
+			draw_rect(Rect2(x0 + 1, y - 71, half, 74), door)
+			draw_rect(Rect2(x0 + o.LIFT_W - 5 - half, y - 71, half, 74), door)
+			draw_rect(Rect2(x0 + half, y - 71, 1, 74), Color("6b7280") * tint)
+			draw_rect(Rect2(x0 + o.LIFT_W - 5 - half, y - 71, 1, 74), Color("d1d5db") * tint)
+			draw_rect(Rect2(x0 + 3, y - 50, max(0.0, half - 4), 1), Color(1, 1, 1, 0.25))
+		# mostradores de cada andar: número onde a cabine está e seta da direção
+		var at: int = clampi(int(round(-o.lift_y / o.FH)), 0, o.n_floors - 1)
+		var dir: int = 0
+		if o.lift_target >= 0:
+			var ty: float = o.fy(o.lift_target)
+			if abs(ty - o.lift_y) > 0.5:
+				dir = 1 if ty < o.lift_y else -1
+		var amber: Color = Color("fbbf24") if o.power else Color("3b3b3b")
+		var view: Rect2 = WorldLight.view_rect(o)
+		for i in o.n_floors:
+			if not WorldLight.floor_visible(o, i, view):
+				continue
+			var fy2: float = o.fy(i)
+			var bx: float = o.W - o.LIFT_W + 8.0
+			var txt: String = str(at) if at > 0 else "T"
+			draw_string(Px.font(), Vector2(bx + 2, fy2 - 72), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, Px.FS, amber)
+			var ax: float = bx + 16.0
+			var ay: float = fy2 - 76.0
+			if dir == 1:
+				draw_rect(Rect2(ax, ay, 1, 1), amber)
+				draw_rect(Rect2(ax - 1, ay + 1, 3, 1), amber)
+				draw_rect(Rect2(ax - 2, ay + 2, 5, 1), amber)
+			elif dir == -1:
+				draw_rect(Rect2(ax - 2, ay, 5, 1), amber)
+				draw_rect(Rect2(ax - 1, ay + 1, 3, 1), amber)
+				draw_rect(Rect2(ax, ay + 2, 1, 1), amber)
+			# botão de chamada aceso
+			var called: bool = false
+			for r in o.lift_reqs:
+				if str(r["state"]) == "wait" and int(r["from"]) == i:
+					called = true
+			draw_rect(Rect2(o.W - o.LIFT_W - 8, fy2 - 41, 2, 2), Color("f87171") if called or o.lift_target == i else Color("6b7280"))
+			draw_rect(Rect2(o.W - o.LIFT_W - 8, fy2 - 37, 2, 2), Color("6b7280"))
 
 
 class HintDraw:
