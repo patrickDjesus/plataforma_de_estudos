@@ -489,10 +489,10 @@ func _process(delta: float) -> void:
 		var k: float = trauma * trauma * MAX_SHAKE
 		var off: Vector2 = Vector2(sin(_t * 61.0) + sin(_t * 37.0) * 0.5, cos(_t * 53.0) + sin(_t * 29.0) * 0.5) * k * 0.67
 		off = off.round()
+		_shaken = _shaken.filter(func(x: Array) -> bool: return is_instance_valid(x[0]))  # camada que sumiu (troca de tela)
 		for it in _shaken:
 			var cl: CanvasLayer = it[0]
-			if is_instance_valid(cl):
-				cl.offset = (it[1] as Vector2) + off
+			cl.offset = (it[1] as Vector2) + off
 		if trauma <= 0.0:
 			for it2 in _shaken:
 				if is_instance_valid(it2[0]):

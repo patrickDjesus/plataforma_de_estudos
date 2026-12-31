@@ -256,11 +256,12 @@ static func _next_popup() -> void:
 	var vw: Vector2 = tree.root.get_visible_rect().size
 	var bw: float = max(box.get_combined_minimum_size().x, 480.0)
 	box.size.x = bw
-	box.position = Vector2((vw.x - bw) / 2.0, -160.0)
+	var bx: float = vw.x - bw - 24.0  # [integração] canto de cima à direita: não cobre títulos nem o objetivo
+	box.position = Vector2(bx, -160.0)
 	var sp: Sparkles = Sparkles.new()
 	sp.color = ramp[0]
 	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sp.position = Vector2((vw.x - bw) / 2.0 - 30.0, 0.0)
+	sp.position = Vector2(bx - 30.0, 0.0)
 	sp.size = Vector2(bw + 60.0, 150.0)
 	holder.add_child(sp)
 	if Sfx.streams.has("trophy"):
@@ -268,7 +269,7 @@ static func _next_popup() -> void:
 	else:
 		Sfx.play("promo", 1.15)
 	var tw: Tween = holder.create_tween()
-	tw.tween_property(box, "position:y", 22.0, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(box, "position:y", 150.0, 0.42).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void: sp.burst())
 	tw.tween_interval(3.4 if _queue.size() < 3 else 1.4)
 	tw.tween_property(box, "position:y", -170.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
