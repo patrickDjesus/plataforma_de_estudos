@@ -175,7 +175,7 @@ class NowTab:
 			tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			tv.add_child(UI.px_label(str(t["title"]), 19, Color.WHITE))
 			var u: String = UxObjective.urgency(d, t)
-			tv.add_child(UI.px_label("de %s · vence %s · %s · %s" % [G.person(t["from"])["name"], UI.hhmm(float(t["deadline"])), UxObjective.left_text(d, t), u], 15, UxObjective.urgency_color(u)))
+			tv.add_child(UI.px_label(("de %s · vence %s · %s · %s" % [G.person(t["from"])["name"], UI.hhmm(float(t["deadline"])), UxObjective.left_text(d, t), u]).trim_suffix(" · atrasado"), 15, UxObjective.urgency_color(u)))
 			h.add_child(tv)
 			var tt: Dictionary = t
 			h.add_child(UI.px_button("Abrir", Color("16a34a"), func() -> void:

@@ -175,7 +175,7 @@ func refresh() -> void:
 	if dl_box.visible:
 		var u: String = UxObjective.urgency(d, urgent)
 		dl_title.text = str(urgent["title"])
-		dl_time.text = "%s · %s · %s" % [UI.hhmm(float(urgent["deadline"])), UxObjective.left_text(d, urgent), u]
+		dl_time.text = "%s · %s" % [UI.hhmm(float(urgent["deadline"])), UxObjective.left_text(d, urgent)] if u == "atrasado" else "%s · %s · %s" % [UI.hhmm(float(urgent["deadline"])), UxObjective.left_text(d, urgent), u]
 		var uc: Color = UxObjective.urgency_color(u)
 		dl_time.add_theme_color_override("font_color", uc)
 		if u == "atrasado" or (u == "apertado" and int(Time.get_ticks_msec() / 400) % 2 == 0):

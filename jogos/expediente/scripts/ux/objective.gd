@@ -102,7 +102,7 @@ static func compute(day: Day) -> Dictionary:
 			out["act"] = "desk"
 		else:
 			out["text"] = "Abra o pedido \"%s\"" % urgent["title"]
-			out["sub"] = "vence %s · %s · %s%s" % [UI.hhmm(float(urgent["deadline"])), left_text(day, urgent), u, more]
+			out["sub"] = "vence %s · %s%s%s" % [UI.hhmm(float(urgent["deadline"])), left_text(day, urgent), "" if u == "atrasado" else " · " + u, more]
 			out["act"] = "open"
 			out["key"] = "Espaço" if not day.in_pc else ""
 		out["pid"] = str(urgent["from"])
