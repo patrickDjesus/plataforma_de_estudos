@@ -551,6 +551,7 @@ func _update_view() -> void:
 		help_b.visible = false
 		deleg_b.visible = false
 		concept_p.visible = false
+		FormatView.sync(self)  # [leva A] tela dos formatos e extras do pedido
 		return
 	for c in avatar_box.get_children():
 		c.queue_free()
@@ -597,6 +598,7 @@ func _update_view() -> void:
 	concept_p.visible = open and not inf.is_empty() and int(G.save["concepts"].get(cpt, 0)) < 2
 	if concept_p.visible:
 		concept_l.text = "COMANDO NOVO: %s\n%s\nExemplo:  %s" % [cpt, inf[0], inf[1]]
+	FormatView.sync(self)  # [leva A] tela dos formatos e extras do pedido
 
 
 func update_hud() -> void:
@@ -643,6 +645,7 @@ func run_query() -> void:
 		if cur["status"] == "aberto":
 			cur["sql"] = editor.text
 	_show_result(r, "")
+	FormatView.after_run(self, r)  # [leva A] avisos do lint
 
 
 func _show_result(r: Dictionary, title: String) -> void:
@@ -722,6 +725,7 @@ func deliver() -> void:
 	UI.pop(feedback)
 	refresh_cards_only()
 	_update_view()
+	FormatView.after_deliver(self, res)  # [leva A] linhas a mais pintadas, coluna por coluna
 
 
 func _goto_next() -> void:
@@ -754,6 +758,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func handle_key(ev: InputEventKey) -> bool:
 	if not visible or not ev.pressed:
 		return false
+	if FormatView.key(self, ev):  # [leva A] prever: teclas 1 a 4
+		return true
 	if ev.keycode == KEY_ENTER or ev.keycode == KEY_KP_ENTER:
 		if (ev.ctrl_pressed or ev.meta_pressed) and ev.shift_pressed:
 			deliver()

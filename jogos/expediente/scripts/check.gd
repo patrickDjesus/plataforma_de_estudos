@@ -3,6 +3,16 @@ extends RefCounted
 ## Conferência dos formatos com tela própria (day.checkers[kind]) e a devolução que ensina.
 ## run(t, text, box) -> {ok, tip, score 0..1, result, no_try}
 
+const MISTAKE_NAMES: Dictionary = {
+	"left_inner": "JOIN no lugar de LEFT JOIN", "inner_left": "LEFT JOIN no lugar de JOIN", "drop_where": "esqueceu o WHERE",
+	"drop_cond": "esqueceu uma condição", "cmp": "> no lugar de >=", "and_or": "AND × OR", "count_star": "COUNT(*) × COUNT(coluna)",
+	"count_nodistinct": "COUNT sem DISTINCT", "agg_swap": "função de grupo trocada", "drop_distinct": "esqueceu o DISTINCT",
+	"add_distinct": "DISTINCT sobrando", "asc_desc": "ordem invertida", "drop_order": "esqueceu o ORDER BY", "drop_group": "esqueceu o GROUP BY",
+	"drop_group_col": "coluna fora do GROUP BY", "drop_having": "esqueceu o HAVING", "drop_limit": "esqueceu o LIMIT", "int_div": "divisão inteira",
+	"drop_partition": "esqueceu o PARTITION BY", "eq_null": "= NULL", "drop_coalesce": "esqueceu o COALESCE", "like_eq": "= no lugar de LIKE",
+	"drop_round": "esqueceu o ROUND",
+}
+
 
 static func run(t: Dictionary, text: String, box: SqlBox) -> Dictionary:
 	var kind: String = str(t.get("kind", "write"))

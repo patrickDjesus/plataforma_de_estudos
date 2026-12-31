@@ -113,7 +113,12 @@ static func record(id: String, kind: String) -> void:
 	var r: Dictionary = all()[id]
 	var s: float = float(r.get("s", 0.5))
 	var R: float = strength(id)
+	var same_day: bool = str(r.get("last", "")) == today() and int(r["ok"]) > 0
 	match kind:
+		"forte", "fraco" when same_day:
+			# repetir no mesmo dia ajuda pouco: o que fixa é voltar em outro dia
+			s = max(1.0, s * 1.1)
+			r["ok"] = int(r["ok"]) + 1
 		"forte":
 			# revisar no tempo certo (memória já caindo) rende mais
 			s = max(1.0, s * (2.2 + (0.6 if R < 0.7 and int(r["ok"]) > 0 else 0.0)))
