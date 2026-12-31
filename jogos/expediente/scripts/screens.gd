@@ -429,7 +429,7 @@ static func briefing(key: String, on_start: Callable, on_back: Callable) -> Cont
 	return root
 
 
-static func report(r: Dictionary, on_next: Callable, on_change: Callable, on_menu: Callable) -> Control:
+static func report(r: Dictionary, on_next: Callable, on_change: Callable, on_menu: Callable, on_leave: Callable = Callable()) -> Control:  # [leva E] on_leave
 	# [leva I] fim do dia em etapas: carimbo e dinheiro -> pedidos um a um -> cargo e novidades -> amanhã -> botões.
 	# Clique ou Espaço pula a animação.
 	var root: Control = Control.new()
@@ -574,6 +574,11 @@ static func report(r: Dictionary, on_next: Callable, on_change: Callable, on_men
 	right.add_child(tp)
 	beats.append([tp, 0.6])
 	var btns: VBoxContainer = UI.vbox(10)
+	if on_leave.is_valid():  # [leva E] sair do prédio: rua e casa
+		var bl: Button = UI.px_button("Sair do prédio", Color("0f766e"), on_leave, 24)
+		bl.name = "LeaveBtn"
+		bl.custom_minimum_size.y = 62
+		btns.add_child(bl)
 	var b1: Button = UI.px_button("Próximo dia aqui", Color(c["color"]).darkened(0.1), on_next, 24)
 	b1.name = "NextBtn"
 	b1.custom_minimum_size.y = 62

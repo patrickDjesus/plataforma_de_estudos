@@ -1,0 +1,68 @@
+CREATE TABLE autores (id INTEGER PRIMARY KEY, nome TEXT, pais TEXT);
+CREATE TABLE livros (id INTEGER PRIMARY KEY, titulo TEXT, autor_id INTEGER, genero TEXT, ano INTEGER, paginas INTEGER);
+CREATE TABLE leitores (id INTEGER PRIMARY KEY, nome TEXT, idade INTEGER, bairro TEXT);
+CREATE TABLE emprestimos (id INTEGER PRIMARY KEY, livro_id INTEGER, leitor_id INTEGER, saida TEXT, devolucao TEXT);
+INSERT INTO autores (id, nome, pais) VALUES
+(1, 'Clarice Lispector', 'Brasil'),
+(2, 'Machado de Assis', 'Brasil'),
+(3, 'Agatha Christie', 'Inglaterra'),
+(4, 'Gabriel García Márquez', 'Colômbia'),
+(5, 'Jane Austen', 'Inglaterra'),
+(6, 'Conceição Evaristo', 'Brasil'),
+(7, 'Isaac Asimov', 'EUA'),
+(8, 'Ursula K. Le Guin', 'EUA');
+INSERT INTO livros (id, titulo, autor_id, genero, ano, paginas) VALUES
+(1, 'A Hora da Estrela', 1, 'Romance', 1977, 88),
+(2, 'Dom Casmurro', 2, 'Romance', 1899, 256),
+(3, 'Memórias Póstumas', 2, 'Romance', 1881, 208),
+(4, 'Assassinato no Expresso', 3, 'Mistério', 1934, 256),
+(5, 'E Não Sobrou Nenhum', 3, 'Mistério', 1939, 272),
+(6, 'Cem Anos de Solidão', 4, 'Romance', 1967, 448),
+(7, 'Orgulho e Preconceito', 5, 'Romance', 1813, 424),
+(8, 'Becos da Memória', 6, 'Romance', 2006, 200),
+(9, 'Eu, Robô', 7, 'Ficção científica', 1950, 320),
+(10, 'Fundação', 7, 'Ficção científica', 1951, 296),
+(11, 'A Mão Esquerda da Escuridão', 8, 'Ficção científica', 1969, 304),
+(12, 'O Alienista', 2, 'Novela', 1882, 96),
+(13, 'Morte no Nilo', 3, 'Mistério', 1937, 336),
+(14, 'Ponciá Vicêncio', 6, 'Romance', 2003, 128);
+INSERT INTO leitores (id, nome, idade, bairro) VALUES
+(1, 'Rita', 34, 'Vila Nova'),
+(2, 'Tomás', 19, 'Centro'),
+(3, 'Lia', 62, 'Vila Nova'),
+(4, 'Caíque', 27, 'Jardim'),
+(5, 'Bete', 45, 'Centro'),
+(6, 'Nico', 15, 'Vila Nova'),
+(7, 'Olga', 71, 'Jardim'),
+(8, 'Pablo', 23, 'Centro');
+INSERT INTO emprestimos (id, livro_id, leitor_id, saida, devolucao) VALUES
+(1, 4, 5, '2026-12-03', NULL),
+(2, 4, 7, '2026-12-13', '2027-01-03'),
+(3, 12, 4, '2026-12-09', '2027-01-04'),
+(4, 9, 8, '2026-12-01', NULL),
+(5, 12, 8, '2026-12-14', NULL),
+(6, 10, 7, '2026-12-12', '2027-01-04'),
+(7, 13, 1, '2026-12-19', '2027-01-03'),
+(8, 9, 4, '2026-12-24', '2027-01-06'),
+(9, 9, 5, '2026-12-22', '2027-01-10'),
+(10, 2, 8, '2026-12-06', '2027-01-10'),
+(11, 13, 8, '2026-12-22', '2027-01-03'),
+(12, 13, 3, '2026-12-18', '2027-01-09'),
+(13, 4, 2, '2026-12-03', NULL),
+(14, 1, 5, '2026-12-19', '2027-01-10'),
+(15, 5, 2, '2026-12-12', '2027-01-09'),
+(16, 4, 8, '2026-12-18', NULL),
+(17, 2, 2, '2026-12-20', '2027-01-08'),
+(18, 4, 6, '2026-12-18', NULL),
+(19, 12, 2, '2026-12-13', NULL),
+(20, 1, 1, '2026-12-21', '2027-01-01'),
+(21, 2, 4, '2026-12-22', NULL),
+(22, 4, 1, '2026-12-18', '2027-01-08'),
+(23, 12, 2, '2026-12-12', NULL),
+(24, 13, 7, '2026-12-16', NULL),
+(25, 2, 5, '2026-12-15', '2027-01-08'),
+(26, 4, 4, '2026-12-03', NULL),
+(27, 9, 3, '2026-12-23', '2027-01-04'),
+(28, 4, 2, '2026-12-14', NULL),
+(29, 1, 8, '2026-12-25', '2027-01-07'),
+(30, 2, 3, '2026-12-20', '2027-01-07');

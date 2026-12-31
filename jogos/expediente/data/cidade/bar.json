@@ -1,0 +1,763 @@
+[
+ {
+  "id": "bq01",
+  "sql": "SELECT nome FROM petiscos WHERE preco < 20",
+  "opts": [
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Azeitonas"
+     ],
+     [
+      "Caldinho de feijão"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Batata frita"
+     ],
+     [
+      "Pastel"
+     ],
+     [
+      "Frango a passarinho"
+     ],
+     [
+      "Bolinho de mandioca"
+     ],
+     [
+      "Tábua de frios"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Caldinho de feijão"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Batata frita"
+     ],
+     [
+      "Pastel"
+     ],
+     [
+      "Frango a passarinho"
+     ],
+     [
+      "Bolinho de mandioca"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bq02",
+  "sql": "SELECT COUNT(*) FROM mesas WHERE area = 'calçada'",
+  "opts": [
+   {
+    "cols": [
+     "COUNT(*)"
+    ],
+    "rows": [
+     [
+      3
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "COUNT(*)"
+    ],
+    "rows": [
+     [
+      5
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "COUNT(*)"
+    ],
+    "rows": [
+     [
+      2
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "SUM(lugares)"
+    ],
+    "rows": [
+     [
+      12
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bq03",
+  "sql": "SELECT tipo, COUNT(*) FROM petiscos GROUP BY tipo",
+  "opts": [
+   {
+    "cols": [
+     "tipo",
+     "COUNT(*)"
+    ],
+    "rows": [
+     [
+      "Frio",
+      2
+     ],
+     [
+      "Frito",
+      4
+     ],
+     [
+      "Quente",
+      1
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "tipo",
+     "SUM(preco)"
+    ],
+    "rows": [
+     [
+      "Frio",
+      63.0
+     ],
+     [
+      "Frito",
+      116.0
+     ],
+     [
+      "Quente",
+      14.0
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "tipo",
+     "COUNT(*)"
+    ],
+    "rows": [
+     [
+      "Frio",
+      1
+     ],
+     [
+      "Frito",
+      4
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "tipo",
+     "MAX(preco)"
+    ],
+    "rows": [
+     [
+      "Frio",
+      48.0
+     ],
+     [
+      "Frito",
+      36.0
+     ],
+     [
+      "Quente",
+      14.0
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bq04",
+  "sql": "SELECT nome FROM petiscos ORDER BY preco DESC LIMIT 2",
+  "opts": [
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Tábua de frios"
+     ],
+     [
+      "Frango a passarinho"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Caldinho de feijão"
+     ],
+     [
+      "Azeitonas"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Azeitonas"
+     ],
+     [
+      "Batata frita"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Tábua de frios"
+     ],
+     [
+      "Frango a passarinho"
+     ],
+     [
+      "Bolinho de mandioca"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bq05",
+  "sql": "SELECT SUM(qtd) FROM comandas WHERE dia = 'sexta'",
+  "opts": [
+   {
+    "cols": [
+     "SUM(qtd)"
+    ],
+    "rows": [
+     [
+      8
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "COUNT(*)"
+    ],
+    "rows": [
+     [
+      5
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "SUM(qtd)"
+    ],
+    "rows": [
+     [
+      22
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "SUM(qtd)"
+    ],
+    "rows": [
+     [
+      6
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bq06",
+  "sql": "SELECT dia, COUNT(*) FROM comandas GROUP BY dia HAVING COUNT(*) > 3",
+  "opts": [
+   {
+    "cols": [
+     "dia",
+     "COUNT(*)"
+    ],
+    "rows": [
+     [
+      "sexta",
+      5
+     ],
+     [
+      "sábado",
+      4
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "dia",
+     "COUNT(*)"
+    ],
+    "rows": [
+     [
+      "quinta",
+      3
+     ],
+     [
+      "sexta",
+      5
+     ],
+     [
+      "sábado",
+      4
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "dia",
+     "COUNT(*)"
+    ],
+    "rows": [
+     [
+      "sexta",
+      5
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "dia",
+     "SUM(qtd)"
+    ],
+    "rows": [
+     [
+      "sexta",
+      8
+     ],
+     [
+      "sábado",
+      8
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bq07",
+  "sql": "SELECT p.nome FROM comandas c JOIN petiscos p ON p.id = c.petisco_id WHERE c.mesa_id = 4",
+  "opts": [
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Frango a passarinho"
+     ],
+     [
+      "Batata frita"
+     ],
+     [
+      "Tábua de frios"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Batata frita"
+     ],
+     [
+      "Tábua de frios"
+     ],
+     [
+      "Pastel"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Bolinho de mandioca"
+     ],
+     [
+      "Bolinho de mandioca"
+     ],
+     [
+      "Bolinho de mandioca"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Frango a passarinho"
+     ],
+     [
+      "Batata frita"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bq08",
+  "sql": "SELECT MAX(preco) - MIN(preco) FROM petiscos",
+  "opts": [
+   {
+    "cols": [
+     "MAX(preco) - MIN(preco)"
+    ],
+    "rows": [
+     [
+      34.0
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "MAX(preco)"
+    ],
+    "rows": [
+     [
+      48.0
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "AVG(preco)"
+    ],
+    "rows": [
+     [
+      27.571428571428573
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "MAX(preco) - MIN(preco)"
+    ],
+    "rows": [
+     [
+      14.0
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bq09",
+  "sql": "SELECT area, SUM(lugares) FROM mesas GROUP BY area",
+  "opts": [
+   {
+    "cols": [
+     "area",
+     "SUM(lugares)"
+    ],
+    "rows": [
+     [
+      "calçada",
+      12
+     ],
+     [
+      "dentro",
+      6
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "area",
+     "COUNT(*)"
+    ],
+    "rows": [
+     [
+      "calçada",
+      3
+     ],
+     [
+      "dentro",
+      2
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "area",
+     "MAX(lugares)"
+    ],
+    "rows": [
+     [
+      "calçada",
+      6
+     ],
+     [
+      "dentro",
+      4
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "area",
+     "SUM(lugares)"
+    ],
+    "rows": [
+     [
+      "calçada",
+      10
+     ],
+     [
+      "dentro",
+      4
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bq10",
+  "sql": "SELECT nome FROM petiscos WHERE id NOT IN (SELECT petisco_id FROM comandas)",
+  "opts": [
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Bolinho de mandioca"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Batata frita"
+     ],
+     [
+      "Pastel"
+     ],
+     [
+      "Azeitonas"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Tábua de frios"
+     ],
+     [
+      "Azeitonas"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome"
+    ],
+    "rows": [
+     [
+      "Pastel"
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bq11",
+  "sql": "SELECT COUNT(DISTINCT petisco_id) FROM comandas",
+  "opts": [
+   {
+    "cols": [
+     "COUNT(DISTINCT petisco_id)"
+    ],
+    "rows": [
+     [
+      6
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "COUNT(petisco_id)"
+    ],
+    "rows": [
+     [
+      12
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "COUNT(DISTINCT mesa_id)"
+    ],
+    "rows": [
+     [
+      5
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "COUNT(*)"
+    ],
+    "rows": [
+     [
+      7
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bq12",
+  "sql": "SELECT nome, CASE WHEN preco >= 30 THEN 'caro' ELSE 'ok' END FROM petiscos WHERE tipo = 'Frito'",
+  "opts": [
+   {
+    "cols": [
+     "nome",
+     "CASE WHEN preco >= 30 THEN 'caro' ELSE 'ok' END"
+    ],
+    "rows": [
+     [
+      "Batata frita",
+      "ok"
+     ],
+     [
+      "Pastel",
+      "ok"
+     ],
+     [
+      "Frango a passarinho",
+      "caro"
+     ],
+     [
+      "Bolinho de mandioca",
+      "caro"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome",
+     "CASE WHEN preco > 30 THEN 'caro' ELSE 'ok' END"
+    ],
+    "rows": [
+     [
+      "Batata frita",
+      "ok"
+     ],
+     [
+      "Pastel",
+      "ok"
+     ],
+     [
+      "Frango a passarinho",
+      "caro"
+     ],
+     [
+      "Bolinho de mandioca",
+      "ok"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome",
+     "CASE WHEN preco >= 30 THEN 'ok' ELSE 'caro' END"
+    ],
+    "rows": [
+     [
+      "Batata frita",
+      "caro"
+     ],
+     [
+      "Pastel",
+      "caro"
+     ],
+     [
+      "Frango a passarinho",
+      "ok"
+     ],
+     [
+      "Bolinho de mandioca",
+      "ok"
+     ]
+    ]
+   },
+   {
+    "cols": [
+     "nome",
+     "CASE WHEN preco >= 25 THEN 'caro' ELSE 'ok' END"
+    ],
+    "rows": [
+     [
+      "Batata frita",
+      "caro"
+     ],
+     [
+      "Pastel",
+      "ok"
+     ],
+     [
+      "Frango a passarinho",
+      "caro"
+     ],
+     [
+      "Bolinho de mandioca",
+      "caro"
+     ]
+    ]
+   }
+  ]
+ }
+]
