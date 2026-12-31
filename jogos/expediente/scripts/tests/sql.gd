@@ -28,6 +28,7 @@ func run(main: Node, arg: String) -> void:
 
 
 func engine() -> void:
+	memory()
 	# detector
 	ok(Concepts.detect("SELECT c.nome FROM clientes c LEFT JOIN pedidos p ON p.cliente_id = c.id WHERE p.id IS NULL").has("anti_join"), "detect anti_join")
 	ok(Concepts.detect("SELECT nome FROM produtos WHERE nome = 'GROUP BY'").has("group_by") == false, "detect ignora texto")
@@ -361,3 +362,38 @@ func telas(main: Node) -> void:
 			print("RELATÓRIO: ", sec["lines"])
 	ok(extra_ok, "relatório com conceitos")
 	await main._shot("A28_relatorio")
+
+
+## Memória: estados, sem castigo, revisão escolhida no dia.
+func memory() -> void:
+	var keep: Variant = G.save.get("mastery", {}).duplicate(true)
+	G.save["mastery"] = {}
+	Mastery.today_override = "2026-12-01"
+	for id in ["select", "where", "order_by", "agg"]:
+		Mastery.record(id, "forte")
+	ok(Mastery.state("where") == Mastery.COMECANDO, "1 acerto = Começando")
+	Mastery.today_override = "2026-12-03"
+	Mastery.record("where", "forte")
+	Mastery.today_override = "2026-12-08"
+	Mastery.record("where", "forte")
+	ok(Mastery.state("where") in [Mastery.FIXANDO, Mastery.FIRME], "voltar em dias diferentes fixa (%s)" % Mastery.state("where"))
+	Mastery.today_override = "2027-02-20"
+	ok(Mastery.state("where") == Mastery.REVISAR, "esquecido vira Bom para revisar (%s)" % Mastery.state("where"))
+	ok(Mastery.COLORS[Mastery.REVISAR] != Color("ef4444"), "revisar não é vermelho")
+	Mastery.record("agg", "erro")
+	ok(Mastery.seen("agg") and Mastery.state("agg") != Mastery.NOVO, "erro não apaga o conceito")
+	var picked: Array = G.pick_day_tasks("padaria")
+	var revs: Array = picked.filter(func(x: Dictionary) -> bool: return x.get("review", false))
+	ok(revs.size() == 1, "1 revisão no dia (%d)" % revs.size())
+	if revs.size() == 1:
+		ok(float(revs[0].get("pay_mult", 1.0)) >= 1.15, "revisão paga +15%")
+	var news: Dictionary = {}
+	for t in picked:
+		if not Mastery.seen(str(t["main"])):
+			news[t["main"]] = true
+	ok(news.size() <= 1, "no máximo 1 conceito novo (%s)" % str(news.keys()))
+	for i in range(1, picked.size()):
+		ok(picked[i]["main"] != picked[i - 1]["main"], "sem o mesmo conceito seguido")
+	ok(Mastery.site_map().has("where"), "mapa do site")
+	Mastery.today_override = ""
+	G.save["mastery"] = keep
