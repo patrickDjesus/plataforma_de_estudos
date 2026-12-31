@@ -80,7 +80,7 @@ func _one_day(co: String, n: int) -> void:
 				if not bool(o["off"]):
 					pick = str(o["opt"]["id"])
 					break
-		if n % 2 == 0:
+		if n % 2 == 0 or day.talking:  # com visita falando, a conversa não abre: vai pelo e-mail
 			# escolhe pelo e-mail (como o app da leva B faz)
 			for mm in Inbox.mails():
 				if (mm.get("choices", []) as Array).size() > 0 and str(mm.get("picked", "")) == "":

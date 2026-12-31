@@ -1,0 +1,132 @@
+{
+ "title": "Pix de madrugada",
+ "who": "albuquerque",
+ "chapters": [
+  {
+   "id": "bc1",
+   "title": "Três da manhã",
+   "open": {
+    "from": "bruna",
+    "subj": "Pix de madrugada",
+    "text": "O modelo de risco apitou com pix entre 2h e 4h da manhã. Qual destino recebe mais?"
+   },
+   "recap": "Dez contas mandaram pix de madrugada para o mesmo destino: a conta 9999, de fora do banco.",
+   "teaser": {
+    "from": "hiro",
+    "text": "Destino 9999 não é conta nossa. Amanhã eu cruzo os clientes que mandaram."
+   },
+   "tasks": [
+    {
+     "id": "bc_h01",
+     "kind": "clue",
+     "from": "bruna",
+     "lvl": 2,
+     "at": 600,
+     "title": "Destino da madrugada",
+     "msg": "Pix enviados entre 02:00 e 04:00 (hora do campo em): contraparte_id e quantos, só quem recebeu mais de 3.",
+     "sol": "SELECT contraparte_id, COUNT(*) AS n FROM transacoes WHERE tipo = 'pix_enviado' AND time(em) BETWEEN '02:00:00' AND '04:00:00' GROUP BY contraparte_id HAVING COUNT(*) > 3",
+     "hint": "time(em) tira a hora. WHERE tipo = 'pix_enviado' AND time(em) BETWEEN '02:00:00' AND '04:00:00', GROUP BY contraparte_id, HAVING COUNT(*) > 3.",
+     "concept": "HAVING",
+     "trap": "SELECT contraparte_id, COUNT(*) AS n FROM transacoes WHERE tipo = 'pix_enviado' AND em BETWEEN '02:00:00' AND '04:00:00' GROUP BY contraparte_id HAVING COUNT(*) > 3",
+     "find": [
+      9999,
+      10
+     ],
+     "max_rows": 2,
+     "ok_say": "Dez pix para o 9999. Golpe do falso suporte, certeza."
+    }
+   ],
+   "patch": "INSERT INTO transacoes (id, conta_id, tipo, valor, em, contraparte_id) VALUES (4810, 12, 'pix_enviado', 900.0, '2026-12-18 03:10:00', 9999), (4811, 57, 'pix_enviado', 937.5, '2026-12-19 03:14:00', 9999), (4812, 88, 'pix_enviado', 975.0, '2026-12-20 03:18:00', 9999), (4813, 140, 'pix_enviado', 1012.5, '2026-12-21 03:22:00', 9999), (4814, 203, 'pix_enviado', 1050.0, '2026-12-22 03:26:00', 9999), (4815, 266, 'pix_enviado', 1087.5, '2026-12-23 03:30:00', 9999), (4816, 301, 'pix_enviado', 1125.0, '2026-12-24 03:34:00', 9999), (4817, 377, 'pix_enviado', 1162.5, '2026-12-25 03:38:00', 9999), (4818, 412, 'pix_enviado', 1200.0, '2026-12-18 03:42:00', 9999), (4819, 480, 'pix_enviado', 1237.5, '2026-12-19 03:46:00', 9999);",
+   "min_days": 1,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Dr. Albuquerque pediu um café duplo e fechou a porta."
+  },
+  {
+   "id": "bc2",
+   "title": "Quem caiu no golpe",
+   "open": {
+    "from": "hiro",
+    "subj": "As vítimas",
+    "text": "Preciso dos clientes que mandaram para o 9999, com a ordem de cada pix no dia."
+   },
+   "recap": "Os dez clientes caíram no golpe do falso suporte. O destino 9999 foi bloqueado.",
+   "teaser": {
+    "from": "albuquerque",
+    "text": "Compliance agradece. Agora vem a parte difícil: o que dizer aos clientes."
+   },
+   "tasks": [
+    {
+     "id": "bc_h02",
+     "kind": "clue",
+     "from": "hiro",
+     "lvl": 3,
+     "at": 650,
+     "title": "Clientes do 9999",
+     "msg": "Clientes que mandaram pix para o 9999: nome, valor e a posição do valor (RANK, maior primeiro).",
+     "sol": "SELECT cl.nome, t.valor, RANK() OVER (ORDER BY t.valor DESC) AS pos FROM transacoes t JOIN contas c ON c.id = t.conta_id JOIN clientes cl ON cl.id = c.cliente_id WHERE t.contraparte_id = 9999",
+     "hint": "JOIN contas e clientes; WHERE t.contraparte_id = 9999; RANK() OVER (ORDER BY t.valor DESC).",
+     "concept": "RANK",
+     "trap": "SELECT cl.nome, t.valor, RANK() OVER (ORDER BY t.valor DESC) AS pos FROM transacoes t JOIN contas c ON c.id = t.conta_id JOIN clientes cl ON cl.id = c.id WHERE t.contraparte_id = 9999",
+     "find": [
+      "Eduarda Rocha",
+      1237.5
+     ],
+     "max_rows": 10,
+     "ok_say": "Dez vítimas. A maior mandou mais de mil reais."
+    }
+   ],
+   "patch": "",
+   "min_days": 2,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "O Téo propôs um aviso no app: \"o banco nunca liga pedindo pix\".",
+   "choice": {
+    "who": "albuquerque",
+    "ask": "Ressarcir os clientes agora ou esperar a investigação?",
+    "opts": [
+     {
+      "id": "ressarcir",
+      "t": "Ressarcir agora e avisar todos",
+      "reply": "Caro, mas é o certo. A Vânia vai aprovar.",
+      "set": {
+       "ressarciu": true
+      },
+      "aff": {
+       "albuquerque": 4,
+       "vania": 3
+      }
+     },
+     {
+      "id": "espera",
+      "t": "Esperar a investigação",
+      "reply": "Prudente. Mas os clientes vão ligar.",
+      "set": {},
+      "aff": {
+       "bruna": 3
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "finals": [
+  {
+   "id": "A",
+   "if": {
+    "ressarciu": true
+   },
+   "title": "Cliente em primeiro lugar",
+   "text": "O banco devolveu o dinheiro e ganhou dez clientes fiéis. O aviso no app virou padrão.",
+   "from": "albuquerque"
+  },
+  {
+   "id": "B",
+   "if": {},
+   "title": "Investigação aberta",
+   "text": "A polícia achou a quadrilha do 9999 em um mês. Os clientes receberam depois, mas receberam.",
+   "from": "albuquerque"
+  }
+ ],
+ "company": "banco"
+}

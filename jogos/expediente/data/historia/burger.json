@@ -1,0 +1,131 @@
+{
+ "title": "O motoboy sumido",
+ "who": "tonhao",
+ "chapters": [
+  {
+   "id": "bg1",
+   "title": "Entrega sem fim",
+   "open": {
+    "from": "tonhao",
+    "subj": "Pedido sem entrega",
+    "text": "Tem pedido de entrega que nunca marcou entregue. Cliente reclamou? Não. Estranho."
+   },
+   "recap": "Oito entregas sem horário de chegada, todas com o Biel.",
+   "teaser": {
+    "from": "jessica",
+    "text": "Oito entregas do Biel sem marcar. Amanhã eu quero saber para onde foram."
+   },
+   "tasks": [
+    {
+     "id": "bg_h01",
+     "kind": "clue",
+     "from": "tonhao",
+     "lvl": 1,
+     "at": 600,
+     "title": "Sem entrega",
+     "msg": "Quais pedidos de entrega (motoboy preenchido) não têm entregue_em? id e motoboy.",
+     "sol": "SELECT id, motoboy FROM pedidos WHERE motoboy IS NOT NULL AND entregue_em IS NULL",
+     "hint": "Campo vazio se acha com IS NULL (nunca = NULL). Junte com motoboy IS NOT NULL.",
+     "concept": "IS NULL",
+     "trap": "SELECT id, motoboy FROM pedidos WHERE motoboy IS NOT NULL AND entregue_em = NULL",
+     "find": [
+      "Biel"
+     ],
+     "max_rows": 8,
+     "ok_say": "Todos do Biel. Oito!"
+    }
+   ],
+   "patch": "INSERT INTO clientes (id, nome, bairro) VALUES (61, 'Vó Zuleica', 'Sítio Cercado'), (62, 'Seu Aníbal', 'Sítio Cercado'), (63, 'Dona Neusa', 'Sítio Cercado');\nINSERT INTO pedidos (id, cliente_id, canal, feito_em, entregue_em, taxa, motoboy) VALUES (241, 61, 'WhatsApp', '2026-12-26 20:10', NULL, 6.0, 'Biel'), (242, 62, 'WhatsApp', '2026-12-27 20:15', NULL, 6.0, 'Biel'), (243, 63, 'WhatsApp', '2026-12-28 20:20', NULL, 6.0, 'Biel'), (244, 61, 'WhatsApp', '2026-12-29 20:25', NULL, 6.0, 'Biel'), (245, 62, 'WhatsApp', '2026-12-26 20:30', NULL, 6.0, 'Biel'), (246, 63, 'WhatsApp', '2026-12-27 20:35', NULL, 6.0, 'Biel'), (247, 61, 'WhatsApp', '2026-12-28 20:40', NULL, 6.0, 'Biel'), (248, 62, 'WhatsApp', '2026-12-29 20:45', NULL, 6.0, 'Biel');\nINSERT INTO itens (pedido_id, item_id, qtd) VALUES (241, 1, 2), (242, 1, 2), (243, 1, 2), (244, 1, 2), (245, 1, 2), (246, 1, 2), (247, 1, 2), (248, 1, 2);",
+   "min_days": 1,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "A moto do Biel está parada no fundo há uma semana."
+  },
+  {
+   "id": "bg2",
+   "title": "Sítio Cercado",
+   "open": {
+    "from": "jessica",
+    "subj": "Para onde foram",
+    "text": "Os pedidos do Biel sem entrega: quero saber o bairro dos clientes."
+   },
+   "recap": "Os pedidos eram todos para o Sítio Cercado, a rua da avó do Biel. Ele entregava a pé, depois do expediente.",
+   "teaser": {
+    "from": "biel",
+    "text": "A moto quebrou e eu não quis deixar a vó sem lanche. Entreguei a pé. Juro."
+   },
+   "tasks": [
+    {
+     "id": "bg_h02",
+     "kind": "clue",
+     "from": "jessica",
+     "lvl": 2,
+     "at": 650,
+     "title": "O bairro",
+     "msg": "Desses pedidos sem entrega do Biel, quantos por bairro do cliente? Bairro e quantidade.",
+     "sol": "SELECT c.bairro, COUNT(*) AS n FROM pedidos p JOIN clientes c ON c.id = p.cliente_id WHERE p.motoboy = 'Biel' AND p.entregue_em IS NULL GROUP BY c.bairro",
+     "hint": "JOIN clientes, filtre motoboy = 'Biel' AND entregue_em IS NULL e GROUP BY c.bairro.",
+     "concept": "GROUP BY",
+     "trap": "SELECT c.bairro, COUNT(*) AS n FROM pedidos p JOIN clientes c ON c.id = p.cliente_id GROUP BY c.bairro",
+     "find": [
+      "Sítio Cercado",
+      8
+     ],
+     "max_rows": 2,
+     "ok_say": "Tudo no Sítio Cercado. É a rua da avó do Biel!"
+    }
+   ],
+   "patch": "",
+   "min_days": 2,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "A Vó Zuleica mandou um bilhete de agradecimento para o Tonhão.",
+   "choice": {
+    "who": "tonhao",
+    "ask": "O Biel entregou a pé pra avó e os vizinhos. Acredito?",
+    "opts": [
+     {
+      "id": "bike",
+      "t": "Acredito. Compra uma bike pra ele",
+      "reply": "Bike com baú do Tonhão! Ele vai entregar voando.",
+      "set": {
+       "bike": true
+      },
+      "aff": {
+       "biel": 10,
+       "tonhao": 2
+      }
+     },
+     {
+      "id": "desconta",
+      "t": "Desconta do Biel e marca certo",
+      "reply": "Regra é regra. Mas eu pago o conserto da moto.",
+      "set": {},
+      "aff": {
+       "tonhao": 3
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "finals": [
+  {
+   "id": "A",
+   "if": {
+    "bike": true
+   },
+   "title": "Bike do Tonhão",
+   "text": "O Biel ganhou uma bike com baú e o Sítio Cercado virou bairro de entrega oficial.",
+   "from": "tonhao"
+  },
+  {
+   "id": "B",
+   "if": {},
+   "title": "Regra é regra",
+   "text": "O Biel pagou os lanches, a moto voltou e ele nunca mais esqueceu de marcar entrega.",
+   "from": "tonhao"
+  }
+ ],
+ "company": "burger"
+}

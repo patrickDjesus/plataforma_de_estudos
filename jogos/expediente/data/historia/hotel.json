@@ -1,0 +1,132 @@
+{
+ "title": "O quarto 1313",
+ "who": "iolanda",
+ "chapters": [
+  {
+   "id": "ho1",
+   "title": "Consumo de quem cancelou",
+   "open": {
+    "from": "gabi",
+    "subj": "Conta do bar",
+    "text": "O bar do Jurerê lançou consumo em reserva cancelada. Isso não devia existir."
+   },
+   "recap": "Cinco reservas canceladas tiveram consumo de bar, todas no quarto 151.",
+   "teaser": {
+    "from": "rui",
+    "text": "Quarto 151? O Jurerê tem 14 quartos e eles vão do 101 ao 114. Amanhã eu olho isso."
+   },
+   "tasks": [
+    {
+     "id": "ho_h01",
+     "kind": "clue",
+     "from": "gabi",
+     "lvl": 2,
+     "at": 600,
+     "title": "Bar de cancelada",
+     "msg": "Reservas canceladas que têm consumo: id da reserva, quarto_id e total consumido.",
+     "sol": "SELECT r.id, r.quarto_id, SUM(c.valor) AS total FROM reservas r JOIN consumo c ON c.reserva_id = r.id WHERE r.status = 'cancelada' GROUP BY r.id, r.quarto_id",
+     "hint": "JOIN consumo c ON c.reserva_id = r.id, WHERE r.status = 'cancelada', GROUP BY r.id, r.quarto_id com SUM(c.valor).",
+     "concept": "JOIN",
+     "trap": "SELECT r.id, r.quarto_id, SUM(c.valor) AS total FROM reservas r JOIN consumo c ON c.reserva_id = r.quarto_id WHERE r.status = 'cancelada' GROUP BY r.id, r.quarto_id",
+     "find": [
+      151
+     ],
+     "max_rows": 5,
+     "ok_say": "Tudo no quarto 151. Que quarto é esse?"
+    }
+   ],
+   "patch": "INSERT INTO quartos (id, hotel_id, numero, tipo, diaria) VALUES (151, 1, '1313', 'suíte', 0.0);\nINSERT INTO hospedes (id, nome, pais) VALUES (1301, 'Convidado Sem Nome', 'Brasil'), (1302, 'Convidado Sem Nome', 'Brasil');\nINSERT INTO reservas (id, quarto_id, hospede_id, checkin, checkout, canal, status, valor) VALUES (5672, 151, 1301, '2026-12-10', '2026-12-11', 'Balcão', 'cancelada', 0.0), (5673, 151, 1302, '2026-12-13', '2026-12-14', 'Balcão', 'cancelada', 0.0), (5674, 151, 1301, '2026-12-16', '2026-12-17', 'Balcão', 'cancelada', 0.0), (5675, 151, 1302, '2026-12-19', '2026-12-20', 'Balcão', 'cancelada', 0.0), (5676, 151, 1301, '2026-12-22', '2026-12-23', 'Balcão', 'cancelada', 0.0);\nINSERT INTO consumo (id, reserva_id, item, valor) VALUES (2368, 5672, 'bar', 680.0), (2369, 5673, 'bar', 720.0), (2370, 5674, 'bar', 760.0), (2371, 5675, 'bar', 800.0), (2372, 5676, 'bar', 840.0);",
+   "min_days": 1,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "A Gabi disse que não existe quarto treze no Jurerê."
+  },
+  {
+   "id": "ho2",
+   "title": "Treze, treze",
+   "open": {
+    "from": "rui",
+    "subj": "Quarto 151",
+    "text": "Me diz que quarto é o 151: hotel, número e diária. E o total do bar nele."
+   },
+   "recap": "O quarto 1313 não existe: era o terraço, onde a equipe fazia festa e lançava tudo como reserva cancelada.",
+   "teaser": {
+    "from": "iolanda",
+    "text": "Festa no terraço, por minha conta, sem eu saber. Agora eu decido."
+   },
+   "tasks": [
+    {
+     "id": "ho_h02",
+     "kind": "clue",
+     "from": "rui",
+     "lvl": 3,
+     "at": 650,
+     "title": "Quarto que não existe",
+     "msg": "Hotel, número e diária do quarto 151, com o total de consumo das reservas dele.",
+     "sol": "SELECT h.nome, q.numero, q.diaria, SUM(c.valor) AS bar FROM quartos q JOIN hoteis h ON h.id = q.hotel_id JOIN reservas r ON r.quarto_id = q.id JOIN consumo c ON c.reserva_id = r.id WHERE q.id = 151 GROUP BY h.nome, q.numero, q.diaria",
+     "hint": "Três JOINs: quartos com hoteis, reservas e consumo. WHERE q.id = 151 e SUM(c.valor).",
+     "concept": "JOIN",
+     "trap": "SELECT h.nome, q.numero, q.diaria, SUM(c.valor) AS bar FROM quartos q JOIN hoteis h ON h.id = q.id JOIN reservas r ON r.quarto_id = q.id JOIN consumo c ON c.reserva_id = r.id WHERE q.id = 151 GROUP BY h.nome, q.numero, q.diaria",
+     "find": [
+      "1313",
+      3800
+     ],
+     "max_rows": 1,
+     "ok_say": "Quarto 1313, diária zero. É o terraço!"
+    }
+   ],
+   "patch": "",
+   "min_days": 2,
+   "min_rep": 0,
+   "min_cargo": 0,
+   "ambient": "Alguém trocou a placa do terraço por \"1313\".",
+   "choice": {
+    "who": "iolanda",
+    "ask": "O pessoal fazia festa no terraço e escondia a conta. O que eu faço?",
+    "opts": [
+     {
+      "id": "fecha",
+      "t": "Fechar o quarto 1313 e cobrar",
+      "reply": "Fechado. E a conta vai para quem bebeu.",
+      "set": {
+       "fecha": true
+      },
+      "aff": {
+       "iolanda": 3,
+       "gabi": 2
+      }
+     },
+     {
+      "id": "festa",
+      "t": "Transformar em festa oficial da equipe",
+      "reply": "Uma festa por mês, oficial. Quem diria.",
+      "set": {},
+      "aff": {
+       "nina": 4,
+       "rui": 4
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "finals": [
+  {
+   "id": "A",
+   "if": {
+    "fecha": true
+   },
+   "title": "Terraço fechado",
+   "text": "O quarto 1313 sumiu do sistema e a conta do bar foi para quem bebeu.",
+   "from": "iolanda"
+  },
+  {
+   "id": "B",
+   "if": {},
+   "title": "Festa do 1313",
+   "text": "Toda última sexta tem festa no terraço, agora oficial e no orçamento. Você é convidado de honra.",
+   "from": "iolanda"
+  }
+ ],
+ "company": "hotel"
+}

@@ -572,8 +572,361 @@ def atlas():
     return dict(title='Carga 7714', who='kenji', chapters=chapters, finals=finals)
 
 
+# ================================================================ mini-arcos (2 capítulos) das outras 9 empresas
+
+def mini(title, who, ch1, ch2, finals):
+    return dict(title=title, who=who, chapters=[ch1, ch2], finals=finals)
+
+
+def oficina():
+    p1 = (ins('clientes', ['id', 'nome', 'telefone', 'bairro'], [(43, 'Marlene Prates', '(31) 99812-4400', 'Eldorado')]) + '\n' +
+          ins('veiculos', ['id', 'cliente_id', 'placa', 'modelo', 'ano'], [(63, 43, 'MRL1A23', 'Fiat Uno', 2004)]) + '\n' +
+          ins('ordens', ['id', 'veiculo_id', 'servico_id', 'mecanico', 'aberta_em', 'fechada_em', 'status', 'valor'],
+              [(191 + i, 63, sv, 'Tião', d, d, 'fechada', 0.0) for i, (sv, d) in
+               enumerate([(1, '2026-12-03'), (2, '2026-12-09'), (5, '2026-12-15'), (3, '2026-12-22')])]))
+    return mini('Serviço de graça', 'valdir',
+        C('of1', 'Ordem de zero real',
+          ('katia', 'Ordens estranhas', 'Fechando o mês, achei ordem fechada que não cobrou nada. Me ajuda a ver.'),
+          'A Kátia achou quatro ordens fechadas de graça, todas com o Tião.',
+          ('neide', 'Zero real, quatro vezes no mesmo mês? Amanhã eu quero saber de quem é esse carro.'),
+          [T('of_h01', 'clue', 'katia', 1, 600, 'Zero real',
+             "Quais ordens foram fechadas (status = 'fechada') com valor 0? id, mecânico e veiculo_id.",
+             "SELECT id, mecanico, veiculo_id FROM ordens WHERE status = 'fechada' AND valor = 0",
+             "Duas condições com AND: status = 'fechada' AND valor = 0.", 'AND',
+             "SELECT id, mecanico, veiculo_id FROM ordens WHERE valor = 0",
+             find=['Tião', 63], max_rows=4, ok='Quatro de graça, sempre o mesmo carro. E sempre o Tião.')],
+          patch=p1, min_days=1, ambient='O Tião anda assobiando mais alto que o normal.'),
+        C('of2', 'De quem é o Uno',
+          ('neide', 'O carro 63', 'O veículo 63 apareceu em todas as ordens de graça. Quero o nome do dono.'),
+          'O Uno é da Dona Marlene, sogra do Seu Valdir. O Tião consertava escondido para agradar o patrão.',
+          ('valdir', 'Família é família, mas oficina é oficina. Obrigado por me contar.'),
+          [T('of_h02', 'clue', 'neide', 2, 620, 'O dono do Uno',
+             'De quem é o veículo 63? Nome do cliente, placa e modelo.',
+             'SELECT c.nome, v.placa, v.modelo FROM veiculos v JOIN clientes c ON c.id = v.cliente_id WHERE v.id = 63',
+             'JOIN clientes c ON c.id = v.cliente_id e WHERE v.id = 63.', 'JOIN',
+             'SELECT c.nome, v.placa, v.modelo FROM veiculos v JOIN clientes c ON c.id = v.id WHERE v.id = 63',
+             find=['Marlene Prates'], max_rows=1, ok='Marlene Prates... é a sogra do Seu Valdir!')],
+          Q('valdir', 'Era a minha sogra. Cobro dela ou não?', [
+              O('cobra', 'Cobrar, com desconto de família', 'Com desconto. Ela vai reclamar, mas paga.', set={'cobra': True},
+                aff={'valdir': 4, 'neide': 3}),
+              O('cortesia', 'Deixar de graça, mas registrar como cortesia', 'Cortesia registrada. Pelo menos agora ninguém some com número.',
+                aff={'valdir': 3, 'katia': 3})]),
+          min_days=2, ambient='A Dona Marlene trouxe um bolo para a oficina.'),
+        [F('A', {'cobra': True}, 'Conta paga', 'A sogra pagou com desconto e o Tião levou um elogio por ser honesto no fim.', 'valdir'),
+         F('B', {}, 'Cortesia da casa', 'Agora existe um serviço "cortesia" no sistema. A Kátia nunca mais achou ordem de zero real.', 'valdir')])
+
+
+def petshop():
+    p1 = (ins('tutores', ['id', 'nome', 'telefone', 'bairro'], [(46, 'Cauê Ribeiro', '(81) 98700-1122', 'Boa Viagem')]) + '\n' +
+          ins('pets', ['id', 'tutor_id', 'nome', 'especie', 'porte', 'nascimento'], [(73, 46, 'Thor', 'cachorro', 'grande', '2021-02-10')]) + '\n' +
+          ins('agendamentos', ['id', 'pet_id', 'servico', 'data', 'preco', 'compareceu'],
+              [(231 + i, 73, 'Banho e tosa', d, 0.0, 1) for i, d in enumerate(['2026-12-02', '2026-12-09', '2026-12-16', '2026-12-23'])]))
+    return mini('A tosa fantasma', 'gisele',
+        C('ps1', 'Banho de graça',
+          ('gisele', 'Agenda estranha', 'Tem banho e tosa na agenda sem preço. Ou alguém esqueceu, ou alguém não quis cobrar.'),
+          'Quatro banhos e tosas de graça, sempre no mesmo pet: o 73.',
+          ('lu', 'Pet 73... eu acho que sei quem é. Amanhã eu te conto.'),
+          [T('ps_h01', 'clue', 'gisele', 1, 610, 'Preço zero',
+             'Quais agendamentos têm preço 0? Data, serviço e pet_id.',
+             'SELECT data, servico, pet_id FROM agendamentos WHERE preco = 0',
+             'WHERE preco = 0 (número não leva aspas).', 'WHERE',
+             'SELECT data, servico, pet_id FROM agendamentos WHERE preco < 60',
+             find=[73], max_rows=4, ok='Sempre o pet 73. Toda semana, no dia de menos movimento.')],
+          patch=p1, min_days=1, ambient='O Cauê chegou hoje com pelo de cachorro grande no uniforme.'),
+        C('ps2', 'O Thor',
+          ('lu', 'O pet 73', 'O pet 73 tem nome e tutor. Puxa pra mim de quem ele é.'),
+          'O pet 73 é o Thor, cachorro do próprio Cauê, o tosador.',
+          ('gisele', 'Resolvido. Agora o Thor tem ficha, e a gente tem regra.'),
+          [T('ps_h02', 'clue', 'lu', 2, 640, 'De quem é o Thor',
+             'De quem é o pet 73? Nome do pet e nome do tutor.',
+             'SELECT p.nome, t.nome FROM pets p JOIN tutores t ON t.id = p.tutor_id WHERE p.id = 73',
+             'JOIN tutores t ON t.id = p.tutor_id e WHERE p.id = 73.', 'JOIN',
+             'SELECT p.nome, t.nome FROM pets p JOIN tutores t ON t.id = p.id WHERE p.id = 73',
+             find=['Thor', 'Cauê Ribeiro'], max_rows=1, ok='É o cachorro do Cauê! Ele dava banho no Thor no horário vago.')],
+          Q('gisele', 'O Cauê tosava o próprio cachorro de graça. E agora?', [
+              O('desconto', 'Cobrar com desconto de funcionário', 'Metade do preço. Justo para todo mundo.', set={'desconto': True},
+                aff={'gisele': 3, 'caue': 2}),
+              O('gratis', 'Liberar 1 banho por mês de graça', 'Benefício oficial, então. O Cauê quase chorou.', aff={'caue': 8})]),
+          min_days=2, ambient='O Thor agora tem foto no mural da loja.'),
+        [F('A', {'desconto': True}, 'Desconto da casa', 'Funcionário paga metade. O Thor continua o cachorro mais cheiroso do bairro.', 'gisele'),
+         F('B', {}, 'Benefício do mês', 'Todo funcionário ganhou um banho por mês para o próprio pet. O Cauê virou seu fã.', 'gisele')])
+
+
+def burger():
+    peds = [(241 + i, 61 + i % 3, 'WhatsApp', f'2026-12-{26 + i % 4} 20:{10 + i * 5}', None, 6.0, 'Biel') for i in range(8)]
+    p1 = (ins('clientes', ['id', 'nome', 'bairro'], [(61, 'Vó Zuleica', 'Sítio Cercado'), (62, 'Seu Aníbal', 'Sítio Cercado'),
+                                                     (63, 'Dona Neusa', 'Sítio Cercado')]) + '\n' +
+          ins('pedidos', ['id', 'cliente_id', 'canal', 'feito_em', 'entregue_em', 'taxa', 'motoboy'], peds) + '\n' +
+          ins('itens', ['pedido_id', 'item_id', 'qtd'], [(p[0], 1, 2) for p in peds]))
+    return mini('O motoboy sumido', 'tonhao',
+        C('bg1', 'Entrega sem fim',
+          ('tonhao', 'Pedido sem entrega', 'Tem pedido de entrega que nunca marcou entregue. Cliente reclamou? Não. Estranho.'),
+          'Oito entregas sem horário de chegada, todas com o Biel.',
+          ('jessica', 'Oito entregas do Biel sem marcar. Amanhã eu quero saber para onde foram.'),
+          [T('bg_h01', 'clue', 'tonhao', 1, 600, 'Sem entrega',
+             'Quais pedidos de entrega (motoboy preenchido) não têm entregue_em? id e motoboy.',
+             'SELECT id, motoboy FROM pedidos WHERE motoboy IS NOT NULL AND entregue_em IS NULL',
+             'Campo vazio se acha com IS NULL (nunca = NULL). Junte com motoboy IS NOT NULL.', 'IS NULL',
+             'SELECT id, motoboy FROM pedidos WHERE motoboy IS NOT NULL AND entregue_em = NULL',
+             find=['Biel'], max_rows=8, ok='Todos do Biel. Oito!')],
+          patch=p1, min_days=1, ambient='A moto do Biel está parada no fundo há uma semana.'),
+        C('bg2', 'Sítio Cercado',
+          ('jessica', 'Para onde foram', 'Os pedidos do Biel sem entrega: quero saber o bairro dos clientes.'),
+          'Os pedidos eram todos para o Sítio Cercado, a rua da avó do Biel. Ele entregava a pé, depois do expediente.',
+          ('biel', 'A moto quebrou e eu não quis deixar a vó sem lanche. Entreguei a pé. Juro.'),
+          [T('bg_h02', 'clue', 'jessica', 2, 650, 'O bairro',
+             'Desses pedidos sem entrega do Biel, quantos por bairro do cliente? Bairro e quantidade.',
+             "SELECT c.bairro, COUNT(*) AS n FROM pedidos p JOIN clientes c ON c.id = p.cliente_id WHERE p.motoboy = 'Biel' AND p.entregue_em IS NULL GROUP BY c.bairro",
+             "JOIN clientes, filtre motoboy = 'Biel' AND entregue_em IS NULL e GROUP BY c.bairro.", 'GROUP BY',
+             "SELECT c.bairro, COUNT(*) AS n FROM pedidos p JOIN clientes c ON c.id = p.cliente_id GROUP BY c.bairro",
+             find=['Sítio Cercado', 8], max_rows=2, ok='Tudo no Sítio Cercado. É a rua da avó do Biel!')],
+          Q('tonhao', 'O Biel entregou a pé pra avó e os vizinhos. Acredito?', [
+              O('bike', 'Acredito. Compra uma bike pra ele', 'Bike com baú do Tonhão! Ele vai entregar voando.', set={'bike': True},
+                aff={'biel': 10, 'tonhao': 2}),
+              O('desconta', 'Desconta do Biel e marca certo', 'Regra é regra. Mas eu pago o conserto da moto.', aff={'tonhao': 3})]),
+          min_days=2, ambient='A Vó Zuleica mandou um bilhete de agradecimento para o Tonhão.'),
+        [F('A', {'bike': True}, 'Bike do Tonhão', 'O Biel ganhou uma bike com baú e o Sítio Cercado virou bairro de entrega oficial.', 'tonhao'),
+         F('B', {}, 'Regra é regra', 'O Biel pagou os lanches, a moto voltou e ele nunca mais esqueceu de marcar entrega.', 'tonhao')])
+
+
+def academia():
+    ck = [(7871 + i, 2, 2, f'2026-12-{10 + i:02d} 06:{10 + i:02d}') for i in range(12)]
+    p1 = ins('checkins', ['id', 'aluno_id', 'unidade_id', 'em'], ck)
+    return mini('Carteirinha emprestada', 'marcela',
+        C('ac1', 'Aluno que saiu e voltou',
+          ('paty', 'Catraca estranha', 'A catraca está liberando gente que já cancelou. Me ajuda a achar quem.'),
+          'Um ex-aluno, o Rafael Nunes, passou na catraca 12 vezes em dezembro.',
+          ('osvaldo', 'Cancelou em julho e entra todo dia? Amanhã eu quero hora e unidade.'),
+          [T('ac_h01', 'clue', 'paty', 2, 600, 'Quem saiu e entra',
+             'Quais ex-alunos (saiu_em preenchido) fizeram check-in depois de sair? Nome e quantos check-ins.',
+             'SELECT a.nome, COUNT(*) AS n FROM checkins c JOIN alunos a ON a.id = c.aluno_id WHERE a.saiu_em IS NOT NULL AND c.em > a.saiu_em GROUP BY a.nome',
+             'JOIN alunos, WHERE a.saiu_em IS NOT NULL AND c.em > a.saiu_em, GROUP BY a.nome com COUNT(*).', 'JOIN',
+             'SELECT a.nome, COUNT(*) AS n FROM checkins c JOIN alunos a ON a.id = c.aluno_id WHERE a.saiu_em IS NOT NULL GROUP BY a.nome',
+             find=['Rafael Nunes', 12], max_rows=6, ok='Doze vezes! Cancelou e continua vindo.')],
+          patch=p1, min_days=1, ambient='A Paty colou um aviso na catraca: "carteirinha é pessoal".'),
+        C('ac2', 'Seis da manhã',
+          ('osvaldo', 'Horário dos check-ins', 'Quero ver os check-ins do aluno 2 em dezembro: dia, hora e unidade.'),
+          'Os check-ins eram às 6h na unidade Marista: o irmão do Rafael usava a carteirinha dele.',
+          ('marcela', 'O irmão dele usa a carteirinha. Resolvido. Agora é decidir como a gente fica.'),
+          [T('ac_h02', 'clue', 'osvaldo', 2, 650, 'Onde e quando',
+             "Check-ins do aluno 2 a partir de 2026-12-01: em e o nome da unidade.",
+             "SELECT c.em, u.nome FROM checkins c JOIN unidades u ON u.id = c.unidade_id WHERE c.aluno_id = 2 AND c.em >= '2026-12-01'",
+             "JOIN unidades u ON u.id = c.unidade_id, WHERE c.aluno_id = 2 AND c.em >= '2026-12-01'.", 'JOIN',
+             "SELECT c.em, u.nome FROM checkins c JOIN unidades u ON u.id = c.unidade_id WHERE c.aluno_id = 2 AND c.em = '2026-12-01'",
+             find=['Marista', '2026-12-21 06:21'], max_rows=12, ok='Marista, seis da manhã. O Rafael mora no Oeste...')],
+          Q('marcela', 'O irmão do Rafael usava a carteirinha dele. O que a gente faz?', [
+              O('bloqueia', 'Bloquear a carteirinha', 'Bloqueada. E a catraca agora pede a digital.', set={'bloqueia': True},
+                aff={'osvaldo': 4}),
+              O('plano', 'Oferecer um plano para o irmão', 'Gostei! Cliente novo em vez de briga.', aff={'marcela': 5, 'paty': 2})]),
+          min_days=2, ambient='Tem um rapaz parecido com o Rafael treinando na Marista.'),
+        [F('A', {'bloqueia': True}, 'Digital na catraca', 'A catraca pede digital agora. Carteirinha emprestada virou coisa do passado.', 'marcela'),
+         F('B', {}, 'Cliente novo', 'O irmão do Rafael assinou o plano anual. A Marcela usou o caso no treinamento da recepção.', 'marcela')])
+
+
+def idiomas():
+    mat = [(333 + i, 255 + i, 25, '2026-09-01', 'ativa', 7.0 + i % 3, None) for i in range(8)]
+    pres = [(255 + i, 25, d, 1) for i in range(8) for d in ['2026-12-05', '2026-12-12']]
+    p1 = (ins('turmas', ['id', 'idioma', 'nivel', 'professor_id', 'dia_semana', 'hora'], [(25, 'Francês', 'Conversação', 99, 'sábado', '10:00')]) + '\n' +
+          ins('matriculas', ['id', 'aluno_id', 'turma_id', 'inicio', 'status', 'nota1', 'nota2'], mat) + '\n' +
+          ins('presencas', ['aluno_id', 'turma_id', 'data', 'presente'], pres))
+    return mini('A turma sem professor', 'otavio',
+        C('id1', 'Professor 99',
+          ('sueli', 'Turma esquisita', 'Tem uma turma no sistema que eu nunca abri. E o professor dela não aparece na lista.'),
+          'A turma 25, de Francês Conversação, aponta para um professor 99 que não existe.',
+          ('otavio', 'Turma que eu não abri, com aluno pagando? Amanhã eu quero números.'),
+          [T('id_h01', 'clue', 'sueli', 2, 600, 'Turma órfã',
+             'Quais turmas têm professor_id que não existe na tabela professores? id da turma, idioma e professor_id.',
+             'SELECT t.id, t.idioma, t.professor_id FROM turmas t LEFT JOIN professores p ON p.id = t.professor_id WHERE p.id IS NULL',
+             'LEFT JOIN professores p ON p.id = t.professor_id e WHERE p.id IS NULL acha quem não tem par.', 'LEFT JOIN',
+             'SELECT t.id, t.idioma, t.professor_id FROM turmas t JOIN professores p ON p.id = t.professor_id WHERE p.id IS NULL',
+             find=[25, 99], max_rows=2, ok='Turma 25, professor 99. Isso não existe!')],
+          patch=p1, min_days=1, ambient='Tem gente falando francês no corredor aos sábados.'),
+        C('id2', 'Sábado em francês',
+          ('otavio', 'Turma 25', 'Quantos alunos ativos a turma 25 tem e quantas presenças em dezembro?'),
+          'A turma 25 era do Prof. Ramón, que dava francês aos sábados por fora, com oito alunos.',
+          ('ramon', 'Perdón! Eu só queria ajudar os alunos. Mas agora é com o Otávio.'),
+          [T('id_h02', 'clue', 'otavio', 2, 640, 'Quantos e quantas',
+             "Turma 25: quantos alunos com matrícula ativa e quantas presenças (presente = 1) em dezembro? Duas consultas, mostre a das presenças.",
+             "SELECT COUNT(*) AS presencas FROM presencas WHERE turma_id = 25 AND presente = 1 AND data >= '2026-12-01'",
+             "COUNT(*) em presencas com turma_id = 25 AND presente = 1 AND data >= '2026-12-01'.", 'COUNT',
+             "SELECT COUNT(*) AS presencas FROM presencas WHERE presente = 1 AND data >= '2026-12-01'",
+             find=[16], max_rows=1, ok='Dezesseis presenças. O Ramón dava aula de francês aos sábados!')],
+          Q('otavio', 'O Ramón dava francês escondido. O que eu faço?', [
+              O('contrata', 'Oficializar: o Ramón vira professor de francês', 'Vamos cadastrar ele direito. Professor 99 nunca mais.',
+                set={'oficial': True}, aff={'ramon': 10, 'otavio': 2}),
+              O('fecha', 'Fechar a turma e passar os alunos para a Claire', 'Certo. A Claire vai gostar dos alunos novos.',
+                aff={'otavio': 3, 'sueli': 2})]),
+          min_days=2, ambient='O Prof. Ramón trouxe croissant para a sala dos professores.'),
+        [F('A', {'oficial': True}, 'Bonjour, Ramón', 'O Ramón agora tem cadastro e turma de francês oficial. Os alunos fizeram festa.', 'otavio'),
+         F('B', {}, 'Turma fechada', 'A turma 25 fechou e os alunos foram para a Claire. O Ramón voltou só para o espanhol.', 'otavio')])
+
+
+def moda():
+    peds = [(1101 + i, 321, f'2026-12-{5 + i * 3:02d} 10:00', 'entregue', None) for i in range(6)]
+    itens = [(1101 + i, 33 + i % 4, 1, 259.9) for i in range(6)]
+    dev = [(501 + i, 1101 + i, 33 + i % 4, 'Não gostei', f'2026-12-{7 + i * 3:02d}') for i in range(6)]
+    p1 = (ins('clientes', ['id', 'nome', 'uf', 'criado_em'], [(321, 'Bel Festeira', 'SP', '2026-11-30')]) + '\n' +
+          ins('pedidos', ['id', 'cliente_id', 'feito_em', 'status', 'cupom'], peds) + '\n' +
+          ins('itens', ['pedido_id', 'produto_id', 'qtd', 'preco_pago'], itens) + '\n' +
+          ins('devolucoes', ['id', 'pedido_id', 'produto_id', 'motivo', 'em'], dev))
+    return mini('Devolução em série', 'nanda',
+        C('mo1', 'A recordista',
+          ('mel', 'Devolução demais', 'Uma cliente devolve tudo que compra. Me ajuda a achar quem é.'),
+          'A cliente 321 devolveu seis compras em dezembro.',
+          ('rose', 'Seis devoluções da mesma pessoa? Amanhã eu quero ver o que ela devolve.'),
+          [T('mo_h01', 'clue', 'mel', 2, 600, 'Quem mais devolve',
+             'Quais clientes têm mais de 4 devoluções? cliente_id e quantas.',
+             'SELECT p.cliente_id, COUNT(*) AS n FROM devolucoes d JOIN pedidos p ON p.id = d.pedido_id GROUP BY p.cliente_id HAVING COUNT(*) > 4',
+             'JOIN pedidos (pedido_id), GROUP BY p.cliente_id e HAVING COUNT(*) > 4.', 'HAVING',
+             'SELECT p.cliente_id, COUNT(*) AS n FROM devolucoes d JOIN pedidos p ON p.id = d.pedido_id GROUP BY p.cliente_id HAVING COUNT(*) > 2',
+             find=[321, 6], max_rows=2, ok='Cliente 321, seis devoluções. Recorde da loja.')],
+          patch=p1, min_days=1, ambient='A Mel apelidou a cliente 321 de "a recordista".'),
+        C('mo2', 'Vestido de festa',
+          ('rose', 'O que ela devolve', 'Quero ver o que a 321 devolveu: produto e data, em ordem.'),
+          'A cliente comprava vestido longo antes de cada festa e devolvia dois dias depois.',
+          ('nanda', 'Ela usa e devolve. E se isso for uma ideia de negócio?'),
+          [T('mo_h02', 'clue', 'rose', 2, 640, 'Sempre o mesmo',
+             'Produtos que a cliente 321 devolveu: nome do produto, tamanho e data da devolução.',
+             'SELECT pr.nome, pr.tamanho, d.em FROM devolucoes d JOIN pedidos p ON p.id = d.pedido_id JOIN produtos pr ON pr.id = d.produto_id WHERE p.cliente_id = 321',
+             'Dois JOINs: devolucoes com pedidos (para o cliente) e com produtos (para o nome).', 'JOIN',
+             'SELECT pr.nome, pr.tamanho, d.em FROM devolucoes d JOIN pedidos p ON p.id = d.pedido_id JOIN produtos pr ON pr.id = p.id WHERE p.cliente_id = 321',
+             find=['Vestido longo floral'], max_rows=6, ok='Vestido longo, toda vez. Ela usa na festa e devolve!')],
+          Q('nanda', 'Ela usa o vestido na festa e devolve. O que a gente faz?', [
+              O('trava', 'Devolução só com etiqueta', 'Etiqueta presa e lacre. Simples e resolve.', set={'trava': True},
+                aff={'rose': 3, 'henrique': 3}),
+              O('aluguel', 'Criar aluguel de vestido de festa', 'Aluguel! O Gui vai amar fazer a campanha.', aff={'nanda': 5, 'gui': 4})]),
+          min_days=2, ambient='O Gui já desenhou três versões de anúncio de vestido.'),
+        [F('A', {'trava': True}, 'Etiqueta e lacre', 'Vestido agora vem com lacre. As devoluções caíram pela metade.', 'nanda'),
+         F('B', {}, 'Veste Bem Festa', 'Nasceu o aluguel de vestidos. A cliente 321 virou a primeira assinante.', 'nanda')])
+
+
+def banco():
+    contas = [12, 57, 88, 140, 203, 266, 301, 377, 412, 480]
+    tr = [(4810 + i, c, 'pix_enviado', 900.0 + i * 37.5, f'2026-12-{18 + i % 8} 03:{10 + i * 4:02d}:00', 9999)
+          for i, c in enumerate(contas)]
+    p1 = ins('transacoes', ['id', 'conta_id', 'tipo', 'valor', 'em', 'contraparte_id'], tr)
+    return mini('Pix de madrugada', 'albuquerque',
+        C('bc1', 'Três da manhã',
+          ('bruna', 'Pix de madrugada', 'O modelo de risco apitou com pix entre 2h e 4h da manhã. Qual destino recebe mais?'),
+          'Dez contas mandaram pix de madrugada para o mesmo destino: a conta 9999, de fora do banco.',
+          ('hiro', 'Destino 9999 não é conta nossa. Amanhã eu cruzo os clientes que mandaram.'),
+          [T('bc_h01', 'clue', 'bruna', 2, 600, 'Destino da madrugada',
+             "Pix enviados entre 02:00 e 04:00 (hora do campo em): contraparte_id e quantos, só quem recebeu mais de 3.",
+             "SELECT contraparte_id, COUNT(*) AS n FROM transacoes WHERE tipo = 'pix_enviado' AND time(em) BETWEEN '02:00:00' AND '04:00:00' GROUP BY contraparte_id HAVING COUNT(*) > 3",
+             "time(em) tira a hora. WHERE tipo = 'pix_enviado' AND time(em) BETWEEN '02:00:00' AND '04:00:00', GROUP BY contraparte_id, HAVING COUNT(*) > 3.",
+             'HAVING',
+             "SELECT contraparte_id, COUNT(*) AS n FROM transacoes WHERE tipo = 'pix_enviado' AND em BETWEEN '02:00:00' AND '04:00:00' GROUP BY contraparte_id HAVING COUNT(*) > 3",
+             find=[9999, 10], max_rows=2, ok='Dez pix para o 9999. Golpe do falso suporte, certeza.')],
+          patch=p1, min_days=1, ambient='O Dr. Albuquerque pediu um café duplo e fechou a porta.'),
+        C('bc2', 'Quem caiu no golpe',
+          ('hiro', 'As vítimas', 'Preciso dos clientes que mandaram para o 9999, com a ordem de cada pix no dia.'),
+          'Os dez clientes caíram no golpe do falso suporte. O destino 9999 foi bloqueado.',
+          ('albuquerque', 'Compliance agradece. Agora vem a parte difícil: o que dizer aos clientes.'),
+          [T('bc_h02', 'clue', 'hiro', 3, 650, 'Clientes do 9999',
+             'Clientes que mandaram pix para o 9999: nome, valor e a posição do valor (RANK, maior primeiro).',
+             'SELECT cl.nome, t.valor, RANK() OVER (ORDER BY t.valor DESC) AS pos FROM transacoes t JOIN contas c ON c.id = t.conta_id JOIN clientes cl ON cl.id = c.cliente_id WHERE t.contraparte_id = 9999',
+             'JOIN contas e clientes; WHERE t.contraparte_id = 9999; RANK() OVER (ORDER BY t.valor DESC).', 'RANK',
+             'SELECT cl.nome, t.valor, RANK() OVER (ORDER BY t.valor DESC) AS pos FROM transacoes t JOIN contas c ON c.id = t.conta_id JOIN clientes cl ON cl.id = c.id WHERE t.contraparte_id = 9999',
+             find=[calc('banco', [p1], 'SELECT cl.nome FROM contas c JOIN clientes cl ON cl.id = c.cliente_id WHERE c.id = 480')[0][0], 1237.5],
+             max_rows=10, ok='Dez vítimas. A maior mandou mais de mil reais.')],
+          Q('albuquerque', 'Ressarcir os clientes agora ou esperar a investigação?', [
+              O('ressarcir', 'Ressarcir agora e avisar todos', 'Caro, mas é o certo. A Vânia vai aprovar.', set={'ressarciu': True},
+                aff={'albuquerque': 4, 'vania': 3}),
+              O('espera', 'Esperar a investigação', 'Prudente. Mas os clientes vão ligar.', aff={'bruna': 3})]),
+          min_days=2, ambient='O Téo propôs um aviso no app: "o banco nunca liga pedindo pix".'),
+        [F('A', {'ressarciu': True}, 'Cliente em primeiro lugar', 'O banco devolveu o dinheiro e ganhou dez clientes fiéis. O aviso no app virou padrão.', 'albuquerque'),
+         F('B', {}, 'Investigação aberta', 'A polícia achou a quadrilha do 9999 em um mês. Os clientes receberam depois, mas receberam.', 'albuquerque')])
+
+
+def hotel():
+    res = [(5672 + i, 151, 1301 + i % 2, f'2026-12-{10 + i * 3:02d}', f'2026-12-{11 + i * 3:02d}', 'Balcão', 'cancelada', 0.0) for i in range(5)]
+    cons = [(2368 + i, 5672 + i, 'bar', 680.0 + i * 40) for i in range(5)]
+    p1 = (ins('quartos', ['id', 'hotel_id', 'numero', 'tipo', 'diaria'], [(151, 1, '1313', 'suíte', 0.0)]) + '\n' +
+          ins('hospedes', ['id', 'nome', 'pais'], [(1301, 'Convidado Sem Nome', 'Brasil'), (1302, 'Convidado Sem Nome', 'Brasil')]) + '\n' +
+          ins('reservas', ['id', 'quarto_id', 'hospede_id', 'checkin', 'checkout', 'canal', 'status', 'valor'], res) + '\n' +
+          ins('consumo', ['id', 'reserva_id', 'item', 'valor'], cons))
+    return mini('O quarto 1313', 'iolanda',
+        C('ho1', 'Consumo de quem cancelou',
+          ('gabi', 'Conta do bar', 'O bar do Jurerê lançou consumo em reserva cancelada. Isso não devia existir.'),
+          'Cinco reservas canceladas tiveram consumo de bar, todas no quarto 151.',
+          ('rui', 'Quarto 151? O Jurerê tem 14 quartos e eles vão do 101 ao 114. Amanhã eu olho isso.'),
+          [T('ho_h01', 'clue', 'gabi', 2, 600, 'Bar de cancelada',
+             "Reservas canceladas que têm consumo: id da reserva, quarto_id e total consumido.",
+             "SELECT r.id, r.quarto_id, SUM(c.valor) AS total FROM reservas r JOIN consumo c ON c.reserva_id = r.id WHERE r.status = 'cancelada' GROUP BY r.id, r.quarto_id",
+             "JOIN consumo c ON c.reserva_id = r.id, WHERE r.status = 'cancelada', GROUP BY r.id, r.quarto_id com SUM(c.valor).",
+             'JOIN',
+             "SELECT r.id, r.quarto_id, SUM(c.valor) AS total FROM reservas r JOIN consumo c ON c.reserva_id = r.quarto_id WHERE r.status = 'cancelada' GROUP BY r.id, r.quarto_id",
+             find=[151], max_rows=5, ok='Tudo no quarto 151. Que quarto é esse?')],
+          patch=p1, min_days=1, ambient='A Gabi disse que não existe quarto treze no Jurerê.'),
+        C('ho2', 'Treze, treze',
+          ('rui', 'Quarto 151', 'Me diz que quarto é o 151: hotel, número e diária. E o total do bar nele.'),
+          'O quarto 1313 não existe: era o terraço, onde a equipe fazia festa e lançava tudo como reserva cancelada.',
+          ('iolanda', 'Festa no terraço, por minha conta, sem eu saber. Agora eu decido.'),
+          [T('ho_h02', 'clue', 'rui', 3, 650, 'Quarto que não existe',
+             'Hotel, número e diária do quarto 151, com o total de consumo das reservas dele.',
+             'SELECT h.nome, q.numero, q.diaria, SUM(c.valor) AS bar FROM quartos q JOIN hoteis h ON h.id = q.hotel_id JOIN reservas r ON r.quarto_id = q.id JOIN consumo c ON c.reserva_id = r.id WHERE q.id = 151 GROUP BY h.nome, q.numero, q.diaria',
+             'Três JOINs: quartos com hoteis, reservas e consumo. WHERE q.id = 151 e SUM(c.valor).', 'JOIN',
+             'SELECT h.nome, q.numero, q.diaria, SUM(c.valor) AS bar FROM quartos q JOIN hoteis h ON h.id = q.id JOIN reservas r ON r.quarto_id = q.id JOIN consumo c ON c.reserva_id = r.id WHERE q.id = 151 GROUP BY h.nome, q.numero, q.diaria',
+             find=['1313', 3800], max_rows=1, ok='Quarto 1313, diária zero. É o terraço!')],
+          Q('iolanda', 'O pessoal fazia festa no terraço e escondia a conta. O que eu faço?', [
+              O('fecha', 'Fechar o quarto 1313 e cobrar', 'Fechado. E a conta vai para quem bebeu.', set={'fecha': True},
+                aff={'iolanda': 3, 'gabi': 2}),
+              O('festa', 'Transformar em festa oficial da equipe', 'Uma festa por mês, oficial. Quem diria.', aff={'nina': 4, 'rui': 4})]),
+          min_days=2, ambient='Alguém trocou a placa do terraço por "1313".'),
+        [F('A', {'fecha': True}, 'Terraço fechado', 'O quarto 1313 sumiu do sistema e a conta do bar foi para quem bebeu.', 'iolanda'),
+         F('B', {}, 'Festa do 1313', 'Toda última sexta tem festa no terraço, agora oficial e no orçamento. Você é convidado de honra.', 'iolanda')])
+
+
+def stream():
+    us = [(701 + i, f'Usuário {701 + i}', 'Brasil', 'Básico', '2026-12-10', None) for i in range(40)]
+    eps = calc('stream', [], 'SELECT id FROM episodios WHERE titulo_id = 12 ORDER BY id')
+    ses = [(6917 + i, 701 + i % 40, eps[i % len(eps)][0], f'2026-12-{11 + i % 15:02d} 04:{i % 60:02d}:00', 50, 'TV')
+           for i in range(240)]
+    p1 = (ins('usuarios', ['id', 'nome', 'pais', 'plano', 'assinou_em', 'cancelou_em'], us) + '\n' +
+          ins('sessoes', ['id', 'usuario_id', 'episodio_id', 'inicio', 'minutos_vistos', 'dispositivo'], ses))
+    return mini('A série que ninguém vê', 'amanda',
+        C('st1', 'Sucesso do nada',
+          ('lucas', 'Ranking de dezembro', 'Uma série de terror de 2025 virou o maior sucesso de dezembro. Do nada.'),
+          'Noite Sem Fim disparou em dezembro, com sessões sempre às 4 da manhã.',
+          ('tati', 'Quatro da manhã, todo dia, na TV? Amanhã eu olho quem são esses usuários.'),
+          [T('st_h01', 'clue', 'lucas', 2, 600, 'Top 3 de dezembro',
+             "Minutos vistos por título em dezembro (inicio >= '2026-12-01'): nome do título e total, só os 3 maiores.",
+             "SELECT t.nome, SUM(s.minutos_vistos) AS total FROM sessoes s JOIN episodios e ON e.id = s.episodio_id JOIN titulos t ON t.id = e.titulo_id WHERE s.inicio >= '2026-12-01' GROUP BY t.nome ORDER BY total DESC LIMIT 3",
+             'sessoes → episodios → titulos com dois JOINs. GROUP BY t.nome, ORDER BY total DESC, LIMIT 3.', 'JOIN',
+             "SELECT t.nome, SUM(s.minutos_vistos) AS total FROM sessoes s JOIN episodios e ON e.id = s.episodio_id JOIN titulos t ON t.id = e.titulo_id GROUP BY t.nome ORDER BY total DESC LIMIT 3",
+             find=['Noite Sem Fim'], max_rows=3, ok='Noite Sem Fim em primeiro? Ninguém aqui nem lembrava dela.')],
+          patch=p1, min_days=1, ambient='O Zé Bigode jura que Noite Sem Fim é uma obra-prima injustiçada.'),
+        C('st2', 'Robôs de pijama',
+          ('tati', 'Quem assiste', 'Quero saber quando assinaram os usuários que viram Noite Sem Fim de madrugada.'),
+          'Quarenta contas criadas no mesmo dia assistiam Noite Sem Fim às 4h: robôs para inflar o ranking.',
+          ('amanda', 'Robôs para subir a série. Alguém pagou por isso. Agora eu decido o que fazer.'),
+          [T('st_h02', 'clue', 'tati', 3, 650, 'Assinaram juntos',
+             "Dos usuários com sessão de Noite Sem Fim antes das 05:00, quantos assinaram em cada dia? Dia e quantidade, só dias com mais de 10.",
+             "SELECT u.assinou_em, COUNT(DISTINCT u.id) AS n FROM sessoes s JOIN episodios e ON e.id = s.episodio_id JOIN titulos t ON t.id = e.titulo_id JOIN usuarios u ON u.id = s.usuario_id WHERE t.nome = 'Noite Sem Fim' AND time(s.inicio) < '05:00:00' GROUP BY u.assinou_em HAVING COUNT(DISTINCT u.id) > 10",
+             "JOIN até usuarios, filtre t.nome = 'Noite Sem Fim' AND time(s.inicio) < '05:00:00', GROUP BY u.assinou_em e HAVING COUNT(DISTINCT u.id) > 10.",
+             'HAVING',
+             "SELECT u.assinou_em, COUNT(*) AS n FROM sessoes s JOIN episodios e ON e.id = s.episodio_id JOIN titulos t ON t.id = e.titulo_id JOIN usuarios u ON u.id = s.usuario_id WHERE t.nome = 'Noite Sem Fim' GROUP BY u.assinou_em HAVING COUNT(*) > 10",
+             find=['2026-12-10', 40], max_rows=2, ok='Quarenta contas no mesmo dia. São robôs.')],
+          Q('amanda', 'Robôs inflaram a série. O que eu faço?', [
+              O('apaga', 'Apagar as visualizações falsas', 'Apagadas. O ranking volta a ser de verdade.', set={'apaga': True},
+                aff={'amanda': 3, 'tati': 4}),
+              O('cobra', 'Cobrar a produtora que pagou os robôs', 'Multa no contrato. A Olga vai sorrir.', aff={'olga': 6})]),
+          min_days=2, ambient='A Cris bloqueou acessos de TV às 4h vindos do mesmo lugar.'),
+        [F('A', {'apaga': True}, 'Ranking limpo', 'O ranking ganhou filtro de robô e Noite Sem Fim voltou para o fundo do catálogo.', 'amanda'),
+         F('B', {}, 'Multa da produtora', 'A produtora pagou multa e o dinheiro virou uma série nova. O Zé Bigode está feliz.', 'amanda')])
+
+
 STORIES = {
     'padaria': padaria,
     'loja': loja,
     'atlas': atlas,
+    'oficina': oficina,
+    'petshop': petshop,
+    'burger': burger,
+    'academia': academia,
+    'idiomas': idiomas,
+    'moda': moda,
+    'banco': banco,
+    'hotel': hotel,
+    'stream': stream,
 }

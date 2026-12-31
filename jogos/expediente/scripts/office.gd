@@ -800,7 +800,7 @@ func _trip(p: Pawn, my: int, floor_i: int, x: float) -> void:
 func _after_trip(p: Pawn, my: int, cb: Callable) -> void:
 	while is_instance_valid(p) and int(p.get_meta("trip")) == my and int(p.get_meta("done", -1)) != my:
 		await get_tree().process_frame
-	if is_instance_valid(p) and int(p.get_meta("trip")) == my:
+	if is_instance_valid(p) and int(p.get_meta("trip")) == my and cb.is_valid():  # [leva G] dia já fechado: o escritório pode ter sumido
 		cb.call()
 
 
