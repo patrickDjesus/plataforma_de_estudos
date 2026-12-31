@@ -139,3 +139,69 @@ static func skill_of(role: String) -> int:
 	if r.find("diretor") >= 0 or r.find("gerente") >= 0 or r.find("dono") >= 0 or r.find("dona") >= 0:
 		return 2
 	return 2
+
+
+# ---------------------------------------------------------------- memória, socorro e mentor (leva F)
+
+## jeitos mais pacientes primeiro (quem vem até a mesa fazer perguntas em vez de dar a resposta)
+const PATIENCE: Array = ["mentor", "focado", "perfeccionista", "cafeinado", "festeiro", "piadista", "ansioso", "fofoqueiro"]
+
+## jeitos "do bem" falam com calor; os secos falam curto
+const WARM: Array = ["piadista", "festeiro", "ansioso", "cafeinado", "fofoqueiro"]
+
+## lembranças no cumprimento: tipo -> [fala calorosa, fala seca]. {x} = o que foi (presente, título, conceito)
+const MEMORY: Dictionary = {
+	"presente": [["Ainda lembro do {x}. Que gentileza!", "Aquele {x} {quando} fez meu dia.", "Guardei o {x} na memória. Literalmente."], ["O {x} {quando} foi uma boa escolha.", "Obrigado pelo {x}. Anotado."]],
+	"vazou": [["Ainda tô meio chateado(a) com aquela fofoca...", "Soube que falaram de mim {quando}. Logo você?"], ["Bom dia. Só isso.", "Prefiro não comentar aquela conversa de {quando}."]],
+	"atraso": [["Aquele \"{x}\" chegou atrasado, hein. Hoje vai?", "Fiquei esperando o \"{x}\" {quando}. Acontece."], ["O \"{x}\" atrasou {quando}. Não repete.", "Prazo é prazo. O \"{x}\" atrasou."]],
+	"favor": [["Aquele favor {quando} me salvou. Te devo uma!", "Ainda tô te devendo pelo favor."], ["O favor {quando} ajudou. Obrigado.", "Não esqueci o favor."]],
+	"revisao": [["E aí, passou o SQL que eu revisei?", "Revisei teu SQL {quando}. Ficou bom no fim?"], ["Passou o SQL que eu olhei {quando}?", "Revisão boa é revisão curta. Passou?"]],
+	"salvou": [["Valeu de novo pelo SQL. Ninguém ficou sabendo, né?", "Você me salvou {quando}. Fico te devendo um café."], ["Obrigado pelo conserto {quando}. Discreto. Gosto assim.", "O SQL que você arrumou rodou liso."]],
+	"dedurou": [["Bom dia. Depois daquela com o chefe, tô na minha.", "Você contou pro chefe do meu SQL. Tudo bem... acho."], ["Bom dia.", "Hm. Oi."]],
+	"parabens": [["Ainda tô comendo o resto do bolo!", "Valeu pelos parabéns {quando}!"], ["Obrigado pelos parabéns {quando}.", "Foi um bom aniversário. Obrigado."]],
+	"mentor": [["Aquelas perguntas {quando} ajudaram?", "Lembra: conta as linhas antes de entregar."], ["Funcionou o método das perguntas?", "Conferiu as linhas dessa vez?"]],
+	"arbitro": [["Você resolveu aquela briga com um SELECT. Respeito!", "Desde {quando} ninguém discute número sem rodar a consulta."], ["Aquela consulta {quando} encerrou o assunto.", "Número certo acaba com discussão."]],
+	"entrega": [["Aquele \"{x}\" {quando} de primeira! Usei na reunião.", "O {c} {quando} salvou meu relatório."], ["O \"{x}\" {quando} estava certo. Bom.", "Bom {c} {quando}."]],
+	"duelo": [["Revanche no duelo, hein?", "Aquele duelo {quando} foi bom demais."], ["Duelo de novo qualquer dia.", "Treinei desde o duelo."]],
+	"cena": [["Ainda penso naquela conversa {quando}.", "Obrigado por ouvir {quando}."], ["Aquela conversa {quando} ficou comigo.", "Obrigado por {quando}."]],
+	"aprendiz": [["O estagiário só fala de você. Bom sinal!"], ["O estagiário melhorou. Mérito seu."]],
+}
+
+
+static func when_text(ago: int) -> String:
+	if ago <= 0:
+		return "hoje"
+	if ago == 1:
+		return "ontem"
+	if ago < 5:
+		return "outro dia"
+	return "aquele dia"
+
+
+static func memory_line(trait_id: String, kind: String, x: String, concept: String, ago: int) -> String:
+	if not MEMORY.has(kind):
+		return ""
+	var pair: Array = MEMORY[kind]
+	var arr: Array = pair[0] if WARM.has(trait_id) else pair[1]
+	var s: String = str(arr[randi() % arr.size()])
+	if s.find("{c}") >= 0 and concept == "":
+		s = str(arr[0])
+	return s.replace("{x}", x).replace("{c}", concept if concept != "" else "SQL").replace("{quando}", when_text(ago))
+
+
+## colega pedindo socorro com o SQL dele, pelo jeito
+const SALVA: Dictionary = {
+	"ansioso": "Me salva? Meu SQL deu {n} e o chefe disse que não bate. Tô suando.",
+	"perfeccionista": "Revisei três vezes e deu {n}. Não pode estar errado... mas está. Olha?",
+	"piadista": "Meu SQL deu {n}. O certo é outro número. Pelo menos rodou, né?",
+	"fofoqueiro": "Não conta pra ninguém: meu SQL deu {n} e tá errado. Me ajuda?",
+	"focado": "Deu {n}. Não bate. Já perdi 20 minutos. Dá uma olhada?",
+	"cafeinado": "Escrevi isso com três cafés. Deu {n}. Algo não fecha.",
+	"mentor": "Até eu erro. Meu SQL deu {n} e não sei onde. Me ajuda a achar?",
+	"festeiro": "Socorro! Meu SQL deu {n} e eu prometi o número pra hoje!",
+}
+
+
+static func salva_msg(trait_id: String, n: int, pedido: String) -> String:
+	var s: String = str(SALVA.get(trait_id, SALVA["piadista"])).replace("{n}", "%d linha%s" % [n, "" if n == 1 else "s"])
+	return s + " O pedido era: " + pedido
