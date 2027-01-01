@@ -60,6 +60,10 @@ static func _sql_check(t: Dictionary, text: String, box: SqlBox, want: Dictionar
 ## Devolução que ensina: mutante > lint com os dados > conferência por coluna > motivo do compare.
 ## Grava o erro no conceito certo (t["diag_concept"]).
 static func explain(t: Dictionary, text: String, got: Dictionary, want: Dictionary, box: SqlBox, cmp: Dictionary) -> String:
+	var tn: String = LearnCheck.trap_note(t, box, got)
+	if tn != "":
+		t["diag_concept"] = "is_null" if str(t.get("trap", "")) == "null" else "where"
+		return tn
 	var parts: Array = []
 	var m: Dictionary = Mutate.diagnose(box, str(t["sol"]), bool(t.get("ordered", false)), got)
 	if not m.is_empty():

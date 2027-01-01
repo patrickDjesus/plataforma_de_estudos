@@ -201,7 +201,13 @@ func run(sql: String, cap: int = 5000) -> Dictionary:
 		return {"ok": false, "err": "Tem um ) a mais.", "cols": [], "rows": []}
 	var low: String = s.to_lower()
 	var is_query: bool = low.begins_with("select") or low.begins_with("with")
-	if not is_query or low.find("attach") >= 0 and RegEx.create_from_string("\\battach\\b").search(low) != null:
+	var code_low: String = Sandbox.no_strings(s).to_lower()
+	if not is_query:
+		var first: String = Sandbox.verb(s)
+		if Sandbox.is_typo(first):
+			return {"ok": false, "err": "Não reconheci \"%s\". Confira a escrita: a consulta começa com SELECT." % first.to_upper(), "cols": [], "rows": []}
+		return {"ok": false, "err": "Aqui no trabalho você só consulta (SELECT). Nada de mexer no banco de produção!", "cols": [], "rows": []}
+	if RegEx.create_from_string("\\battach\\b").search(code_low) != null:
 		return {"ok": false, "err": "Aqui no trabalho você só consulta (SELECT). Nada de mexer no banco de produção!", "cols": [], "rows": []}
 	# data do sistema do jogo: 'now' vira o "hoje" da empresa
 	s = RegEx.create_from_string("(?i)'now'").sub(s, "'" + today + "'", true)
@@ -278,7 +284,7 @@ static func translate_error(e: String) -> String:
 
 static func _cell(v: Variant, decimals: int) -> String:
 	if v == null:
-		return "0"  # NULL e 0 contam igual (SUM sem linhas, CASE sem ELSE)
+		return _cell(0.0, decimals)  # NULL e 0 contam igual (SUM sem linhas, CASE sem ELSE)
 	if v is float or v is int:
 		var f: float = float(v)
 		var p: float = pow(10.0, decimals)

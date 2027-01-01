@@ -77,6 +77,10 @@ func run(main: Node, arg: String) -> void:
 		pv.free()
 		print("APRENDER %s: %s" % [co, got])
 		box.close()
+	ok(SqlBox._cell(null, 2) == SqlBox._cell(0, 2), "NULL e 0 contam igual")
+	ok(Sandbox.verb("WITH x AS (SELECT 1) DELETE FROM a") == "DELETE", "CTE antes de DELETE")
+	ok(Sandbox.verb("UPDATE\n  t SET a=1") == "UPDATE", "verbo com Enter")
+	ok(Sandbox.is_typo("UPDTAE") and not Sandbox.is_typo("UPDATE"), "erro de digitação")
 	print("APRENDER motor: %d ok, %d falhas" % [passes, fails])
 
 
@@ -85,8 +89,12 @@ func _pegadinha(box: SqlBox, r: RandomNumberGenerator, got: Dictionary) -> void:
 	if t.is_empty():
 		return
 	got["peg"] = int(got.get("peg", 0)) + 1
+	var truth: Dictionary = box.run(str(t["naive"]))
 	ok(box.exec_write(str(t["patch"])), "%s peg patch" % t["id"])
 	var a: Dictionary = box.run(str(t["sol"]))
+	if str(t["trap"]) == "sujo":
+		# o gabarito tem que contar todo mundo que era o valor antes de sujar (acento incluído)
+		ok(SqlBox.compare(a, truth, false)["ok"], "%s gabarito certo com acento (%s x %s)" % [t["id"], a.get("rows"), truth.get("rows")])
 	var b: Dictionary = box.run(str(t["naive"]))
 	ok(a.get("ok", false) and b.get("ok", false), "%s peg roda" % t["id"])
 	ok(not SqlBox.compare(b, a, false)["ok"], "%s pegadinha morde (%s x %s)" % [t["id"], a.get("rows"), b.get("rows")])
@@ -107,6 +115,20 @@ func _escrita(box: SqlBox, r: RandomNumberGenerator, got: Dictionary) -> void:
 	ok(res.get("ok", false), "%s escrita sol (%s)" % [t["id"], res.get("tip", "")])
 	var tx: Dictionary = LearnCheck.escrita(t, "BEGIN;\n" + str(t["sol"]) + ";\nCOMMIT;")
 	ok(tx.get("ok", false), "%s escrita com transação" % t["id"])
+	var ml: Dictionary = LearnCheck.escrita(t, str(t["sol"]).substr(0, str(t["sol"]).find(" ")) + "\n" + str(t["sol"]).substr(str(t["sol"]).find(" ") + 1))
+	ok(ml.get("ok", false), "%s escrita com Enter depois do verbo (%s)" % [t["id"], ml.get("tip", "")])
+	var other_tb: String = ""
+	for tb in box.tables:
+		if str(tb["name"]) != str(t["table"]) and int(tb.get("rows", 0)) > 0:
+			other_tb = str(tb["name"])
+			break
+	if other_tb != "":
+		var dmg: Dictionary = LearnCheck.escrita(t, str(t["sol"]) + ";\nDELETE FROM " + other_tb)
+		ok(not dmg.get("ok", false), "%s mexer em outra tabela reprova" % t["id"])
+	var pm0: float = float(t.get("pay_mult", 1.0))
+	var empty_tx: Dictionary = LearnCheck.escrita(t, "BEGIN;\nCOMMIT;\n" + str(t["sol"]))
+	ok(empty_tx.get("ok", false) and is_equal_approx(float(t.get("pay_mult", 1.0)), pm0), "%s transação vazia não ganha bônus" % t["id"])
+	t["pay_mult"] = pm0
 	var rb: Dictionary = LearnCheck.escrita(t, "BEGIN;\n" + str(t["sol"]) + ";\nROLLBACK;")
 	ok(not rb.get("ok", false), "%s rollback não vale" % t["id"])
 	if str(t["sub"]) in ["update", "delete"]:
@@ -126,6 +148,8 @@ func _indice(box: SqlBox, r: RandomNumberGenerator, got: Dictionary) -> void:
 	got["idx"] = int(got.get("idx", 0)) + 1
 	var res: Dictionary = LearnCheck.indice(t, str(t["sol"]))
 	ok(res.get("ok", false), "%s indice sol (%s)" % [t["id"], res.get("tip", "")])
+	var ml: Dictionary = LearnCheck.indice(t, "create\nindex\tix_ml ON %s (%s);" % [t["table"], t["col"]])
+	ok(ml.get("ok", false), "%s índice em várias linhas (%s)" % [t["id"], ml.get("tip", "")])
 	# índice na coluna errada
 	var other: String = ""
 	for c in Sandbox.cols_of(box, str(t["table"])):

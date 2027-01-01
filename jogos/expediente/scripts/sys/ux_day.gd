@@ -55,7 +55,7 @@ func on_deliver(t: Dictionary, res: Dictionary) -> void:
 			if ms.size() > 60:
 				ms.resize(60)
 		if UI.tip_once("primeira_devolucao"):
-			day._toast("Voltou? Leia o motivo e tente de novo. Errar não custa nada, só a 1ª vez vale +20%.", UI.AMBER)
+			day._toast("Voltou? Leia o motivo e tente de novo. Semana de Auditoria: cada devolução tira 3 de reputação." if day.mods.get("audit", false) else "Voltou? Leia o motivo e tente de novo. Errar não custa nada, só a 1ª vez vale +20%.", UI.AMBER)
 	DaySave.write(day)
 
 

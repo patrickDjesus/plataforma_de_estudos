@@ -38,7 +38,7 @@ func on_start() -> void:
 		t["msg_en"] = str(en[str(t["id"])])
 		t["msg"] = t["msg_en"]
 		t["via"] = "chat"
-		t["title"] = "Client abroad: " + str(t["title"])
+		t["title"] = "Cliente estrangeiro: " + str(t["title"])
 		t["pay_mult"] = float(t.get("pay_mult", 1.0)) * 1.15
 		n += 1
 

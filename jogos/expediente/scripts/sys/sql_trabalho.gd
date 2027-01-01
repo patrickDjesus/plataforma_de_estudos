@@ -38,12 +38,17 @@ func on_start() -> void:
 		for t in day.tasks:
 			if bool(t.get("patched", false)) and not bool(t.get("unpatched", false)):
 				day.sql.exec_write(str(t["patch"]))
+		# incidente ainda por vir continua marcado
+		var inc: Dictionary = G.career(G.company).get("inc_at", {})
+		if int(inc.get("day", -1)) == int(G.save.get("days", 0)) and not day.tasks.any(func(x: Dictionary) -> bool: return x.get("incident", false)):
+			incident_at = float(inc.get("at", -1.0))
 		return
 	if Modes.active_id() != "" or bool(day.get_meta("tutorial", false)):
 		return
 	_plan_specials()
 	if Unlocks.has("incidente") and rng.randf() < 0.55:
 		incident_at = Day.START + rng.randf_range(90.0, 400.0)
+		G.career(G.company)["inc_at"] = {"day": int(G.save.get("days", 0)), "at": incident_at}
 
 
 ## Troca 1 (às vezes 2) pedidos comuns do dia por um dos novos.
@@ -84,7 +89,10 @@ func _plan_specials() -> void:
 		var old: Dictionary = slots[rng.randi_range(1, slots.size() - 1)]
 		slots.erase(old)
 		day.tasks.erase(old)
-		day.add_task(nt, float(old["arrive_at"]), str(old.get("via", "")))
+		var added: Variant = day.add_task(nt, float(old["arrive_at"]), str(old.get("via", "")))
+		if added is Dictionary and old.get("season_fx", false):
+			added["season_fx"] = true
+			added["season_name"] = old.get("season_name", "")
 		if slots.size() < 2:
 			break
 
@@ -227,7 +235,7 @@ func _run_escrita(t: Dictionary, text: String) -> Dictionary:
 	if total > maxi(3, int(t.get("expect_changed", 1)) * 3):
 		Sfx.play("glitch")
 		Juice.flash(Color(1, 0, 0, 0.3), 0.4)
-		lines.append("CUIDADO: %d linhas! Era isso mesmo? Se não, ROLLBACK (ou Cópia nova)." % total)
+		lines.append(("CUIDADO: %d linhas! Era isso mesmo? Se não, ROLLBACK desfaz (ou Cópia nova)." if sb.in_tx() else "CUIDADO: %d linhas! Sem BEGIN já ficou gravado: aperte Cópia nova para começar de novo.") % total)
 	if sb.in_tx():
 		lines.append("Transação ainda aberta: COMMIT grava, ROLLBACK desfaz.")
 	if str(last.get("verb", "")) in ["SELECT", "WITH"] and last.get("ok", false):

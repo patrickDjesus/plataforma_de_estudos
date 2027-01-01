@@ -77,20 +77,44 @@ static func split(sql_text: String) -> Array:
 
 
 static func verb(stmt: String) -> String:
-	var w: PackedStringArray = stmt.strip_edges().split(" ", false, 2)
+	# palavras separadas por qualquer espaço (Enter, TAB): "UPDATE\nprodutos" é UPDATE
+	var clean: String = str(SqlBox.scan(stmt)["code"]) if stmt.find("--") >= 0 or stmt.find("/*") >= 0 else stmt
+	var w: Array = []
+	for m in RegEx.create_from_string("[A-Za-z_]+").search_all(clean.strip_edges()):
+		w.append(m.get_string().to_upper())
+		if w.size() >= 3:
+			break
 	if w.is_empty():
 		return ""
-	var v: String = w[0].to_upper().replace("\n", "")
+	var v: String = str(w[0])
 	if v == "CREATE" and w.size() > 1:
-		var rest: String = stmt.strip_edges().substr(6).strip_edges().to_upper()
-		if rest.begins_with("UNIQUE INDEX") or rest.begins_with("INDEX"):
+		if str(w[1]) == "INDEX" or (str(w[1]) == "UNIQUE" and w.size() > 2 and str(w[2]) == "INDEX"):
 			return "CREATE INDEX"
-		if rest.begins_with("TABLE"):
+		if str(w[1]) == "TABLE":
 			return "CREATE TABLE"
 		return "CREATE"
 	if v == "END":
 		return "COMMIT"
+	if v == "WITH":
+		# CTE antes de UPDATE/DELETE/INSERT: vale o comando de depois do último ")"
+		var up: String = clean.to_upper()
+		var last: RegExMatch = null
+		for m in RegEx.create_from_string("\\)\\s*(UPDATE|DELETE|INSERT|REPLACE|SELECT)\\b").search_all(up):
+			last = m
+		if last and last.get_string(1) != "SELECT":
+			return last.get_string(1)
 	return v
+
+
+## SQL sem comentários e com os textos '...' vazios (para procurar palavras proibidas sem pegar texto).
+static func no_strings(sql: String) -> String:
+	return RegEx.create_from_string("'(?:[^']|'')*'").sub(str(SqlBox.scan(sql)["code"]), "''", true)
+
+
+## Palavra que não é comando de SQL (erro de digitação): "UPDTAE", "CRATE".
+static func is_typo(v: String) -> bool:
+	return not (v.split(" ")[0] in ["SELECT", "WITH", "UPDATE", "DELETE", "INSERT", "REPLACE", "CREATE", "DROP", "ALTER", "BEGIN", "COMMIT",
+		"END", "ROLLBACK", "SAVEPOINT", "RELEASE", "PRAGMA", "ATTACH", "DETACH", "VACUUM", "EXPLAIN", "ANALYZE", "REINDEX", "VALUES"])
 
 
 ## Roda um comando e devolve {ok, verb, err, changed, cols, rows}.
@@ -100,11 +124,17 @@ func run_one(stmt: String) -> Dictionary:
 		var r: Dictionary = box.run(stmt)
 		r["verb"] = v
 		return r
-	if RegEx.create_from_string("(?i)\\b(attach|detach|pragma|vacuum)\\b").search(stmt):
+	if RegEx.create_from_string("(?i)\\b(attach|detach|pragma|vacuum)\\b").search(no_strings(stmt)):
 		return {"ok": false, "verb": v, "err": "Esse comando não vale aqui.", "cols": [], "rows": []}
 	var ok: bool = box.db.call("query", stmt)
 	if not ok:
-		return {"ok": false, "verb": v, "err": SqlBox.translate_error(str(box.db.get("error_message"))), "cols": [], "rows": []}
+		var raw: String = str(box.db.get("error_message"))
+		var msg: String = SqlBox.translate_error(raw)
+		if raw.find("within a transaction") >= 0:
+			msg = "Já tem uma transação aberta nesta cópia (um BEGIN sem COMMIT antes). Termine com COMMIT ou ROLLBACK, ou aperte \"Cópia nova\"."
+		elif raw.find("no transaction is active") >= 0:
+			msg = "Não tem transação aberta: %s só vale depois de um BEGIN." % v
+		return {"ok": false, "verb": v, "err": msg, "cols": [], "rows": []}
 	var n: int = 0
 	if v in ["UPDATE", "DELETE", "INSERT", "REPLACE"]:
 		box.db.call("query", "SELECT changes() AS n")
@@ -136,6 +166,17 @@ func in_tx() -> bool:
 
 
 ## Conteúdo da tabela, ordenado, para comparar estados.
+## Impressão digital das outras tabelas (para saber se ele mexeu onde não devia).
+func others_print(except: String) -> Dictionary:
+	var out: Dictionary = {}
+	for tb in select("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"):
+		var nm: String = str(tb["name"])
+		if nm.to_lower() == except.to_lower():
+			continue
+		out[nm] = hash("\n".join(PackedStringArray(snapshot(nm))))
+	return out
+
+
 func snapshot(table: String) -> Array:
 	var rows: Array = select("SELECT * FROM \"%s\"" % table)
 	var out: Array = []
@@ -158,9 +199,24 @@ static func plan_of(b: SqlBox, sql_text: String) -> Array:
 	s = RegEx.create_from_string("(?i)'now'").sub(s, "'" + b.today + "'", true)
 	if not b.db.call("query", "EXPLAIN QUERY PLAN " + s):
 		return []
+	# apelido (envios AS e) volta a ser o nome da tabela, senão a conta de linhas se perde
+	var alias: Dictionary = {}
+	var names: Dictionary = {}
+	for tb in b.tables:
+		names[str(tb["name"]).to_lower()] = str(tb["name"])
+	var skip: Array = ["where", "join", "left", "right", "inner", "outer", "cross", "on", "group", "order", "limit", "having", "union", "natural", "using", "as", "set", "values", "window"]
+	for m in RegEx.create_from_string("(?i)\\b(?:FROM|JOIN)\\s+\"?(\\w+)\"?(?:\\s+(?:AS\\s+)?\"?(\\w+)\"?)?").search_all(s):
+		var tn: String = m.get_string(1)
+		var al: String = m.get_string(2)
+		if al != "" and names.has(tn.to_lower()) and not skip.has(al.to_lower()):
+			alias[al.to_lower()] = names[tn.to_lower()]
 	var out: Array = []
 	for r in (b.db.get("query_result") as Array):
-		out.append({"id": int(r.get("id", 0)), "parent": int(r.get("parent", 0)), "detail": str(r.get("detail", ""))})
+		var det: String = str(r.get("detail", ""))
+		var mm: RegExMatch = RegEx.create_from_string("^(SCAN|SEARCH)\\s+(?:TABLE\\s+)?(\\w+)(\\s+AS\\s+\\w+)?").search(det)
+		if mm and alias.has(mm.get_string(2).to_lower()) and mm.get_string(3) == "":
+			det = mm.get_string(1) + " " + str(alias[mm.get_string(2).to_lower()]) + det.substr(mm.get_end())
+		out.append({"id": int(r.get("id", 0)), "parent": int(r.get("parent", 0)), "detail": det})
 	return out
 
 
@@ -171,6 +227,12 @@ static func explain_step(detail: String) -> Dictionary:
 	var rx_t: RegEx = RegEx.create_from_string("(?i)(?:SCAN|SEARCH)\\s+(?:TABLE\\s+)?(\\w+)")
 	var m: RegExMatch = rx_t.search(d)
 	var tname: String = m.get_string(1) if m else ""
+	if up.find("AUTOMATIC") >= 0 and up.find("INDEX") >= 0:
+		return {"kind": "temp", "table": tname, "text": "Criou um índice provisório em %s só para esta consulta (sinal de que faltava um índice de verdade)." % tname}
+	if up.find("CONSTANT ROW") >= 0:
+		return {"kind": "other", "table": "", "text": "Calculou uma linha só, sem ler tabela."}
+	if up.find("BLOOM FILTER") >= 0:
+		return {"kind": "temp", "table": tname, "text": "Montou um filtro rápido (bloom filter) para descartar linhas sem par no JOIN."}
 	if up.begins_with("SCAN"):
 		if up.find("COVERING INDEX") >= 0 or up.find("USING INDEX") >= 0:
 			return {"kind": "search", "table": tname, "text": "Leu %s pela ordem do índice (não precisou ordenar depois)." % tname}
@@ -186,8 +248,6 @@ static func explain_step(detail: String) -> Dictionary:
 		return {"kind": "temp", "table": "", "text": "Juntou os grupos numa área temporária (GROUP BY)."}
 	if up.find("USE TEMP B-TREE FOR DISTINCT") >= 0:
 		return {"kind": "temp", "table": "", "text": "Tirou as repetições numa área temporária (DISTINCT)."}
-	if up.find("AUTOMATIC") >= 0 and up.find("INDEX") >= 0:
-		return {"kind": "temp", "table": tname, "text": "Criou um índice provisório só para esta consulta (sinal de que faltava um índice de verdade)."}
 	if up.begins_with("CORRELATED") or up.find("SUBQUERY") >= 0:
 		return {"kind": "sub", "table": "", "text": "Rodou uma subconsulta" + (" para cada linha (correlacionada: cara!)." if up.begins_with("CORRELATED") else ".")}
 	if up.begins_with("CO-ROUTINE") or up.begins_with("MATERIALIZE"):

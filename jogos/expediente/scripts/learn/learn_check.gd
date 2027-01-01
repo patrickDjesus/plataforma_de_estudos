@@ -6,12 +6,35 @@ extends RefCounted
 static var _sol_snap: Dictionary = {}  # uid -> snapshot da tabela depois da solução
 
 
+## Mensagem para comando que não cabe no pedido (ou erro de digitação).
+static func _bad(bad: String, fallback: String) -> String:
+	if Sandbox.is_typo(bad):
+		return "Não reconheci \"%s\". Confira a escrita do comando." % bad
+	return fallback
+
+
 static func _only(stmts: Array, verbs: Array) -> String:
 	for s in stmts:
 		var v: String = Sandbox.verb(str(s))
 		if not verbs.has(v):
 			return v
 	return ""
+
+
+## Pegadinha de dado: explica pelo que aconteceu (o número dele é o do WHERE ingênuo?).
+static func trap_note(t: Dictionary, box: SqlBox, got: Dictionary) -> String:
+	var trap: String = str(t.get("trap", ""))
+	if trap == "" or not got.get("ok", false):
+		return ""
+	var naive: Dictionary = box.run(str(t.get("naive", "")))
+	var same: bool = naive.get("ok", false) and bool(SqlBox.compare(got, naive, false, 0.0, null)["ok"])
+	if trap == "sujo":
+		if same:
+			return "Seu número é o de quem procurou o texto exatamente igual. Tem cadastro digitado diferente (espaço na ponta, maiúscula). Veja como está escrito: SELECT DISTINCT %s FROM %s." % [t["col"], t["table"]]
+		return "Conte todas as formas de escrever \"%s\" (com espaço, com maiúscula). TRIM tira espaço das pontas, LOWER deixa minúsculo." % t["val"]
+	if same:
+		return "Seu número é o de quem usou só <>. Quem ficou com %s em branco (NULL) sumiu da conta: NULL <> 'x' não é verdadeiro. Some com OR %s IS NULL." % [t["col"], t["col"]]
+	return "Conte também quem tem %s em branco (NULL): use OR %s IS NULL." % [t["col"], t["col"]]
 
 
 # ---------------------------------------------------------------- índice
@@ -22,7 +45,7 @@ static func indice(t: Dictionary, text: String) -> Dictionary:
 		return {"ok": false, "no_try": true, "tip": "Escreva o CREATE INDEX primeiro."}
 	var bad: String = _only(stmts, ["CREATE INDEX"])
 	if bad != "":
-		return {"ok": false, "no_try": true, "tip": "Aqui é só criar o índice (CREATE INDEX ... ON tabela (coluna)). Tirei o %s." % bad}
+		return {"ok": false, "no_try": true, "tip": _bad(bad, "Aqui é só criar o índice (CREATE INDEX ... ON tabela (coluna)), a consulta não muda. O %s não entra." % bad)}
 	var sb: Sandbox = Sandbox.make(G.company)
 	if sb == null:
 		return {"ok": false, "no_try": true, "tip": "Não consegui abrir a cópia do banco."}
@@ -69,7 +92,9 @@ static func escrita(t: Dictionary, text: String) -> Dictionary:
 		return {"ok": false, "no_try": true, "tip": "Escreva o comando primeiro."}
 	var bad: String = _only(stmts, ["UPDATE", "DELETE", "INSERT", "SELECT", "WITH", "BEGIN", "COMMIT", "ROLLBACK", "SAVEPOINT", "RELEASE"])
 	if bad != "":
-		return {"ok": false, "no_try": true, "tip": "Nesse pedido não precisa de %s." % bad}
+		return {"ok": false, "no_try": true, "tip": _bad(bad, "Nesse pedido não precisa de %s." % bad)}
+	if stmts.all(func(x: String) -> bool: return Sandbox.verb(x) in ["SELECT", "WITH"]):
+		return {"ok": false, "no_try": true, "tip": "Aqui o pedido é para MUDAR o banco (%s). SELECT só olha: serve para conferir antes." % {"update": "UPDATE", "delete": "DELETE", "insert": "INSERT"}.get(str(t.get("sub", "")), "UPDATE/DELETE/INSERT")}
 	var uid: int = int(t.get("uid", 0))
 	if not _sol_snap.has(uid):
 		var sa: Sandbox = Sandbox.make(G.company, str(t.get("sb_patch", "")))
@@ -77,6 +102,7 @@ static func escrita(t: Dictionary, text: String) -> Dictionary:
 			return {"ok": false, "no_try": true, "tip": "Não consegui abrir a cópia do banco."}
 		sa.run_script(str(t["sol"]))
 		_sol_snap[uid] = _snap(sa, t)
+		_sol_snap[str(uid) + "_o"] = sa.others_print(str(t["table"]))
 		sa.close()
 	var sb: Sandbox = Sandbox.make(G.company, str(t.get("sb_patch", "")))
 	var before: int = Sandbox.row_count(sb.box, str(t["table"]))
@@ -91,23 +117,44 @@ static func escrita(t: Dictionary, text: String) -> Dictionary:
 	var began: bool = false
 	var committed: bool = false
 	var rolled: bool = false
+	var wrapped: bool = false  # BEGIN, depois a mudança, depois COMMIT
+	var writes_in_tx: int = 0
 	for st in rr["steps"]:
 		changed += int(st.get("changed", 0))
 		match str(st.get("verb", "")):
 			"BEGIN":
 				began = true
+				committed = false
+				writes_in_tx = 0
 			"COMMIT":
 				committed = true
+				if began and writes_in_tx > 0:
+					wrapped = true
 			"ROLLBACK":
 				rolled = true
+			"UPDATE", "DELETE", "INSERT", "REPLACE":
+				if began and not committed:
+					writes_in_tx += 1
+	var others: Dictionary = sb.others_print(str(t["table"]))
 	var snap: Array = _snap(sb, t)
 	var after: int = Sandbox.row_count(sb.box, str(t["table"]))
 	sb.close()
 	var want: Array = _sol_snap[uid]
 	var expect: int = int(t.get("expect_changed", 1))
+	var want_o: Dictionary = _sol_snap.get(str(uid) + "_o", {})
+	var touched: Array = []
+	for k in want_o:
+		if others.get(k) != want_o[k]:
+			touched.append(k)
+	for k in others:
+		if not want_o.has(k):
+			touched.append(k)
+	if not touched.is_empty():
+		t["estrago"] = 1
+		return {"ok": false, "tip": "ESTRAGO! Você mexeu em outra tabela (%s), e o pedido era só em %s. No banco de verdade isso apagava dado de outra área." % [", ".join(PackedStringArray(touched.slice(0, 3))), t["table"]], "estrago": true}
 	if snap == want:
 		var more: String = ""
-		if began and committed:
+		if wrapped:
 			t["pay_mult"] = float(t.get("pay_mult", 1.0)) * 1.1
 			more = "  Com transação, do jeito certo: +10%."
 		return {"ok": true, "tip": "", "say_more": more}
@@ -123,7 +170,12 @@ static func escrita(t: Dictionary, text: String) -> Dictionary:
 		if not want.has(line):
 			diff += 1
 	var say: String = "A tabela ficou diferente do que eu pedi"
-	if after != before and str(t.get("sub", "")) == "update":
+	var want_n: int = want.size()
+	if str(t.get("sub", "")) == "delete" and after < want_n:
+		say = "Apagou %d linha%s a mais: o original também sumiu. Filtre pela chave da cópia, que é única" % [want_n - after, "" if want_n - after == 1 else "s"]
+	elif str(t.get("sub", "")) == "delete" and after == want_n:
+		say = "Apagou a linha errada: era para sumir a cópia (a do número maior) e ficar a original"
+	elif after != before and str(t.get("sub", "")) == "update":
 		say += " (o número de linhas mudou: era para só atualizar)"
 	elif diff > 0:
 		say += " (%d linha%s com valor diferente)" % [diff, "" if diff == 1 else "s"]
@@ -189,8 +241,13 @@ static func model_checks(sb: Sandbox, t: Dictionary, base_tables: Array) -> Dict
 	if ref != "":
 		var fks: Array = sb.select("PRAGMA foreign_key_list(\"%s\")" % best)
 		var linked: bool = false
+		var ref_pk: String = ""
+		for c in Sandbox.cols_of(sb.box, ref):
+			if int(c["pk"]) > 0:
+				ref_pk = str(c["name"]).to_lower()
 		for fk in fks:
-			if str(fk["table"]).to_lower() == ref.to_lower():
+			var to: String = str(fk.get("to", "")).to_lower() if fk.get("to") != null else ""
+			if str(fk["table"]).to_lower() == ref.to_lower() and (to == "" or to == ref_pk):
 				linked = true
 		out.append({"txt": "Ligar com %s (coluna _id com REFERENCES %s)" % [ref, ref], "ok": linked, "req": true})
 	var uq: String = str(spec.get("unique", ""))
@@ -204,10 +261,10 @@ static func model_checks(sb: Sandbox, t: Dictionary, base_tables: Array) -> Dict
 		var unique_ok: bool = false
 		if col_name != "":
 			for il in sb.select("PRAGMA index_list(\"%s\")" % best):
-				if int(il["unique"]) == 1:
-					for ic in sb.select("PRAGMA index_info(\"%s\")" % il["name"]):
-						if str(ic["name"]) == col_name:
-							unique_ok = true
+				if int(il["unique"]) == 1 and int(il.get("partial", 0)) == 0:
+					var ics: Array = sb.select("PRAGMA index_info(\"%s\")" % il["name"])
+					if ics.size() == 1 and str(ics[0]["name"]) == col_name:
+						unique_ok = true
 		out.append({"txt": "O código não pode repetir (UNIQUE)", "ok": unique_ok, "req": true})
 	var nn: bool = cols2.any(func(c: Dictionary) -> bool: return int(c["notnull"]) == 1 and int(c["pk"]) == 0)
 	out.append({"txt": "Extra: NOT NULL no que é obrigatório", "ok": nn, "req": false})
@@ -226,7 +283,7 @@ static func modelo(t: Dictionary, text: String) -> Dictionary:
 		return {"ok": false, "no_try": true, "tip": "Escreva o CREATE TABLE primeiro."}
 	var bad: String = _only(stmts, ["CREATE TABLE", "CREATE INDEX", "SELECT", "INSERT"])
 	if bad != "":
-		return {"ok": false, "no_try": true, "tip": "Aqui é para criar a tabela (CREATE TABLE). Tirei o %s." % bad}
+		return {"ok": false, "no_try": true, "tip": _bad(bad, "Aqui é para criar a tabela (CREATE TABLE). O %s não entra." % bad)}
 	var sb: Sandbox = Sandbox.make(G.company)
 	if sb == null:
 		return {"ok": false, "no_try": true, "tip": "Não consegui abrir a cópia do banco."}

@@ -28,11 +28,13 @@ static func panel(t: Dictionary, pc: PCScreen) -> Control:
 			v.add_child(UI.px_wrap("Você perguntou: quais colunas? Resposta: " + str(t.get("vague_cols", "")), 16, Color("fed7aa")))
 		if asked >= 2:
 			v.add_child(UI.px_wrap("Você perguntou de novo. Ele explicou direito: " + str(t.get("orig_msg", "")), 16, Color("fed7aa")))
-		if open and asked < 2:
+		elif t.get("revealed", false):
+			v.add_child(UI.px_wrap("Depois da devolução ele explicou: " + str(t.get("orig_msg", "")), 16, Color("fed7aa")))
+		if open and asked < 2 and not t.get("revealed", false):
 			var row: HBoxContainer = UI.hbox(8)
 			row.add_child(UI.os_button("Perguntar ao cliente", Color("9a3412"), func() -> void: ask(t, pc), 15))
-			row.add_child(UI.os_label("-%d min do prazo%s" % [int(ASK_COST), "" if asked > 0 else " · sem perguntar paga +30%"], 14, UI.OS_MUTED))
 			v.add_child(row)
+			v.add_child(UI.px_wrap("-%d min do prazo%s" % [int(ASK_COST), "" if asked > 0 else " · sem perguntar paga +30%"], 14, UI.OS_MUTED))
 	if str(t.get("msg_en", "")) != "":
 		if t.get("translated", false):
 			v.add_child(UI.px_wrap("Tradução: " + str(t.get("msg_pt", "")), 16, Color("bae6fd")))
@@ -42,8 +44,8 @@ static func panel(t: Dictionary, pc: PCScreen) -> Control:
 				t["translated"] = true
 				t["pay_mult"] = float(t.get("pay_mult", 1.0)) / 1.15
 				pc.pedidos.show_task(t, true), 15))
-			row2.add_child(UI.os_label("sem traduzir paga +15%", 14, UI.OS_MUTED))
 			v.add_child(row2)
+			v.add_child(UI.px_wrap("sem traduzir paga +15%", 14, UI.OS_MUTED))
 	if v.get_child_count() == 0:
 		v.free()
 		return null
@@ -90,3 +92,12 @@ static func make_vague(t: Dictionary, box: SqlBox, r: RandomNumberGenerator) -> 
 	t["vague_cols"] = "%s (%d linha%s)" % [", ".join(cn), (want["rows"] as Array).size(), "" if (want["rows"] as Array).size() == 1 else "s"]
 	t["pay_mult"] = float(t.get("pay_mult", 1.0)) * 1.3
 	return true
+
+
+## Pedido que ganhou andaime (conceito novo) não fica vago: volta ao normal, sem o bônus.
+static func unvague(t: Dictionary) -> void:
+	if not t.get("vague", false):
+		return
+	t["msg"] = str(t.get("orig_msg", t["msg"]))
+	t["vague"] = false
+	t["pay_mult"] = float(t.get("pay_mult", 1.0)) / 1.3

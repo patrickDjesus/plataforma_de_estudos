@@ -217,7 +217,12 @@ func show_task(t: Dictionary, keep_scroll: bool = false) -> void:
 		var ccount: int = (want["cols"] as Array).size()
 		info.add_child(UI.px_wrap("Esperado: %d linha%s, %d coluna%s" % [int(want["rows"]), "" if int(want["rows"]) == 1 else "s", ccount, "" if ccount == 1 else "s"], 17, Color("bfdbfe")))
 		if ccount > 0 and ccount <= 8:
-			var cl: Label = UI.label("(" + ", ".join(PackedStringArray(want["cols"])) + ")", 15, Color("93c5fd"), G.font_mono)
+			# nome de coluna sem apelido é a própria conta da solução: não mostra
+			var shown: PackedStringArray = []
+			var rx_id: RegEx = RegEx.create_from_string("^[A-Za-z_][A-Za-z0-9_]*$")
+			for cname in want["cols"]:
+				shown.append(str(cname) if rx_id.search(str(cname)) else "(conta)")
+			var cl: Label = UI.label("(" + ", ".join(shown) + ")", 15, Color("93c5fd"), G.font_mono)
 			cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			cl.custom_minimum_size.x = 40
 			info.add_child(cl)
@@ -248,7 +253,7 @@ func show_task(t: Dictionary, keep_scroll: bool = false) -> void:
 		cv.add_child(UI.os_label("COMANDO NOVO: " + cpt.to_upper(), 16, Color("ddd6fe"), true, true))
 		cv.add_child(UI.px_wrap(str(inf[0]), 17, Color("ede9fe")))
 		var ex: Label = UI.label(str(inf[1]), 15, Color("c4b5fd"), G.font_mono)
-		ex.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		ex.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ex.custom_minimum_size.x = 40
 		cv.add_child(ex)
 		cp.add_child(cv)

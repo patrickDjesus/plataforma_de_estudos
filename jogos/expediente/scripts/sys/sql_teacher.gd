@@ -44,6 +44,8 @@ func _prepare(t: Dictionary, first_seen: Dictionary) -> void:
 	if first_seen.has(main):
 		ok = max(ok, 1)
 	first_seen[main] = true
+	if ok <= 1 or Mastery.state(main) == Mastery.NOVO:
+		TaskExtras.unvague(t)  # [v194] com andaime não é "cliente difícil"
 	if ok == 0 or Mastery.state(main) == Mastery.NOVO:
 		t["kind"] = "finish"
 		t["given"] = Formats.pretty(Concepts.skeleton_focus(str(t["sol"]), main))

@@ -95,7 +95,7 @@ static func plan_view(box: SqlBox, text: String) -> Control:
 	var tip: String = ""
 	var low: String = text.to_lower()
 	if has_scan_big and low.find("where") >= 0:
-		tip = "Dica: a tabela grande foi lida inteira para achar poucas linhas. Um índice na coluna do WHERE (CREATE INDEX) faz o banco ir direto. No trabalho você só consulta, mas é isso que um DBA faria."
+		tip = "Dica: a tabela grande foi lida inteira, linha por linha. Um índice na coluna do WHERE (CREATE INDEX) faz o banco ir direto. No trabalho você só consulta, mas é isso que um DBA faria."
 	elif low.find("select *") >= 0:
 		tip = "Dica: SELECT * traz todas as colunas. Em produção, pedir só as colunas que precisa deixa tudo mais leve."
 	elif plan.any(func(s: Dictionary) -> bool: return str(s["detail"]).to_upper().begins_with("CORRELATED")):
@@ -106,6 +106,10 @@ static func plan_view(box: SqlBox, text: String) -> Control:
 	tp.add_child(UI.px_wrap(tip, 17, Color("fde68a")))
 	v.add_child(tp)
 	return sc
+
+
+static func _nl(n: int) -> String:
+	return "%d linha%s" % [n, "" if n == 1 else "s"]
 
 
 static func _fmt_n(n: int) -> String:
@@ -194,6 +198,9 @@ static func why_view(box: SqlBox, t: Dictionary, mine: String) -> Control:
 		return v
 	var second: bool = int(t.get("tries", 0)) >= 2
 	var diag: Array = diagnose(got, want, mine, str(t["sol"]))
+	var tnote: String = LearnCheck.trap_note(t, box, got)
+	if tnote != "":
+		diag = [tnote]
 	var dp: PanelContainer = _card(Color("1e293b"), Color("475569"))
 	var dv: VBoxContainer = UI.vbox(4)
 	dv.add_child(UI.os_label("O QUE PARECE TER ACONTECIDO", 15, UI.OS_MUTED, true, true))
@@ -221,14 +228,14 @@ static func why_view(box: SqlBox, t: Dictionary, mine: String) -> Control:
 	cols_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left: VBoxContainer = UI.vbox(4)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_child(UI.os_label("VOCÊ (%d linhas) · vermelho = não era pra vir" % (got["rows"] as Array).size(), 15, Color("fca5a5"), true))
+	left.add_child(UI.os_label("VOCÊ (%s) · vermelho = não era pra vir" % _nl((got["rows"] as Array).size()), 15, Color("fca5a5"), true))
 	left.add_child(_rows_list(got, extra, Color("7f1d1d")))
 	cols_row.add_child(left)
 	var right: VBoxContainer = UI.vbox(4)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if second:
 		var miss: Array = _missing_rows(got, want)
-		right.add_child(UI.os_label("PEDIDO (%d linhas) · verde = faltou no seu" % (want["rows"] as Array).size(), 15, Color("86efac"), true))
+		right.add_child(UI.os_label("PEDIDO (%s) · verde = faltou no seu" % _nl((want["rows"] as Array).size()), 15, Color("86efac"), true))
 		right.add_child(_rows_list(want, miss, Color("14532d")))
 	else:
 		right.add_child(UI.os_label("PEDIDO: %d linha%s, %d coluna%s" % [(want["rows"] as Array).size(), "" if (want["rows"] as Array).size() == 1 else "s", (want["cols"] as Array).size(), "" if (want["cols"] as Array).size() == 1 else "s"], 15, Color("86efac"), true))

@@ -1555,6 +1555,20 @@ func _social_pick(o: Dictionary) -> void:
 			used["revisao"] = int(used.get("revisao", 0)) + 1
 			_spend_time(5.0)
 			var t2: Dictionary = o["task"]
+			var k2: String = str(t2.get("kind", "write"))
+			if checkers.has(k2) and k2 in ["indice", "escrita", "modelo", "incidente"]:
+				# [v194] pedido especial: o colega usa a mesma conferência, sem mexer no pagamento
+				var keep: float = float(t2.get("pay_mult", 1.0))
+				var cr: Dictionary = (checkers[k2] as Callable).call(t2, str(t2.get("sql", "")))
+				t2["pay_mult"] = keep
+				t2.erase("estrago")
+				if cr.get("ok", false):
+					_social_show("Tá redondo. Pode mandar sem medo.")
+				elif cr.get("no_try", false):
+					_social_show("Ainda não: " + str(cr.get("tip", "")))
+				else:
+					_social_show("Não vai passar. " + str(cr.get("tip", "")))
+				return
 			var got: Dictionary = sql.run(str(t2.get("sql", "")))
 			var want: Dictionary = sql.run(t2["sol"])
 			var cmp: Dictionary = SqlBox.compare(got, want, bool(t2.get("ordered", false)), float(t2.get("tol", 0.0)), t2.get("order_keys"))

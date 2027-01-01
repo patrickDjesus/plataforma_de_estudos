@@ -135,12 +135,16 @@ func on_deliver(t: Dictionary, res: Dictionary) -> void:
 		if res.get("ok", false):
 			if int(t.get("asked", 0)) == 0:
 				res["say"] = str(res.get("say", "")) + "  Adivinhou sem perguntar! +30%."
-		elif int(t.get("asked", 0)) < 2 and res.has("cmp"):
-			t["asked"] = 2
-			res["say"] = str(res.get("say", "")) + "  Não era isso! Eu queria: " + str(t.get("orig_msg", ""))
+		elif int(t.get("asked", 0)) < 2 and not t.get("revealed", false) and res.has("cmp"):
+			# errou: ele explica, mas o bônus de "sem perguntar" acabou
+			t["revealed"] = true
+			if int(t.get("asked", 0)) == 0:
+				t["pay_mult"] = float(t.get("pay_mult", 1.0)) / 1.3
+			if day.pc != null:
+				day.pc.add_chat(str(t["from"]), "Não era isso! Eu queria: " + str(t.get("orig_msg", "")))
 	if season == "auditoria" and not res.get("ok", false) and res.has("cmp"):
 		day.add_rep(-3.0, "Auditoria")
-	if res.get("ok", false) and str(t.get("status", "")) == "entregue" and not t.get("favor", false):
+	if res.get("ok", false) and str(t.get("status", "")) == "entregue" and not t.get("favor", false) and not t.get("delegated", false):
 		race_me += 1
 		_race_refresh()
 
@@ -162,6 +166,7 @@ func _apply_season() -> void:
 			day.mods["pay"] = float(day.mods.get("pay", 1.0)) * 1.15
 		"auditoria":
 			day.mods["pay"] = float(day.mods.get("pay", 1.0)) * 1.3
+			day.mods["audit"] = true
 	if season != "":
 		for t in day.tasks:
 			t["season_fx"] = true
@@ -174,22 +179,29 @@ func _setup_race() -> void:
 	if not Unlocks.has("corrida") or not Unlocks.has("rival"):
 		return
 	var rv: Dictionary = G.ensure_car(G.company, "rival", {})
-	rival_pid = str(rv.get("pid", ""))
+	var car: Dictionary = G.career(G.company)
+	var saved: Dictionary = car.get("race", {})
+	var today_n: int = int(G.save.get("days", 0))
+	var cont: bool = not day.restored.is_empty() and int(saved.get("day", -1)) == today_n
+	rival_pid = str(saved.get("pid", "")) if cont else str(rv.get("pid", ""))
 	if rival_pid == "":
 		var team: Array = SocialKit.team_here(day, [str(G.comp()["boss"])])
 		if team.is_empty():
 			return
 		rival_pid = str(team[0])
 	var skill: int = Talk.skill_of(str(G.person(rival_pid).get("role", "")))
-	var n: float = float(G.comp()["per_day"]) * (0.55 + 0.12 * skill)
-	race_gap = 480.0 / maxf(2.0, n)
+	# ritmo pelo dia de verdade: meio expediente e Black Friday mudam a conta
+	var n: float = float(day.tasks.size()) * (0.55 + 0.12 * skill)
+	race_gap = maxf(20.0, (day.end_min() - Day.START)) / maxf(2.0, n)
 	race_next = Day.START + race_gap * rng.randf_range(0.8, 1.3)
 	if not day.restored.is_empty():
-		# dia continuado: reconta pelo que já foi entregue e pelo relógio
+		# dia continuado: só o que EU entreguei (passado para colega e favor não contam)
 		var mnow: float = float(day.restored.get("minute", Day.START))
-		race_me = day.tasks.filter(func(t: Dictionary) -> bool: return str(t.get("status", "")) == "entregue").size()
-		race_them = int(maxf(0.0, mnow - Day.START) / race_gap)
+		race_me = day.tasks.filter(func(t: Dictionary) -> bool:
+			return str(t.get("status", "")) == "entregue" and not t.get("delegated", false) and not t.get("favor", false)).size()
+		race_them = int(saved.get("them", 0)) if cont else int(maxf(0.0, mnow - Day.START) / race_gap)
 		race_next = mnow + race_gap * rng.randf_range(0.6, 1.2)
+	car["race"] = {"day": today_n, "pid": rival_pid, "them": race_them}
 	# selo no alto da tela, embaixo do objetivo
 	race_box = PanelContainer.new()
 	race_box.add_theme_stylebox_override("panel", UI.px_box(Color(0.1, 0.07, 0.12, 0.92), Color("7c3aed"), Color("1e0b2e"), UI.OS_LINE, 2, 6))
@@ -220,6 +232,7 @@ func on_minute(m: int) -> void:
 	if race_next > 0.0 and float(m) >= race_next and float(m) < day.end_min() - 20.0:
 		race_next = float(m) + race_gap * rng.randf_range(0.75, 1.35)
 		race_them += 1
+		G.career(G.company)["race"] = {"day": int(G.save.get("days", 0)), "pid": rival_pid, "them": race_them}
 		_race_refresh()
 		if rng.randf() < 0.5 and day.office != null:
 			day.office.say(rival_pid, ["Mais um!", "ENTREGUEI!", "Fácil essa.", "Tô na frente!"][rng.randi() % 4], 2.0)

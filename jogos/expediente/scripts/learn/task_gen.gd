@@ -77,6 +77,9 @@ static func indice(b: SqlBox, r: RandomNumberGenerator, from: String) -> Diction
 		var cn: String = str(c["name"])
 		if int(c["pk"]) > 0:
 			continue
+		var lc: String = cn.to_lower()
+		if str(c["type"]).to_upper().find("REAL") >= 0 or ["coment", "texto", "obs", "descr", "hora", "valor", "preco", "total", "peso", "nota", "msg", "mensagem"].any(func(k: String) -> bool: return lc.contains(k)):
+			continue
 		var d: Array = b.select("SELECT COUNT(DISTINCT \"%s\") AS d FROM \"%s\"" % [cn, tn])
 		var nd: int = int(d[0]["d"]) if not d.is_empty() else 0
 		if nd >= 4 and nd <= int(tbl["rows"]):
@@ -87,7 +90,9 @@ static func indice(b: SqlBox, r: RandomNumberGenerator, from: String) -> Diction
 	cands.sort_custom(func(a: Dictionary, c: Dictionary) -> bool:
 		return (1000 if str(a["c"]).ends_with("_id") else 0) + int(a["nd"]) > (1000 if str(c["c"]).ends_with("_id") else 0) + int(c["nd"]))
 	var col: String = str(cands[r.randi() % mini(2, cands.size())]["c"])
-	var vals: Array = b.select("SELECT \"%s\" AS v FROM \"%s\" WHERE \"%s\" IS NOT NULL GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 5" % [col, tn, col])
+	# valor que acha poucas linhas (até 5% da tabela): índice só ajuda quando o filtro separa pouco
+	var lim: int = maxi(3, int(int(tbl["rows"]) * 0.05))
+	var vals: Array = b.select("SELECT \"%s\" AS v FROM \"%s\" WHERE \"%s\" IS NOT NULL GROUP BY 1 HAVING COUNT(*) <= %d ORDER BY COUNT(*) DESC LIMIT 5" % [col, tn, col, lim])
 	if vals.is_empty():
 		return {}
 	var v: Variant = vals[r.randi() % vals.size()]["v"]
@@ -95,7 +100,7 @@ static func indice(b: SqlBox, r: RandomNumberGenerator, from: String) -> Diction
 	var plan: Array = Sandbox.plan_of(b, slow)
 	var secs: float = Sandbox.est_seconds(b, plan)
 	var before: String = Sandbox.fmt_secs(secs)
-	var msg: String = "A tela que busca %s por %s está travando: leva %s em produção (o banco de lá é 2.000 vezes maior que a cópia). A consulta é esta aí embaixo. Cria um índice que resolva? Só o índice, a consulta não muda." % [_pretty(tn), _pretty(col), before]
+	var msg: String = "A tela que busca %s por %s está lenta: leva %s em produção (o banco de lá é 2.000 vezes maior que a cópia). A consulta da tela é:\n\n%s\n\nCria um índice que resolva? Só o índice (CREATE INDEX), a consulta não muda." % [_pretty(tn), _pretty(col), before, slow]
 	return {
 		"id": "idx_%s_%s" % [tn, col], "kind": "indice", "own_check": true, "lvl": 3, "title": "Tela lenta: " + _pretty(tn),
 		"msg": msg, "slow": slow, "table": tn, "col": col, "before_s": secs,
@@ -148,7 +153,7 @@ static func _w_update(b: SqlBox, r: RandomNumberGenerator) -> Dictionary:
 	return {
 		"sub": "update", "table": nt["t"], "expect_changed": 1,
 		"title": "Atualizar " + _pretty(nt["num"]),
-		"msg": "O %s de \"%s\" mudou: agora é %s. Atualiza no sistema? Só dele, tá? Os outros continuam iguais." % [_pretty(nt["num"]), who, nvs.replace(".", ",")],
+		"msg": "O %s de \"%s\" mudou: agora é %s. Atualiza no sistema? Só dele, tá? Os outros continuam iguais.%s" % [_pretty(nt["num"]), who, nvs.replace(".", ","), "" if is_int else " (No SQL o número usa ponto: %s.)" % nvs],
 		"sol": "UPDATE %s SET %s = %s WHERE %s = %s" % [nt["t"], nt["num"], nvs, nt["name"], Sandbox.q(who)],
 		"hint": "UPDATE %s SET %s = %s WHERE %s = '...'  (sem WHERE muda TODAS as linhas!)" % [nt["t"], nt["num"], nvs, nt["name"]],
 		"concept": "UPDATE",
@@ -333,8 +338,8 @@ static func pegadinha(b: SqlBox, r: RandomNumberGenerator, from: String) -> Dict
 	var trap: String = "sujo" if r.randf() < 0.55 else "null"
 	var t: Dictionary = {"kind": "write", "lvl": 2, "from": from, "chip": "Dados sujos", "trap": trap, "table": tn2, "col": cn2, "val": v, "concept": "WHERE"}
 	if trap == "sujo":
-		var v1: String = " " + v.to_upper()
-		var v2: String = v.to_lower() + " "
+		var v1: String = " " + _ascii_case(v, true)
+		var v2: String = _ascii_case(v, false) + " "
 		t["patch"] = "UPDATE \"%s\" SET \"%s\" = %s WHERE \"%s\" = %d; UPDATE \"%s\" SET \"%s\" = %s WHERE \"%s\" = %d;" % [
 			tn2, cn2, Sandbox.q(v1), pk2, a, tn2, cn2, Sandbox.q(v2), pk2, c2]
 		t["unpatch"] = "UPDATE \"%s\" SET \"%s\" = %s WHERE \"%s\" IN (%d, %d);" % [tn2, cn2, Sandbox.q(v), pk2, a, c2]
@@ -345,7 +350,7 @@ static func pegadinha(b: SqlBox, r: RandomNumberGenerator, from: String) -> Dict
 		t["naive"] = "SELECT COUNT(*) AS total FROM %s WHERE %s = '%s'" % [tn2, cn2, v.replace("'", "''")]
 		t["hint"] = "Veja como está escrito de verdade: SELECT DISTINCT %s FROM %s. Depois use LOWER(TRIM(%s)) no WHERE." % [cn2, tn2, cn2]
 		t["explain"] = "Pegadinha: tinha \"%s\" escrito com espaço e com maiúscula diferente. TRIM tira os espaços das pontas e LOWER deixa tudo minúsculo, aí as variações contam juntas." % v
-		t["concept"] = "LIKE"
+		t["concept"] = "WHERE"
 	else:
 		t["patch"] = "UPDATE \"%s\" SET \"%s\" = NULL WHERE \"%s\" IN (%d, %d);" % [tn2, cn2, pk2, a, c2]
 		t["unpatch"] = "UPDATE \"%s\" SET \"%s\" = %s WHERE \"%s\" IN (%d, %d);" % [tn2, cn2, Sandbox.q(v), pk2, a, c2]
@@ -359,6 +364,18 @@ static func pegadinha(b: SqlBox, r: RandomNumberGenerator, from: String) -> Dict
 		t["concept"] = "IS NULL"
 	t["hint"] = str(t["hint"])
 	return t
+
+
+## Troca a caixa só das letras sem acento (o LOWER do SQLite não mexe em acento: 'Ã' continuaria 'Ã').
+static func _ascii_case(v: String, up: bool) -> String:
+	var out: String = ""
+	for ch in v:
+		var code: int = ch.unicode_at(0)
+		if code < 128:
+			out += ch.to_upper() if up else ch.to_lower()
+		else:
+			out += ch
+	return out
 
 
 # ================================================================ incidente ao vivo

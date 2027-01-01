@@ -11,7 +11,7 @@ const CONCEPT_QS: Array = [
 		"w": ["Porque precisa escrever null em minúsculo.", "Porque NULL só existe em colunas de texto.", "Acha sim, é o jeito certo."]},
 	{"q": "O que um LEFT JOIN faz diferente do JOIN comum?", "a": "Mantém todas as linhas da tabela da esquerda, mesmo sem par (o outro lado vem NULL).",
 		"w": ["Junta as tabelas da direita para a esquerda, mas dá o mesmo resultado.", "Tira as linhas repetidas do resultado.", "Só junta a primeira linha de cada tabela."]},
-	{"q": "COUNT(*) e COUNT(DISTINCT cliente_id): quando dão números diferentes?", "a": "Quando o mesmo cliente aparece em mais de uma linha: COUNT(*) conta linhas, o outro conta clientes diferentes.",
+	{"q": "COUNT(*) e COUNT(DISTINCT cliente_id): quando dão números diferentes?", "a": "Quando o mesmo cliente aparece em mais de uma linha (ou tem cliente_id vazio): COUNT(*) conta linhas, o outro conta clientes diferentes.",
 		"w": ["Nunca, os dois contam linhas.", "Quando a tabela está vazia.", "Quando cliente_id é texto."]},
 	{"q": "Um índice numa coluna serve para quê?", "a": "Para o banco achar as linhas pelo valor dessa coluna sem ler a tabela inteira.",
 		"w": ["Para ordenar a tabela de vez no disco.", "Para impedir valor repetido sempre.", "Para deixar o INSERT mais rápido."]},
@@ -75,7 +75,12 @@ func _exit_tree() -> void:
 
 func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var pg: Array = ScreensExtra._page("ENTREVISTA DE EMPREGO", str(G.COMPANIES[co]["name"]), main, func() -> void: main.show_pick())
+	var pg: Array = ScreensExtra._page("ENTREVISTA DE EMPREGO", str(G.COMPANIES[co]["name"]), main, func() -> void:
+		# sair no meio (depois de responder alguma) conta como reprovado: nada de sortear outras perguntas
+		if idx > 0 and idx < qs.size():
+			state()[size_of(co) + "_fail"] = int(G.save.get("days", 0))
+			G.write_save()
+		main.show_pick())
 	var root: Control = pg[0]
 	add_child(root)
 	var v: VBoxContainer = pg[1]
@@ -86,7 +91,7 @@ func _build() -> void:
 	var iv: VBoxContainer = UI.vbox(4)
 	iv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	iv.add_child(UI.label(str(G.person(boss)["name"]) + " · " + str(G.person(boss).get("role", "")), 18, Color("fdba74"), G.font_bold))
-	iv.add_child(UI.wrap_label("Empresa %s pede experiência. São 4 perguntas: 3 consultas no nosso banco e 1 de conceito. Acertando 3, a vaga é sua. Cada resposta vale uma vez só." % str(cdata.get("size", "")).to_lower(), 17, UI.TEXT))
+	iv.add_child(UI.wrap_label("Empresa %s pede experiência. São 4 perguntas: 3 consultas no nosso banco e 1 de conceito. Acertando 3, a vaga é sua. Cada resposta vale uma vez só, e sair no meio conta como reprovado." % str(cdata.get("size", "")).to_lower(), 17, UI.TEXT))
 	intro.add_child(iv)
 	dots = UI.hbox(8)
 	intro.add_child(dots)
