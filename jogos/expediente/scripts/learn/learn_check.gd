@@ -24,7 +24,7 @@ static func _only(stmts: Array, verbs: Array) -> String:
 ## Pegadinha de dado: explica pelo que aconteceu (o número dele é o do WHERE ingênuo?).
 static func trap_note(t: Dictionary, box: SqlBox, got: Dictionary) -> String:
 	var trap: String = str(t.get("trap", ""))
-	if trap == "" or not got.get("ok", false):
+	if not ["sujo", "null"].has(trap) or not t.has("col") or not got.get("ok", false):
 		return ""
 	var naive: Dictionary = box.run(str(t.get("naive", "")))
 	var same: bool = naive.get("ok", false) and bool(SqlBox.compare(got, naive, false, 0.0, null)["ok"])

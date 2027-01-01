@@ -358,15 +358,45 @@ func person(pid: String) -> Dictionary:
 	return pd
 
 
+static var _task_cache: Dictionary = {}
+
+## Pedidos escritos à mão (data/<c>.json) + os gerados pelo banco da empresa (data/gerados/<c>.json,
+## tools/gerar_pedidos.py) [v196]. Devolve uma cópia: quem chama pode mexer.
 func load_tasks(c: String) -> Array:
-	var f: FileAccess = FileAccess.open("res://data/%s.json" % c, FileAccess.READ)
-	var arr: Variant = JSON.parse_string(f.get_as_text())
-	if not arr is Array:
-		return []
-	var al: Dictionary = ALIAS.get(c, {})
-	for t in arr:
-		t["from"] = al.get(str(t["from"]), str(t["from"]))
-	return arr
+	if not _task_cache.has(c):
+		var arr: Array = []
+		for path in ["res://data/%s.json" % c, "res://data/gerados/%s.json" % c]:
+			if not FileAccess.file_exists(path):
+				continue
+			var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+			var got: Variant = JSON.parse_string(f.get_as_text())
+			if got is Array:
+				arr.append_array(got)
+		var al: Dictionary = ALIAS.get(c, {})
+		for t in arr:
+			t["from"] = al.get(str(t["from"]), str(t["from"]))
+		_task_cache[c] = arr
+	return (_task_cache[c] as Array).duplicate(true)
+
+
+## Quantos expedientes faz desde que o pedido apareceu (999 = nunca).
+func task_age(c: String, id: String) -> int:
+	var car: Dictionary = career(c)
+	var last: Dictionary = car.get("last", {})
+	if not last.has(id):
+		return 999
+	return int(car.get("days", 0)) - int(last[id])
+
+
+## Marca que o pedido apareceu hoje (não volta nos próximos RECENT_DAYS expedientes).
+func mark_task_shown(c: String, id: String) -> void:
+	var car: Dictionary = career(c)
+	if not car.has("last"):
+		car["last"] = {}
+	car["last"][id] = int(car.get("days", 0))
+
+
+const RECENT_DAYS: int = 12
 
 
 ## Escolhe os pedidos do dia pela memória dos conceitos [leva A]:
@@ -378,14 +408,24 @@ func pick_day_tasks(c: String) -> Array:
 	var max_lvl: int = mini(int(cd["base_lvl"]) + cargo_index(c), int(cd.get("max_lvl", 5)))
 	var seen: Dictionary = career(c)["seen"]
 	var pool: Array = all.filter(func(t: Dictionary) -> bool: return int(t["lvl"]) <= max_lvl)
-	pool.shuffle()
 	var n: int = int(cd["per_day"])
+	# não repetir [v196]: o que apareceu nos últimos RECENT_DAYS expedientes fica de fora se sobra bastante
+	var fresh: Array = pool.filter(func(t: Dictionary) -> bool: return task_age(c, str(t["id"])) >= RECENT_DAYS)
+	if fresh.size() >= n * 3:
+		pool = fresh
+	pool.shuffle()
 	var info: Array = []
 	for t in pool:
 		var main: String = Concepts.canon(str(t.get("concept", "")), str(t.get("sol", "")))
 		var tags: Array = Concepts.tags_of(t)
 		var news: Array = tags.filter(func(x: String) -> bool: return not Mastery.seen(x))
 		var score: float = -2.0 * float(seen.get(t["id"], 0)) + randf() * 0.5
+		# não repetir: o que apareceu nos últimos dias vai para o fim da fila [v196]
+		var age: int = task_age(c, str(t["id"]))
+		if age < RECENT_DAYS:
+			score -= 8.0 + float(RECENT_DAYS - age)
+		if not bool(t.get("gen", false)) and not seen.has(t["id"]):
+			score += 0.6  # escrito à mão e nunca visto: vem um pouco antes
 		var due: bool = Mastery.state(main) == Mastery.REVISAR or Mastery.due(main)
 		if due:
 			score += 3.0
@@ -412,6 +452,10 @@ func pick_day_tasks(c: String) -> Array:
 			if day.size() >= n:
 				break
 			if day.has(it):
+				continue
+			# variedade [v196]: 1ª passada só comandos que ainda não estão no dia, 2ª no máximo 2 de cada
+			var same: int = day.filter(func(d0: Dictionary) -> bool: return d0["main"] == it["main"]).size()
+			if (pass_i == 0 and same > 0) or (pass_i == 1 and same > 1):
 				continue
 			var nw: Array = it["news"]
 			var extra_new: Array = nw.filter(func(x: String) -> bool: return not new_used.has(x))
@@ -450,6 +494,7 @@ func pick_day_tasks(c: String) -> Array:
 			fmts.append(it)
 	var out: Array = []
 	for it in day:
+		mark_task_shown(c, str(it["t"]["id"]))
 		var x: Dictionary = instantiate_task(it["t"])
 		x["main"] = it["main"]
 		if it.get("review", false):
