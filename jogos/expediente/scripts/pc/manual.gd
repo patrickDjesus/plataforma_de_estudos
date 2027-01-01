@@ -110,6 +110,21 @@ func show_page(id: String) -> void:
 		day.pc._show_result(r, "Manual: " + Concepts.cname(id))
 		info.text = ("%d linha%s no Resultado" % [(r["rows"] as Array).size(), "" if (r["rows"] as Array).size() == 1 else "s"]) if r.get("ok", false) else str(r.get("err", "")), false, 15))
 	page.add_child(info)
+	# [v194] caderno: os SQL que ele mesmo aprovou com esse conceito
+	var mine: Array = (G.save.get("caderno", {}) as Dictionary).get(id, [])
+	if not mine.is_empty():
+		page.add_child(UI.label("Seus SQL aprovados (%d)" % mine.size(), 15, Color("86efac"), G.font_bold))
+		for e in mine:
+			var ep: PanelContainer = PanelContainer.new()
+			var es: StyleBoxFlat = UI._flat(Color("0b1a12"), 8)
+			UI._pad(es, 10, 6)
+			ep.add_theme_stylebox_override("panel", es)
+			var ev: VBoxContainer = UI.vbox(2)
+			var co: String = str(G.COMPANIES.get(str(e.get("co", "")), {}).get("name", e.get("co", "")))
+			ev.add_child(UI.label("%s · %s%s" % [e.get("title", ""), co, "  · de primeira" if bool(e.get("first", false)) else ""], 12, UI.MUTED))
+			ev.add_child(UI.wrap_label(str(e.get("sql", "")), 13, Color("d1fae5"), G.font_mono))
+			ep.add_child(ev)
+			page.add_child(ep)
 
 
 # ---------------------------------------------------------------- exemplo com as tabelas da empresa

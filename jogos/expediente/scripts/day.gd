@@ -434,7 +434,7 @@ func _process(delta: float) -> void:
 			open_n += 1
 	for t in tasks:
 		if t["status"] == "futuro" and minute >= t["arrive_at"] and not t.get("queued", false):
-			if open_n >= 3:
+			if open_n >= 3 and not t.get("urgent", false):
 				t["arrive_at"] = minute + 15.0
 				continue
 			if t["via"] == "chat":
@@ -726,6 +726,8 @@ func deliver(t: Dictionary, text: String) -> Dictionary:
 		var say: String = "%s devolveu: %s" % [who, cmp["tip"]]
 		if int(t["tries"]) >= 2 and str(cmp.get("extra", "")) != "":
 			say += "  Essa linha sua não era pra vir: " + str(cmp["extra"])
+		if cmp.has("penalty_rep"):
+			add_rep(-float(cmp["penalty_rep"]), "Estrago")
 		var bad: Dictionary = {"ok": false, "say": say, "result": got, "cmp": cmp}
 		_after_deliver(t, bad)
 		return bad
@@ -772,6 +774,7 @@ func deliver(t: Dictionary, text: String) -> Dictionary:
 		say2 = "Chegou atrasado, mas tá certo."
 	elif int(t["tries"]) == 1:
 		say2 += "  De primeira! +20%"
+	say2 += str(cmp.get("say_more", ""))
 	say2 += "  (+%d rep)" % int(r)
 	var good: Dictionary = {"ok": true, "say": say2, "paid": pay, "result": got, "rep": r, "cmp": cmp}
 	_after_deliver(t, good)

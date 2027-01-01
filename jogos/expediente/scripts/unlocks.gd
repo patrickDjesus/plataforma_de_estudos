@@ -35,6 +35,19 @@ const TABLE: Dictionary = {
 	"me_salva": [1, 0, "Às vezes um colega vai pedir socorro com o SQL dele."],
 	"arbitro": [2, 0, ""],
 	"rival": [0, 1, "Tem alguém do seu cargo de olho na mesma promoção."],
+	# [v194] aprender SQL de verdade, diversão e carreira
+	"plano": [1, 0, "Novo no PC: botão Plano mostra como o banco rodou sua consulta."],
+	"por_que": [0, 0, ""],
+	"pegadinha": [2, 0, "Cuidado: às vezes os dados vêm sujos (espaço, maiúscula, vazio)."],
+	"escrita": [3, 0, "Pedidos novos: mexer no banco (UPDATE, DELETE, INSERT) numa cópia."],
+	"indice": [0, 1, "Pedidos novos: telas lentas que um índice resolve."],
+	"modelo": [0, 1, "Pedidos novos: criar tabelas do zero (modelagem)."],
+	"incidente": [2, 0, "Alarmes! Às vezes o banco quebra ao vivo e você tem minutos para achar o erro."],
+	"cliente_dificil": [2, 0, "Tem cliente que pede tudo vago. Pergunte antes de fazer."],
+	"corrida": [0, 1, ""],
+	"temporada": [4, 0, "Semanas especiais: Black Friday, fechamento do mês e auditoria."],
+	"tema_dia": [2, 0, "Cada dia da semana tem um tema de SQL."],
+	"ingles_trabalho": [0, 1, "Em empresa grande, às vezes o cliente escreve em inglês."],
 	"overflow": [1, 0, "Novo no seu PC: DadoOverflow, o fórum de SQL."],  # [leva B]
 }
 

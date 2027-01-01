@@ -444,7 +444,7 @@ static func career(main: Node, tab: String = "resumo") -> Control:
 	var body: VBoxContainer = UI.vbox(14)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(body)
-	var names: Array = [["resumo", "Resumo"], ["conquistas", "Conquistas"], ["ficha", "Ficha do dev"], ["album", "Álbum"], ["colecao", "Coleção"]]
+	var names: Array = [["resumo", "Resumo"], ["conquistas", "Conquistas"], ["ficha", "Ficha do dev"], ["album", "Álbum"], ["colecao", "Coleção"], ["portfolio", "Portfólio"]]
 	var btns: Array = []
 	for n in names:
 		var b: Button = UI.ghost(str(n[1]), Callable(), 17)
@@ -466,6 +466,8 @@ static func career(main: Node, tab: String = "resumo") -> Control:
 				content = _tab_album()
 			"colecao":
 				content = _tab_items()
+			"portfolio":
+				content = Portfolio.tab()
 			_:
 				content = _tab_summary()
 		body.add_child(_scroll(content))

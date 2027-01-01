@@ -178,7 +178,11 @@ func show_task(t: Dictionary, keep_scroll: bool = false) -> void:
 		var mr: int = int(t.get("max_rows", 5))
 		chips.add_child(UI.px_chip("Investigação · até %d linha%s" % [mr, "" if mr == 1 else "s"], Color("f472b6")))
 	elif kind != "write":
-		chips.add_child(UI.px_chip(kind, Color("2dd4bf")))
+		chips.add_child(UI.px_chip(str(t.get("chip", kind)), UI.RED if kind == "incidente" else Color("2dd4bf")))
+	elif t.has("chip"):  # [v194] pegadinha de dado
+		chips.add_child(UI.px_chip(str(t["chip"]), UI.AMBER))
+	for xc in TaskExtras.chips(t):  # [v194] tema do dia, cliente difícil, inglês
+		chips.add_child(UI.px_chip(str(xc[0]), xc[1]))
 	if t.get("story", false) and kind != "clue":  # [leva G]
 		chips.add_child(UI.px_chip("História", Color("f472b6")))
 	chips.add_child(UI.px_chip("Nível %d" % int(t.get("lvl", 1)), G.comp()["color"]))
@@ -200,12 +204,15 @@ func show_task(t: Dictionary, keep_scroll: bool = false) -> void:
 	var ml: Label = UI.px_wrap(str(t["msg"]), 19, Color("2a2217"))
 	paper.add_child(ml)
 	read_box.add_child(paper)
+	var xp: Control = TaskExtras.panel(t, pc)  # [v194]
+	if xp != null:
+		read_box.add_child(xp)
 	# prazo e forma esperada
 	var info: VBoxContainer = UI.vbox(2)
 	if t["status"] == "aberto":
 		var left2: float = float(t["deadline"]) - pc.day.minute
 		info.add_child(UI.os_label("Prazo: %s  (%s)" % [UI.hhmm(t["deadline"]), ("faltam " + PCScreen.dur(left2)) if left2 >= 0 else ("atrasado " + PCScreen.dur(-left2))], 17, Color("fde68a") if left2 >= 20 else Color("fca5a5")))
-	var want: Dictionary = want_shape(t)
+	var want: Dictionary = want_shape(t) if not (t.get("vague", false) and int(t.get("asked", 0)) < 1) else {}
 	if not want.is_empty():
 		var ccount: int = (want["cols"] as Array).size()
 		info.add_child(UI.px_wrap("Esperado: %d linha%s, %d coluna%s" % [int(want["rows"]), "" if int(want["rows"]) == 1 else "s", ccount, "" if ccount == 1 else "s"], 17, Color("bfdbfe")))

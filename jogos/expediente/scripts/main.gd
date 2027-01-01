@@ -88,7 +88,23 @@ func show_pick() -> void:
 	if office == null:
 		_set_office(G.company if G.COMPANIES.has(G.company) else "padaria")
 	Bus.screen_changed.emit("pick")
-	_show(Screens.pick(show_briefing, show_title, func(_k: String) -> void: pass))
+	_show(Screens.pick(_pick_company, show_title, func(_k: String) -> void: pass))
+
+
+## [v194] vaga em empresa média/grande pela 1ª vez passa por entrevista
+func _pick_company(c: String) -> void:
+	match Interview.need(c):
+		"ok":
+			_clear_scene()
+			G.company = c
+			_set_office(c)
+			office.set_cam_mode("menu")
+			_show(Interview.make(self, c))
+		"espera":
+			_clear_scene()
+			_show(Interview.waiting(self, c))
+		_:
+			show_briefing(c)
 
 
 func show_briefing(c: String) -> void:

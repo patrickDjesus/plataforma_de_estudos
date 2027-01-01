@@ -3,6 +3,12 @@ extends RefCounted
 ## Cartão "Comando novo" e as dicas em degraus.
 
 const INFO: Dictionary = {
+	"CREATE INDEX": ["Cria um atalho numa coluna: o banco vai direto nas linhas em vez de ler a tabela toda. Bom para colunas usadas no WHERE e no JOIN.", "CREATE INDEX idx_pedidos_cliente ON pedidos (cliente_id)"],
+	"CREATE TABLE": ["Cria uma tabela nova: nome, colunas e tipos. PRIMARY KEY identifica cada linha; REFERENCES liga com outra tabela.", "CREATE TABLE notas (id INTEGER PRIMARY KEY, cliente_id INTEGER REFERENCES clientes(id), nota INTEGER NOT NULL)"],
+	"UPDATE": ["Muda valores de linhas que já existem. SEMPRE com WHERE, senão muda todas.", "UPDATE produtos SET preco = 12.5 WHERE id = 7"],
+	"DELETE": ["Apaga linhas. SEMPRE com WHERE. Antes, rode um SELECT com o mesmo WHERE para ver o que vai sumir.", "DELETE FROM clientes WHERE id = 42"],
+	"INSERT": ["Acrescenta uma linha nova. Coluna que você não diz fica NULL (ou o id automático).", "INSERT INTO clientes (nome, cidade) VALUES ('Ana', 'BH')"],
+	"BEGIN": ["BEGIN abre uma transação: nada é gravado até o COMMIT. ROLLBACK desfaz tudo desde o BEGIN.", "BEGIN; UPDATE ...; SELECT ...; COMMIT;"],
 	"SELECT": ["Escolhe as colunas que você quer ver.", "SELECT nome, preco FROM produtos"],
 	"WHERE": ["Filtra as linhas. Texto vai entre aspas simples.", "SELECT * FROM produtos WHERE categoria = 'Doces'"],
 	"ORDER BY": ["Ordena o resultado. DESC = do maior pro menor.", "SELECT nome, preco FROM produtos ORDER BY preco DESC"],

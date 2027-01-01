@@ -22,6 +22,9 @@ class TabsCompat:
 
 
 static var format_views: Dictionary = {}
+## [v194] tipo de pedido -> Callable(t, texto) -> resultado. Rodar usa isso no lugar do SELECT do dia (cópia do banco).
+static var run_hooks: Dictionary = {}
+var _tool_btns: Array = []
 
 const TASKBAR_H: float = 58.0
 const GAP: float = 10.0
@@ -713,6 +716,12 @@ func _make_editor_win() -> Control:
 	tool_note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	tool_note.custom_minimum_size.x = 40
 	bar.add_child(tool_note)
+	for bt in SqlTools.bar_tools():
+		var b2: Button = UI.os_button(str(bt["text"]), bt["color"], func() -> void: (bt["cb"] as Callable).call(self), 15)
+		b2.tooltip_text = str(bt.get("tip", ""))
+		b2.set_meta("show", bt["show"])
+		_tool_btns.append(b2)
+		bar.add_child(b2)
 	next_b = UI.os_button("Próximo pedido", UI.BLUE, func() -> void: _goto_next(), 16)
 	next_b.visible = false
 	bar.add_child(next_b)
@@ -1051,6 +1060,9 @@ func select(t: Dictionary) -> void:
 
 func _update_view() -> void:
 	var has: bool = not cur.is_empty() and cur.get("status", "") != "futuro"
+	for b in _tool_btns:
+		if is_instance_valid(b):
+			(b as Button).visible = bool(((b as Button).get_meta("show") as Callable).call(self, cur if has else {}))
 	var w: OSWindow = windows.get("editor")
 	if not has:
 		editor.editable = true
@@ -1226,7 +1238,8 @@ func run_query() -> void:
 			offset += editor.get_line(i).length() + 1
 		offset += fc
 	_clear_error()
-	var r: Dictionary = day.sql.run(text)
+	var hk: String = str(cur.get("kind", "")) if not cur.is_empty() else ""
+	var r: Dictionary = (run_hooks[hk] as Callable).call(cur, text) if run_hooks.has(hk) else day.sql.run(text)
 	if not cur.is_empty():
 		cur["last_result"] = r
 		cur["runs"] = int(cur.get("runs", 0)) + 1
@@ -1234,6 +1247,8 @@ func run_query() -> void:
 			cur["sql"] = editor.text
 	_push_hist(text)
 	_show_result(r, "Seleção" if sel else "")
+	if r.has("note"):
+		tool_note.text = str(r["note"])
 	if not r.get("ok", false):
 		_mark_error(str(r.get("err", "")), text, offset)
 	FormatView.after_run(self, r)  # [leva A] avisos do lint
@@ -1252,7 +1267,7 @@ func deliver() -> void:
 	var res: Dictionary = day.deliver(t, text)
 	if format_view and is_instance_valid(format_view) and format_view.has_method("on_result"):
 		format_view.call("on_result", res)
-	if res.has("result") and format_view == null:
+	if res.has("result") and format_view == null and not (res["result"] as Dictionary).is_empty():
 		_show_result(res["result"], "")
 	var counted: bool = res.get("ok", false) or res.has("cmp")
 	if not counted:
