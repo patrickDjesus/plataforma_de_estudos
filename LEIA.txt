@@ -1,0 +1,1 @@
+Arquivos do jogo Trampo para o atualizador (Jogar.ps1). Gerado sozinho; nao editar.
