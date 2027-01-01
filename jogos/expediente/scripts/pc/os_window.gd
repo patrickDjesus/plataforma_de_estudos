@@ -73,7 +73,13 @@ func setup(id: String, ttl: String, content: Control, col: Color, ic: Texture2D 
 		body.add_theme_constant_override("margin_" + side, 8)
 	body.clip_contents = true
 	add_child(body)
-	body.add_child(content)
+	# [v198] suporte sem tamanho mínimo: conteúdo largo demais fica cortado na borda em vez de alargar a janela por cima das outras
+	var holder: Control = Control.new()
+	holder.clip_contents = true
+	holder.mouse_filter = Control.MOUSE_FILTER_PASS
+	body.add_child(holder)
+	holder.add_child(content)
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return self

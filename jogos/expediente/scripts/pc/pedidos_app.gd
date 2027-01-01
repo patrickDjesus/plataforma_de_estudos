@@ -211,7 +211,7 @@ func show_task(t: Dictionary, keep_scroll: bool = false) -> void:
 	var info: VBoxContainer = UI.vbox(2)
 	if t["status"] == "aberto":
 		var left2: float = float(t["deadline"]) - pc.day.minute
-		info.add_child(UI.os_label("Prazo: %s  (%s)" % [UI.hhmm(t["deadline"]), ("faltam " + PCScreen.dur(left2)) if left2 >= 0 else ("atrasado " + PCScreen.dur(-left2))], 17, Color("fde68a") if left2 >= 20 else Color("fca5a5")))
+		info.add_child(UI.px_wrap("Prazo: %s  (%s)" % [UI.hhmm(t["deadline"]), ("faltam " + PCScreen.dur(left2)) if left2 >= 0 else ("atrasado " + PCScreen.dur(-left2))], 17, Color("fde68a") if left2 >= 20 else Color("fca5a5")))
 	var want: Dictionary = want_shape(t) if not (t.get("vague", false) and int(t.get("asked", 0)) < 1) else {}
 	if not want.is_empty():
 		var ccount: int = (want["cols"] as Array).size()
@@ -277,9 +277,13 @@ func _reply(t: Dictionary, e: Dictionary) -> Control:
 	p.add_theme_stylebox_override("panel", UI.px_box(bg, bg.lightened(0.15), bg.darkened(0.4), UI.OS_LINE, 2, 10))
 	var v: VBoxContainer = UI.vbox(6)
 	var h: HBoxContainer = UI.hbox(8)
-	h.add_child(UI.os_label("RE: %s" % str(t["title"]), 16, UI.OS_MUTED, true))
-	h.add_child(UI.spacer())
-	h.add_child(UI.px_chip("Aprovado" if ok else "Devolvido", UI.GREEN if ok else UI.RED, 16))
+	var rt: Label = UI.px_wrap("RE: %s" % str(t["title"]), 16, UI.OS_MUTED, true)  # quebra linha: título longo empurrava a janela [v198]
+	rt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(rt)
+	var chip: Control = UI.px_chip("Aprovado" if ok else "Devolvido", UI.GREEN if ok else UI.RED, 14)
+	chip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_END
+	h.add_child(chip)
 	v.add_child(h)
 	v.add_child(UI.px_wrap("%s  %s" % [UI.hhmm(float(e.get("m", 0))), str(e.get("say", ""))], 17, Color("dcfce7") if ok else Color("fee2e2")))
 	var shp: String = str(e.get("shape", ""))
