@@ -794,6 +794,12 @@ func _make_editor() -> CodeEdit:
 	hl.add_color_region("--", "", Color("64748b"), true)
 	e.syntax_highlighter = hl
 	e.code_completion_requested.connect(_on_completion)
+	# Enter sempre desce a linha (a sugestão fecha); quem completa a palavra é o Tab [v197]
+	e.gui_input.connect(func(ev: InputEvent) -> void:
+		var k: InputEventKey = ev as InputEventKey
+		if k and k.pressed and (k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER) \
+				and not (k.ctrl_pressed or k.shift_pressed or k.alt_pressed or k.meta_pressed):
+			e.cancel_code_completion())
 	e.text_changed.connect(func() -> void:
 		if not cur.is_empty() and cur.get("status", "") == "aberto":
 			cur["sql"] = editor.text
@@ -831,6 +837,10 @@ func _on_completion() -> void:
 		return
 	for t in day.sql.tables:
 		editor.add_code_completion_option(CodeEdit.KIND_CLASS, t["name"], t["name"], Color("34d399"))
+	# depois de FROM/JOIN/INTO/UPDATE só cabe tabela [v197]
+	if RegEx.create_from_string("(?i)\\b(FROM|JOIN|INTO|UPDATE|TABLE)\\s+[A-Za-z_]*$").search(line):
+		editor.update_code_completion_options(false)
+		return
 	var seen: Dictionary = {}
 	for t in day.sql.tables:
 		for c in t["cols"]:
@@ -857,7 +867,7 @@ func _alias_table(al: String) -> String:
 func _update_status() -> void:
 	if status_l == null:
 		return
-	var s: String = "Ln %d, Col %d · SQLite" % [editor.get_caret_line() + 1, editor.get_caret_column() + 1]
+	var s: String = "Ln %d, Col %d · SQLite · Tab completa a palavra" % [editor.get_caret_line() + 1, editor.get_caret_column() + 1]
 	var r: Dictionary = result.last if result else {}
 	if r.get("ok", false):
 		s += " · %d linha%s" % [(r["rows"] as Array).size(), "" if (r["rows"] as Array).size() == 1 else "s"]

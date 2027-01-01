@@ -551,7 +551,7 @@ func _input(event: InputEvent) -> void:
 			else:
 				enter_pc()
 			get_viewport().set_input_as_handled()
-		elif k.keycode == KEY_TAB and not paused:  # [leva I] Já vou / atender
+		elif k.keycode == KEY_TAB and not paused and not (in_pc and is_instance_valid(pc) and pc.editor and pc.editor.has_focus()):  # [leva I] Já vou / atender (no editor o Tab completa a palavra)
 			if talking:
 				snooze_visitor()
 			else:
